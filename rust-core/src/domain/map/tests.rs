@@ -998,3 +998,1476 @@ fn search_matches_portuguese_category_aliases() {
         "expected 'esportes' to match sports categories"
     );
 }
+
+// ============================================================================
+// Unit tests: projection.rs
+// ============================================================================
+
+#[test]
+fn projection_local_projector_origin_axes_scaling_and_roundtrip_precision() {
+    use super::projection::LocalProjector;
+
+    let origin_lat = -20.398_250;
+    let origin_lon = -43.511_420;
+    let projector = LocalProjector::new(origin_lat, origin_lon);
+
+    // Origem mapeia exatamente para (0, 0).
+    let (ox, oy) = projector.project(origin_lon, origin_lat);
+    assert!(ox.abs() < 1e-12);
+    assert!(oy.abs() < 1e-12);
+
+    // Inversão de eixo Y (Y-down para Canvas): Norte -> y < 0, Sul -> y > 0; Leste -> x > 0, Oeste -> x < 0.
+    let (east_x, north_y) = projector.project(origin_lon + 0.001, origin_lat + 0.001);
+    let (west_x, south_y) = projector.project(origin_lon - 0.001, origin_lat - 0.001);
+    assert!(east_x > 0.0);
+    assert!(north_y < 0.0);
+    assert!(west_x < 0.0);
+    assert!(south_y > 0.0);
+    assert!((east_x + west_x).abs() < 1e-9);
+    assert!((north_y + south_y).abs() < 1e-9);
+
+    // Escala longitudinal proporcional a cos(origin_lat): Equador vs 60° (cos 60° = 0.5) vs Polo (cos 90° ~= 0).
+    let eq_proj = LocalProjector::new(0.0, 0.0);
+    let lat60_proj = LocalProjector::new(60.0, 0.0);
+    let pole_proj = LocalProjector::new(90.0, 0.0);
+
+    let (x_eq, y_eq) = eq_proj.project(1.0, 1.0);
+    let (x_60, y_60) = lat60_proj.project(1.0, 61.0);
+    let (x_pole, y_pole) = pole_proj.project(1.0, 89.0);
+
+    assert!((x_eq - 111_320.0).abs() < 1e-6);
+    assert!((y_eq + 110_540.0).abs() < 1e-6);
+    assert!((x_60 - x_eq * 0.5).abs() < 1e-6);
+    assert!((y_60 - y_eq).abs() < 1e-6);
+    assert!(x_pole.abs() < 1e-9, "pole x should collapse near 0");
+    assert!((y_pole - 110_540.0).abs() < 1e-6);
+
+    // Round-trip numérico de alta precisão (sub-metro até vários km ao redor da UFOP).
+    let cos_lat0 = origin_lat.to_radians().cos();
+    for (dlon, dlat) in [
+        (0.000_005, -0.000_005),
+        (-0.002_500, 0.003_200),
+        (0.050_000, -0.040_000),
+    ] {
+        let lon = origin_lon + dlon;
+        let lat = origin_lat + dlat;
+        let (x, y) = projector.project(lon, lat);
+        let inv_lon = origin_lon + x / (111_320.0 * cos_lat0);
+        let inv_lat = origin_lat - y / 110_540.0;
+        assert!((inv_lon - lon).abs() < 1e-12);
+        assert!((inv_lat - lat).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn projection_ring_polygon_and_geojson_degenerate_inputs() {
+    use super::projection::{LocalProjector, ProjectedGeometry, project_geojson_geometry};
+
+    let projector = LocalProjector::new(-20.40, -43.51);
+    let pos = |coords: Vec<f64>| geojson::Position::from(coords);
+
+    // Anéis degenerados (< 3 pontos válidos) retornam None.
+    assert!(projector.project_ring(&[]).is_none());
+    assert!(
+        projector
+            .project_ring(&[pos(vec![-43.51, -20.40])])
+            .is_none()
+    );
+    assert!(
+        projector
+            .project_ring(&[pos(vec![-43.51, -20.40]), pos(vec![-43.50, -20.40])])
+            .is_none()
+    );
+    assert!(
+        projector
+            .project_ring(&[
+                pos(vec![-43.51]),
+                pos(vec![-43.50, -20.40]),
+                pos(vec![-43.50, -20.39]),
+                pos(vec![]),
+            ])
+            .is_none()
+    );
+
+    // Anel aberto com 3 vértices é fechado automaticamente; anel já fechado não duplica vértice.
+    let open_tri = vec![
+        pos(vec![-43.51, -20.40]),
+        pos(vec![-43.50, -20.40]),
+        pos(vec![-43.50, -20.39]),
+    ];
+    let closed_ring = projector.project_ring(&open_tri).expect("valid open ring");
+    assert_eq!(closed_ring.0.len(), 4);
+    assert_eq!(closed_ring.0.first(), closed_ring.0.last());
+
+    let mut already_closed = open_tri.clone();
+    already_closed.push(pos(vec![-43.51, -20.40]));
+    let kept_ring = projector
+        .project_ring(&already_closed)
+        .expect("valid closed ring");
+    assert_eq!(kept_ring.0.len(), 4);
+    assert_eq!(kept_ring.0.first(), kept_ring.0.last());
+
+    // Polígono sem anéis -> None; buraco degenerado é descartado silenciosamente mantendo exterior.
+    assert!(projector.project_polygon(&[]).is_none());
+    let poly_with_bad_hole = projector
+        .project_polygon(&[open_tri.clone(), vec![pos(vec![-43.505, -20.395])]])
+        .expect("exterior valid");
+    assert!(poly_with_bad_hole.interiors().is_empty());
+
+    // project_geojson_geometry cobre Point, LineString, MultiLineString, Polygon, MultiPolygon e não suportado.
+    let bad_point = geojson::Geometry::new(geojson::GeometryValue::Point {
+        coordinates: pos(vec![-43.51]),
+    });
+    assert!(project_geojson_geometry(&bad_point, &projector).is_none());
+
+    let ok_point = geojson::Geometry::new(geojson::GeometryValue::Point {
+        coordinates: pos(vec![-43.51, -20.40]),
+    });
+    assert!(matches!(
+        project_geojson_geometry(&ok_point, &projector),
+        Some(ProjectedGeometry::Point(_))
+    ));
+
+    let short_line = geojson::Geometry::new(geojson::GeometryValue::LineString {
+        coordinates: vec![pos(vec![-43.51, -20.40])],
+    });
+    assert!(project_geojson_geometry(&short_line, &projector).is_none());
+
+    let mixed_multiline = geojson::Geometry::new(geojson::GeometryValue::MultiLineString {
+        coordinates: vec![
+            vec![pos(vec![-43.51, -20.40])],
+            vec![pos(vec![-43.51, -20.40]), pos(vec![-43.50, -20.40])],
+        ],
+    });
+    match project_geojson_geometry(&mixed_multiline, &projector) {
+        Some(ProjectedGeometry::Polyline(lines)) => assert_eq!(lines.len(), 1),
+        other => panic!("expected single valid polyline, got {other:?}"),
+    }
+
+    let empty_multiline = geojson::Geometry::new(geojson::GeometryValue::MultiLineString {
+        coordinates: vec![vec![pos(vec![-43.51])]],
+    });
+    assert!(project_geojson_geometry(&empty_multiline, &projector).is_none());
+
+    let empty_multipoly = geojson::Geometry::new(geojson::GeometryValue::MultiPolygon {
+        coordinates: vec![vec![]],
+    });
+    assert!(project_geojson_geometry(&empty_multipoly, &projector).is_none());
+
+    let unsupported = geojson::Geometry::new(geojson::GeometryValue::MultiPoint {
+        coordinates: vec![pos(vec![-43.51, -20.40])],
+    });
+    assert!(project_geojson_geometry(&unsupported, &projector).is_none());
+}
+
+#[test]
+fn projection_bounds_area_contains_and_degenerate_geometries() {
+    use geo::{Coord, LineString, MultiPolygon, Point, Polygon};
+
+    use super::projection::ProjectedGeometry;
+
+    // Point: bbox colapsada (zero-area), área 0, contains_point sempre false, âncora no próprio ponto.
+    let pt = ProjectedGeometry::Point(Point::new(12.5, -7.25));
+    let pt_bounds = pt.bounds();
+    assert_eq!(pt_bounds.min_x, 12.5);
+    assert_eq!(pt_bounds.max_x, 12.5);
+    assert_eq!(pt_bounds.min_y, -7.25);
+    assert_eq!(pt_bounds.max_y, -7.25);
+    assert_eq!(pt.unsigned_area(), 0.0);
+    assert!(!pt.contains_point(12.5, -7.25));
+    assert_eq!(pt.compute_label_anchor(), (12.5, -7.25));
+
+    // Polyline vazia: bbox zerada e âncora (0, 0).
+    let empty_line = ProjectedGeometry::Polyline(vec![]);
+    let empty_bounds = empty_line.bounds();
+    assert_eq!(
+        (
+            empty_bounds.min_x,
+            empty_bounds.min_y,
+            empty_bounds.max_x,
+            empty_bounds.max_y
+        ),
+        (0.0, 0.0, 0.0, 0.0)
+    );
+    assert_eq!(empty_line.compute_label_anchor(), (0.0, 0.0));
+
+    // Multi-polyline: bbox cobre todas as linhas, âncora é ponto médio da primeira linha.
+    let lines = ProjectedGeometry::Polyline(vec![
+        LineString::new(vec![
+            Coord { x: -10.0, y: 0.0 },
+            Coord { x: 5.0, y: 10.0 },
+            Coord { x: 20.0, y: 0.0 },
+        ]),
+        LineString::new(vec![
+            Coord { x: 30.0, y: -15.0 },
+            Coord { x: 40.0, y: 25.0 },
+        ]),
+    ]);
+    let line_bounds = lines.bounds();
+    assert_eq!(line_bounds.min_x, -10.0);
+    assert_eq!(line_bounds.min_y, -15.0);
+    assert_eq!(line_bounds.max_x, 40.0);
+    assert_eq!(line_bounds.max_y, 25.0);
+    assert_eq!(lines.unsigned_area(), 0.0);
+    assert!(!lines.contains_point(5.0, 10.0));
+    assert_eq!(lines.compute_label_anchor(), (5.0, 10.0));
+
+    // MultiPolygon vazio -> bbox zerada e âncora (0, 0).
+    let empty_mp = ProjectedGeometry::Polygon(MultiPolygon::new(vec![]));
+    let emp_bounds = empty_mp.bounds();
+    assert_eq!(
+        (
+            emp_bounds.min_x,
+            emp_bounds.min_y,
+            emp_bounds.max_x,
+            emp_bounds.max_y
+        ),
+        (0.0, 0.0, 0.0, 0.0)
+    );
+    assert_eq!(empty_mp.compute_label_anchor(), (0.0, 0.0));
+
+    // Polígono 20x20 com buraco central 10x10 (área = 400 - 100 = 300) + polígono menor 4x4 distante.
+    let big_with_hole = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 0.0, y: 0.0 },
+            Coord { x: 20.0, y: 0.0 },
+            Coord { x: 20.0, y: 20.0 },
+            Coord { x: 0.0, y: 20.0 },
+            Coord { x: 0.0, y: 0.0 },
+        ]),
+        vec![LineString::new(vec![
+            Coord { x: 5.0, y: 5.0 },
+            Coord { x: 15.0, y: 5.0 },
+            Coord { x: 15.0, y: 15.0 },
+            Coord { x: 5.0, y: 15.0 },
+            Coord { x: 5.0, y: 5.0 },
+        ])],
+    );
+    let small_poly = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 100.0, y: 100.0 },
+            Coord { x: 104.0, y: 100.0 },
+            Coord { x: 104.0, y: 104.0 },
+            Coord { x: 100.0, y: 104.0 },
+            Coord { x: 100.0, y: 100.0 },
+        ]),
+        vec![],
+    );
+    let mp = ProjectedGeometry::Polygon(MultiPolygon::new(vec![small_poly, big_with_hole]));
+    assert!((mp.unsigned_area() - 316.0).abs() < 1e-6);
+    assert!(mp.contains_point(2.0, 10.0), "inside solid frame");
+    assert!(!mp.contains_point(10.0, 10.0), "inside courtyard hole");
+    assert!(!mp.contains_point(-5.0, -5.0), "outside bounds");
+
+    // Âncora deve escolher o maior polígono e cair fora do buraco central.
+    let (lx, ly) = mp.compute_label_anchor();
+    assert!(
+        mp.contains_point(lx, ly),
+        "label anchor ({lx}, {ly}) must lie inside solid polygon, not hole"
+    );
+    assert!(lx <= 20.0 && ly <= 20.0, "must pick larger polygon");
+}
+
+#[test]
+fn projection_point_to_segment_distance_and_polylabel_edge_cases() {
+    use geo::{Contains, Coord, LineString, Point, Polygon};
+
+    use super::projection::{
+        compute_polylabel, distance_to_polygon_outline, point_to_segment_distance_sq,
+    };
+
+    // Segmento degenerado (A == B) retorna distância euclidiana ao ponto.
+    assert!((point_to_segment_distance_sq(3.0, 4.0, 0.0, 0.0, 0.0, 0.0) - 25.0).abs() < 1e-12);
+    // Clamp antes de A (t = 0) e depois de B (t = 1).
+    assert!((point_to_segment_distance_sq(-3.0, 4.0, 0.0, 0.0, 10.0, 0.0) - 25.0).abs() < 1e-12);
+    assert!((point_to_segment_distance_sq(13.0, 4.0, 0.0, 0.0, 10.0, 0.0) - 25.0).abs() < 1e-12);
+    // Projeção ortogonal no meio do segmento e ponto sobre o segmento.
+    assert!((point_to_segment_distance_sq(5.0, 3.0, 0.0, 0.0, 10.0, 0.0) - 9.0).abs() < 1e-12);
+    assert!(point_to_segment_distance_sq(5.0, 0.0, 0.0, 0.0, 10.0, 0.0) < 1e-12);
+
+    // Distância à borda de polígono vazio retorna INFINITY.
+    let empty_poly = Polygon::new(LineString::new(vec![]), vec![]);
+    assert!(distance_to_polygon_outline(0.0, 0.0, &empty_poly).is_infinite());
+    assert_eq!(compute_polylabel(&empty_poly, 0.25), (0.0, 0.0));
+
+    // Polígono colapsado (altura zero) retorna ponto médio da bbox sem loop infinito.
+    let collapsed = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 10.0, y: 5.0 },
+            Coord { x: 30.0, y: 5.0 },
+            Coord { x: 20.0, y: 5.0 },
+            Coord { x: 10.0, y: 5.0 },
+        ]),
+        vec![],
+    );
+    let (cx, cy) = compute_polylabel(&collapsed, 0.25);
+    assert!((cx - 20.0).abs() < 1e-9);
+    assert!((cy - 5.0).abs() < 1e-9);
+
+    // Polígono côncavo em formato de L: centro da bbox (15, 15) fica fora, mas polylabel fica dentro.
+    let l_shape = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 0.0, y: 0.0 },
+            Coord { x: 20.0, y: 0.0 },
+            Coord { x: 20.0, y: 6.0 },
+            Coord { x: 6.0, y: 6.0 },
+            Coord { x: 6.0, y: 20.0 },
+            Coord { x: 0.0, y: 20.0 },
+            Coord { x: 0.0, y: 0.0 },
+        ]),
+        vec![],
+    );
+    assert!(!l_shape.contains(&Point::new(15.0, 15.0)));
+    let (lx, ly) = compute_polylabel(&l_shape, 0.1);
+    assert!(
+        l_shape.contains(&Point::new(lx, ly)),
+        "polylabel ({lx}, {ly}) must lie inside concave L-shape"
+    );
+    assert!(distance_to_polygon_outline(lx, ly, &l_shape) > 2.5);
+
+    // Polígono minúsculo (< 0.05m) termina de forma determinística dentro da bbox.
+    let tiny = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 1.0, y: 2.0 },
+            Coord { x: 1.01, y: 2.0 },
+            Coord { x: 1.01, y: 2.01 },
+            Coord { x: 1.0, y: 2.01 },
+            Coord { x: 1.0, y: 2.0 },
+        ]),
+        vec![],
+    );
+    let (tx, ty) = compute_polylabel(&tiny, 0.25);
+    assert!((1.0..=1.01).contains(&tx));
+    assert!((2.0..=2.01).contains(&ty));
+}
+
+// ============================================================================
+// Unit tests: simplify.rs
+// ============================================================================
+
+#[test]
+fn simplify_polyline_edge_cases_zero_one_two_three_and_collinear() {
+    use geo::{Coord, LineString};
+
+    use super::projection::ProjectedGeometry;
+    use super::simplify::{MAX_SIMPLIFY_TOLERANCE_M, simplify_geometry_for_layer};
+
+    // Polilinhas com 0, 1, 2 pontos e pontos totalmente duplicados são preservadas com segurança.
+    for pts in [
+        vec![],
+        vec![Coord { x: 1.0, y: 2.0 }],
+        vec![Coord { x: 0.0, y: 0.0 }, Coord { x: 10.0, y: 0.0 }],
+        vec![
+            Coord { x: 3.0, y: 3.0 },
+            Coord { x: 3.0, y: 3.0 },
+            Coord { x: 3.0, y: 3.0 },
+        ],
+    ] {
+        let input = ProjectedGeometry::Polyline(vec![LineString::new(pts.clone())]);
+        match simplify_geometry_for_layer(MapLayer::Walkway, input) {
+            ProjectedGeometry::Polyline(lines) => {
+                assert_eq!(lines.len(), 1);
+                assert_eq!(lines[0].0, pts);
+            }
+            other => panic!("expected Polyline, got {other:?}"),
+        }
+    }
+
+    // 3 pontos colineares -> reduz para 2 pontos preservando início e fim.
+    let collinear = ProjectedGeometry::Polyline(vec![LineString::new(vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 50.0, y: 0.0 },
+        Coord { x: 100.0, y: 0.0 },
+    ])]);
+    match simplify_geometry_for_layer(MapLayer::Walkway, collinear) {
+        ProjectedGeometry::Polyline(lines) => {
+            assert_eq!(
+                lines[0].0,
+                vec![Coord { x: 0.0, y: 0.0 }, Coord { x: 100.0, y: 0.0 }]
+            );
+        }
+        other => panic!("expected Polyline, got {other:?}"),
+    }
+
+    // Desvio logo abaixo da tolerância (<= MAX_SIMPLIFY_TOLERANCE_M) é removido; logo acima é mantido.
+    let below_tol = MAX_SIMPLIFY_TOLERANCE_M - 0.02;
+    let above_tol = MAX_SIMPLIFY_TOLERANCE_M + 0.02;
+
+    let subtle_bend = ProjectedGeometry::Polyline(vec![LineString::new(vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord {
+            x: 50.0,
+            y: below_tol,
+        },
+        Coord { x: 100.0, y: 0.0 },
+    ])]);
+    match simplify_geometry_for_layer(MapLayer::Walkway, subtle_bend) {
+        ProjectedGeometry::Polyline(lines) => assert_eq!(lines[0].0.len(), 2),
+        other => panic!("expected Polyline, got {other:?}"),
+    }
+
+    let sharp_bend = ProjectedGeometry::Polyline(vec![LineString::new(vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord {
+            x: 50.0,
+            y: above_tol,
+        },
+        Coord { x: 100.0, y: 0.0 },
+    ])]);
+    match simplify_geometry_for_layer(MapLayer::Walkway, sharp_bend) {
+        ProjectedGeometry::Polyline(lines) => {
+            assert_eq!(lines[0].0.len(), 3);
+            assert_eq!(lines[0].0[0], Coord { x: 0.0, y: 0.0 });
+            assert_eq!(lines[0].0[2], Coord { x: 100.0, y: 0.0 });
+        }
+        other => panic!("expected Polyline, got {other:?}"),
+    }
+}
+
+#[test]
+fn simplify_polygon_rings_holes_and_degenerate_shapes() {
+    use geo::{Coord, LineString, MultiPolygon, Polygon};
+
+    use super::projection::ProjectedGeometry;
+    use super::simplify::simplify_geometry_for_layer;
+
+    // Triângulo mínimo (3 vértices + fechamento) permanece fechado com 4 coords.
+    let triangle = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 0.0, y: 0.0 },
+            Coord { x: 10.0, y: 0.0 },
+            Coord { x: 5.0, y: 8.0 },
+            Coord { x: 0.0, y: 0.0 },
+        ]),
+        vec![],
+    );
+    match simplify_geometry_for_layer(
+        MapLayer::CampusGround,
+        ProjectedGeometry::Polygon(MultiPolygon::new(vec![triangle])),
+    ) {
+        ProjectedGeometry::Polygon(mp) => {
+            let ext = &mp.0[0].exterior().0;
+            assert_eq!(ext.len(), 4);
+            assert_eq!(ext.first(), ext.last());
+        }
+        other => panic!("expected Polygon, got {other:?}"),
+    }
+
+    // Anel degenerado (< 3 pontos distintos) retorna sem panic.
+    let degenerate = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 0.0, y: 0.0 },
+            Coord { x: 1.0, y: 0.0 },
+            Coord { x: 0.0, y: 0.0 },
+        ]),
+        vec![],
+    );
+    match simplify_geometry_for_layer(
+        MapLayer::GreenArea,
+        ProjectedGeometry::Polygon(MultiPolygon::new(vec![degenerate.clone()])),
+    ) {
+        ProjectedGeometry::Polygon(mp) => {
+            assert_eq!(mp.0[0].exterior().0, degenerate.exterior().0);
+        }
+        other => panic!("expected Polygon, got {other:?}"),
+    }
+
+    // Polígono com pontos colineares no exterior E no buraco interno: ambos simplificam mantendo fechamento.
+    let exterior = LineString::new(vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 25.0, y: 0.0 },
+        Coord { x: 50.0, y: 0.0 },
+        Coord { x: 50.0, y: 25.0 },
+        Coord { x: 50.0, y: 50.0 },
+        Coord { x: 25.0, y: 50.0 },
+        Coord { x: 0.0, y: 50.0 },
+        Coord { x: 0.0, y: 25.0 },
+        Coord {
+            x: 0.0001,
+            y: 0.0001,
+        },
+    ]);
+    let hole = LineString::new(vec![
+        Coord { x: 10.0, y: 10.0 },
+        Coord { x: 20.0, y: 10.0 },
+        Coord { x: 30.0, y: 10.0 },
+        Coord { x: 30.0, y: 30.0 },
+        Coord { x: 20.0, y: 30.05 },
+        Coord { x: 10.0, y: 30.0 },
+        Coord { x: 10.0, y: 10.0 },
+    ]);
+    let poly_with_hole = Polygon::new(exterior, vec![hole]);
+
+    match simplify_geometry_for_layer(
+        MapLayer::GreenArea,
+        ProjectedGeometry::Polygon(MultiPolygon::new(vec![poly_with_hole])),
+    ) {
+        ProjectedGeometry::Polygon(mp) => {
+            let ext = &mp.0[0].exterior().0;
+            assert_eq!(
+                ext.len(),
+                5,
+                "rectangle with midpoints should simplify to 4 corners + close"
+            );
+            assert_eq!(ext.first(), ext.last());
+
+            let inner = &mp.0[0].interiors()[0].0;
+            assert_eq!(
+                inner.len(),
+                5,
+                "hole with collinear/near-collinear midpoints should simplify"
+            );
+            assert_eq!(inner.first(), inner.last());
+        }
+        other => panic!("expected Polygon, got {other:?}"),
+    }
+
+    // Anel colinear de 4 vértices onde RDP reduziria para < 3 vértices aciona fallback seguro (>= 4 coords).
+    let flat_ring = Polygon::new(
+        LineString::new(vec![
+            Coord { x: 0.0, y: 0.0 },
+            Coord { x: 5.0, y: 0.0 },
+            Coord { x: 10.0, y: 0.0 },
+            Coord { x: 15.0, y: 0.0 },
+            Coord { x: 0.0, y: 0.0 },
+        ]),
+        vec![],
+    );
+    match simplify_geometry_for_layer(
+        MapLayer::CampusGround,
+        ProjectedGeometry::Polygon(MultiPolygon::new(vec![flat_ring])),
+    ) {
+        ProjectedGeometry::Polygon(mp) => {
+            let ext = &mp.0[0].exterior().0;
+            assert!(ext.len() >= 4);
+            assert_eq!(ext.first(), ext.last());
+        }
+        other => panic!("expected Polygon, got {other:?}"),
+    }
+}
+
+#[test]
+fn simplify_layer_filtering_preserves_non_external_layers_and_points() {
+    use geo::{Coord, LineString, Point};
+
+    use super::projection::ProjectedGeometry;
+    use super::simplify::simplify_geometry_for_layer;
+
+    let redundant_line = vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 5.0, y: 0.0 },
+        Coord { x: 10.0, y: 0.0 },
+    ];
+
+    // Camadas que NÃO devem ser simplificadas mantêm vértices idênticos.
+    for untouched_layer in [
+        MapLayer::CampusZone,
+        MapLayer::Parking,
+        MapLayer::Sports,
+        MapLayer::Building,
+        MapLayer::Room,
+        MapLayer::Poi,
+    ] {
+        let geom = ProjectedGeometry::Polyline(vec![LineString::new(redundant_line.clone())]);
+        match simplify_geometry_for_layer(untouched_layer, geom) {
+            ProjectedGeometry::Polyline(lines) => assert_eq!(lines[0].0, redundant_line),
+            other => panic!("expected Polyline for {untouched_layer:?}, got {other:?}"),
+        }
+    }
+
+    // Pontos permanecem intactos mesmo em camadas simplificáveis.
+    for simplified_layer in [
+        MapLayer::CampusGround,
+        MapLayer::GreenArea,
+        MapLayer::Walkway,
+    ] {
+        let pt = ProjectedGeometry::Point(Point::new(42.0, -17.5));
+        match simplify_geometry_for_layer(simplified_layer, pt) {
+            ProjectedGeometry::Point(out) => assert_eq!((out.x(), out.y()), (42.0, -17.5)),
+            other => panic!("expected Point, got {other:?}"),
+        }
+    }
+}
+
+// ============================================================================
+// Unit tests: occupancy.rs
+// ============================================================================
+
+#[test]
+fn occupancy_parse_hhmm_and_section_token_normalization() {
+    use super::occupancy::{normalize_single_section, parse_hhmm_to_minutes};
+
+    assert_eq!(parse_hhmm_to_minutes("00:00"), Some(0));
+    assert_eq!(parse_hhmm_to_minutes("23:59"), Some(1439));
+    assert_eq!(parse_hhmm_to_minutes(" 08 : 20 "), Some(500));
+    assert_eq!(parse_hhmm_to_minutes("24:00"), None);
+    assert_eq!(parse_hhmm_to_minutes("12:60"), None);
+    assert_eq!(parse_hhmm_to_minutes("-1:00"), None);
+    assert_eq!(parse_hhmm_to_minutes("08:00:00"), None);
+    assert_eq!(parse_hhmm_to_minutes(""), None);
+    assert_eq!(parse_hhmm_to_minutes("abc"), None);
+
+    assert_eq!(normalize_single_section("06"), "6");
+    assert_eq!(normalize_single_section("00"), "0");
+    assert_eq!(normalize_single_section("T21"), "21");
+    assert_eq!(normalize_single_section("Turma 04"), "4");
+    assert_eq!(normalize_single_section("Turma T09"), "9");
+    assert_eq!(normalize_single_section("  "), "");
+    assert_eq!(normalize_single_section("ab"), "AB");
+
+    // Expansão de separadores, faixas e proteção contra faixa invertida/muito grande (> 30).
+    assert_eq!(
+        expand_section_tokens(&["21/22".into(), "T06|07".into(), "41 a 43".into()]),
+        vec!["21", "22", "6", "7", "41", "42", "43"]
+    );
+    assert_eq!(
+        expand_section_tokens(&["31A33".into(), "01, 02; 03".into()]),
+        vec!["31", "32", "33", "1", "2", "3"]
+    );
+    // Faixa invertida ou > 30 não expande em dezenas de números.
+    let reversed = expand_section_tokens(&["44 a 41".into()]);
+    assert!(!reversed.contains(&"42".to_string()));
+    let too_wide = expand_section_tokens(&["1 a 50".into()]);
+    assert!(too_wide.len() < 10);
+}
+
+#[test]
+fn occupancy_brt_boundaries_start_end_and_contiguous_transitions() {
+    use super::occupancy::OccupancyIndex;
+
+    let json = r#"{
+        "term": "2026/2",
+        "term_start": "2026-08-24",
+        "term_end": "2026-12-23",
+        "holidays": [],
+        "coverage": {
+            "BLOCO_A": { "campus_id": "OP_MC", "covered_weekdays": [1, 2, 3, 4, 5] }
+        },
+        "slots": [
+            {
+                "campus_id": "OP_MC",
+                "building_id": "BLOCO_A",
+                "room_id": "BLOCO_A_101",
+                "room_code": "101",
+                "weekday": 1,
+                "start": "08:20",
+                "end": "10:00",
+                "kind": "class",
+                "courses": [{ "code": "MAT101", "sections": ["1"] }],
+                "label": "MAT101"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "BLOCO_A",
+                "room_id": "BLOCO_A_101",
+                "room_code": "101",
+                "weekday": 1,
+                "start": "10:00",
+                "end": "11:40",
+                "kind": "class",
+                "courses": [{ "code": "FIS102", "sections": ["1"] }],
+                "label": "FIS102"
+            }
+        ]
+    }"#;
+    let index = OccupancyIndex::from_json(json).expect("valid occupancy json");
+
+    // 1 min antes do início -> livre.
+    assert_eq!(
+        index
+            .get_room_occupancy(
+                "BLOCO_A_101",
+                Some("BLOCO_A"),
+                true,
+                "2026-08-31T08:19:00-03:00"
+            )
+            .unwrap(),
+        OccupancyStatus::NoRegularClass
+    );
+    // Exatamente no minuto de início (inclusivo) -> MAT101.
+    match index
+        .get_room_occupancy(
+            "BLOCO_A_101",
+            Some("BLOCO_A"),
+            true,
+            "2026-08-31T08:20:00-03:00",
+        )
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "MAT101"),
+        other => panic!("expected MAT101 at exact start minute, got {other:?}"),
+    }
+    // 1 min antes do término -> ainda MAT101.
+    match index
+        .get_room_occupancy(
+            "BLOCO_A_101",
+            Some("BLOCO_A"),
+            true,
+            "2026-08-31T09:59:59-03:00",
+        )
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "MAT101"),
+        other => panic!("expected MAT101 at 09:59, got {other:?}"),
+    }
+    // Transição contígua exata às 10:00 (término exclusivo de MAT101 / início inclusivo de FIS102).
+    match index
+        .get_room_occupancy(
+            "BLOCO_A_101",
+            Some("BLOCO_A"),
+            true,
+            "2026-08-31T10:00:00-03:00",
+        )
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "FIS102"),
+        other => panic!("expected FIS102 at contiguous handoff 10:00, got {other:?}"),
+    }
+    // Exatamente no minuto de término da última aula (exclusivo) -> livre.
+    assert_eq!(
+        index
+            .get_room_occupancy(
+                "BLOCO_A_101",
+                Some("BLOCO_A"),
+                true,
+                "2026-08-31T11:40:00-03:00"
+            )
+            .unwrap(),
+        OccupancyStatus::NoRegularClass
+    );
+}
+
+#[test]
+fn occupancy_utc_to_brt_midnight_rollover_and_timestamp_formats() {
+    use chrono::NaiveDate;
+
+    use super::occupancy::OccupancyIndex;
+
+    // Virada de dia UTC -> BRT (UTC-3): terça 01:30Z corresponde a segunda 22:30 BRT.
+    let (d1, w1, m1) =
+        OccupancyIndex::parse_timestamp_sao_paulo("2026-09-01T01:30:00Z").expect("valid utc");
+    assert_eq!(d1, NaiveDate::from_ymd_opt(2026, 8, 31).unwrap());
+    assert_eq!(w1, 1); // Segunda-feira
+    assert_eq!(m1, 22 * 60 + 30);
+
+    // 02:59Z ainda é 23:59 BRT do dia anterior; 03:00Z vira 00:00 BRT do novo dia.
+    let (d_prev, w_prev, m_prev) =
+        OccupancyIndex::parse_timestamp_sao_paulo("2026-09-01T02:59:00Z").expect("valid utc");
+    assert_eq!(d_prev, NaiveDate::from_ymd_opt(2026, 8, 31).unwrap());
+    assert_eq!(w_prev, 1);
+    assert_eq!(m_prev, 23 * 60 + 59);
+
+    let (d_next, w_next, m_next) =
+        OccupancyIndex::parse_timestamp_sao_paulo("2026-09-01T03:00:00Z").expect("valid utc");
+    assert_eq!(d_next, NaiveDate::from_ymd_opt(2026, 9, 1).unwrap());
+    assert_eq!(w_next, 2); // Terça-feira
+    assert_eq!(m_next, 0);
+
+    // Epoch em segundos e milissegundos equivalem ao mesmo instante BRT.
+    // 2026-09-01T01:30:00Z == 1788226200 segundos.
+    let from_sec = OccupancyIndex::parse_timestamp_sao_paulo("1788226200").expect("epoch sec");
+    let from_ms = OccupancyIndex::parse_timestamp_sao_paulo("1788226200000").expect("epoch ms");
+    assert_eq!(from_sec, (d1, w1, m1));
+    assert_eq!(from_ms, (d1, w1, m1));
+
+    // Formatos ISO locais sem offset (espaço, sem segundos, com fração) assumem America/Sao_Paulo.
+    let local_min = OccupancyIndex::parse_timestamp_sao_paulo("2026-08-31T22:30").unwrap();
+    let local_space = OccupancyIndex::parse_timestamp_sao_paulo("2026-08-31 22:30:00").unwrap();
+    let local_frac = OccupancyIndex::parse_timestamp_sao_paulo("2026-08-31T22:30:00.750").unwrap();
+    assert_eq!(local_min, (d1, w1, m1));
+    assert_eq!(local_space, (d1, w1, m1));
+    assert_eq!(local_frac, (d1, w1, m1));
+
+    // Aula noturna de segunda 22:00..23:30 deve constar ocupada em 2026-09-01T01:30:00Z.
+    let json = r#"{
+        "term": "2026/2",
+        "term_start": "2026-08-24",
+        "term_end": "2026-12-23",
+        "coverage": { "NOTURNO": { "campus_id": "OP_MC", "covered_weekdays": [1] } },
+        "slots": [{
+            "campus_id": "OP_MC",
+            "building_id": "NOTURNO",
+            "room_id": "NOTURNO_01",
+            "room_code": "01",
+            "weekday": 1,
+            "start": "22:00",
+            "end": "23:30",
+            "label": "DIR301"
+        }]
+    }"#;
+    let index = OccupancyIndex::from_json(json).unwrap();
+    match index
+        .get_room_occupancy("NOTURNO_01", Some("NOTURNO"), true, "2026-09-01T01:30:00Z")
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "DIR301"),
+        other => panic!("expected Monday night class during UTC rollover, got {other:?}"),
+    }
+
+    // Entradas inválidas retornam erro.
+    assert!(OccupancyIndex::parse_timestamp_sao_paulo("").is_err());
+    assert!(OccupancyIndex::parse_timestamp_sao_paulo("   ").is_err());
+    assert!(OccupancyIndex::parse_timestamp_sao_paulo("nao-e-data").is_err());
+    assert!(OccupancyIndex::parse_timestamp_sao_paulo("999999999999999999").is_err());
+}
+
+#[test]
+fn occupancy_weekends_holidays_term_bounds_overlapping_slots_and_inference() {
+    use super::occupancy::OccupancyIndex;
+
+    // Slots fora de ordem cronológica e com sobreposição na mesma sala + prédio com prefixo composto.
+    let json = r#"{
+        "term": "2026/2",
+        "term_start": "2026-08-24",
+        "term_end": "2026-12-23",
+        "holidays": ["2026-09-15"],
+        "coverage": {
+            "EM": { "campus_id": "OP_MC", "covered_weekdays": [1, 2, 3, 4, 5] },
+            "EM_ANEXO": { "campus_id": "OP_MC", "covered_weekdays": [1, 2, 3, 4, 5, 6] }
+        },
+        "slots": [
+            {
+                "campus_id": "OP_MC",
+                "building_id": "EM_ANEXO",
+                "room_id": "EM_ANEXO_201",
+                "room_code": "201",
+                "weekday": 1,
+                "start": "09:00",
+                "end": "11:00",
+                "label": "SLOT_B"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "EM_ANEXO",
+                "room_id": "EM_ANEXO_201",
+                "room_code": "201",
+                "weekday": 1,
+                "start": "08:00",
+                "end": "10:00",
+                "label": "SLOT_A"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "EM_ANEXO",
+                "room_id": "EM_ANEXO_201",
+                "room_code": "201",
+                "weekday": 1,
+                "start": "99:99",
+                "end": "10:00",
+                "label": "INVALID_IGNORED"
+            }
+        ]
+    }"#;
+    let index = OccupancyIndex::from_json(json).expect("valid json");
+
+    // Limites exatos do semestre (2026-08-24 inclusivo e 2026-12-23 inclusivo).
+    assert_eq!(
+        index
+            .get_room_occupancy("EM_ANEXO_201", None, true, "2026-08-23T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::OutOfTerm
+    );
+    assert!(matches!(
+        index
+            .get_room_occupancy("EM_ANEXO_201", None, true, "2026-08-24T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::Occupied { .. }
+    ));
+    assert_eq!(
+        index
+            .get_room_occupancy("EM_ANEXO_201", None, true, "2026-12-23T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::NoRegularClass
+    );
+    assert_eq!(
+        index
+            .get_room_occupancy("EM_ANEXO_201", None, true, "2026-12-24T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::OutOfTerm
+    );
+
+    // Domingo (weekday 7), feriado customizado (2026-09-15) e feriado oficial 2026/2 (2026-09-07) -> OutOfTerm.
+    for out_ts in [
+        "2026-08-30T10:00:00-03:00", // Domingo
+        "2026-09-15T09:00:00-03:00", // Feriado customizado
+        "2026-09-07T09:00:00-03:00", // 7 de setembro oficial 2026/2
+    ] {
+        assert_eq!(
+            index
+                .get_room_occupancy("EM_ANEXO_201", None, true, out_ts)
+                .unwrap(),
+            OccupancyStatus::OutOfTerm,
+            "expected OutOfTerm for {out_ts}"
+        );
+    }
+
+    // Sábado: EM (coberto seg-sex) -> NoData; EM_ANEXO (coberto seg-sab) -> NoRegularClass.
+    assert_eq!(
+        index
+            .get_room_occupancy("EM_101", Some("EM"), true, "2026-08-29T10:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::NoData
+    );
+    assert_eq!(
+        index
+            .get_room_occupancy("EM_ANEXO_201", None, true, "2026-08-29T10:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::NoRegularClass
+    );
+
+    // Sobreposição simultânea (08:00-10:00 SLOT_A e 09:00-11:00 SLOT_B):
+    // como slots são ordenados por start_min, às 09:30 vence SLOT_A deterministicamente; às 10:00 vence SLOT_B.
+    match index
+        .get_room_occupancy("EM_ANEXO_201", None, true, "2026-08-31T09:30:00-03:00")
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "SLOT_A"),
+        other => panic!("expected SLOT_A at overlap 09:30, got {other:?}"),
+    }
+    match index
+        .get_room_occupancy("EM_ANEXO_201", None, true, "2026-08-31T10:00:00-03:00")
+        .unwrap()
+    {
+        OccupancyStatus::Occupied { slot } => assert_eq!(slot.label, "SLOT_B"),
+        other => panic!("expected SLOT_B after SLOT_A ends at 10:00, got {other:?}"),
+    }
+
+    // Inferência de prédio prefere o prefixo mais longo conhecido (EM_ANEXO sobre EM).
+    assert_eq!(index.infer_building_id("EM_ANEXO_201", None), "EM_ANEXO");
+    assert_eq!(index.infer_building_id("em_anexo_999", None), "EM_ANEXO");
+    assert_eq!(index.infer_building_id("EM_101", None), "EM");
+    assert_eq!(index.infer_building_id("QUALQUER_1", Some("  em ")), "EM");
+    assert_eq!(index.campus_for_building("em_anexo"), Some("OP_MC"));
+    assert_eq!(index.campus_for_building(""), None);
+    assert_eq!(
+        index.campus_for_room_or_building("EM_ANEXO_201"),
+        Some("OP_MC")
+    );
+    assert_eq!(index.campus_for_room_or_building(""), None);
+
+    // Sala inexistente no mapa e desconhecida na grade -> NoData; prédio sem cobertura -> NoData.
+    assert_eq!(
+        index
+            .get_room_occupancy(
+                "EM_ANEXO_FANTASMA",
+                None,
+                false,
+                "2026-08-31T09:00:00-03:00"
+            )
+            .unwrap(),
+        OccupancyStatus::NoData
+    );
+    assert_eq!(
+        index
+            .get_room_occupancy("SEM_COBERTURA_01", None, true, "2026-08-31T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::NoData
+    );
+
+    // JSON/datas inválidos retornam erro; term diferente de 2026/2 não injeta feriados 2026/2.
+    assert!(OccupancyIndex::from_json("{invalid").is_err());
+    assert!(OccupancyIndex::from_json(r#"{"term_start":"bad","term_end":"2026-12-23"}"#).is_err());
+    assert!(OccupancyIndex::from_json(r#"{"term_start":"2026-08-24","term_end":"bad"}"#).is_err());
+
+    let other_term = OccupancyIndex::from_json(
+        r#"{
+            "term": "2027/1",
+            "term_start": "2026-08-24",
+            "term_end": "2026-12-23",
+            "coverage": { "EM": { "campus_id": "OP_MC", "covered_weekdays": [1] } }
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(
+        other_term
+            .get_room_occupancy("EM_101", Some("EM"), true, "2026-09-07T09:00:00-03:00")
+            .unwrap(),
+        OccupancyStatus::NoRegularClass
+    );
+}
+
+// ============================================================================
+// Unit tests: resolver.rs
+// ============================================================================
+
+#[test]
+fn resolver_normalize_lookup_key_accents_punctuation_and_whitespace() {
+    use super::resolver::normalize_lookup_key;
+
+    assert_eq!(normalize_lookup_key(""), "");
+    assert_eq!(normalize_lookup_key("   \t\n  "), "");
+    assert_eq!(normalize_lookup_key("---___///...,,,"), "");
+    assert_eq!(
+        normalize_lookup_key("  Pavilhão de Aulas / Bloco-B, Sala_101.2  "),
+        "PAVILHAO DE AULAS BLOCO B SALA 101 2"
+    );
+    assert_eq!(
+        normalize_lookup_key("áàâãä éèêë íìîï óòôõö úùûü ç ñ"),
+        "AAAAA EEEE IIII OOOOO UUUU C N"
+    );
+    assert_eq!(
+        normalize_lookup_key("ÁÀÂÃÄ ÉÈÊË ÍÌÎÏ ÓÒÔÕÖ ÚÙÛÜ Ç Ñ"),
+        "AAAAA EEEE IIII OOOOO UUUU C N"
+    );
+}
+
+#[test]
+fn resolver_focus_for_bounds_min_span_expansion_and_preservation() {
+    use super::resolver::focus_for_bounds;
+    use super::types::Rect2D;
+
+    // Bounds menores que 16x16 (inclusive ponto colapsado) são expandidos simetricamente para 16x16.
+    let collapsed = focus_for_bounds(
+        "OP_MC",
+        "POI_1",
+        0,
+        Rect2D {
+            min_x: 10.0,
+            min_y: 20.0,
+            max_x: 10.0,
+            max_y: 20.0,
+        },
+    );
+    assert_eq!(collapsed.bounds.min_x, 2.0);
+    assert_eq!(collapsed.bounds.max_x, 18.0);
+    assert_eq!(collapsed.bounds.min_y, 12.0);
+    assert_eq!(collapsed.bounds.max_y, 28.0);
+
+    // Se largura OU altura já for >= 16m, preserva bounds originais intactos.
+    let wide_corridor = Rect2D {
+        min_x: 0.0,
+        min_y: 0.0,
+        max_x: 24.0,
+        max_y: 4.0,
+    };
+    let wide_focus = focus_for_bounds("OP_MC", "CORREDOR", 1, wide_corridor);
+    assert_eq!(wide_focus.bounds, wide_corridor);
+
+    let tall_corridor = Rect2D {
+        min_x: 0.0,
+        min_y: 0.0,
+        max_x: 4.0,
+        max_y: 24.0,
+    };
+    let tall_focus = focus_for_bounds("OP_MC", "ESCADA", 2, tall_corridor);
+    assert_eq!(tall_focus.bounds, tall_corridor);
+}
+
+#[test]
+fn resolver_find_matching_slot_tiebreakers_and_ambiguity() {
+    use super::occupancy::OccupancyIndex;
+    use super::resolver::find_matching_slot_for_meeting;
+
+    let json = r#"{
+        "term": "2026/2",
+        "term_start": "2026-08-24",
+        "term_end": "2026-12-23",
+        "coverage": {
+            "B1": { "campus_id": "OP_MC", "covered_weekdays": [1, 2, 3, 4, 5] }
+        },
+        "slots": [
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_ONGOING",
+                "room_code": "ONGOING",
+                "weekday": 1,
+                "start": "08:00",
+                "end": "10:00",
+                "courses": [{ "code": "BCC201", "sections": ["1"] }],
+                "label": "BCC201"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_EXACT",
+                "room_code": "EXACT",
+                "weekday": 1,
+                "start": "09:00",
+                "end": "11:00",
+                "courses": [{ "code": "BCC201", "sections": ["1"] }],
+                "label": "BCC201"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_WILDCARD",
+                "room_code": "WILD",
+                "weekday": 2,
+                "start": "10:00",
+                "end": "12:00",
+                "courses": [{ "code": "BCC202", "sections": [] }],
+                "label": "BCC202"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_GROUPED",
+                "room_code": "GRP",
+                "weekday": 2,
+                "start": "10:00",
+                "end": "12:00",
+                "courses": [{ "code": "BCC202", "sections": ["21/22", "41 a 43"] }],
+                "label": "BCC202"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_SAME",
+                "room_code": "SAME",
+                "weekday": 3,
+                "start": "14:00",
+                "end": "16:00",
+                "courses": [{ "code": "BCC203", "sections": ["11"] }],
+                "label": "BCC203-11"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_SAME",
+                "room_code": "SAME",
+                "weekday": 3,
+                "start": "14:00",
+                "end": "16:00",
+                "courses": [{ "code": "BCC203", "sections": ["12"] }],
+                "label": "BCC203-12"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_CONFLICT_A",
+                "room_code": "CA",
+                "weekday": 4,
+                "start": "14:00",
+                "end": "16:00",
+                "courses": [{ "code": "BCC204", "sections": ["11"] }],
+                "label": "BCC204-11"
+            },
+            {
+                "campus_id": "OP_MC",
+                "building_id": "B1",
+                "room_id": "B1_CONFLICT_B",
+                "room_code": "CB",
+                "weekday": 4,
+                "start": "14:00",
+                "end": "16:00",
+                "courses": [{ "code": "BCC204", "sections": ["12"] }],
+                "label": "BCC204-12"
+            }
+        ]
+    }"#;
+    let index = OccupancyIndex::from_json(json).expect("valid json");
+
+    // 1. Horário exato (09:00) tem prioridade sobre slot em andamento (08:00..10:00).
+    let exact = find_matching_slot_for_meeting(&index, " bcc201 ", "T01", 1, "09:00")
+        .expect("exact start_time wins");
+    assert_eq!(exact.raw.room_id, "B1_EXACT");
+
+    // 2. Sem início exato às 08:30, casa slot em andamento (08:00..10:00).
+    let mid =
+        find_matching_slot_for_meeting(&index, "BCC201", "1", 1, "08:30").expect("mid-slot match");
+    assert_eq!(mid.raw.room_id, "B1_ONGOING");
+
+    // 3. Correspondência explícita de turma agrupada ("42" em "41 a 43") vence slot sem turma (wildcard).
+    let explicit = find_matching_slot_for_meeting(&index, "BCC202", "42", 2, "10:00")
+        .expect("grouped section match");
+    assert_eq!(explicit.raw.room_id, "B1_GROUPED");
+
+    // 4. Turma não listada explicitamente cai no slot wildcard (sections vazio).
+    let wildcard = find_matching_slot_for_meeting(&index, "BCC202", "99", 2, "10:00")
+        .expect("wildcard fallback");
+    assert_eq!(wildcard.raw.room_id, "B1_WILDCARD");
+
+    // 5. Sem turma informada: todas as candidatas na MESMA sala -> resolve; salas DIFERENTES -> None (não chuta).
+    let unanimous = find_matching_slot_for_meeting(&index, "BCC203", "", 3, "14:00")
+        .expect("unanimous room resolves without section");
+    assert_eq!(unanimous.raw.room_id, "B1_SAME");
+
+    assert!(
+        find_matching_slot_for_meeting(&index, "BCC204", "", 4, "14:00").is_none(),
+        "ambiguous rooms without section must not guess"
+    );
+
+    // 6. Entradas vazias/inválidas retornam None.
+    assert!(find_matching_slot_for_meeting(&index, "   ", "1", 1, "09:00").is_none());
+    assert!(find_matching_slot_for_meeting(&index, "BCC201", "1", 1, "99:99").is_none());
+    assert!(find_matching_slot_for_meeting(&index, "INEXISTENTE", "1", 1, "09:00").is_none());
+}
+
+#[test]
+fn resolver_deterministic_layer_priority_and_building_fallback_conflicts() {
+    use geo::Point;
+
+    use super::occupancy::OccupancyIndex;
+    use super::overlay::{LoadedCampus, LoadedFeature};
+    use super::projection::{LocalProjector, ProjectedGeometry};
+    use super::resolver::{MeetingResolver, find_building_focus, find_feature_focus};
+    use super::types::{CampusMapSummary, FeatureInfo, FloorLabel, Rect2D};
+
+    let make_feature = |id: &str,
+                        layer: MapLayer,
+                        code: Option<&str>,
+                        name: &str,
+                        aliases: Vec<&str>,
+                        floor: Option<i32>,
+                        bounds: Rect2D|
+     -> LoadedFeature {
+        LoadedFeature {
+            info: FeatureInfo {
+                id: id.to_string(),
+                campus_id: "TEST_CAMPUS".to_string(),
+                layer,
+                code: code.map(str::to_string),
+                name: name.to_string(),
+                category: None,
+                building_id: if layer == MapLayer::Room {
+                    Some("BLOCO_PRINCIPAL".to_string())
+                } else {
+                    None
+                },
+                parent_id: None,
+                floor,
+                available_floors: vec![0, 1],
+                floor_labels: vec![],
+                default_floor: Some(0),
+                poi_type: None,
+                indoor_status: IndoorStatus::Floorplan,
+                is_mock: false,
+                aliases: aliases.into_iter().map(str::to_string).collect(),
+                departments: vec![],
+                notes: None,
+                min_zoom: 1.0,
+                bounds,
+                label_x: bounds.min_x,
+                label_y: bounds.min_y,
+            },
+            geometry: ProjectedGeometry::Point(Point::new(
+                f64::from(bounds.min_x),
+                f64::from(bounds.min_y),
+            )),
+            area_m2: 0.0,
+        }
+    };
+
+    let campus = LoadedCampus {
+        summary: CampusMapSummary {
+            campus_id: "TEST_CAMPUS".to_string(),
+            name: "Campus Teste".to_string(),
+            city: "Ouro Preto".to_string(),
+            default_floor: 0,
+            available_floors: vec![0, 1],
+            floor_labels: vec![
+                FloorLabel {
+                    floor: 0,
+                    label: "Térreo".to_string(),
+                },
+                FloorLabel {
+                    floor: 1,
+                    label: "2º Pav".to_string(),
+                },
+            ],
+            bounds: Rect2D {
+                min_x: 0.0,
+                min_y: 0.0,
+                max_x: 200.0,
+                max_y: 200.0,
+            },
+            attribution: "Test".to_string(),
+        },
+        projector: LocalProjector::new(-20.4, -43.5),
+        features: vec![
+            // CampusGround e CampusZone aparecem ANTES de Building para provar prioridade determinística de camada.
+            make_feature(
+                "ZONA_COMPARTILHADA",
+                MapLayer::CampusGround,
+                Some("PAV"),
+                "Pavilhão Central",
+                vec!["Pavilhão"],
+                None,
+                Rect2D {
+                    min_x: 0.0,
+                    min_y: 0.0,
+                    max_x: 100.0,
+                    max_y: 100.0,
+                },
+            ),
+            make_feature(
+                "ZONA_ACADEMICA",
+                MapLayer::CampusZone,
+                Some("PAV"),
+                "Pavilhão Central",
+                vec!["Setor A"],
+                None,
+                Rect2D {
+                    min_x: 10.0,
+                    min_y: 10.0,
+                    max_x: 60.0,
+                    max_y: 60.0,
+                },
+            ),
+            make_feature(
+                "BLOCO_PRINCIPAL",
+                MapLayer::Building,
+                Some("PAV"),
+                "Pavilhão Central",
+                vec!["Prédio Principal"],
+                None,
+                Rect2D {
+                    min_x: 20.0,
+                    min_y: 20.0,
+                    max_x: 50.0,
+                    max_y: 50.0,
+                },
+            ),
+            make_feature(
+                "BLOCO_PRINCIPAL_SALA_101",
+                MapLayer::Room,
+                Some("101"),
+                "Sala 101",
+                vec![],
+                Some(1),
+                Rect2D {
+                    min_x: 25.0,
+                    min_y: 25.0,
+                    max_x: 31.0,
+                    max_y: 31.0,
+                },
+            ),
+        ],
+    };
+    let campuses = [&campus];
+
+    // Prioridade determinística: Building vence CampusZone e CampusGround mesmo aparecendo depois no Vec.
+    let by_name = find_building_focus(&campuses, "  pavilhão-central ").expect("building wins");
+    assert_eq!(by_name.feature_id, "BLOCO_PRINCIPAL");
+
+    let by_code = find_building_focus(&campuses, "pav").expect("code matches building first");
+    assert_eq!(by_code.feature_id, "BLOCO_PRINCIPAL");
+
+    // Match por ID em CampusZone quando não existe Building com o mesmo ID.
+    let by_zone_id = find_building_focus(&campuses, "zona_academica").expect("zone id match");
+    assert_eq!(by_zone_id.feature_id, "ZONA_ACADEMICA");
+
+    // Busca vazia ou inexistente -> None.
+    assert!(find_building_focus(&campuses, "   ").is_none());
+    assert!(find_building_focus(&campuses, "NAO_EXISTE").is_none());
+    assert!(find_feature_focus(&campuses, "NAO_EXISTE").is_none());
+
+    // Resolver com contrato de aliases e ocupação sintética cobrindo 4 cenários:
+    // (1) sala exata no mapa, (2) slot existe mas sala não está desenhada -> foco no prédio,
+    // (3) fallback composto de prédio, (4) inexistente -> Unmapped.
+    let resolver = MeetingResolver::from_contract_json(
+        r#"{ "atestado_building_aliases": { "Pavilhao / Principal": "BLOCO_PRINCIPAL" } }"#,
+    );
+    let occupancy = OccupancyIndex::from_json(
+        r#"{
+            "term": "2026/2",
+            "term_start": "2026-08-24",
+            "term_end": "2026-12-23",
+            "coverage": { "BLOCO_PRINCIPAL": { "campus_id": "TEST_CAMPUS", "covered_weekdays": [1] } },
+            "slots": [
+                {
+                    "campus_id": "TEST_CAMPUS",
+                    "building_id": "BLOCO_PRINCIPAL",
+                    "room_id": "BLOCO_PRINCIPAL_SALA_101",
+                    "room_code": "101",
+                    "weekday": 1,
+                    "start": "08:00",
+                    "end": "10:00",
+                    "courses": [{ "code": "MAT001", "sections": ["1"] }],
+                    "label": "MAT001"
+                },
+                {
+                    "campus_id": "TEST_CAMPUS",
+                    "building_id": "BLOCO_PRINCIPAL",
+                    "room_id": "BLOCO_PRINCIPAL_SALA_NAO_DESENHADA",
+                    "room_code": "999",
+                    "weekday": 1,
+                    "start": "10:00",
+                    "end": "12:00",
+                    "courses": [{ "code": "MAT002", "sections": ["1"] }],
+                    "label": "MAT002"
+                }
+            ]
+        }"#,
+    )
+    .expect("valid occupancy");
+
+    // (1) Sala exata desenhada no mapa (bounds 6x6 expandidos para min_span 16x16, floor = 1).
+    match resolver.resolve_meeting(&occupancy, &campuses, "MAT001", "1", 1, "08:00", "") {
+        Resolution::ExactRoom {
+            campus_id,
+            building_id,
+            room_id,
+            floor,
+            camera_focus,
+        } => {
+            assert_eq!(campus_id, "TEST_CAMPUS");
+            assert_eq!(building_id, "BLOCO_PRINCIPAL");
+            assert_eq!(room_id, "BLOCO_PRINCIPAL_SALA_101");
+            assert_eq!(floor, 1);
+            assert_eq!(camera_focus.feature_id, "BLOCO_PRINCIPAL_SALA_101");
+            assert!((camera_focus.bounds.max_x - camera_focus.bounds.min_x - 16.0).abs() < 1e-4);
+        }
+        other => panic!("expected ExactRoom on mapped room, got {other:?}"),
+    }
+
+    // (2) Slot conhecido, mas sala ausente do GeoJSON -> retorna ExactRoom focado no prédio pai.
+    match resolver.resolve_meeting(&occupancy, &campuses, "MAT002", "1", 1, "10:00", "") {
+        Resolution::ExactRoom {
+            building_id,
+            room_id,
+            camera_focus,
+            ..
+        } => {
+            assert_eq!(building_id, "BLOCO_PRINCIPAL");
+            assert_eq!(room_id, "BLOCO_PRINCIPAL_SALA_NAO_DESENHADA");
+            assert_eq!(camera_focus.feature_id, "BLOCO_PRINCIPAL");
+        }
+        other => panic!("expected ExactRoom focused on parent building, got {other:?}"),
+    }
+
+    // (3) Sem slot correspondente, resolve BuildingFallback via alias normalizado e separadores compostos.
+    for composite in [
+        "Pavilhão / Principal · Sala Inexistente",
+        "Prédio Principal (2º Andar)",
+        "Pavilhão Central - Anexo Sul",
+    ] {
+        match resolver.resolve_meeting(&occupancy, &campuses, "ZZZ999", "1", 5, "19:00", composite)
+        {
+            Resolution::BuildingFallback {
+                campus_id,
+                building_id,
+                ..
+            } => {
+                assert_eq!(campus_id, "TEST_CAMPUS");
+                assert_eq!(building_id, "BLOCO_PRINCIPAL");
+            }
+            other => panic!("expected BuildingFallback for '{composite}', got {other:?}"),
+        }
+    }
+
+    // (4) Inexistente e vazio -> Unmapped; contrato JSON malformado não entra em pânico.
+    assert_eq!(
+        resolver.resolve_meeting(&occupancy, &campuses, "ZZZ999", "1", 5, "19:00", ""),
+        Resolution::Unmapped
+    );
+    assert_eq!(
+        resolver.resolve_meeting(
+            &occupancy,
+            &campuses,
+            "ZZZ999",
+            "1",
+            5,
+            "19:00",
+            "Prédio Fantasma · Sala 0"
+        ),
+        Resolution::Unmapped
+    );
+
+    let broken_contract = MeetingResolver::from_contract_json("{not valid json");
+    assert_eq!(
+        broken_contract.resolve_building_fallback(&campuses, "Pavilhão / Principal"),
+        None
+    );
+}
