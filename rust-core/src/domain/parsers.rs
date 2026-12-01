@@ -1328,9 +1328,11 @@ fn split_at_date_separators(piece: &str, default_year: u32) -> Vec<String> {
     let bytes = piece.as_bytes();
     let mut cuts = Vec::new();
     for m in re_sep.find_iter(piece) {
-        if m.as_str().contains(',')
-            && ((m.start() > 0 && bytes[m.start() - 1].is_ascii_digit())
-                || (m.end() < bytes.len() && bytes[m.end()].is_ascii_digit()))
+        if m.as_str() == ","
+            && m.start() > 0
+            && bytes[m.start() - 1].is_ascii_digit()
+            && m.end() < bytes.len()
+            && bytes[m.end()].is_ascii_digit()
         {
             continue;
         }
@@ -3163,6 +3165,23 @@ Trabalho de Circuitos Digitais - 20/11/2026
             edo_rep.assessments[1].title,
             "TRABALHO DE CIRCUITOS DIGITAIS"
         );
+
+        let comma_syllabus = "\
+PLANO DE ENSINO - 2026.2
+Disciplina: CAT101 - Circuitos Elétricos
+10/11/2026 - Prova 1 (3,5 pts), 24/11/2026 - Prova 2 (3,5 pts)
+";
+        let comma_rep = parse_syllabus_text(
+            comma_syllabus,
+            "CAT101",
+            "Circuitos Elétricos",
+            "",
+            "2026.2",
+        );
+        assert!(comma_rep.matched_course);
+        assert_eq!(comma_rep.assessments.len(), 2);
+        assert_eq!(comma_rep.assessments[0].due_date, "2026-11-10");
+        assert_eq!(comma_rep.assessments[1].due_date, "2026-11-24");
 
         let mismatch = parse_syllabus_text(syllabus, "MTM122", "Cálculo I", "", "2026.2");
         assert!(!mismatch.matched_course);
