@@ -24,34 +24,117 @@ jobs:
   deploy:
     name: Publish docs/ to GitHub Pages
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "20"
-
-      - name: Validate download page assets & JS syntax
+      - name: Validate download page assets, local references & JS syntax
+        shell: bash
         run: |
           set -euo pipefail
           test -s docs/index.html
           test -s docs/styles.css
           test -s docs/app.js
           node --check docs/app.js
+          python3 - << 'PY'
+          import sys
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          docs_dir = Path("docs").resolve()
+          index_path = docs_dir / "index.html"
+          pages_prefix = "https://nuncamorto.github.io/Vida-Academica/"
+
+          class AssetRefParser(HTMLParser):
+              def __init__(self) -> None:
+                  super().__init__()
+                  self.refs: list[tuple[str, str]] = []
+                  self.og_images: list[str] = []
+
+              def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                  attr_map = {k.lower(): (v or "").strip() for k, v in attrs}
+                  for attr in ("src", "href"):
+                      val = attr_map.get(attr, "")
+                      if val:
+                          self.refs.append((f"<{tag} {attr}>", val))
+                  if tag.lower() == "meta":
+                      prop = attr_map.get("property", "").lower()
+                      name = attr_map.get("name", "").lower()
+                      content = attr_map.get("content", "")
+                      if prop == "og:image" or name == "twitter:image":
+                          self.og_images.append(content)
+                          if content:
+                              self.refs.append((f"<meta {prop or name}>", content))
+
+          parser = AssetRefParser()
+          parser.feed(index_path.read_text(encoding="utf-8"))
+
+          if not parser.og_images or not any(parser.og_images):
+              print("::error::Meta tag og:image ausente ou vazia em docs/index.html.", file=sys.stderr)
+              sys.exit(1)
+
+          checked: list[str] = []
+          missing: list[str] = []
+
+          for source, raw_ref in parser.refs:
+              if not raw_ref or raw_ref.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
+                  continue
+
+              local_rel: str | None = None
+              if raw_ref.lower().startswith(pages_prefix.lower()):
+                  local_rel = raw_ref[len(pages_prefix):]
+              else:
+                  parsed = urlparse(raw_ref)
+                  if parsed.scheme or parsed.netloc or raw_ref.startswith("//"):
+                      continue
+                  local_rel = raw_ref
+
+              local_rel = local_rel.split("#", 1)[0].split("?", 1)[0].lstrip("/")
+              if local_rel.startswith("./"):
+                  local_rel = local_rel[2:]
+              if not local_rel:
+                  continue
+
+              target = (docs_dir / local_rel).resolve()
+              try:
+                  target.relative_to(docs_dir)
+              except ValueError:
+                  missing.append(f"{source} -> {raw_ref} (escapa do diretório docs/)")
+                  continue
+
+              if not target.is_file():
+                  missing.append(f"{source} -> {raw_ref} (arquivo não encontrado: docs/{local_rel})")
+              else:
+                  checked.append(f"{source} -> docs/{local_rel}")
+
+          if not checked:
+              print("::error::Nenhuma referência local encontrada em docs/index.html.", file=sys.stderr)
+              sys.exit(1)
+
+          for item in checked:
+              print(f"[OK] {item}")
+
+          if missing:
+              for err in missing:
+                  print(f"::error::Referência local quebrada em docs/index.html: {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Validated {len(checked)} local asset reference(s) in docs/index.html.")
+          PY
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

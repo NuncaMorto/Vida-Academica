@@ -38,14 +38,18 @@ fi
 echo "==> Sincronizando catálogos UFOP JSON para Resources/Data"
 mkdir -p "${IOS_DATA_DIR}"
 for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json"; do
-  if [[ -f "${ASSETS_DIR}/${json_asset}" ]]; then
-    cp -f "${ASSETS_DIR}/${json_asset}" "${IOS_DATA_DIR}/${json_asset}"
+  if [[ ! -f "${ASSETS_DIR}/${json_asset}" ]]; then
+    echo "Erro: catálogo UFOP obrigatório não encontrado em '${ASSETS_DIR}/${json_asset}'." >&2
+    exit 1
   fi
+  cp -f "${ASSETS_DIR}/${json_asset}" "${IOS_DATA_DIR}/${json_asset}"
 done
 
+DERIVED_DATA_DIR="${DERIVED_DATA_PATH:-${BUILD_DIR}/DerivedData}"
+
 echo "==> Gerando projeto Xcode com XcodeGen (versão ${VERSION}, build ${BUILD_NUM})"
-rm -rf "${BUILD_DIR}"
-mkdir -p "${BUILD_DIR}" "${DIST_DIR}"
+rm -rf "${BUILD_DIR}/ipa-stage" "${DERIVED_DATA_DIR}/Build/Products/Release-iphoneos/VidaAcademica.app"
+mkdir -p "${DERIVED_DATA_DIR}" "${DIST_DIR}"
 xcodegen generate --spec "${IOS_DIR}/project.yml" --project "${IOS_DIR}"
 
 echo "==> Compilando VidaAcademica (Release / iphoneos sem code signing)"
@@ -55,7 +59,7 @@ xcodebuild \
   -configuration Release \
   -sdk iphoneos \
   -destination 'generic/platform=iOS' \
-  -derivedDataPath "${BUILD_DIR}/DerivedData" \
+  -derivedDataPath "${DERIVED_DATA_DIR}" \
   MARKETING_VERSION="${VERSION}" \
   CURRENT_PROJECT_VERSION="${BUILD_NUM}" \
   CODE_SIGNING_ALLOWED=NO \
@@ -63,7 +67,7 @@ xcodebuild \
   CODE_SIGN_IDENTITY="" \
   build
 
-APP_PATH="${BUILD_DIR}/DerivedData/Build/Products/Release-iphoneos/VidaAcademica.app"
+APP_PATH="${DERIVED_DATA_DIR}/Build/Products/Release-iphoneos/VidaAcademica.app"
 if [[ ! -d "${APP_PATH}" ]]; then
   echo "Erro: bundle compilado não encontrado em '${APP_PATH}'." >&2
   exit 1

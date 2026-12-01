@@ -25,8 +25,11 @@ targets:
         buildPhase: resources
       - path: CampusUFOP/Resources/Fonts
         buildPhase: resources
-      - path: CampusUFOP/Resources/Data
-        optional: true
+      - path: CampusUFOP/Resources/Data/ufop_matrizes_2026_2.json
+        buildPhase: resources
+      - path: CampusUFOP/Resources/Data/ufop_matrizes_antigas.json
+        buildPhase: resources
+      - path: CampusUFOP/Resources/Data/ufop_room_allocations_2026_2.json
         buildPhase: resources
     dependencies:
       - target: VidaAcademicaWidgetExtension

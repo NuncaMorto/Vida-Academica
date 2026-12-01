@@ -55,7 +55,7 @@ jobs:
       run_ios: ${{ steps.meta.outputs.run_ios }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve version & platform matrix
         id: meta
@@ -100,23 +100,9 @@ jobs:
             IS_PRERELEASE="false"
           fi
 
-          WANT_RELEASE_APK="false"
-          if [[ "${{ github.event.inputs.android_build_type }}" == "release" ]] || { [[ "${GITHUB_REF}" == refs/tags/v* ]] && [[ "${IS_PRERELEASE}" == "false" ]]; }; then
-            WANT_RELEASE_APK="true"
-          fi
-
-          if [[ "${WANT_RELEASE_APK}" == "true" && -n "${KEYSTORE_B64}" ]]; then
-            BUILD_TYPE="release"
-          else
-            if [[ "${WANT_RELEASE_APK}" == "true" && -z "${KEYSTORE_B64}" ]]; then
-              echo "::warning::Build release solicitado, mas o secret ANDROID_KEYSTORE_BASE64 não está configurado; gerando debug APK."
-            fi
-            BUILD_TYPE="debug"
-          fi
-
-          SHOULD_RELEASE="false"
-          if [[ "${GITHUB_REF}" == refs/tags/v* || -n "${{ github.event.inputs.release_tag }}" ]]; then
-            SHOULD_RELEASE="true"
+          if [[ "${IS_PRERELEASE}" == "false" && "${GITHUB_REF}" == "refs/heads/develop" ]]; then
+            echo "::error::Release estável (IS_PRERELEASE=false) não é permitida a partir de refs/heads/develop. Use prerelease=true em develop ou execute a partir de main."
+            exit 1
           fi
 
           PLATFORM="${{ github.event.inputs.platform }}"
@@ -129,6 +115,33 @@ jobs:
             RUN_ANDROID="true"
           elif [[ "${PLATFORM}" == "ios" ]]; then
             RUN_IOS="true"
+          fi
+
+          INPUT_ANDROID_BUILD_TYPE="${{ github.event.inputs.android_build_type }}"
+          WANT_RELEASE_APK="false"
+          if [[ "${INPUT_ANDROID_BUILD_TYPE}" == "release" ]] || [[ "${IS_PRERELEASE}" == "false" ]]; then
+            WANT_RELEASE_APK="true"
+          fi
+
+          if [[ "${INPUT_ANDROID_BUILD_TYPE}" == "release" && -z "${KEYSTORE_B64}" ]]; then
+            echo "::error::android_build_type=release exige o secret ANDROID_KEYSTORE_BASE64; downgrade silencioso para debug APK foi bloqueado."
+            exit 1
+          fi
+
+          if [[ "${IS_PRERELEASE}" == "false" && "${RUN_ANDROID}" == "true" && -z "${KEYSTORE_B64}" ]]; then
+            echo "::error::Release estável Android (IS_PRERELEASE=false) exige o secret ANDROID_KEYSTORE_BASE64; downgrade silencioso para debug APK foi bloqueado."
+            exit 1
+          fi
+
+          if [[ "${WANT_RELEASE_APK}" == "true" && -n "${KEYSTORE_B64}" ]]; then
+            BUILD_TYPE="release"
+          else
+            BUILD_TYPE="debug"
+          fi
+
+          SHOULD_RELEASE="false"
+          if [[ "${GITHUB_REF}" == refs/tags/v* || -n "${{ github.event.inputs.release_tag }}" ]]; then
+            SHOULD_RELEASE="true"
           fi
 
           echo "release_tag=${TAG}" >> "${GITHUB_OUTPUT}"
@@ -150,9 +163,11 @@ jobs:
     if: ${{ needs.prepare.outputs.run_android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Rust toolchain (host + Android ABIs)
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
@@ -160,22 +175,20 @@ jobs:
           components: rustfmt, clippy
           targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
 
-      - name: Cache Cargo registry, cargo-ndk & build
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin/cargo-ndk
-            target
-          key: ${{ runner.os }}-release-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-release-cargo-
+      - name: Cache Rust build & Cargo registry
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Ensure cargo-ndk is installed
+      - name: Cache cargo-ndk binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: ${{ runner.os }}-cargo-ndk-${{ env.CARGO_NDK_VERSION }}
+
+      - name: Ensure pinned cargo-ndk is installed
         run: |
-          if ! command -v cargo-ndk >/dev/null 2>&1; then
-            cargo install cargo-ndk --locked
+          set -euo pipefail
+          if ! command -v cargo-ndk >/dev/null 2>&1 || [[ "$(cargo ndk --version)" != "cargo-ndk ${CARGO_NDK_VERSION}" ]]; then
+            cargo install cargo-ndk --version "${CARGO_NDK_VERSION}" --locked
           fi
           cargo ndk --version
 
@@ -229,7 +242,7 @@ jobs:
           done
 
       - name: Set up Java 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -259,7 +272,7 @@ jobs:
         if: always()
         run: rm -f "${RUNNER_TEMP}/ufop-release.jks"
 
-      - name: Package APK, verify embedded .so & compute SHA-256
+      - name: Package APK, verify embedded .so, aapt2 & apksigner
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           BUILD_TYPE: ${{ needs.prepare.outputs.android_build_type }}
@@ -281,15 +294,43 @@ jobs:
             fi
           done
 
-          (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          LATEST_BUILD_TOOLS="$(ls -1 "${SDK_ROOT}/build-tools" 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "${LATEST_BUILD_TOOLS}" ]]; then
+            echo "::error::Android SDK build-tools não encontrado em ${SDK_ROOT}/build-tools."
+            exit 1
+          fi
+          BUILD_TOOLS_DIR="${SDK_ROOT}/build-tools/${LATEST_BUILD_TOOLS}"
+          AAPT2_BIN="${BUILD_TOOLS_DIR}/aapt2"
+          APKSIGNER_BIN="${BUILD_TOOLS_DIR}/apksigner"
+
+          if [[ ! -x "${AAPT2_BIN}" ]]; then
+            echo "::error::aapt2 não encontrado em ${AAPT2_BIN}."
+            exit 1
+          fi
+          BADGING="$("${AAPT2_BIN}" dump badging "dist/${APK_NAME}")"
+          PKG_LINE="$(printf '%s\n' "${BADGING}" | grep -m 1 '^package:')"
+          echo "aapt2 (${LATEST_BUILD_TOOLS}): ${PKG_LINE}"
+          if [[ "${PKG_LINE}" != *"versionName='${VERSION}'"* ]]; then
+            echo "::error::aapt2 reportou versionName diferente de '${VERSION}': ${PKG_LINE}"
+            exit 1
+          fi
+
+          if [[ ! -x "${APKSIGNER_BIN}" ]]; then
+            echo "::error::apksigner não encontrado em ${APKSIGNER_BIN}."
+            exit 1
+          fi
+          "${APKSIGNER_BIN}" verify --print-certs "dist/${APK_NAME}"
+          echo "apksigner (${LATEST_BUILD_TOOLS}): assinatura verificada."
+
           ls -lh "dist/${APK_NAME}"
-          cat "dist/${APK_NAME}.sha256"
+          (cd dist && sha256sum "${APK_NAME}")
 
       - name: Upload Android .apk workflow artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vida-academica-android-apk
-          path: dist/*.apk*
+          path: dist/*.apk
 
   ios-ipa:
     name: Build iOS (.ipa unsigned)
@@ -297,46 +338,65 @@ jobs:
     if: ${{ needs.prepare.outputs.run_ios == 'true' }}
     runs-on: macos-15
     timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Select Xcode 26 SDK (Liquid Glass)
+      - name: Select Xcode 26 SDK (fail-fast)
         run: |
-          for candidate in \
-            "/Applications/Xcode_26.3.app/Contents/Developer" \
-            "/Applications/Xcode_26.2.app/Contents/Developer" \
-            "/Applications/Xcode_26.1.1.app/Contents/Developer" \
-            "/Applications/Xcode_26.app/Contents/Developer"
-          do
-            if [[ -d "${candidate}" ]]; then
-              sudo xcode-select -s "${candidate}"
-              break
-            fi
-          done
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "${XCODE_APP}" || ! -d "${XCODE_APP}/Contents/Developer" ]]; then
+            echo "::error::Nenhum Xcode 26 encontrado em /Applications/Xcode_26*.app."
+            exit 1
+          fi
+          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
           xcode-select -p
           xcodebuild -version
           swift --version
 
+      - name: Cache XcodeGen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /opt/homebrew/Cellar/xcodegen
+            /opt/homebrew/opt/xcodegen
+            /opt/homebrew/bin/xcodegen
+          key: ${{ runner.os }}-${{ runner.arch }}-xcodegen-v1
+
       - name: Ensure XcodeGen is installed
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
+          set -euo pipefail
+          if ! xcodegen --version >/dev/null 2>&1; then
             brew install xcodegen
           fi
+          xcodegen --version
+
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/ios-ipa-build/DerivedData
+          key: ${{ runner.os }}-ios-ipa-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-ios-ipa-derived-
 
       - name: Build iOS .ipa (unsigned)
         env:
           VERSION_OVERRIDE: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER_OVERRIDE: ${{ needs.prepare.outputs.version_code }}
+          DERIVED_DATA_PATH: target/ios-ipa-build/DerivedData
         run: |
+          set -euo pipefail
           chmod +x scripts/build-ios-ipa.sh
           ./scripts/build-ios-ipa.sh
 
       - name: Upload iOS .ipa workflow artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vida-academica-ios-ipa
-          path: dist/*.ipa*
+          path: dist/*.ipa
 
   publish-release:
     name: Publish GitHub Release (Atomic)
@@ -351,15 +411,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download built artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Prepare release notes, consolidated SHA256SUMS.txt & publish
+      - name: Ensure annotated tag, prepare SHA256SUMS.txt & publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.release_tag }}
@@ -368,6 +428,23 @@ jobs:
           IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
+
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}" 2>/dev/null || true
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TAG_TYPE="$(git cat-file -t "refs/tags/${TAG}")"
+            if [[ "${TAG_TYPE}" != "tag" ]]; then
+              echo "::error::A tag existente '${TAG}' é do tipo '${TAG_TYPE}' (lightweight). Exige-se tag anotada (git tag -a ${TAG} -m 'Release ${TAG}')."
+              exit 1
+            fi
+            echo "Tag anotada existente verificada: ${TAG}"
+          else
+            echo "Tag '${TAG}' não existe no remoto; criando tag anotada apontando para ${GITHUB_SHA}..."
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${TAG}"
+          fi
 
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           python3 scripts/extract-release-notes.py \
@@ -413,9 +490,9 @@ jobs:
 
           if [[ "${RELEASE_EXISTS}" == "false" ]]; then
             if [[ "${IS_PRERELEASE}" == "true" ]]; then
-              gh release create "${TAG}" --title "${TITLE}" --notes-file "${NOTES_FILE}" --prerelease
+              gh release create "${TAG}" --verify-tag --title "${TITLE}" --notes-file "${NOTES_FILE}" --prerelease
             else
-              gh release create "${TAG}" --title "${TITLE}" --notes-file "${NOTES_FILE}" --latest
+              gh release create "${TAG}" --verify-tag --title "${TITLE}" --notes-file "${NOTES_FILE}" --latest
             fi
           else
             if [[ "${IS_PRERELEASE}" == "true" ]]; then
@@ -425,16 +502,12 @@ jobs:
             fi
           fi
 
-          UPLOAD_FILES=()
-          for f in release-artifacts/*; do
-            if [[ -f "${f}" ]]; then
-              UPLOAD_FILES+=("${f}")
-            fi
-          done
-          if [[ "${#UPLOAD_FILES[@]}" -eq 0 ]]; then
-            echo "::error::Nenhum artefato encontrado para publicar na release ${TAG}."
+          PACKAGE_FILES=(release-artifacts/*.apk release-artifacts/*.ipa)
+          if [[ "${#PACKAGE_FILES[@]}" -eq 0 ]]; then
+            echo "::error::Nenhum pacote .apk ou .ipa encontrado para publicar na release ${TAG}."
             exit 1
           fi
 
+          UPLOAD_FILES=("${PACKAGE_FILES[@]}" "release-artifacts/SHA256SUMS.txt")
           gh release upload "${TAG}" "${UPLOAD_FILES[@]}" --clobber
           gh release view "${TAG}" --json tagName,name,url,isPrerelease

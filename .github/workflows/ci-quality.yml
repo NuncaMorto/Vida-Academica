@@ -1,14 +1,22 @@
-name: CI & Quality (Rust, Android & Hygiene)
+name: CI & Quality (Rust, Android, iOS & Hygiene)
 
 on:
   pull_request:
     branches:
       - develop
       - main
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
   push:
     branches:
       - develop
       - main
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
 
 permissions:
@@ -28,10 +36,11 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       ios: ${{ steps.filter.outputs.ios }}
       docs: ${{ steps.filter.outputs.docs }}
+      version: ${{ steps.filter.outputs.version }}
     steps:
       - name: Checkout repository for diff
         if: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -47,6 +56,7 @@ jobs:
             echo "android=true" >> "${GITHUB_OUTPUT}"
             echo "ios=true" >> "${GITHUB_OUTPUT}"
             echo "docs=true" >> "${GITHUB_OUTPUT}"
+            echo "version=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
 
@@ -76,6 +86,7 @@ jobs:
             echo "android=true" >> "${GITHUB_OUTPUT}"
             echo "ios=true" >> "${GITHUB_OUTPUT}"
             echo "docs=true" >> "${GITHUB_OUTPUT}"
+            echo "version=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
 
@@ -83,6 +94,7 @@ jobs:
           ANDROID="false"
           IOS="false"
           DOCS="false"
+          VERSION="false"
 
           if printf '%s\n' "${FILES}" | grep -qE '^(rust-core/|Cargo\.(toml|lock)$|android-app/app/src/main/java/br/ufop/campus/core/uniffi/campus_core\.kt$|ios-app/CampusUFOP/CoreFFI/Generated/|scripts/(verify-core|sync-uniffi-bindings|check-map-assets)\.ps1$|\.github/workflows/ci-quality\.yml$)'; then
             RUST="true"
@@ -90,43 +102,53 @@ jobs:
           if printf '%s\n' "${FILES}" | grep -qE '^(android-app/|rust-core/src/ffi/|rust-core/src/models\.rs$|rust-core/uniffi\.toml$|\.github/workflows/ci-quality\.yml$)'; then
             ANDROID="true"
           fi
-          if printf '%s\n' "${FILES}" | grep -qE '^(ios-app/|scripts/(check-swift-hygiene\.ps1|build-ios-.*\.sh)$)'; then
+          if printf '%s\n' "${FILES}" | grep -qE '^(ios-app/|android-app/app/src/main/assets/ufop_(matrizes_2026_2|matrizes_antigas|room_allocations_2026_2)\.json$|scripts/(check-swift-hygiene\.ps1|build-ios-.*\.sh)$|\.github/workflows/ci-quality\.yml$)'; then
             IOS="true"
           fi
           if printf '%s\n' "${FILES}" | grep -qE '^docs/'; then
             DOCS="true"
           fi
+          if printf '%s\n' "${FILES}" | grep -qE '^(android-app/app/build\.gradle\.kts$|ios-app/project\.yml$|CHANGELOG\.md$|docs/(app\.js|index\.html)$|android-app/app/src/main/java/br/ufop/campus/ui/profile/ReleaseNotesDialog\.kt$|ios-app/CampusUFOP/Features/Profile/ReleaseNotesSheetView\.swift$|scripts/(bump-version\.ps1|extract-release-notes\.py)$)'; then
+            VERSION="true"
+          fi
 
           echo "Changed files:"
           printf '%s\n' "${FILES}"
-          echo "Scopes -> rust=${RUST}, android=${ANDROID}, ios=${IOS}, docs=${DOCS}"
+          echo "Scopes -> rust=${RUST}, android=${ANDROID}, ios=${IOS}, docs=${DOCS}, version=${VERSION}"
 
           echo "rust=${RUST}" >> "${GITHUB_OUTPUT}"
           echo "android=${ANDROID}" >> "${GITHUB_OUTPUT}"
           echo "ios=${IOS}" >> "${GITHUB_OUTPUT}"
           echo "docs=${DOCS}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
   privacy-hygiene:
     name: Privacy, Version & Asset Hygiene
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "20"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify site JavaScript syntax
         run: node --check docs/app.js
 
-      - name: Verify Python release helpers syntax
-        run: python3 -m py_compile scripts/extract-release-notes.py
+      - name: Verify all Python scripts syntax
+        run: python3 -m py_compile scripts/*.py
 
-      - name: Validate version synchronization
-        run: pwsh -NoProfile -File scripts/bump-version.ps1 -CheckOnly
+      - name: Validate version synchronization & release notes
+        env:
+          STRICT_VERSION: ${{ (needs.changes.outputs.version == 'true' || github.ref == 'refs/heads/main') && 'true' || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${STRICT_VERSION}" == "true" ]]; then
+            pwsh -NoProfile -File scripts/bump-version.ps1 -CheckOnly -Strict
+            python3 scripts/extract-release-notes.py --strict
+          else
+            pwsh -NoProfile -File scripts/bump-version.ps1 -CheckOnly
+          fi
 
       - name: Validate map assets & UniFFI parity
         run: pwsh -NoProfile -File scripts/check-map-assets.ps1
@@ -152,7 +174,7 @@ jobs:
             exit 1
           fi
 
-          if git grep -n -E '[A-Za-z0-9._%+-]+@(gmail|hotmail|outlook|yahoo)\.(com|com\.br)' -- ':!.github/workflows/ci-quality.yml'; then
+          if git grep -n -E '[A-Za-z0-9._%+-]+@(gmail|hotmail|outlook|yahoo|live|icloud|proton|protonmail|uol|bol|terra)\.(com|com\.br|net|org|me)\b' -- ':!.github/workflows/ci-quality.yml'; then
             echo "::error::E-mail pessoal literal encontrado em arquivo rastreado."
             exit 1
           fi
@@ -175,23 +197,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
 
-      - name: Cache Cargo registry & build
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-ci-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-ci-cargo-
+      - name: Cache Rust build & Cargo registry
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Check formatting (rustfmt)
         run: cargo fmt --all -- --check
@@ -206,49 +220,117 @@ jobs:
         run: pwsh -NoProfile -File scripts/sync-uniffi-bindings.ps1 -CheckOnly
 
   android-quality:
-    name: Android Quality (tests & build)
+    name: Android Quality (tests, build & advisory lint)
     needs: changes
     if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Java 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
 
-      - name: Run unit tests & compile debug Kotlin
+      - name: Run unit tests, compile debug Kotlin & generate advisory Lint report
         env:
           FEEDBACK_RECIPIENT: ""
         run: |
+          set -euo pipefail
           chmod +x android-app/gradlew
           cd android-app
-          ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin --no-daemon
-
-      - name: Run Android Lint (advisory report)
-        continue-on-error: true
-        env:
-          FEEDBACK_RECIPIENT: ""
-        run: |
-          cd android-app
-          ./gradlew :app:lintDebug --no-daemon
+          ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin :app:lintReportDebug --no-daemon
 
       - name: Upload Android Lint report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-lint-report
           if-no-files-found: ignore
           path: android-app/app/build/reports/lint-results-debug.*
 
+  ios-quality:
+    name: iOS Quality (XcodeGen & Simulator build)
+    needs: changes
+    if: ${{ needs.changes.outputs.ios == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode 26 SDK (fail-fast)
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "${XCODE_APP}" || ! -d "${XCODE_APP}/Contents/Developer" ]]; then
+            echo "::error::Nenhum Xcode 26 encontrado em /Applications/Xcode_26*.app."
+            exit 1
+          fi
+          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+
+      - name: Cache XcodeGen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /opt/homebrew/Cellar/xcodegen
+            /opt/homebrew/opt/xcodegen
+            /opt/homebrew/bin/xcodegen
+          key: ${{ runner.os }}-${{ runner.arch }}-xcodegen-v1
+
+      - name: Ensure XcodeGen is installed
+        run: |
+          set -euo pipefail
+          if ! xcodegen --version >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/ios-ci-build/DerivedData
+          key: ${{ runner.os }}-ios-ci-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-ios-ci-derived-
+
+      - name: Copy UFOP JSON assets, generate project & build for iOS Simulator
+        run: |
+          set -euo pipefail
+          mkdir -p ios-app/CampusUFOP/Resources/Data
+          for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json"; do
+            SRC="android-app/app/src/main/assets/${json_asset}"
+            if [[ ! -f "${SRC}" ]]; then
+              echo "::error::Catálogo UFOP obrigatório não encontrado: ${SRC}"
+              exit 1
+            fi
+            cp -f "${SRC}" "ios-app/CampusUFOP/Resources/Data/${json_asset}"
+          done
+
+          xcodegen generate --spec ios-app/project.yml --project ios-app
+
+          xcodebuild \
+            -project ios-app/VidaAcademica.xcodeproj \
+            -scheme VidaAcademica \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath target/ios-ci-build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
   ci-gate:
     name: CI Quality Gate
-    needs: [changes, privacy-hygiene, rust-quality, android-quality]
+    needs: [changes, privacy-hygiene, rust-quality, android-quality, ios-quality]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -261,8 +343,9 @@ jobs:
           HYGIENE_RES="${{ needs.privacy-hygiene.result }}"
           RUST_RES="${{ needs.rust-quality.result }}"
           ANDROID_RES="${{ needs.android-quality.result }}"
+          IOS_RES="${{ needs.ios-quality.result }}"
 
-          echo "Results -> changes=${CHANGES_RES}, privacy-hygiene=${HYGIENE_RES}, rust-quality=${RUST_RES}, android-quality=${ANDROID_RES}"
+          echo "Results -> changes=${CHANGES_RES}, privacy-hygiene=${HYGIENE_RES}, rust-quality=${RUST_RES}, android-quality=${ANDROID_RES}, ios-quality=${IOS_RES}"
 
           if [[ "${CHANGES_RES}" != "success" || "${HYGIENE_RES}" != "success" ]]; then
             echo "::error::Job obrigatório falhou."
@@ -274,5 +357,9 @@ jobs:
           fi
           if [[ "${ANDROID_RES}" != "success" && "${ANDROID_RES}" != "skipped" ]]; then
             echo "::error::android-quality falhou (${ANDROID_RES})."
+            exit 1
+          fi
+          if [[ "${IOS_RES}" != "success" && "${IOS_RES}" != "skipped" ]]; then
+            echo "::error::ios-quality falhou (${IOS_RES})."
             exit 1
           fi
