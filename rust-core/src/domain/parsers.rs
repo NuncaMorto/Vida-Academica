@@ -1618,10 +1618,218 @@ fn extract_syllabus_eval_number(norm: &str) -> Option<u32> {
     None
 }
 
+fn build_course_short_tag(course_name: &str, resolved_course_code: &str) -> String {
+    static RE_LEAD_CODE: OnceLock<Regex> = OnceLock::new();
+    static RE_ROMAN: OnceLock<Regex> = OnceLock::new();
+    static RE_INTRO: OnceLock<Regex> = OnceLock::new();
+
+    let stripped_code = RE_LEAD_CODE
+        .get_or_init(|| Regex::new(r"(?i)^\s*[A-Z]{2,4}\d{3,4}[A-Z]?\s*[-–—:]?\s*").expect("re"))
+        .replace(course_name, "")
+        .trim()
+        .to_string();
+    let norm = normalize_search_text(&stripped_code);
+
+    let extract_trailing_roman = || -> Option<&'static str> {
+        let re = RE_ROMAN.get_or_init(|| Regex::new(r"(?i)\b(i{1,3}|iv|v|1|2|3|4)\b").expect("re"));
+        let last = re.find_iter(&norm).last()?.as_str().to_uppercase();
+        match last.as_str() {
+            "1" | "I" => Some("I"),
+            "2" | "II" => Some("II"),
+            "3" | "III" => Some("III"),
+            "4" | "IV" => Some("IV"),
+            "V" => Some("V"),
+            _ => None,
+        }
+    };
+
+    if norm.contains("equacoes diferenciais ordinarias")
+        || norm.contains("equacao diferencial ordinaria")
+        || norm == "edo"
+    {
+        return "EDO".to_string();
+    }
+    if norm.contains("equacoes diferenciais parciais") || norm == "edp" {
+        return "EDP".to_string();
+    }
+    if norm.contains("geometria analitica e algebra linear") || norm == "gaal" {
+        return "GAAL".to_string();
+    }
+    if norm.contains("calculo diferencial e integral") {
+        return match extract_trailing_roman() {
+            Some(r) => format!("CÁLCULO {r}"),
+            None => "CÁLCULO".to_string(),
+        };
+    }
+    if norm.contains("estruturas de dados") || norm.contains("estrutura de dados") {
+        return match extract_trailing_roman() {
+            Some(r) => format!("ED {r}"),
+            None => "ED".to_string(),
+        };
+    }
+    if norm.contains("banco de dados") {
+        return match extract_trailing_roman() {
+            Some(r) => format!("BD {r}"),
+            None => "BD".to_string(),
+        };
+    }
+    if norm.contains("sistemas operacionais") {
+        return "SO".to_string();
+    }
+    if norm.contains("inteligencia artificial") {
+        return "IA".to_string();
+    }
+    if norm.contains("programacao orientada a objetos") {
+        return "POO".to_string();
+    }
+
+    let trimmed_prefix = RE_INTRO
+        .get_or_init(|| {
+            Regex::new(concat!(
+                r"(?i)^(?:introdu[çc][aã]o\s+(?:[àa]s?|[àa]os?|de|da|do)\s+|",
+                r"fundamentos\s+(?:de|da|do|das|dos)\s+|",
+                r"an[áa]lise\s+(?:de|da|do|das|dos)\s+|",
+                r"princ[íi]pios\s+(?:de|da|do|das|dos)\s+|",
+                r"no[çc][õo]es\s+(?:de|da|do|das|dos)\s+|",
+                r"elementos\s+(?:de|da|do|das|dos)\s+)"
+            ))
+            .expect("re")
+        })
+        .replace(&stripped_code, "");
+    let trimmed_clean = collapse_whitespace(&trimmed_prefix);
+    let base = if trimmed_clean.is_empty() {
+        stripped_code
+    } else {
+        trimmed_clean
+    };
+    let upper = base.to_uppercase();
+    if upper.chars().count() <= 24 {
+        return upper;
+    }
+    let compact: String = upper
+        .split_whitespace()
+        .take(3)
+        .collect::<Vec<_>>()
+        .join(" ");
+    if compact.chars().count() <= 24 {
+        return compact;
+    }
+    let fallback = resolved_course_code.trim().to_uppercase();
+    if !fallback.is_empty() {
+        fallback
+    } else {
+        compact
+            .chars()
+            .take(24)
+            .collect::<String>()
+            .trim_end()
+            .to_string()
+    }
+}
+
+fn extract_descriptive_topic(
+    cleaned: &str,
+    kind_keyword_regex: &Regex,
+    course_tag: &str,
+    course_name: &str,
+) -> Option<String> {
+    static RE_LEAD_ACT: OnceLock<Regex> = OnceLock::new();
+    static RE_TP: OnceLock<Regex> = OnceLock::new();
+    static RE_MODS: OnceLock<Regex> = OnceLock::new();
+    static RE_ORD: OnceLock<Regex> = OnceLock::new();
+    static RE_LEAD_PUNCT: OnceLock<Regex> = OnceLock::new();
+    static RE_LEAD_PREP: OnceLock<Regex> = OnceLock::new();
+    static RE_FORBID: OnceLock<Regex> = OnceLock::new();
+
+    let mut rem = RE_LEAD_ACT
+        .get_or_init(|| {
+            Regex::new(r"(?i)^\s*(?:entrega\s+d[eao]s?\s+|apresenta[çc][aã]o\s+d[eao]s?\s+)")
+                .expect("re")
+        })
+        .replace(cleaned, "")
+        .into_owned();
+    rem = RE_TP
+        .get_or_init(|| Regex::new(r"(?i)\btp\s*\d*\b").expect("re"))
+        .replace_all(&rem, " ")
+        .into_owned();
+    rem = kind_keyword_regex.replace_all(&rem, " ").into_owned();
+    rem = RE_MODS
+        .get_or_init(|| {
+            Regex::new(r"(?i)\b(?:pr[áa]tic[oa]s?|te[óo]ric[oa]s?|escrit[oa]s?|orais?|oral|final|parcial|avaliativ[oa]s?|em\s+grupo|individual|duplas?|equipes?|exerc[íi]cios?|moodle|online|presencial)\b")
+                .expect("re")
+        })
+        .replace_all(&rem, " ")
+        .into_owned();
+    rem = RE_ORD
+        .get_or_init(|| {
+            Regex::new(r"(?i)\b(?:[1-5]\s*[aªºo]|primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|quint[ao])\b")
+                .expect("re")
+        })
+        .replace_all(&rem, " ")
+        .into_owned();
+    rem = RE_LEAD_PUNCT
+        .get_or_init(|| Regex::new(r"^[\s\-–—:|,.\d]+").expect("re"))
+        .replace(&rem, "")
+        .into_owned();
+    rem = RE_LEAD_PREP
+        .get_or_init(|| Regex::new(r"(?i)^(?:sobre|acerca\s+de|de|da|do|das|dos)\s+").expect("re"))
+        .replace(&rem, "")
+        .into_owned();
+    rem = collapse_whitespace(
+        rem.trim_matches([' ', '-', '–', '—', ':', '|', ',', '.', '"', '\'', ';']),
+    );
+
+    let len = rem.chars().count();
+    if rem.is_empty() || len > 34 {
+        return None;
+    }
+
+    let norm_rem = normalize_search_text(&rem);
+    if norm_rem == normalize_search_text(course_tag)
+        || norm_rem == normalize_search_text(course_name)
+    {
+        return None;
+    }
+    if RE_FORBID
+        .get_or_init(|| {
+            Regex::new(r"\b(?:sera|deve|devera|entregar|enviar|realizar|fazer|valendo|nota|media|conteudo|unidade|capitulo|todo|disciplina|curso|turma|lab\s*\d+)\b")
+                .expect("re")
+        })
+        .is_match(&norm_rem)
+    {
+        return None;
+    }
+
+    let stopwords = [
+        "de", "da", "do", "das", "dos", "e", "em", "na", "no", "nas", "nos", "para", "com",
+        "sobre", "a", "o", "as", "os", "pelos", "pelas", "pelo", "pela",
+    ];
+    let norm_words = normalize_dedup_key(&norm_rem);
+    let norm_tokens: Vec<&str> = norm_words.split_whitespace().collect();
+    if norm_tokens.is_empty() || DANGLING_TAIL_WORDS.contains(&norm_tokens[norm_tokens.len() - 1]) {
+        return None;
+    }
+    let meaningful: Vec<&str> = norm_tokens
+        .into_iter()
+        .filter(|t| t.len() >= 2 && !stopwords.contains(t))
+        .collect();
+    if meaningful.is_empty() || meaningful.len() > 4 {
+        return None;
+    }
+
+    let final_len = rem.chars().count();
+    if (3..=32).contains(&final_len) {
+        Some(rem)
+    } else {
+        None
+    }
+}
+
 fn format_syllabus_assessment_title_and_kind(
     raw_title: &str,
     keyword_source: &str,
     course_tag: &str,
+    course_name: &str,
 ) -> Option<(String, &'static str)> {
     let source = if raw_title.trim().is_empty() {
         keyword_source
@@ -1679,29 +1887,53 @@ fn format_syllabus_assessment_title_and_kind(
         .get_or_init(|| Regex::new(r"\bseminarios?\b").expect("re"))
         .is_match(&norm)
     {
-        let t = match eval_num {
-            Some(n) => format!("SEMINÁRIO {n} {course_tag}"),
-            None => format!("SEMINÁRIO {course_tag}"),
+        static RE_KW_SEM: OnceLock<Regex> = OnceLock::new();
+        let topic = extract_descriptive_topic(
+            &cleaned,
+            RE_KW_SEM.get_or_init(|| Regex::new(r"(?i)\bsemin[áa]rios?\b").expect("re")),
+            course_tag,
+            course_name,
+        );
+        let t = match (topic, eval_num) {
+            (Some(tp), _) => format!("SEMINÁRIO DE {}", tp.to_uppercase()),
+            (None, Some(n)) => format!("SEMINÁRIO {n} {course_tag}"),
+            (None, None) => format!("SEMINÁRIO {course_tag}"),
         };
         (t, "Seminário")
     } else if RE_TRAB
         .get_or_init(|| Regex::new(r"\btp\d*\b|\btrabalhos?\b").expect("re"))
         .is_match(&norm)
     {
-        let t = match eval_num {
-            Some(n) => format!("TRABALHO {n} {course_tag}"),
-            None if norm.contains("final") => format!("TRABALHO FINAL {course_tag}"),
-            None => format!("TRABALHO {course_tag}"),
+        static RE_KW_TRAB: OnceLock<Regex> = OnceLock::new();
+        let topic = extract_descriptive_topic(
+            &cleaned,
+            RE_KW_TRAB.get_or_init(|| Regex::new(r"(?i)\btrabalhos?\b").expect("re")),
+            course_tag,
+            course_name,
+        );
+        let t = match (topic, eval_num) {
+            (Some(tp), _) => format!("TRABALHO DE {}", tp.to_uppercase()),
+            (None, Some(n)) => format!("TRABALHO {n} {course_tag}"),
+            (None, None) if norm.contains("final") => format!("TRABALHO FINAL {course_tag}"),
+            (None, None) => format!("TRABALHO {course_tag}"),
         };
         (t, "Trabalho")
     } else if RE_PROJ
         .get_or_init(|| Regex::new(r"\bprojetos?\b").expect("re"))
         .is_match(&norm)
     {
-        let t = match eval_num {
-            Some(n) => format!("PROJETO {n} {course_tag}"),
-            None if norm.contains("final") => format!("PROJETO FINAL {course_tag}"),
-            None => format!("PROJETO {course_tag}"),
+        static RE_KW_PROJ: OnceLock<Regex> = OnceLock::new();
+        let topic = extract_descriptive_topic(
+            &cleaned,
+            RE_KW_PROJ.get_or_init(|| Regex::new(r"(?i)\bprojetos?\b").expect("re")),
+            course_tag,
+            course_name,
+        );
+        let t = match (topic, eval_num) {
+            (Some(tp), _) => format!("PROJETO DE {}", tp.to_uppercase()),
+            (None, Some(n)) => format!("PROJETO {n} {course_tag}"),
+            (None, None) if norm.contains("final") => format!("PROJETO FINAL {course_tag}"),
+            (None, None) => format!("PROJETO {course_tag}"),
         };
         (t, "Trabalho")
     } else if RE_LISTA
@@ -1717,9 +1949,21 @@ fn format_syllabus_assessment_title_and_kind(
         .get_or_init(|| Regex::new(r"\brelatorios?\b").expect("re"))
         .is_match(&norm)
     {
-        let t = match eval_num {
-            Some(n) => format!("RELATÓRIO {n} {course_tag}"),
-            None => format!("RELATÓRIO {course_tag}"),
+        static RE_KW_REL: OnceLock<Regex> = OnceLock::new();
+        let topic = if eval_num.is_none() {
+            extract_descriptive_topic(
+                &cleaned,
+                RE_KW_REL.get_or_init(|| Regex::new(r"(?i)\brelat[óo]rios?\b").expect("re")),
+                course_tag,
+                course_name,
+            )
+        } else {
+            None
+        };
+        let t = match (eval_num, topic) {
+            (Some(n), _) => format!("RELATÓRIO {n} {course_tag}"),
+            (None, Some(tp)) => format!("RELATÓRIO DE {}", tp.to_uppercase()),
+            (None, None) => format!("RELATÓRIO {course_tag}"),
         };
         (t, "Trabalho")
     } else if RE_PROVA
@@ -1753,9 +1997,17 @@ fn format_syllabus_assessment_title_and_kind(
         .get_or_init(|| Regex::new(r"\bapresentacao\b").expect("re"))
         .is_match(&norm)
     {
-        let t = match eval_num {
-            Some(n) => format!("SEMINÁRIO {n} {course_tag}"),
-            None => format!("SEMINÁRIO {course_tag}"),
+        static RE_KW_APR: OnceLock<Regex> = OnceLock::new();
+        let topic = extract_descriptive_topic(
+            &cleaned,
+            RE_KW_APR.get_or_init(|| Regex::new(r"(?i)\bapresenta[çc][aã]o\b").expect("re")),
+            course_tag,
+            course_name,
+        );
+        let t = match (topic, eval_num) {
+            (Some(tp), _) => format!("SEMINÁRIO DE {}", tp.to_uppercase()),
+            (None, Some(n)) => format!("SEMINÁRIO {n} {course_tag}"),
+            (None, None) => format!("SEMINÁRIO {course_tag}"),
         };
         (t, "Seminário")
     } else {
@@ -2031,7 +2283,7 @@ pub fn parse_syllabus_text(
         .next()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2026);
-    let course_tag = derive_course_code_fallback(
+    let resolved_code = derive_course_code_fallback(
         if target_course_code.trim().is_empty() {
             None
         } else {
@@ -2041,6 +2293,7 @@ pub fn parse_syllabus_text(
         target_course_code,
         target_course_name,
     );
+    let course_tag = build_course_short_tag(target_course_name, &resolved_code);
 
     let segments: Vec<String> = raw_text
         .lines()
@@ -2061,9 +2314,12 @@ pub fn parse_syllabus_text(
             if is_syllabus_noise_or_prose(keyword_src, raw_title) {
                 return;
             }
-            let Some((formatted_title, kind)) =
-                format_syllabus_assessment_title_and_kind(raw_title, keyword_src, &course_tag)
-            else {
+            let Some((formatted_title, kind)) = format_syllabus_assessment_title_and_kind(
+                raw_title,
+                keyword_src,
+                &course_tag,
+                target_course_name,
+            ) else {
                 return;
             };
             let dedup = (iso_date.clone(), normalize_dedup_key(&formatted_title));
@@ -2577,12 +2833,16 @@ pub fn compute_transcript_cre_report(
                 completed += e.workload_hours;
                 approved += 1;
             }
-            "RN" | "NF" => failed_grade += 1,
+            "RN" => failed_grade += 1,
             "RF" => failed_abs += 1,
+            "NF" => {
+                failed_grade += 1;
+                failed_abs += 1;
+            }
             _ => {}
         }
         if let Some(g) = e.grade
-            && !matches!(e.status.as_str(), "CS" | "TR" | "AE")
+            && e.workload_hours > 0
         {
             weighted_sum += g * (e.workload_hours as f64);
             weighted_hours += e.workload_hours;
@@ -2629,7 +2889,7 @@ pub fn compute_transcript_cre_report(
                     _ => {}
                 }
                 if let Some(g) = e.grade
-                    && !matches!(e.status.as_str(), "CS" | "TR" | "AE")
+                    && e.workload_hours > 0
                 {
                     s_sum += g * (e.workload_hours as f64);
                     s_hrs += e.workload_hours;
@@ -2880,8 +3140,29 @@ Observação: Em caso de falta o aluno terá direito à segunda chamada em 20/11
         assert!(report.has_assessment_dates);
         assert_eq!(report.assessments.len(), 3);
         assert_eq!(report.assessments[0].due_date, "2026-10-15");
+        assert_eq!(report.assessments[0].title, "PROVA 1 ED I");
         assert_eq!(report.assessments[0].kind, "Prova");
         assert_eq!(report.assessments[1].kind, "Trabalho");
+
+        let edo_syllabus = "\
+PLANO DE ENSINO - 2026.2
+Disciplina: MTM125 - Introdução às Equações Diferenciais Ordinárias
+Prova 1 - 10/10/2026
+Trabalho de Circuitos Digitais - 20/11/2026
+";
+        let edo_rep = parse_syllabus_text(
+            edo_syllabus,
+            "MTM125",
+            "Introdução às Equações Diferenciais Ordinárias",
+            "",
+            "2026.2",
+        );
+        assert!(edo_rep.matched_course);
+        assert_eq!(edo_rep.assessments[0].title, "PROVA 1 EDO");
+        assert_eq!(
+            edo_rep.assessments[1].title,
+            "TRABALHO DE CIRCUITOS DIGITAIS"
+        );
 
         let mismatch = parse_syllabus_text(syllabus, "MTM122", "Cálculo I", "", "2026.2");
         assert!(!mismatch.matched_course);
@@ -2949,6 +3230,38 @@ PROFESSORES MINISTRANTES
             }],
         );
         assert!((sim.overall_cre - 8.0).abs() < 0.01);
+
+        // Verifica que nota manual em disciplina CS entra no CRE e NF incrementa nota + falta
+        let manual_entries = vec![
+            ParsedTranscriptEntry {
+                id: "t1".into(),
+                semester: "2026.2".into(),
+                code: "BCC202".into(),
+                name: "ED I".into(),
+                workload_hours: 60,
+                grade: Some(9.0),
+                absences: 0,
+                total_classes: 72,
+                status: "CS".into(),
+                professor: String::new(),
+            },
+            ParsedTranscriptEntry {
+                id: "t2".into(),
+                semester: "2025.2".into(),
+                code: "FIS105".into(),
+                name: "Física I".into(),
+                workload_hours: 60,
+                grade: Some(3.0),
+                absences: 30,
+                total_classes: 72,
+                status: "NF".into(),
+                professor: String::new(),
+            },
+        ];
+        let manual_rep = compute_transcript_cre_report(&manual_entries, 3200, &[]);
+        assert!((manual_rep.overall_cre - 6.0).abs() < 0.01);
+        assert_eq!(manual_rep.total_failed_by_grade, 1);
+        assert_eq!(manual_rep.total_failed_by_absence, 1);
     }
 
     #[test]

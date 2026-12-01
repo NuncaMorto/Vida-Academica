@@ -329,12 +329,13 @@ pub fn curriculum_toggle_course(
             }
         }
 
-        let ordered_cascade = matrix
+        let mut ordered_cascade: Vec<String> = matrix
             .courses
             .iter()
             .filter(|c| cascade_upper.contains(&c.code.trim().to_uppercase()))
             .map(|c| c.code.clone())
             .collect();
+        ordered_cascade.sort();
 
         return CurriculumToggleResult {
             updated_completed_codes: ordered_codes_from_set(matrix, &remaining),
