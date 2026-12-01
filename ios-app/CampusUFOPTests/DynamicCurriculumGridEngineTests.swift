@@ -84,4 +84,23 @@ final class DynamicCurriculumGridEngineTests: XCTestCase {
         XCTAssertEqual(summary.totalCount, 4)
         XCTAssertEqual(summary.completionPercent, 40)
     }
+
+    func testEvaluateAllStatusesMatchesIndividualStatuses() {
+        let matrix = makeSampleMatrix()
+        let statuses = DynamicGridEngine.evaluateAllStatuses(matrix: matrix, completedCodes: ["BCC201"])
+        XCTAssertEqual(statuses["BCC201"], .completed)
+        XCTAssertEqual(statuses["BCC202"], .available)
+        XCTAssertEqual(statuses["BCC203"], .locked)
+        XCTAssertEqual(statuses["BCC390"], .locked)
+    }
+
+    func testSearchMatricesAndParseSemesterTerm() {
+        let matrix = makeSampleMatrix()
+        let found = DynamicCurriculumCatalog.searchMatrices([matrix], query: "computacao")
+        XCTAssertEqual(found.map(\.id), ["bcc_test_matrix"])
+
+        let parsed = DynamicCurriculumCatalog.parseSemesterTerm("2026/2")
+        XCTAssertEqual(parsed?.year, 2026)
+        XCTAssertEqual(parsed?.semester, 2)
+    }
 }

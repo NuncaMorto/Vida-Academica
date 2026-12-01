@@ -116,10 +116,7 @@ public final class CampusStore {
 
 
     internal static func resolveDepartmentMetadata(from rawDepartment: String) -> (id: String, label: String, codePrefix: String, defaultColorKey: DepartmentColorKey) {
-        let normalized = rawDepartment
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: .diacriticInsensitive, locale: .current)
-            .lowercased()
+        let normalized = CampusPortugueseTextNormalizer.stripDiacriticsLower(rawDepartment)
 
         if normalized == "comp" || normalized.contains("comput") || normalized.contains("decom") || normalized.contains("decsi") {
             return ("comp", "Computação", "BCC", .compPurple)
@@ -148,16 +145,7 @@ public final class CampusStore {
     /// Extrai somente a sigla do departamento antes de separadores (`·`, `-`, `–`, `—` ou `/`).
     /// Exemplo: `"DECOM · Ciência da Computação"` -> `"DECOM"`.
     public static func departmentAcronym(from raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        let separators = CharacterSet(charactersIn: "·-–—/")
-        for part in trimmed.components(separatedBy: separators) {
-            let clean = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !clean.isEmpty {
-                return clean
-            }
-        }
-        return trimmed
+        CampusPortugueseTextNormalizer.extractDepartmentAcronym(raw)
     }
 
     public func setAttendanceIndicatorStyle(_ style: String) {

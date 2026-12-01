@@ -1,12 +1,10 @@
 import Foundation
 
-// MARK: - Dynamic Curriculum Matrix Resolution & Engine
+#if canImport(CampusCoreFFI)
+import CampusCoreFFI
+#endif
 
-private enum DynamicGridEngineRegex {
-    static let semesterTerm: NSRegularExpression? = try? NSRegularExpression(
-        pattern: #"(?:^|\D)(\d{4}|\d{2})\s*[./-]\s*([12])(?:\D|$)"#
-    )
-}
+// MARK: - Dynamic Curriculum Matrix Resolution & Engine (Delegação UniFFI -> CampusCoreFFI)
 
 private enum DynamicGridSingleMatrixCache {
     private static let lock = NSLock()
@@ -36,6 +34,78 @@ private enum DynamicGridSingleMatrixCache {
     }
 }
 
+#if canImport(CampusCoreFFI)
+private extension DynamicSemesterTerm {
+    func toFfi() -> CampusCoreFFI.CurriculumSemesterTerm {
+        CampusCoreFFI.CurriculumSemesterTerm(
+            year: UInt32(max(0, year)),
+            semester: UInt32(max(0, semester))
+        )
+    }
+}
+
+private extension CampusCoreFFI.CurriculumSemesterTerm {
+    func toSwiftModel() -> DynamicSemesterTerm {
+        DynamicSemesterTerm(year: Int(year), semester: Int(semester))
+    }
+}
+
+private extension DynamicCourseNode {
+    func toFfi() -> CampusCoreFFI.CurriculumCourseNode {
+        CampusCoreFFI.CurriculumCourseNode(
+            code: code,
+            name: name,
+            workloadHours: UInt32(max(0, workloadHours)),
+            period: UInt32(max(0, period)),
+            prerequisites: prerequisites,
+            minHoursRequired: UInt32(max(0, minHoursRequired)),
+            isElective: isElective
+        )
+    }
+}
+
+private extension DynamicCurriculumMatrix {
+    func toFfi() -> CampusCoreFFI.CurriculumMatrixSpec {
+        CampusCoreFFI.CurriculumMatrixSpec(
+            id: id,
+            courseName: courseName,
+            curriculumLabel: curriculumLabel,
+            totalPeriods: UInt32(max(0, totalPeriods)),
+            requiredActivitiesHours: UInt32(max(0, requiredActivitiesHours)),
+            totalCourseHours: UInt32(max(0, totalCourseHours)),
+            courses: courses.map { $0.toFfi() },
+            courseCode: courseCode,
+            courseAliases: courseAliases,
+            effectiveFrom: effectiveFrom.toFfi(),
+            effectiveUntil: effectiveUntil?.toFfi(),
+            legacyIds: legacyIds,
+            campus: campus
+        )
+    }
+}
+
+private extension CampusCoreFFI.CurriculumCourseStatus {
+    func toSwiftModel() -> DynamicCourseStatus {
+        switch self {
+        case .completed: return .completed
+        case .available: return .available
+        case .locked: return .locked
+        }
+    }
+}
+
+private extension CampusCoreFFI.CurriculumToggleAction {
+    func toSwiftModel() -> DynamicGridToggleAction {
+        switch self {
+        case .markedCompleted: return .markedCompleted
+        case .unmarkedWithCascade: return .unmarkedWithCascade
+        case .blockedByPrerequisites: return .blockedByPrerequisites
+        case .noChange: return .noChange
+        }
+    }
+}
+#endif
+
 public extension DynamicCurriculumCatalog {
 
     static func find(
@@ -55,10 +125,17 @@ public extension DynamicCurriculumCatalog {
         _ matrices: [DynamicCurriculumMatrix],
         query: String
     ) -> [DynamicCurriculumMatrix] {
+        #if canImport(CampusCoreFFI)
+        let orderedIds = CampusCoreFFI.curriculumSearchMatrices(
+            matrices: matrices.map { $0.toFfi() },
+            query: query
+        )
+        let byId = Dictionary(uniqueKeysWithValues: matrices.map { ($0.id, $0) })
+        return orderedIds.compactMap { byId[$0] }
+        #else
         let normQuery = normalizeLookupText(query)
         guard !normQuery.isEmpty else { return matrices }
         let tokens = normQuery.split(separator: " ").map(String.init).filter { !$0.isEmpty }
-
         return matrices.compactMap { matrix -> (matrix: DynamicCurriculumMatrix, score: Int)? in
             let normCode = normalizeLookupText(matrix.courseCode)
             let normName = normalizeLookupText(matrix.courseName)
@@ -66,16 +143,14 @@ public extension DynamicCurriculumCatalog {
             let normLabel = normalizeLookupText(matrix.curriculumLabel)
             let normAliases = matrix.courseAliases.map { normalizeLookupText($0) }.joined(separator: " ")
             let haystack = "\(normName) \(normCode) \(normCampus) \(normLabel) \(normAliases)"
-
-            let score: Int = {
-                if normCode == normQuery { return 1000 }
-                if normName.hasPrefix(normQuery) { return 800 }
-                if normCode.hasPrefix(normQuery) { return 750 }
-                if normName.contains(normQuery) { return 600 }
-                if normCampus.contains(normQuery) { return 450 }
-                if !tokens.isEmpty && tokens.allSatisfy({ haystack.contains($0) }) { return 350 }
-                return 0
-            }()
+            let score: Int
+            if normCode == normQuery { score = 1000 }
+            else if normName.hasPrefix(normQuery) { score = 800 }
+            else if normCode.hasPrefix(normQuery) { score = 750 }
+            else if normName.contains(normQuery) { score = 600 }
+            else if normCampus.contains(normQuery) { score = 450 }
+            else if !tokens.isEmpty && tokens.allSatisfy({ haystack.contains($0) }) { score = 350 }
+            else { score = 0 }
             return score > 0 ? (matrix, score) : nil
         }
         .sorted { lhs, rhs in
@@ -83,27 +158,10 @@ public extension DynamicCurriculumCatalog {
             let lName = normalizeLookupText(lhs.matrix.courseName)
             let rName = normalizeLookupText(rhs.matrix.courseName)
             if lName != rName { return lName < rName }
-            if lhs.matrix.effectiveFrom != rhs.matrix.effectiveFrom {
-                return lhs.matrix.effectiveFrom < rhs.matrix.effectiveFrom
-            }
-            let lNum = extractCurriculumNumber(lhs.matrix.curriculumLabel) ?? Int.max
-            let rNum = extractCurriculumNumber(rhs.matrix.curriculumLabel) ?? Int.max
-            if lNum != rNum { return lNum < rNum }
-            return lhs.matrix.curriculumLabel < rhs.matrix.curriculumLabel
+            return lhs.matrix.effectiveFrom < rhs.matrix.effectiveFrom
         }
         .map(\.matrix)
-    }
-
-    private static func isLowerMatrixVersion(_ lhs: DynamicCurriculumMatrix, _ rhs: DynamicCurriculumMatrix) -> Bool {
-        if lhs.effectiveFrom != rhs.effectiveFrom {
-            return lhs.effectiveFrom < rhs.effectiveFrom
-        }
-        let lNum = extractCurriculumNumber(lhs.curriculumLabel) ?? 0
-        let rNum = extractCurriculumNumber(rhs.curriculumLabel) ?? 0
-        if lNum != rNum {
-            return lNum < rNum
-        }
-        return lhs.curriculumLabel < rhs.curriculumLabel
+        #endif
     }
 
     static func loadCompletedCodesWithLegacyFallback(
@@ -128,20 +186,19 @@ public extension DynamicCurriculumCatalog {
     ) -> DynamicMatrixResolution {
         let regTuple = UfopCurriculumCatalog.parseEnrollmentYearSemester(registrationNumber)
         let txTuple = earliestTranscriptSemester.flatMap { parseSemesterTerm($0) }
-
-        let entryTuple: (year: Int, semester: Int)? = {
+        let entryTerm: DynamicSemesterTerm? = {
             switch (regTuple, txTuple) {
             case let (.some(a), .some(b)):
-                return (a.year, a.semester) <= (b.year, b.semester) ? a : b
+                let best = (a.year, a.semester) <= (b.year, b.semester) ? a : b
+                return DynamicSemesterTerm(year: best.year, semester: best.semester)
             case let (.some(a), .none):
-                return a
+                return DynamicSemesterTerm(year: a.year, semester: a.semester)
             case let (.none, .some(b)):
-                return b
+                return DynamicSemesterTerm(year: b.year, semester: b.semester)
             case (.none, .none):
                 return nil
             }
         }()
-        let entryTerm = entryTuple.map { DynamicSemesterTerm(year: $0.year, semester: $0.semester) }
 
         let trimmedCourseName = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
         let matchedCatalog: UfopCourseCurriculum? = (!catalogCourses.isEmpty && !trimmedCourseName.isEmpty)
@@ -153,9 +210,8 @@ public extension DynamicCurriculumCatalog {
             let curatedMatches = curatedMatrices.filter {
                 $0.courseCode.caseInsensitiveCompare(matchedCatalog.code) == .orderedSame
             }
-            let byCatalogCode: [DynamicCurriculumMatrix]
             if !curatedMatches.isEmpty {
-                byCatalogCode = curatedMatches
+                courseMatrices = curatedMatches
             } else {
                 var seenIds: Set<String> = []
                 var expanded: [DynamicCurriculumMatrix] = []
@@ -173,32 +229,26 @@ public extension DynamicCurriculumCatalog {
                         }
                     }
                 }
-                byCatalogCode = expanded
+                if expanded.isEmpty {
+                    return DynamicMatrixResolution(
+                        matrix: defaultMatrix,
+                        studentEntryTerm: entryTerm,
+                        isCourseMatched: false,
+                        isExactVersionMatch: false,
+                        note: "O detalhamento curricular de \(matchedCatalog.name) ainda está pendente no catálogo. Escolha outro curso no seletor acima para explorar."
+                    )
+                }
+                courseMatrices = expanded
             }
-            if byCatalogCode.isEmpty {
-                return DynamicMatrixResolution(
-                    matrix: defaultMatrix,
-                    studentEntryTerm: entryTerm,
-                    isCourseMatched: false,
-                    isExactVersionMatch: false,
-                    note: "O detalhamento curricular de \(matchedCatalog.name) ainda está pendente no catálogo. Escolha outro curso no seletor acima para explorar."
-                )
-            }
-            courseMatrices = byCatalogCode
         } else if trimmedCourseName.isEmpty {
             courseMatrices = []
         } else {
-            let curatedMatches = findMatrices(forCourseName: trimmedCourseName, in: curatedMatrices)
-            if !curatedMatches.isEmpty || catalogCourses.isEmpty {
-                courseMatrices = curatedMatches
-            } else {
-                let defaultCatalog = UfopCurriculumCatalog.allCourses
-                let usesDefaultCatalog = catalogCourses.count == defaultCatalog.count
-                    && catalogCourses.first?.code == defaultCatalog.first?.code
-                    && catalogCourses.last?.code == defaultCatalog.last?.code
-                let matrices = usesDefaultCatalog ? Self.allMatrices : buildAllMatrices(from: catalogCourses)
-                courseMatrices = findMatrices(forCourseName: trimmedCourseName, in: matrices)
-            }
+            let defaultCatalog = UfopCurriculumCatalog.allCourses
+            let usesDefaultCatalog = catalogCourses.count == defaultCatalog.count
+                && catalogCourses.first?.code == defaultCatalog.first?.code
+                && catalogCourses.last?.code == defaultCatalog.last?.code
+            let pool = catalogCourses.isEmpty ? curatedMatrices : (usesDefaultCatalog ? Self.allMatrices : buildAllMatrices(from: catalogCourses))
+            courseMatrices = pool
         }
 
         guard !courseMatrices.isEmpty else {
@@ -211,22 +261,39 @@ public extension DynamicCurriculumCatalog {
             )
         }
 
+        #if canImport(CampusCoreFFI)
+        let queryName = matchedCatalog?.name ?? trimmedCourseName
+        if let match = CampusCoreFFI.curriculumResolveMatrixVersion(
+            matrices: courseMatrices.map { $0.toFfi() },
+            courseName: queryName,
+            registrationNumber: registrationNumber,
+            earliestTranscriptSemester: earliestTranscriptSemester
+        ), let resolved = courseMatrices.first(where: { $0.id == match.matrixId }) {
+            return DynamicMatrixResolution(
+                matrix: resolved,
+                studentEntryTerm: match.studentEntryTerm?.toSwiftModel() ?? entryTerm,
+                isCourseMatched: match.isCourseMatched,
+                isExactVersionMatch: match.isExactVersionMatch,
+                note: match.note
+            )
+        }
+        #endif
+
+        // Fallback de seleção de vigência quando FFI não está linkado ou não houve correspondência exata
         if let entryTerm {
-            let exactMatches = courseMatrices.filter { matrix in
-                matrix.effectiveFrom <= entryTerm &&
-                    (matrix.effectiveUntil.map { entryTerm <= $0 } ?? true)
+            let exact = courseMatrices.filter { m in
+                m.effectiveFrom <= entryTerm && (m.effectiveUntil.map { entryTerm <= $0 } ?? true)
             }
-            if let bestExact = exactMatches.max(by: isLowerMatrixVersion) {
+            if let best = exact.max(by: { $0.effectiveFrom < $1.effectiveFrom }) {
                 return DynamicMatrixResolution(
-                    matrix: bestExact,
+                    matrix: best,
                     studentEntryTerm: entryTerm,
                     isCourseMatched: true,
                     isExactVersionMatch: true,
                     note: "Ingresso \(entryTerm.formatLabel()) · Selecionada automaticamente"
                 )
             }
-
-            if let oldest = courseMatrices.min(by: isLowerMatrixVersion),
+            if let oldest = courseMatrices.min(by: { $0.effectiveFrom < $1.effectiveFrom }),
                entryTerm < oldest.effectiveFrom {
                 return DynamicMatrixResolution(
                     matrix: oldest,
@@ -238,47 +305,26 @@ public extension DynamicCurriculumCatalog {
             }
         }
 
-        let latest = courseMatrices.filter { $0.effectiveUntil == nil }.max(by: isLowerMatrixVersion)
-            ?? courseMatrices.max(by: isLowerMatrixVersion)
+        let latest = courseMatrices.filter { $0.effectiveUntil == nil }.max(by: { $0.effectiveFrom < $1.effectiveFrom })
+            ?? courseMatrices.max(by: { $0.effectiveFrom < $1.effectiveFrom })
             ?? defaultMatrix
-
         return DynamicMatrixResolution(
             matrix: latest,
             studentEntryTerm: entryTerm,
-            isCourseMatched: true,
-            isExactVersionMatch: entryTerm != nil,
+            isCourseMatched: matchedCatalog != nil,
+            isExactVersionMatch: entryTerm != nil && matchedCatalog != nil,
             note: entryTerm.map { "Ingresso \($0.formatLabel()) · \(latest.curriculumLabel)" }
         )
     }
 
-    private static func findMatrices(
-        forCourseName courseName: String,
-        in matrices: [DynamicCurriculumMatrix]
-    ) -> [DynamicCurriculumMatrix] {
-        let normInput = normalizeLookupText(courseName)
-        guard !normInput.isEmpty else { return [] }
-
-        return matrices.filter { matrix in
-            let normCourse = normalizeLookupText(matrix.courseName)
-            let normCode = normalizeLookupText(matrix.courseCode)
-            let normAliases = matrix.courseAliases.map { normalizeLookupText($0) }
-            if normInput == normCode || normInput == normCourse {
-                return true
-            }
-            return normAliases.contains { alias in
-                !alias.isEmpty && (
-                    normInput == alias ||
-                        normInput.contains(alias) ||
-                        (normInput.count >= 6 && alias.contains(normInput))
-                )
-            }
-        }
-    }
-
     static func parseSemesterTerm(_ raw: String) -> (year: Int, semester: Int)? {
+        #if canImport(CampusCoreFFI)
+        guard let term = CampusCoreFFI.curriculumParseSemesterTerm(raw: raw) else { return nil }
+        return (Int(term.year), Int(term.semester))
+        #else
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        guard let regex = DynamicGridEngineRegex.semesterTerm,
+        guard !trimmed.isEmpty,
+              let regex = try? NSRegularExpression(pattern: #"(?:^|\D)(\d{4}|\d{2})\s*[./-]\s*([12])(?:\D|$)"#),
               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
               let r1 = Range(match.range(at: 1), in: trimmed),
               let r2 = Range(match.range(at: 2), in: trimmed),
@@ -290,13 +336,11 @@ public extension DynamicCurriculumCatalog {
         let fullYear = yearStr.count == 4 ? rawYearInt : (rawYearInt >= 69 ? 1900 + rawYearInt : 2000 + rawYearInt)
         guard (1969...2099).contains(fullYear) else { return nil }
         return (fullYear, sem)
+        #endif
     }
 
     internal static func normalizeLookupText(_ raw: String) -> String {
-        let folded = raw
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
-            .lowercased()
+        let folded = CampusPortugueseTextNormalizer.stripDiacriticsLower(raw)
             .replacingOccurrences(of: "eng.", with: "engenharia")
         let parts = folded
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
@@ -305,7 +349,7 @@ public extension DynamicCurriculumCatalog {
     }
 }
 
-// MARK: - Dynamic Grid Engine
+// MARK: - Dynamic Grid Engine (Delegação UniFFI -> CampusCoreFFI)
 
 public enum DynamicGridEngine {
     private static func normalizedSet(_ codes: Set<String>) -> Set<String> {
@@ -339,29 +383,65 @@ public enum DynamicGridEngine {
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>
     ) -> DynamicCourseStatus {
+        #if canImport(CampusCoreFFI)
+        return CampusCoreFFI.curriculumCourseStatus(
+            matrix: matrix.toFfi(),
+            courseCode: course.code,
+            completedCodes: Array(completedCodes)
+        ).toSwiftModel()
+        #else
         let sanitized = sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
-        if sanitized.contains(course.code) {
-            return .completed
-        }
+        if sanitized.contains(course.code) { return .completed }
         let missingPrereqs = missingPrerequisites(for: course, completedCodes: sanitized)
         let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
-        if missingPrereqs.isEmpty && currentHours >= course.minHoursRequired {
-            return .available
+        return (missingPrereqs.isEmpty && currentHours >= course.minHoursRequired) ? .available : .locked
+        #endif
+    }
+
+    public static func evaluateAllStatuses(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>
+    ) -> [String: DynamicCourseStatus] {
+        #if canImport(CampusCoreFFI)
+        let states = CampusCoreFFI.curriculumEvaluateAllStatuses(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes)
+        )
+        return Dictionary(uniqueKeysWithValues: states.map { ($0.code, $0.status.toSwiftModel()) })
+        #else
+        let sanitized = sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
+        let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
+        var result: [String: DynamicCourseStatus] = [:]
+        for course in matrix.courses {
+            if sanitized.contains(course.code) {
+                result[course.code] = .completed
+            } else {
+                let missing = missingPrerequisites(for: course, completedCodes: sanitized)
+                result[course.code] = (missing.isEmpty && currentHours >= course.minHoursRequired) ? .available : .locked
+            }
         }
-        return .locked
+        return result
+        #endif
     }
 
     public static func sanitizeCompleted(
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>
     ) -> Set<String> {
+        #if canImport(CampusCoreFFI)
+        return Set(
+            CampusCoreFFI.curriculumSanitizeCompleted(
+                matrix: matrix.toFfi(),
+                completedCodes: Array(completedCodes)
+            )
+        )
+        #else
         let normalizedInput = normalizedSet(completedCodes)
         var validSet = Set(
             matrix.courses
                 .filter { normalizedInput.contains($0.code.uppercased()) }
                 .map(\.code)
         )
-
         var didPrune = true
         while didPrune {
             didPrune = false
@@ -369,14 +449,14 @@ public enum DynamicGridEngine {
             for course in matrix.courses where validSet.contains(course.code) {
                 let hasMissingPrereq = course.prerequisites.contains { !validSet.contains($0) }
                 let hoursExcludingSelf = max(0, currentHours - course.workloadHours)
-                let lacksHours = course.minHoursRequired > hoursExcludingSelf
-                if hasMissingPrereq || lacksHours {
+                if hasMissingPrereq || course.minHoursRequired > hoursExcludingSelf {
                     validSet.remove(course.code)
                     didPrune = true
                 }
             }
         }
         return validSet
+        #endif
     }
 
     public static func toggleCourse(
@@ -384,9 +464,23 @@ public enum DynamicGridEngine {
         courseCode: String,
         completedCodes: Set<String>
     ) -> DynamicGridToggleResult {
+        #if canImport(CampusCoreFFI)
+        let res = CampusCoreFFI.curriculumToggleCourse(
+            matrix: matrix.toFfi(),
+            courseCode: courseCode,
+            completedCodes: Array(completedCodes)
+        )
+        return DynamicGridToggleResult(
+            updatedCompletedCodes: Set(res.updatedCompletedCodes),
+            action: res.action.toSwiftModel(),
+            affectedCode: res.affectedCode,
+            cascadeRemovedCodes: res.cascadeRemovedCodes,
+            missingPrerequisites: res.missingPrerequisites,
+            missingHours: Int(res.missingHours)
+        )
+        #else
         let cleanCode = courseCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let sanitized = sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
-
         guard let course = matrix.course(forCode: cleanCode) else {
             return DynamicGridToggleResult(
                 updatedCompletedCodes: sanitized,
@@ -397,11 +491,9 @@ public enum DynamicGridEngine {
                 missingHours: 0
             )
         }
-
         if sanitized.contains(course.code) {
             var remaining = sanitized
             remaining.remove(course.code)
-
             var cascadeSet: Set<String> = []
             var didRemove = true
             while didRemove {
@@ -410,19 +502,14 @@ public enum DynamicGridEngine {
                 for candidate in matrix.courses where remaining.contains(candidate.code) {
                     let missingPrereq = candidate.prerequisites.contains { !remaining.contains($0) }
                     let hoursExcludingSelf = max(0, currentHours - candidate.workloadHours)
-                    let lacksHours = candidate.minHoursRequired > hoursExcludingSelf
-                    if missingPrereq || lacksHours {
+                    if missingPrereq || candidate.minHoursRequired > hoursExcludingSelf {
                         remaining.remove(candidate.code)
                         cascadeSet.insert(candidate.code)
                         didRemove = true
                     }
                 }
             }
-
-            let orderedCascade = matrix.courses
-                .map(\.code)
-                .filter { cascadeSet.contains($0) }
-
+            let orderedCascade = matrix.courses.map(\.code).filter { cascadeSet.contains($0) }
             return DynamicGridToggleResult(
                 updatedCompletedCodes: remaining,
                 action: .unmarkedWithCascade,
@@ -432,11 +519,9 @@ public enum DynamicGridEngine {
                 missingHours: 0
             )
         }
-
         let missingPrereqs = missingPrerequisites(for: course, completedCodes: sanitized)
         let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
         let missingHours = max(0, course.minHoursRequired - currentHours)
-
         if !missingPrereqs.isEmpty || missingHours > 0 {
             return DynamicGridToggleResult(
                 updatedCompletedCodes: sanitized,
@@ -447,7 +532,6 @@ public enum DynamicGridEngine {
                 missingHours: missingHours
             )
         }
-
         var updated = sanitized
         updated.insert(course.code)
         return DynamicGridToggleResult(
@@ -458,6 +542,7 @@ public enum DynamicGridEngine {
             missingPrerequisites: [],
             missingHours: 0
         )
+        #endif
     }
 
     public static func summarize(
@@ -465,6 +550,20 @@ public enum DynamicGridEngine {
         completedCodes: Set<String>,
         alreadySanitized: Bool = false
     ) -> DynamicGridSummary {
+        #if canImport(CampusCoreFFI)
+        let summary = CampusCoreFFI.curriculumSummarizeProgress(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes),
+            alreadySanitized: alreadySanitized
+        )
+        return DynamicGridSummary(
+            completedHours: Int(summary.completedHours),
+            totalGridHours: Int(summary.totalGridHours),
+            completionPercent: Int(summary.completionPercent),
+            completedCount: Int(summary.completedCount),
+            totalCount: Int(summary.totalCount)
+        )
+        #else
         let sanitized = alreadySanitized
             ? completedCodes
             : sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
@@ -475,7 +574,6 @@ public enum DynamicGridEngine {
             let raw = (Double(completedHrs) * 100.0 / Double(totalHrs)).rounded()
             return min(100, max(0, Int(raw)))
         }()
-
         return DynamicGridSummary(
             completedHours: completedHrs,
             totalGridHours: totalHrs,
@@ -483,5 +581,6 @@ public enum DynamicGridEngine {
             completedCount: sanitized.count,
             totalCount: matrix.courses.count
         )
+        #endif
     }
 }

@@ -47,6 +47,10 @@ public struct ParsedSyllabusAssessment: Equatable, Sendable {
     public let dueTime: String
 }
 
+/// Alias interno para evitar ambiguidade de nome com `CampusCoreFFI.ParsedSyllabusAssessment`
+/// nos arquivos que importam `CampusCoreFFI`.
+internal typealias LocalParsedSyllabusAssessment = ParsedSyllabusAssessment
+
 public struct SyllabusImportReport: Equatable, Sendable {
     public let matchedCourse: Bool
     public let matchedCourseId: String?
@@ -231,23 +235,13 @@ public enum UfopPdfParsers {
     }
 
     internal static func normalizeSearch(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
+        CampusPortugueseTextNormalizer.stripDiacriticsLower(text)
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     internal static func ufopTitleCase(_ raw: String) -> String {
-        let lowerWords: Set<String> = ["de", "da", "do", "das", "dos", "e", "em", "na", "no", "para", "por", "com", "a", "o"]
-        let romans: Set<String> = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
-        let words = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
-        return words.enumerated().map { idx, token in
-            let s = String(token)
-            let upper = s.uppercased()
-            if romans.contains(upper) || ["UFOP", "ICEB", "ICEA", "EAD"].contains(upper) { return upper }
-            let lower = s.lowercased()
-            if idx > 0 && lowerWords.contains(lower) { return lower }
-            return lower.prefix(1).uppercased() + lower.dropFirst()
-        }.joined(separator: " ")
+        CampusPortugueseTextNormalizer.normalizeUfopPortugueseText(raw)
     }
 
     internal static func firstMatch(_ pattern: String, in text: String) -> String? {
@@ -285,15 +279,5 @@ public enum UfopPdfParsers {
             }
         }
         return results
-    }
-}
-
-private extension UfopPdfParsers {
-    struct RawCertificateRowPlaceholder {}
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }

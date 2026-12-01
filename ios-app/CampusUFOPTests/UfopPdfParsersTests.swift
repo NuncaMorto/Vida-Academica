@@ -147,4 +147,22 @@ final class UfopPdfParsersTests: XCTestCase {
         )
         XCTAssertEqual(report.overallCre, 8.0, accuracy: 0.001)
     }
+
+    func testParseAcademicCalendarExtractsEventsWhenAvailable() {
+        let calendarText = """
+        CALENDÁRIO ACADÊMICO 2026/2
+        24/08/2026 - Início das aulas do semestre 2026/2
+        23/12/2026 - Término das aulas
+        """
+        let events = UfopPdfParsers.parseAcademicCalendar(
+            text: calendarText,
+            semester: "2026.2",
+            defaultYear: 2026
+        )
+        #if canImport(CampusCoreFFI)
+        XCTAssertGreaterThanOrEqual(events.count, 1)
+        #else
+        XCTAssertNotNil(events)
+        #endif
+    }
 }

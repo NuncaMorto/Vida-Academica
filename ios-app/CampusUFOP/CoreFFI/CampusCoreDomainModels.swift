@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CampusCoreFFI)
+import CampusCoreFFI
+#endif
+
 // MARK: - UniFFI Domain Enumerations
 
 /// Paleta de cores de departamentos acadêmicos da UFOP (espelha `DepartmentColorKey` do UniFFI).
@@ -292,6 +296,9 @@ public struct ClassCheckInDetail: Identifiable, Equatable, Codable, Sendable {
 /// Formata títulos de avaliações importados em CAIXA ALTA para Title Case amigável em PT-BR,
 /// preservando siglas acadêmicas (EDO, P1, P2, TP1, TCC, códigos de disciplina) e algarismos romanos.
 public func formatAcademicAssessmentTitle(_ raw: String) -> String {
+    #if canImport(CampusCoreFFI)
+    return CampusCoreFFI.formatAcademicAssessmentTitle(raw: raw)
+    #else
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return "" }
 
@@ -355,4 +362,5 @@ public func formatAcademicAssessmentTitle(_ raw: String) -> String {
         let base = accentsMap[asciiLower] ?? token.lowercased()
         return base.prefix(1).uppercased() + base.dropFirst()
     }.joined(separator: " ")
+    #endif
 }

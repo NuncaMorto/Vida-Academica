@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CampusCoreFFI)
+import CampusCoreFFI
+#endif
+
 // MARK: - .ufopgrade (ufopgrade-v1) & Compact QR Codec (UFOPG1:)
 
 public struct IncomingGradePreview: Identifiable, Equatable, Sendable {
@@ -141,7 +145,28 @@ public enum UfopGradeCodec {
         _ rawText: String,
         sourceLabel: String = "Arquivo .ufopgrade"
     ) throws -> IncomingGradePreview {
-        let bundle = try parseScheduleBundle(rawText)
+        #if canImport(CampusCoreFFI)
+        do {
+            let preview = try CampusCoreFFI.parseUfopGradePreview(
+                rawText: rawText,
+                sourceLabel: sourceLabel
+            )
+            return IncomingGradePreview(
+                friendName: preview.friendName,
+                courseName: preview.courseName,
+                semester: preview.semester,
+                campusId: preview.campusId,
+                courseCount: Int(preview.courseCount),
+                slotCount: Int(preview.slotCount),
+                avatarBase64: preview.avatarBase64,
+                rawJsonPayload: preview.canonicalJson,
+                sourceLabel: preview.sourceLabel
+            )
+        } catch {
+            throw mapFfiError(error, defaultError: .invalidFormat)
+        }
+        #else
+        let bundle = try fallbackParseScheduleBundle(rawText)
         return IncomingGradePreview(
             friendName: bundle.friendName,
             courseName: bundle.courseName,
@@ -153,205 +178,38 @@ public enum UfopGradeCodec {
             rawJsonPayload: bundle.canonicalJson,
             sourceLabel: sourceLabel
         )
+        #endif
     }
 
     public static func encodeCompactQr(from bundleJson: String) throws -> String {
-        let bundle = try parseScheduleBundle(bundleJson)
-
-        let compactCourses: [[String: Any]] = bundle.courses.map { course in
-            [
-                "i": course.courseId,
-                "k": course.code,
-                "t": course.name,
-                "p": course.departmentId
-            ]
-        }
-        let compactSlots: [[String: Any]] = bundle.slots.map { slot in
-            [
-                "c": slot.courseId,
-                "w": slot.dayOfWeek,
-                "a": slot.startTime,
-                "b": slot.endTime,
-                "l": slot.shortLocation
-            ]
-        }
-
-        let compactPayload: [String: Any] = [
-            "v": 1,
-            "n": bundle.friendName,
-            "c": bundle.courseName,
-            "s": bundle.semester,
-            "m": bundle.campusId,
-            "d": compactCourses,
-            "h": compactSlots
-        ]
-
-        let jsonData: Data
+        #if canImport(CampusCoreFFI)
         do {
-            jsonData = try JSONSerialization.data(
-                withJSONObject: compactPayload,
-                options: [.withoutEscapingSlashes]
-            )
+            return try CampusCoreFFI.encodeUfopGradeQr(bundleJson: bundleJson)
         } catch {
-            throw UfopGradeCodecError.compressionFailed
+            throw mapFfiError(error, defaultError: .compressionFailed)
         }
-
-        guard jsonData.count <= maxPayloadBytes else {
-            throw UfopGradeCodecError.payloadTooLarge
-        }
-
-        let compressedData: Data
-        do {
-            compressedData = try (jsonData as NSData).compressed(using: .zlib) as Data
-        } catch {
-            throw UfopGradeCodecError.compressionFailed
-        }
-
-        let base64Url = compressedData.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-
-        return qrPrefix + base64Url
+        #else
+        return try fallbackEncodeCompactQr(from: bundleJson)
+        #endif
     }
 
     public static func decodeCompactQr(_ qrText: String) throws -> String {
-        let trimmed = qrText
-            .replacingOccurrences(of: "\u{FEFF}", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            throw UfopGradeCodecError.emptyPayload
-        }
-        guard trimmed.utf8.count <= maxPayloadBytes else {
-            throw UfopGradeCodecError.payloadTooLarge
-        }
-        guard trimmed.hasPrefix(qrPrefix) else {
-            throw UfopGradeCodecError.invalidFormat
-        }
-
-        let encodedBody = String(trimmed.dropFirst(qrPrefix.count))
-            .components(separatedBy: .whitespacesAndNewlines)
-            .joined()
-        guard !encodedBody.isEmpty else {
-            throw UfopGradeCodecError.decompressionFailed
-        }
-
-        var base64 = encodedBody
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-
-        let remainder = base64.count % 4
-        if remainder == 1 {
-            throw UfopGradeCodecError.decompressionFailed
-        } else if remainder > 0 {
-            base64 += String(repeating: "=", count: 4 - remainder)
-        }
-
-        guard let compressedData = Data(base64Encoded: base64),
-              compressedData.count <= maxPayloadBytes else {
-            throw UfopGradeCodecError.decompressionFailed
-        }
-
-        let decompressedData: Data
+        #if canImport(CampusCoreFFI)
         do {
-            decompressedData = try (compressedData as NSData).decompressed(using: .zlib) as Data
+            return try CampusCoreFFI.decodeUfopGradeQr(qrText: qrText)
         } catch {
-            throw UfopGradeCodecError.decompressionFailed
+            throw mapFfiError(error, defaultError: .decompressionFailed)
         }
-
-        guard decompressedData.count <= maxPayloadBytes else {
-            throw UfopGradeCodecError.payloadTooLarge
-        }
-
-        guard let root = (try? JSONSerialization.jsonObject(with: decompressedData)) as? [String: Any] else {
-            throw UfopGradeCodecError.decompressionFailed
-        }
-
-        let version = intValue(root["v"]) ?? 1
-        guard version == 1 else {
-            throw UfopGradeCodecError.decompressionFailed
-        }
-
-        let friendName = nonEmptyString(root["n"]) ?? "Colega UFOP"
-        let courseName = stringValue(root["c"])
-        let semester = nonEmptyString(root["s"]) ?? "2026.2"
-        let campusId = nonEmptyString(root["m"]) ?? "op_cruzeiro"
-
-        let rawCourses = root["d"] as? [[String: Any]] ?? []
-        var parsedCourses: [ParsedScheduleCourse] = []
-        for item in rawCourses {
-            let courseId = nonEmptyString(item["i"]) ?? nonEmptyString(item["k"]) ?? ""
-            let name = nonEmptyString(item["t"]) ?? courseId
-            guard !courseId.isEmpty, !name.isEmpty else { continue }
-            let rawCode = nonEmptyString(item["k"]) ?? ""
-            let code = deriveCourseCode(explicit: rawCode, courseId: courseId, courseName: name)
-            let rawDept = stringValue(item["p"])
-            let deptId = normalizeDepartmentId(rawDepartment: rawDept, colorHex: "", code: code)
-            let deptMeta = departmentDisplayInfo(for: deptId)
-            parsedCourses.append(
-                ParsedScheduleCourse(
-                    courseId: courseId,
-                    code: code,
-                    name: name,
-                    departmentId: deptId,
-                    departmentName: deptMeta.label,
-                    colorHex: deptMeta.colorHex,
-                    workloadHours: 60,
-                    maxAbsences: 18,
-                    professor: "",
-                    buildingAndRoom: "Campus UFOP",
-                    shortLocation: "UFOP"
-                )
-            )
-        }
-
-        let rawSlots = root["h"] as? [[String: Any]] ?? []
-        var parsedSlots: [ParsedScheduleSlot] = []
-        for (idx, item) in rawSlots.enumerated() {
-            let courseId = nonEmptyString(item["c"]) ?? ""
-            guard !courseId.isEmpty else { continue }
-            let day = clampWeekday(intValue(item["w"]) ?? 1)
-            let start = normalizeTime(nonEmptyString(item["a"]) ?? "08:00")
-            let end = normalizeTime(nonEmptyString(item["b"]) ?? "09:40")
-            let shortLoc = nonEmptyString(item["l"]) ?? "UFOP"
-            let slug = CampusStore.weekdayMetadata(for: day).slug
-            let slotId = "qr_\(slug)_\(start.replacingOccurrences(of: ":", with: ""))_\(idx + 1)"
-            parsedSlots.append(
-                ParsedScheduleSlot(
-                    slotId: slotId,
-                    courseId: courseId,
-                    dayOfWeek: day,
-                    startTime: start,
-                    endTime: end,
-                    building: shortLoc,
-                    room: "",
-                    shortLocation: shortLoc,
-                    classWeight: 1
-                )
-            )
-        }
-
-        guard !parsedCourses.isEmpty || !parsedSlots.isEmpty else {
-            throw UfopGradeCodecError.missingCoursesAndSlots
-        }
-
-        return try buildCanonicalJson(
-            friendName: friendName,
-            courseName: courseName,
-            semester: semester,
-            campusId: campusId,
-            avatarBase64: nil,
-            courses: parsedCourses,
-            slots: parsedSlots
-        )
+        #else
+        return try fallbackDecodeCompactQr(qrText)
+        #endif
     }
 
     public static func sanitizedFilenameToken(_ raw: String) -> String {
-        let folded = raw
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: .diacriticInsensitive, locale: .current)
-            .lowercased()
-
+        #if canImport(CampusCoreFFI)
+        return CampusCoreFFI.sanitizeGradeFilenameToken(raw: raw)
+        #else
+        let folded = CampusPortugueseTextNormalizer.stripDiacriticsLower(raw)
         var tokens: [Character] = []
         var lastWasUnderscore = false
         for scalar in folded.unicodeScalars {
@@ -368,474 +226,264 @@ public enum UfopGradeCodec {
         }
         let result = String(tokens)
         return result.isEmpty ? "estudante_ufop" : result
+        #endif
     }
 
     public static func suggestedFilename(forStudentName name: String) -> String {
-        "grade_\(sanitizedFilenameToken(name)).ufopgrade"
+        #if canImport(CampusCoreFFI)
+        return CampusCoreFFI.suggestedGradeFilename(studentName: name)
+        #else
+        return "grade_\(sanitizedFilenameToken(name)).ufopgrade"
+        #endif
     }
 
     public static func parseScheduleBundle(_ rawText: String) throws -> ParsedScheduleBundle {
-        guard rawText.utf8.count <= maxPayloadBytes else {
-            throw UfopGradeCodecError.payloadTooLarge
+        #if canImport(CampusCoreFFI)
+        do {
+            let preview = try CampusCoreFFI.parseUfopGradePreview(
+                rawText: rawText,
+                sourceLabel: "Arquivo .ufopgrade"
+            )
+            let courses = preview.courses.map { course in
+                ParsedScheduleCourse(
+                    courseId: course.courseId,
+                    code: course.code,
+                    name: course.name,
+                    departmentId: course.departmentId,
+                    departmentName: course.departmentName,
+                    colorHex: course.colorHex,
+                    workloadHours: Int(course.workloadHours),
+                    maxAbsences: Int(course.maxAbsences),
+                    professor: course.professor,
+                    buildingAndRoom: course.buildingAndRoom,
+                    shortLocation: course.shortLocation
+                )
+            }
+            let slots = preview.slots.map { slot in
+                ParsedScheduleSlot(
+                    slotId: slot.slotId,
+                    courseId: slot.courseId,
+                    dayOfWeek: Int(slot.dayOfWeek),
+                    startTime: slot.startTime,
+                    endTime: slot.endTime,
+                    building: slot.building,
+                    room: slot.room,
+                    shortLocation: slot.shortLocation,
+                    classWeight: Int(slot.classWeight)
+                )
+            }
+            return ParsedScheduleBundle(
+                friendName: preview.friendName,
+                courseName: preview.courseName,
+                semester: preview.semester,
+                campusId: preview.campusId,
+                avatarBase64: preview.avatarBase64,
+                courses: courses,
+                slots: slots,
+                canonicalJson: preview.canonicalJson
+            )
+        } catch {
+            throw mapFfiError(error, defaultError: .invalidFormat)
         }
-        let trimmed = rawText
-            .replacingOccurrences(of: "\u{FEFF}", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            throw UfopGradeCodecError.emptyPayload
-        }
+        #else
+        return try fallbackParseScheduleBundle(rawText)
+        #endif
+    }
 
-        let jsonText: String
-        if trimmed.hasPrefix(qrPrefix) {
-            jsonText = try decodeCompactQr(trimmed)
-        } else {
-            jsonText = trimmed
-        }
+    // MARK: - Error Mapping (FFI -> UfopGradeCodecError)
 
-        guard let jsonData = jsonText.data(using: .utf8),
+    #if canImport(CampusCoreFFI)
+    private static func mapFfiError(
+        _ error: Error,
+        defaultError: UfopGradeCodecError
+    ) -> UfopGradeCodecError {
+        if let codecError = error as? UfopGradeCodecError {
+            return codecError
+        }
+        let message = "\(error.localizedDescription) \(String(describing: error))".lowercased()
+        if message.contains("vazio") || message.contains("empty") {
+            return .emptyPayload
+        }
+        if message.contains("5 mb") || message.contains("limite") {
+            return .payloadTooLarge
+        }
+        if message.contains("utf-8") {
+            return .invalidEncoding
+        }
+        if message.contains("nenhuma disciplina") || message.contains("disciplina ou horário") {
+            return .missingCoursesAndSlots
+        }
+        if message.contains("prefixo") || message.contains("formato inválido") || message.contains("não é um json") {
+            return .invalidFormat
+        }
+        if message.contains("comprimir") || message.contains("serializar qr") {
+            return .compressionFailed
+        }
+        if message.contains("base64") || message.contains("truncado") || message.contains("corrompido") {
+            return .decompressionFailed
+        }
+        return defaultError
+    }
+    #endif
+
+    // MARK: - Enxuto Fallback Swift (quando CampusCoreFFI não está linkado)
+
+    #if !canImport(CampusCoreFFI)
+    private static func fallbackEncodeCompactQr(from bundleJson: String) throws -> String {
+        let bundle = try fallbackParseScheduleBundle(bundleJson)
+        let compactPayload: [String: Any] = [
+            "v": 1,
+            "n": bundle.friendName,
+            "c": bundle.courseName,
+            "s": bundle.semester,
+            "m": bundle.campusId,
+            "d": bundle.courses.map { ["i": $0.courseId, "k": $0.code, "t": $0.name, "p": $0.departmentId] },
+            "h": bundle.slots.map { ["c": $0.courseId, "w": $0.dayOfWeek, "a": $0.startTime, "b": $0.endTime, "l": $0.shortLocation] }
+        ]
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: compactPayload, options: [.withoutEscapingSlashes]),
               jsonData.count <= maxPayloadBytes,
-              let root = (try? JSONSerialization.jsonObject(with: jsonData)) as? [String: Any] else {
+              let compressed = try? (jsonData as NSData).compressed(using: .zlib) as Data else {
+            throw UfopGradeCodecError.compressionFailed
+        }
+        let base64Url = compressed.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return qrPrefix + base64Url
+    }
+
+    private static func fallbackDecodeCompactQr(_ qrText: String) throws -> String {
+        let trimmed = qrText.replacingOccurrences(of: "\u{FEFF}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw UfopGradeCodecError.emptyPayload }
+        guard trimmed.utf8.count <= maxPayloadBytes else { throw UfopGradeCodecError.payloadTooLarge }
+        guard trimmed.hasPrefix(qrPrefix) else { throw UfopGradeCodecError.invalidFormat }
+        var b64 = String(trimmed.dropFirst(qrPrefix.count))
+            .components(separatedBy: .whitespacesAndNewlines).joined()
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let rem = b64.count % 4
+        if rem == 1 { throw UfopGradeCodecError.decompressionFailed }
+        if rem > 0 { b64 += String(repeating: "=", count: 4 - rem) }
+        guard let raw = Data(base64Encoded: b64),
+              let data = try? (raw as NSData).decompressed(using: .zlib) as Data,
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw UfopGradeCodecError.decompressionFailed
+        }
+        let courses = (root["d"] as? [[String: Any]] ?? []).compactMap { item -> [String: Any]? in
+            guard let cid = nonEmpty(item["i"]) ?? nonEmpty(item["k"]) else { return nil }
+            let code = nonEmpty(item["k"]) ?? cid.uppercased()
+            return [
+                "courseId": cid,
+                "code": code,
+                "name": nonEmpty(item["t"]) ?? cid,
+                "departmentId": nonEmpty(item["p"]) ?? "math",
+                "workloadHours": 60
+            ]
+        }
+        let slots = (root["h"] as? [[String: Any]] ?? []).enumerated().compactMap { idx, item -> [String: Any]? in
+            guard let cid = nonEmpty(item["c"]) else { return nil }
+            return [
+                "slotId": "qr_\(idx + 1)",
+                "courseId": cid,
+                "dayOfWeek": intVal(item["w"]) ?? 1,
+                "startTime": nonEmpty(item["a"]) ?? "08:00",
+                "endTime": nonEmpty(item["b"]) ?? "09:40",
+                "shortLocation": nonEmpty(item["l"]) ?? "UFOP"
+            ]
+        }
+        guard !courses.isEmpty || !slots.isEmpty else { throw UfopGradeCodecError.missingCoursesAndSlots }
+        let canonical: [String: Any] = [
+            "format": formatV1,
+            "friendName": nonEmpty(root["n"]) ?? "Amigo UFOP",
+            "courseName": (root["c"] as? String) ?? "",
+            "semester": nonEmpty(root["s"]) ?? "2026.2",
+            "campusId": nonEmpty(root["m"]) ?? "op_cruzeiro",
+            "courses": courses,
+            "slots": slots
+        ]
+        let out = try JSONSerialization.data(withJSONObject: canonical, options: [.sortedKeys, .withoutEscapingSlashes])
+        guard let str = String(data: out, encoding: .utf8) else { throw UfopGradeCodecError.invalidEncoding }
+        return str
+    }
+
+    private static func fallbackParseScheduleBundle(_ rawText: String) throws -> ParsedScheduleBundle {
+        guard rawText.utf8.count <= maxPayloadBytes else { throw UfopGradeCodecError.payloadTooLarge }
+        let trimmed = rawText.replacingOccurrences(of: "\u{FEFF}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw UfopGradeCodecError.emptyPayload }
+        let jsonText = trimmed.hasPrefix(qrPrefix) ? try fallbackDecodeCompactQr(trimmed) : trimmed
+        guard let data = jsonText.data(using: .utf8),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw UfopGradeCodecError.invalidFormat
         }
-
-        if let declaredFormat = nonEmptyString(root["format"]),
-           declaredFormat != formatV1 {
+        if let declared = nonEmpty(root["format"]), declared != formatV1 {
             throw UfopGradeCodecError.invalidFormat
         }
-
-        let friendName = nonEmptyString(root["friendName"])
-            ?? nonEmptyString(root["friend_name"])
-            ?? nonEmptyString(root["studentName"])
-            ?? nonEmptyString(root["name"])
-            ?? "Colega UFOP"
-
-        let courseName = nonEmptyString(root["courseName"])
-            ?? nonEmptyString(root["course_name"])
-            ?? ""
-
-        let semester = nonEmptyString(root["semester"]) ?? "2026.2"
-        let campusId = nonEmptyString(root["campusId"])
-            ?? nonEmptyString(root["activeCampusId"])
-            ?? nonEmptyString(root["campus_id"])
-            ?? "op_cruzeiro"
-
-        let avatarBase64 = nonEmptyString(root["avatarBase64"])
-            ?? nonEmptyString(root["avatar_base64"])
-
-        var parsedCourses: [ParsedScheduleCourse] = []
-        var parsedSlots: [ParsedScheduleSlot] = []
-
-        if let coursesArray = root["courses"] as? [[String: Any]] {
-            for item in coursesArray {
-                let rawId = nonEmptyString(item["courseId"])
-                    ?? nonEmptyString(item["course_id"])
-                    ?? nonEmptyString(item["id"])
-                    ?? nonEmptyString(item["code"])
-                    ?? ""
-                let rawName = nonEmptyString(item["name"])
-                    ?? nonEmptyString(item["title"])
-                    ?? nonEmptyString(item["code"])
-                    ?? rawId
-                guard !rawId.isEmpty, !rawName.isEmpty else { continue }
-
-                let code = deriveCourseCode(
-                    explicit: nonEmptyString(item["code"]) ?? "",
-                    courseId: rawId,
-                    courseName: rawName
-                )
-                let rawDept = nonEmptyString(item["departmentId"])
-                    ?? nonEmptyString(item["department_id"])
-                    ?? nonEmptyString(item["department"])
-                    ?? nonEmptyString(item["departmentName"])
-                    ?? nonEmptyString(item["department_name"])
-                    ?? ""
-                let colorHex = nonEmptyString(item["colorHex"])
-                    ?? nonEmptyString(item["color_hex"])
-                    ?? ""
-                let deptId = normalizeDepartmentId(rawDepartment: rawDept, colorHex: colorHex, code: code)
-                let deptMeta = departmentDisplayInfo(for: deptId)
-                let workload = max(1, intValue(item["workloadHours"]) ?? intValue(item["workload_hours"]) ?? 60)
-                let maxAbsences = max(0, intValue(item["maxAbsences"]) ?? intValue(item["max_absences"]) ?? CampusStore.calculateMaxAbsences(workloadHours: workload))
-                let professor = stringValue(item["professor"])
-                let buildingAndRoom = nonEmptyString(item["buildingAndRoom"])
-                    ?? nonEmptyString(item["building_and_room"])
-                    ?? nonEmptyString(item["location"])
-                    ?? "Campus UFOP"
-                let shortLocation = nonEmptyString(item["shortLocation"])
-                    ?? nonEmptyString(item["short_location"])
-                    ?? CampusStore.buildShortLocation(building: buildingAndRoom, room: "")
-
-                parsedCourses.append(
-                    ParsedScheduleCourse(
-                        courseId: rawId,
-                        code: code,
-                        name: rawName,
-                        departmentId: deptId,
-                        departmentName: nonEmptyString(item["departmentName"]) ?? nonEmptyString(item["department_name"]) ?? deptMeta.label,
-                        colorHex: colorHex.isEmpty ? deptMeta.colorHex : colorHex,
-                        workloadHours: workload,
-                        maxAbsences: maxAbsences,
-                        professor: professor,
-                        buildingAndRoom: buildingAndRoom,
-                        shortLocation: shortLocation
-                    )
-                )
-            }
-
-            let rawSlots = (root["slots"] as? [[String: Any]])
-                ?? (root["schedule_slots"] as? [[String: Any]])
-                ?? []
-            parsedSlots = parseSlotsArray(rawSlots, defaultPrefix: "fs")
-        } else if let disciplinesArray = root["disciplines"] as? [[String: Any]] {
-            for item in disciplinesArray {
-                let rawId = nonEmptyString(item["id"])
-                    ?? nonEmptyString(item["courseId"])
-                    ?? nonEmptyString(item["code"])
-                    ?? ""
-                let rawName = nonEmptyString(item["name"])
-                    ?? nonEmptyString(item["code"])
-                    ?? rawId
-                guard !rawId.isEmpty, !rawName.isEmpty else { continue }
-
-                let code = deriveCourseCode(
-                    explicit: nonEmptyString(item["code"]) ?? "",
-                    courseId: rawId,
-                    courseName: rawName
-                )
-                let rawColorKey = nonEmptyString(item["colorKey"]) ?? ""
-                let rawDept = nonEmptyString(item["department"]) ?? ""
-                let mappedColorHex = colorHexFromColorKeyRaw(rawColorKey)
-                let deptId = normalizeDepartmentId(rawDepartment: rawDept, colorHex: mappedColorHex, code: code)
-                let deptMeta = departmentDisplayInfo(for: deptId)
-                let workload = max(1, intValue(item["workloadHours"]) ?? 60)
-                let maxAbsences = max(0, intValue(item["maxAbsences"]) ?? CampusStore.calculateMaxAbsences(workloadHours: workload))
-                let professor = stringValue(item["professor"])
-                let location = nonEmptyString(item["location"]) ?? "Campus UFOP"
-
-                parsedCourses.append(
-                    ParsedScheduleCourse(
-                        courseId: rawId,
-                        code: code,
-                        name: rawName,
-                        departmentId: deptId,
-                        departmentName: rawDept.isEmpty ? deptMeta.label : rawDept,
-                        colorHex: mappedColorHex.isEmpty ? deptMeta.colorHex : mappedColorHex,
-                        workloadHours: workload,
-                        maxAbsences: maxAbsences,
-                        professor: professor,
-                        buildingAndRoom: location,
-                        shortLocation: CampusStore.buildShortLocation(building: location, room: "")
-                    )
-                )
-            }
-
-            if let courseSlots = root["courseScheduleSlots"] as? [[String: Any]], !courseSlots.isEmpty {
-                parsedSlots = parseSlotsArray(courseSlots, defaultPrefix: "ios")
-            } else if let timetableSlots = root["timetableSlots"] as? [[String: Any]] {
-                parsedSlots = parseLegacyTimetableSlots(timetableSlots)
-            }
-        } else {
-            let fallbackSlots = (root["slots"] as? [[String: Any]])
-                ?? (root["schedule_slots"] as? [[String: Any]])
-                ?? (root["courseScheduleSlots"] as? [[String: Any]])
-                ?? []
-            parsedSlots = parseSlotsArray(fallbackSlots, defaultPrefix: "fs")
-            if parsedSlots.isEmpty, let timetableSlots = root["timetableSlots"] as? [[String: Any]] {
-                parsedSlots = parseLegacyTimetableSlots(timetableSlots)
-            }
+        let friendName = nonEmpty(root["friendName"]) ?? nonEmpty(root["studentName"]) ?? "Amigo UFOP"
+        let courseName = nonEmpty(root["courseName"]) ?? ""
+        let semester = nonEmpty(root["semester"]) ?? "2026.2"
+        let campusId = nonEmpty(root["campusId"]) ?? "op_cruzeiro"
+        let avatarBase64 = nonEmpty(root["avatarBase64"])
+        let rawCourses = (root["courses"] as? [[String: Any]]) ?? (root["disciplines"] as? [[String: Any]]) ?? []
+        let courses: [ParsedScheduleCourse] = rawCourses.compactMap { item in
+            guard let cid = nonEmpty(item["courseId"]) ?? nonEmpty(item["id"]) ?? nonEmpty(item["code"]) else { return nil }
+            let name = nonEmpty(item["name"]) ?? nonEmpty(item["title"]) ?? cid
+            let code = CampusPortugueseTextNormalizer.deriveCourseCodeFallback(explicitCode: nonEmpty(item["code"]), courseId: cid, courseName: name)
+            let deptId = nonEmpty(item["departmentId"]) ?? "math"
+            let key = CampusStore.departmentColorKey(for: deptId)
+            let hours = max(1, intVal(item["workloadHours"]) ?? 60)
+            return ParsedScheduleCourse(
+                courseId: cid,
+                code: code,
+                name: name,
+                departmentId: deptId,
+                departmentName: nonEmpty(item["departmentName"]) ?? key.departmentLabel,
+                colorHex: nonEmpty(item["colorHex"]) ?? key.hexString,
+                workloadHours: hours,
+                maxAbsences: intVal(item["maxAbsences"]) ?? CampusStore.calculateMaxAbsences(workloadHours: hours),
+                professor: (item["professor"] as? String) ?? "",
+                buildingAndRoom: nonEmpty(item["buildingAndRoom"]) ?? "Campus UFOP",
+                shortLocation: nonEmpty(item["shortLocation"]) ?? "UFOP"
+            )
         }
-
-        guard !parsedCourses.isEmpty || !parsedSlots.isEmpty else {
-            throw UfopGradeCodecError.missingCoursesAndSlots
+        let rawSlots = (root["slots"] as? [[String: Any]]) ?? (root["courseScheduleSlots"] as? [[String: Any]]) ?? []
+        let slots: [ParsedScheduleSlot] = rawSlots.enumerated().compactMap { idx, item in
+            guard let cid = nonEmpty(item["courseId"]) ?? nonEmpty(item["disciplineId"]) else { return nil }
+            return ParsedScheduleSlot(
+                slotId: nonEmpty(item["slotId"]) ?? nonEmpty(item["id"]) ?? "fs_\(idx + 1)",
+                courseId: cid,
+                dayOfWeek: min(7, max(1, intVal(item["dayOfWeek"]) ?? 1)),
+                startTime: nonEmpty(item["startTime"]) ?? "08:00",
+                endTime: nonEmpty(item["endTime"]) ?? "09:40",
+                building: nonEmpty(item["building"]) ?? "Campus UFOP",
+                room: (item["room"] as? String) ?? "",
+                shortLocation: nonEmpty(item["shortLocation"]) ?? "UFOP",
+                classWeight: max(1, intVal(item["classWeight"]) ?? 1)
+            )
         }
-
-        let canonicalJson = try buildCanonicalJson(
-            friendName: friendName,
-            courseName: courseName,
-            semester: semester,
-            campusId: campusId,
-            avatarBase64: avatarBase64,
-            courses: parsedCourses,
-            slots: parsedSlots
-        )
-
+        guard !courses.isEmpty || !slots.isEmpty else { throw UfopGradeCodecError.missingCoursesAndSlots }
         return ParsedScheduleBundle(
             friendName: friendName,
             courseName: courseName,
             semester: semester,
             campusId: campusId,
             avatarBase64: avatarBase64,
-            courses: parsedCourses,
-            slots: parsedSlots,
-            canonicalJson: canonicalJson
+            courses: courses,
+            slots: slots,
+            canonicalJson: jsonText
         )
     }
 
-    // MARK: - Private Helpers
-
-    private static func buildCanonicalJson(
-        friendName: String,
-        courseName: String,
-        semester: String,
-        campusId: String,
-        avatarBase64: String?,
-        courses: [ParsedScheduleCourse],
-        slots: [ParsedScheduleSlot]
-    ) throws -> String {
-        let coursesJson: [[String: Any]] = courses.map { course in
-            [
-                "courseId": course.courseId,
-                "code": course.code,
-                "semester": semester,
-                "name": course.name,
-                "departmentId": course.departmentId,
-                "departmentName": course.departmentName,
-                "colorHex": course.colorHex,
-                "workloadHours": course.workloadHours,
-                "maxAbsences": course.maxAbsences,
-                "professor": course.professor,
-                "buildingAndRoom": course.buildingAndRoom,
-                "shortLocation": course.shortLocation
-            ]
-        }
-
-        let slotsJson: [[String: Any]] = slots.map { slot in
-            [
-                "slotId": slot.slotId,
-                "courseId": slot.courseId,
-                "dayOfWeek": slot.dayOfWeek,
-                "startTime": slot.startTime,
-                "endTime": slot.endTime,
-                "building": slot.building,
-                "room": slot.room,
-                "shortLocation": slot.shortLocation,
-                "classWeight": slot.classWeight
-            ]
-        }
-
-        var root: [String: Any] = [
-            "format": formatV1,
-            "friendName": friendName,
-            "courseName": courseName,
-            "semester": semester,
-            "campusId": campusId,
-            "courses": coursesJson,
-            "slots": slotsJson
-        ]
-        if let avatarBase64, !avatarBase64.isEmpty {
-            root["avatarBase64"] = avatarBase64
-        }
-
-        let data = try JSONSerialization.data(
-            withJSONObject: root,
-            options: [.sortedKeys, .withoutEscapingSlashes]
-        )
-        guard let str = String(data: data, encoding: .utf8) else {
-            throw UfopGradeCodecError.invalidEncoding
-        }
-        return str
-    }
-
-    private static func parseSlotsArray(_ items: [[String: Any]], defaultPrefix: String) -> [ParsedScheduleSlot] {
-        var result: [ParsedScheduleSlot] = []
-        for (idx, item) in items.enumerated() {
-            let courseId = nonEmptyString(item["courseId"])
-                ?? nonEmptyString(item["course_id"])
-                ?? nonEmptyString(item["disciplineId"])
-                ?? ""
-            guard !courseId.isEmpty else { continue }
-
-            let slotId = nonEmptyString(item["slotId"])
-                ?? nonEmptyString(item["slot_id"])
-                ?? nonEmptyString(item["id"])
-                ?? "\(defaultPrefix)_\(idx + 1)"
-
-            let day = clampWeekday(
-                intValue(item["dayOfWeek"])
-                    ?? intValue(item["day_of_week"])
-                    ?? weekdayInt(fromShort: nonEmptyString(item["dayLabel"]) ?? nonEmptyString(item["weekdayShort"]) ?? "")
-                    ?? 1
-            )
-            let start = normalizeTime(
-                nonEmptyString(item["startTime"])
-                    ?? nonEmptyString(item["start_time"])
-                    ?? "08:00"
-            )
-            let end = normalizeTime(
-                nonEmptyString(item["endTime"])
-                    ?? nonEmptyString(item["end_time"])
-                    ?? "09:40"
-            )
-            let building = nonEmptyString(item["building"]) ?? "Campus UFOP"
-            let room = stringValue(item["room"])
-            let shortLoc = nonEmptyString(item["shortLocation"])
-                ?? nonEmptyString(item["short_location"])
-                ?? nonEmptyString(item["roomLabel"])
-                ?? CampusStore.buildShortLocation(building: building, room: room)
-            let weight = max(1, intValue(item["classWeight"]) ?? intValue(item["class_weight"]) ?? 1)
-
-            result.append(
-                ParsedScheduleSlot(
-                    slotId: slotId,
-                    courseId: courseId,
-                    dayOfWeek: day,
-                    startTime: start,
-                    endTime: end,
-                    building: building,
-                    room: room,
-                    shortLocation: shortLoc.isEmpty ? "UFOP" : shortLoc,
-                    classWeight: weight
-                )
-            )
-        }
-        return result
-    }
-
-    private static func parseLegacyTimetableSlots(_ items: [[String: Any]]) -> [ParsedScheduleSlot] {
-        var result: [ParsedScheduleSlot] = []
-        for (idx, item) in items.enumerated() {
-            let courseId = nonEmptyString(item["disciplineId"])
-                ?? nonEmptyString(item["courseId"])
-                ?? ""
-            guard !courseId.isEmpty else { continue }
-
-            let slotId = nonEmptyString(item["id"]) ?? "tt_\(idx + 1)"
-            let weekdayShort = nonEmptyString(item["weekdayShort"]) ?? "SEG"
-            let day = weekdayInt(fromShort: weekdayShort) ?? 1
-            let timeRange = nonEmptyString(item["timeRange"]) ?? "08:00–09:40"
-            let parts = timeRange
-                .replacingOccurrences(of: "–", with: "-")
-                .split(separator: "-")
-                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            let start = normalizeTime(parts.first ?? "08:00")
-            let end = normalizeTime(parts.count > 1 ? parts[1] : "09:40")
-            let roomLabel = nonEmptyString(item["roomLabel"]) ?? "UFOP"
-
-            result.append(
-                ParsedScheduleSlot(
-                    slotId: slotId,
-                    courseId: courseId,
-                    dayOfWeek: day,
-                    startTime: start,
-                    endTime: end,
-                    building: roomLabel,
-                    room: "",
-                    shortLocation: roomLabel,
-                    classWeight: 1
-                )
-            )
-        }
-        return result
-    }
-
-    private static func normalizeDepartmentId(rawDepartment: String, colorHex: String, code: String) -> String {
-        let norm = rawDepartment
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: .diacriticInsensitive, locale: .current)
-            .lowercased()
-        let hex = colorHex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-
-        if norm.contains("algebra") || norm.contains("alg") || norm == "decat" || hex == "#2E7D32" {
-            return "algebra"
-        }
-        if norm.contains("comp") || norm.contains("decom") || norm.contains("decsi") || norm.contains("bcc") || norm.contains("csi") || hex == "#6E56CF" {
-            return "comp"
-        }
-        if norm.contains("phys") || norm.contains("defis") || norm.contains("fis") || hex == "#8D5B16" {
-            return "phys"
-        }
-        if norm.contains("math") || norm.contains("demat") || norm.contains("mat") || norm.contains("mtm") || hex == "#3B68FF" {
-            return "math"
-        }
-        if !norm.isEmpty {
-            return norm
-        }
-
-        let upperCode = code.uppercased()
-        if upperCode.hasPrefix("BCC") || upperCode.hasPrefix("CSI") {
-            return "comp"
-        }
-        if upperCode.hasPrefix("FIS") {
-            return "phys"
-        }
-        return "math"
-    }
-
-    private static func departmentDisplayInfo(for departmentId: String) -> (label: String, colorHex: String) {
-        let key = CampusStore.departmentColorKey(for: departmentId)
-        return (key.departmentLabel, key.hexString)
-    }
-
-    private static func colorHexFromColorKeyRaw(_ raw: String) -> String {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        case "COMP_PURPLE": return DepartmentColorKey.compPurple.hexString
-        case "ALGEBRA_GREEN": return DepartmentColorKey.algebraGreen.hexString
-        case "PHYSICS_AMBER": return DepartmentColorKey.physicsAmber.hexString
-        case "MATH_BLUE": return DepartmentColorKey.mathBlue.hexString
-        default: return ""
-        }
-    }
-
-    private static func deriveCourseCode(explicit: String, courseId: String, courseName: String) -> String {
-        let cleanExplicit = explicit.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if !cleanExplicit.isEmpty {
-            return cleanExplicit
-        }
-        for candidate in [courseName, courseId] {
-            if let range = candidate.range(of: #"[A-Za-z]{2,5}[0-9]{2,4}"#, options: .regularExpression) {
-                return String(candidate[range]).uppercased()
-            }
-        }
-        let cleaned = courseId.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return cleaned.isEmpty ? "UFOP" : String(cleaned.prefix(8))
-    }
-
-    private static func weekdayInt(fromShort raw: String) -> Int? {
-        let norm = raw
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .folding(options: .diacriticInsensitive, locale: .current)
-            .uppercased()
-        switch norm {
-        case "SEG", "SEGUNDA": return 1
-        case "TER", "TERCA": return 2
-        case "QUA", "QUARTA": return 3
-        case "QUI", "QUINTA": return 4
-        case "SEX", "SEXTA": return 5
-        case "SAB", "SABADO": return 6
-        case "DOM", "DOMINGO": return 7
-        default: return nil
-        }
-    }
-
-    private static func clampWeekday(_ day: Int) -> Int {
-        min(7, max(1, day))
-    }
-
-    private static func normalizeTime(_ raw: String) -> String {
-        let normalized = CampusStore.normalizeTimeString(raw)
-        return normalized.isEmpty ? "08:00" : normalized
-    }
-
-    private static func nonEmptyString(_ raw: Any?) -> String? {
+    private static func nonEmpty(_ raw: Any?) -> String? {
         guard let str = raw as? String else { return nil }
         let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func stringValue(_ raw: Any?) -> String {
-        (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    }
-
-    private static func intValue(_ raw: Any?) -> Int? {
-        if let intVal = raw as? Int {
-            return intVal
-        }
-        if let num = raw as? NSNumber {
-            return num.intValue
-        }
-        if let str = raw as? String {
-            return Int(str.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
+    private static func intVal(_ raw: Any?) -> Int? {
+        if let v = raw as? Int { return v }
+        if let n = raw as? NSNumber { return n.intValue }
+        if let s = raw as? String { return Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
         return nil
     }
+    #endif
 }
