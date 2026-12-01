@@ -278,6 +278,44 @@ $kotlinRules = @(
     @{ Name = "Kotlin 'Unit'";         Pattern = '\bUnit\b' }
 )
 
+function Resolve-PythonCommand {
+    $isUnix = ($null -ne $IsLinux -and $IsLinux) -or ($null -ne $IsMacOS -and $IsMacOS)
+    $candidates = if ($isUnix) {
+        @(
+            @{ Name = "python3"; PrefixArgs = @() }
+            @{ Name = "python";  PrefixArgs = @() }
+        )
+    } else {
+        @(
+            @{ Name = "python";  PrefixArgs = @() }
+            @{ Name = "python3"; PrefixArgs = @() }
+            @{ Name = "py";      PrefixArgs = @("-3") }
+        )
+    }
+
+    foreach ($cand in $candidates) {
+        $cmd = Get-Command $cand.Name -ErrorAction SilentlyContinue
+        if ($null -eq $cmd) { continue }
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            $prefix = @($cand.PrefixArgs)
+            & $cmd.Source @prefix --version 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                return @{
+                    Source     = $cmd.Source
+                    PrefixArgs = $prefix
+                }
+            }
+        } catch {
+            # Ignore broken OS aliases (e.g. Windows Store python3 stub)
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+    }
+    return $null
+}
+
 $violations = [System.Collections.Generic.List[string]]::new()
 $swiftc = if (-not $SkipSwiftc) { Get-Command swiftc -ErrorAction SilentlyContinue } else { $null }
 
@@ -305,11 +343,61 @@ foreach ($file in $swiftFiles) {
             }
         }
     }
+}
 
-    if ($null -ne $swiftc) {
-        & $swiftc.Source -parse $file.FullName 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            $violations.Add("${relPath}: swiftc -parse exited with code $LASTEXITCODE")
+# Single-batch swiftc -parse invocation (1 process for all Swift files instead of N per-file calls)
+if ($null -ne $swiftc) {
+    $swiftPaths = @($swiftFiles | ForEach-Object { $_.FullName })
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $swiftcOutput = & $swiftc.Source -parse @swiftPaths 2>&1
+        $swiftcExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    if ($swiftcExit -ne 0) {
+        $detail = ($swiftcOutput | ForEach-Object { $_.ToString() }) -join "`n"
+        if ([string]::IsNullOrWhiteSpace($detail)) {
+            $violations.Add("swiftc -parse batch check ($($swiftPaths.Count) files) exited with code $swiftcExit")
+        } else {
+            $violations.Add("swiftc -parse batch check ($($swiftPaths.Count) files) exited with code ${swiftcExit}:`n$detail")
+        }
+    }
+}
+
+# Static Swift symbol / shift-left validator (always runs, including with -SkipSwiftc)
+$symbolScript = Join-Path $PSScriptRoot "check-swift-symbols.py"
+if (-not (Test-Path -LiteralPath $symbolScript)) {
+    $violations.Add("Required Swift symbol checker not found: scripts/check-swift-symbols.py")
+} else {
+    $pyCmd = Resolve-PythonCommand
+    if ($null -eq $pyCmd) {
+        $violations.Add("Python 3 runtime not found in PATH; unable to run scripts/check-swift-symbols.py")
+    } else {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            $pyArgs = @($pyCmd.PrefixArgs) + @($symbolScript, "--root", $repoRoot)
+            $symbolOutput = & $pyCmd.Source @pyArgs 2>&1
+            $symbolExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        $symbolLines = @($symbolOutput | ForEach-Object { $_.ToString() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        if ($symbolExit -ne 0) {
+            foreach ($line in $symbolLines) {
+                if ($line -notmatch '^\[FAIL\]') {
+                    $violations.Add($line)
+                }
+            }
+            if ($symbolLines.Count -eq 0) {
+                $violations.Add("scripts/check-swift-symbols.py exited with code $symbolExit")
+            }
+        } else {
+            foreach ($line in $symbolLines) {
+                Write-Host $line
+            }
         }
     }
 }
@@ -323,9 +411,9 @@ if ($featuresMapCount -le 0) {
 
 Write-Host "Scanned $($swiftFiles.Count) Swift files under ios-app/CampusUFOP (excluding CoreFFI/Generated/; Core/Map=$coreMapCount, Features/Map=$featuresMapCount)."
 if ($null -eq $swiftc) {
-    Write-Host "[INFO] swiftc not found in PATH; executed lexical Swift hygiene + delimiter stack checks ({}, (), [])."
+    Write-Host "[INFO] swiftc skipped or not found in PATH; executed lexical Swift hygiene, delimiter stack checks ({}, (), []), and static symbol/resource checks."
 } else {
-    Write-Host "[INFO] Verified native syntax via swiftc -parse."
+    Write-Host "[INFO] Verified native syntax via single-batch swiftc -parse ($($swiftFiles.Count) files)."
 }
 
 if ($violations.Count -gt 0) {
