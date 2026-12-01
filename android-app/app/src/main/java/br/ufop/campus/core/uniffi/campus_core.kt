@@ -794,30 +794,6 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -837,80 +813,6 @@ internal interface UniffiLib : Library {
         }
     }
 
-    fun uniffi_campus_core_fn_clone_campusengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_campus_core_fn_free_campusengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_campus_core_fn_constructor_campusengine_new(`dbPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_campus_core_fn_constructor_campusengine_new_empty(`dbPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_campus_core_fn_constructor_campusengine_new_in_memory(uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_campus_core_fn_constructor_campusengine_new_in_memory_empty(uniffi_out_err: UniffiRustCallStatus, 
-    ): Pointer
-    fun uniffi_campus_core_fn_method_campusengine_add_schedule_slot(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,`dayOfWeek`: Int,`startTime`: RustBuffer.ByValue,`endTime`: RustBuffer.ByValue,`building`: RustBuffer.ByValue,`room`: RustBuffer.ByValue,`shortLocation`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_apply_ufop_template(`ptr`: Pointer,`templateId`: RustBuffer.ByValue,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    fun uniffi_campus_core_fn_method_campusengine_create_assessment(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`kind`: RustBuffer.ByValue,`dueDate`: RustBuffer.ByValue,`dueTime`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_create_commitment(`ptr`: Pointer,`title`: RustBuffer.ByValue,`description`: RustBuffer.ByValue,`commitmentDate`: RustBuffer.ByValue,`startTime`: RustBuffer.ByValue,`endTime`: RustBuffer.ByValue,`location`: RustBuffer.ByValue,`weatherTempC`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_create_course(`ptr`: Pointer,`semester`: RustBuffer.ByValue,`departmentId`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`professor`: RustBuffer.ByValue,`workloadHours`: Int,`colorOverrideHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_delete_assessment(`ptr`: Pointer,`assessmentId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_campus_core_fn_method_campusengine_delete_commitment(`ptr`: Pointer,`commitmentId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_campus_core_fn_method_campusengine_delete_course(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_campus_core_fn_method_campusengine_delete_schedule_slot(`ptr`: Pointer,`slotId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_campus_core_fn_method_campusengine_export_schedule_payload(`ptr`: Pointer,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_get_academic_profile_summary(`ptr`: Pointer,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_get_agenda_day(`ptr`: Pointer,`isoDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_get_class_check_in(`ptr`: Pointer,`slotId`: RustBuffer.ByValue,`isoDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_get_discipline_detail(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_get_weekly_timetable(`ptr`: Pointer,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_import_schedule_payload(`ptr`: Pointer,`jsonPayload`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    fun uniffi_campus_core_fn_method_campusengine_list_absence_history(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_list_all_assessments(`ptr`: Pointer,`semester`: RustBuffer.ByValue,`kindFilter`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_list_course_slots(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_list_departments(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_list_disciplines(`ptr`: Pointer,`semester`: RustBuffer.ByValue,`departmentId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_list_ufop_templates(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_reset_semester_to_default_seed(`ptr`: Pointer,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    fun uniffi_campus_core_fn_method_campusengine_save_class_check_in(`ptr`: Pointer,`slotId`: RustBuffer.ByValue,`isoDate`: RustBuffer.ByValue,`status`: RustBuffer.ByValue,`colorOverrideHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_search_campus_items(`ptr`: Pointer,`semester`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_set_active_campus(`ptr`: Pointer,`campusId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_toggle_assessment_completed(`ptr`: Pointer,`assessmentId`: RustBuffer.ByValue,`completed`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_update_commitment(`ptr`: Pointer,`commitmentId`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`description`: RustBuffer.ByValue,`commitmentDate`: RustBuffer.ByValue,`startTime`: RustBuffer.ByValue,`endTime`: RustBuffer.ByValue,`location`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_update_course(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`professor`: RustBuffer.ByValue,`departmentId`: RustBuffer.ByValue,`workloadHours`: Int,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_update_discipline_notes(`ptr`: Pointer,`courseId`: RustBuffer.ByValue,`notes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_campus_core_fn_method_campusengine_update_schedule_slot(`ptr`: Pointer,`slotId`: RustBuffer.ByValue,`dayOfWeek`: Int,`startTime`: RustBuffer.ByValue,`endTime`: RustBuffer.ByValue,`building`: RustBuffer.ByValue,`room`: RustBuffer.ByValue,`shortLocation`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_clone_campusmapengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_campus_core_fn_free_campusmapengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -945,6 +847,54 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_calculate_max_absences(`workloadHours`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    fun uniffi_campus_core_fn_func_compute_transcript_cre_report(`entries`: RustBuffer.ByValue,`totalRequiredHours`: Int,`extraCourses`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_course_status(`matrix`: RustBuffer.ByValue,`courseCode`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_parse_semester_term(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_resolve_matrix_version(`matrices`: RustBuffer.ByValue,`courseName`: RustBuffer.ByValue,`registrationNumber`: RustBuffer.ByValue,`earliestTranscriptSemester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_sanitize_completed(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_search_matrices(`matrices`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_summarize_progress(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`alreadySanitized`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_toggle_course(`matrix`: RustBuffer.ByValue,`courseCode`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_decode_ufop_grade_qr(`qrText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_derive_course_code_fallback(`explicitCode`: RustBuffer.ByValue,`notes`: RustBuffer.ByValue,`courseId`: RustBuffer.ByValue,`courseName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_encode_ufop_grade_qr(`bundleJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_extract_department_acronym(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_format_academic_assessment_title(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_normalize_ufop_portuguese_text(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_academic_calendar_text(`rawText`: RustBuffer.ByValue,`semester`: RustBuffer.ByValue,`defaultYear`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_academic_transcript_text(`rawText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_enrollment_certificate_text(`rawText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_syllabus_auto_detect_text(`rawText`: RustBuffer.ByValue,`candidates`: RustBuffer.ByValue,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_syllabus_text(`rawText`: RustBuffer.ByValue,`targetCourseCode`: RustBuffer.ByValue,`targetCourseName`: RustBuffer.ByValue,`targetCourseNotes`: RustBuffer.ByValue,`semester`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_parse_ufop_grade_preview(`rawText`: RustBuffer.ByValue,`sourceLabel`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_sanitize_grade_filename_token(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_strip_diacritics_lower(`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_suggested_grade_filename(`studentName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_validate_overlay(`baseGeojson`: RustBuffer.ByValue,`overlayGeojson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_campus_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1061,69 +1011,55 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_campus_core_checksum_func_calculate_max_absences(
     ): Short
+    fun uniffi_campus_core_checksum_func_compute_transcript_cre_report(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_course_status(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_parse_semester_term(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_resolve_matrix_version(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_sanitize_completed(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_search_matrices(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_summarize_progress(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_toggle_course(
+    ): Short
+    fun uniffi_campus_core_checksum_func_decode_ufop_grade_qr(
+    ): Short
+    fun uniffi_campus_core_checksum_func_derive_course_code_fallback(
+    ): Short
+    fun uniffi_campus_core_checksum_func_encode_ufop_grade_qr(
+    ): Short
+    fun uniffi_campus_core_checksum_func_extract_department_acronym(
+    ): Short
+    fun uniffi_campus_core_checksum_func_format_academic_assessment_title(
+    ): Short
+    fun uniffi_campus_core_checksum_func_normalize_ufop_portuguese_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_academic_calendar_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_academic_transcript_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_enrollment_certificate_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_syllabus_auto_detect_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_syllabus_text(
+    ): Short
+    fun uniffi_campus_core_checksum_func_parse_ufop_grade_preview(
+    ): Short
+    fun uniffi_campus_core_checksum_func_sanitize_grade_filename_token(
+    ): Short
+    fun uniffi_campus_core_checksum_func_strip_diacritics_lower(
+    ): Short
+    fun uniffi_campus_core_checksum_func_suggested_grade_filename(
+    ): Short
     fun uniffi_campus_core_checksum_func_validate_overlay(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_add_schedule_slot(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_apply_ufop_template(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_create_assessment(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_create_commitment(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_create_course(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_delete_assessment(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_delete_commitment(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_delete_course(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_delete_schedule_slot(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_export_schedule_payload(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_get_academic_profile_summary(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_get_agenda_day(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_get_class_check_in(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_get_discipline_detail(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_get_weekly_timetable(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_import_schedule_payload(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_absence_history(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_all_assessments(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_course_slots(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_departments(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_disciplines(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_list_ufop_templates(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_reset_semester_to_default_seed(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_save_class_check_in(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_search_campus_items(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_set_active_campus(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_toggle_assessment_completed(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_update_commitment(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_update_course(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_update_discipline_notes(
-    ): Short
-    fun uniffi_campus_core_checksum_method_campusengine_update_schedule_slot(
     ): Short
     fun uniffi_campus_core_checksum_method_campusmapengine_get_active_campus_id(
     ): Short
@@ -1146,14 +1082,6 @@ internal interface UniffiLib : Library {
     fun uniffi_campus_core_checksum_method_campusmapengine_search(
     ): Short
     fun uniffi_campus_core_checksum_method_campusmapengine_set_active_campus(
-    ): Short
-    fun uniffi_campus_core_checksum_constructor_campusengine_new(
-    ): Short
-    fun uniffi_campus_core_checksum_constructor_campusengine_new_empty(
-    ): Short
-    fun uniffi_campus_core_checksum_constructor_campusengine_new_in_memory(
-    ): Short
-    fun uniffi_campus_core_checksum_constructor_campusengine_new_in_memory_empty(
     ): Short
     fun uniffi_campus_core_checksum_constructor_campusmapengine_load_with_overlays(
     ): Short
@@ -1181,100 +1109,79 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_campus_core_checksum_func_calculate_max_absences() != 40204.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_campus_core_checksum_func_compute_transcript_cre_report() != 46293.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_course_status() != 55067.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses() != 7644.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_parse_semester_term() != 25459.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_resolve_matrix_version() != 61010.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_sanitize_completed() != 5219.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_search_matrices() != 25816.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_summarize_progress() != 22670.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_toggle_course() != 65516.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_decode_ufop_grade_qr() != 917.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_derive_course_code_fallback() != 37561.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_encode_ufop_grade_qr() != 6768.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_extract_department_acronym() != 7397.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_format_academic_assessment_title() != 25675.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_normalize_ufop_portuguese_text() != 18694.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_academic_calendar_text() != 7342.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_academic_transcript_text() != 46312.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_enrollment_certificate_text() != 11419.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_syllabus_auto_detect_text() != 42658.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_syllabus_text() != 4251.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_parse_ufop_grade_preview() != 37466.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_sanitize_grade_filename_token() != 16891.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_strip_diacritics_lower() != 64001.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_suggested_grade_filename() != 28673.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_campus_core_checksum_func_validate_overlay() != 51210.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_add_schedule_slot() != 55654.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_apply_ufop_template() != 14854.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_create_assessment() != 26746.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_create_commitment() != 65420.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_create_course() != 8978.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_delete_assessment() != 15965.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_delete_commitment() != 32490.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_delete_course() != 12390.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_delete_schedule_slot() != 6148.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_export_schedule_payload() != 30771.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_get_academic_profile_summary() != 49886.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_get_agenda_day() != 57110.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_get_class_check_in() != 22907.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_get_discipline_detail() != 34506.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_get_weekly_timetable() != 57797.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_import_schedule_payload() != 57514.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_absence_history() != 50940.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_all_assessments() != 12862.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_course_slots() != 22647.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_departments() != 13680.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_disciplines() != 36965.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_list_ufop_templates() != 61448.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_reset_semester_to_default_seed() != 31695.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_save_class_check_in() != 10450.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_search_campus_items() != 33343.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_set_active_campus() != 12751.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_toggle_assessment_completed() != 12264.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_update_commitment() != 27849.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_update_course() != 10585.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_update_discipline_notes() != 17634.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_method_campusengine_update_schedule_slot() != 12785.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_method_campusmapengine_get_active_campus_id() != 31725.toShort()) {
@@ -1308,18 +1215,6 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_method_campusmapengine_set_active_campus() != 13744.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_constructor_campusengine_new() != 10319.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_constructor_campusengine_new_empty() != 2165.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_constructor_campusengine_new_in_memory() != 60637.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_campus_core_checksum_constructor_campusengine_new_in_memory_empty() != 44663.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_constructor_campusmapengine_load_with_overlays() != 56948.toShort()) {
@@ -1444,6 +1339,29 @@ public object FfiConverterFloat: FfiConverter<Float, Float> {
 
     override fun write(value: Float, buf: ByteBuffer) {
         buf.putFloat(value)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
     }
 }
 
@@ -1689,729 +1607,6 @@ private class JavaLangRefCleanable(
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
 }
-public interface CampusEngineInterface {
-    
-    fun `addScheduleSlot`(`courseId`: kotlin.String, `dayOfWeek`: kotlin.UInt, `startTime`: kotlin.String, `endTime`: kotlin.String, `building`: kotlin.String, `room`: kotlin.String, `shortLocation`: kotlin.String): CourseScheduleSlotItem
-    
-    fun `applyUfopTemplate`(`templateId`: kotlin.String, `semester`: kotlin.String): kotlin.UInt
-    
-    fun `createAssessment`(`courseId`: kotlin.String, `title`: kotlin.String, `kind`: kotlin.String, `dueDate`: kotlin.String, `dueTime`: kotlin.String): AssessmentItem
-    
-    fun `createCommitment`(`title`: kotlin.String, `description`: kotlin.String, `commitmentDate`: kotlin.String, `startTime`: kotlin.String, `endTime`: kotlin.String, `location`: kotlin.String, `weatherTempC`: kotlin.Int?): AgendaTimelineItem
-    
-    fun `createCourse`(`semester`: kotlin.String, `departmentId`: kotlin.String, `name`: kotlin.String, `professor`: kotlin.String, `workloadHours`: kotlin.UInt, `colorOverrideHex`: kotlin.String?): DisciplineSummaryCard
-    
-    fun `deleteAssessment`(`assessmentId`: kotlin.String)
-    
-    fun `deleteCommitment`(`commitmentId`: kotlin.String)
-    
-    fun `deleteCourse`(`courseId`: kotlin.String)
-    
-    fun `deleteScheduleSlot`(`slotId`: kotlin.String)
-    
-    fun `exportSchedulePayload`(`semester`: kotlin.String): kotlin.String
-    
-    fun `getAcademicProfileSummary`(`semester`: kotlin.String): AcademicProfileSummary
-    
-    fun `getAgendaDay`(`isoDate`: kotlin.String): AgendaDayOverview
-    
-    fun `getClassCheckIn`(`slotId`: kotlin.String, `isoDate`: kotlin.String): ClassCheckInDetail
-    
-    fun `getDisciplineDetail`(`courseId`: kotlin.String): DisciplineDetail
-    
-    fun `getWeeklyTimetable`(`semester`: kotlin.String): WeeklyTimetable
-    
-    fun `importSchedulePayload`(`jsonPayload`: kotlin.String): kotlin.UInt
-    
-    fun `listAbsenceHistory`(`courseId`: kotlin.String): List<AbsenceHistoryEntry>
-    
-    fun `listAllAssessments`(`semester`: kotlin.String, `kindFilter`: kotlin.String?): List<AssessmentWithCourse>
-    
-    fun `listCourseSlots`(`courseId`: kotlin.String): List<CourseScheduleSlotItem>
-    
-    fun `listDepartments`(): List<DepartmentColorOption>
-    
-    fun `listDisciplines`(`semester`: kotlin.String, `departmentId`: kotlin.String?): List<DisciplineSummaryCard>
-    
-    fun `listUfopTemplates`(): List<UfopCurriculumTemplate>
-    
-    fun `resetSemesterToDefaultSeed`(`semester`: kotlin.String): kotlin.UInt
-    
-    fun `saveClassCheckIn`(`slotId`: kotlin.String, `isoDate`: kotlin.String, `status`: AttendanceStatus, `colorOverrideHex`: kotlin.String?): DisciplineSummaryCard
-    
-    fun `searchCampusItems`(`semester`: kotlin.String, `query`: kotlin.String): CampusSearchResults
-    
-    fun `setActiveCampus`(`campusId`: kotlin.String): UfopCampusInfo
-    
-    fun `toggleAssessmentCompleted`(`assessmentId`: kotlin.String, `completed`: kotlin.Boolean): AssessmentItem
-    
-    fun `updateCommitment`(`commitmentId`: kotlin.String, `title`: kotlin.String, `description`: kotlin.String, `commitmentDate`: kotlin.String, `startTime`: kotlin.String, `endTime`: kotlin.String, `location`: kotlin.String): AgendaTimelineItem
-    
-    fun `updateCourse`(`courseId`: kotlin.String, `name`: kotlin.String, `professor`: kotlin.String, `departmentId`: kotlin.String, `workloadHours`: kotlin.UInt): DisciplineSummaryCard
-    
-    fun `updateDisciplineNotes`(`courseId`: kotlin.String, `notes`: kotlin.String): DisciplineDetail
-    
-    fun `updateScheduleSlot`(`slotId`: kotlin.String, `dayOfWeek`: kotlin.UInt, `startTime`: kotlin.String, `endTime`: kotlin.String, `building`: kotlin.String, `room`: kotlin.String, `shortLocation`: kotlin.String): CourseScheduleSlotItem
-    
-    companion object
-}
-
-open class CampusEngine: Disposable, AutoCloseable, CampusEngineInterface {
-
-    constructor(pointer: Pointer) {
-        this.pointer = pointer
-        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
-    }
-
-    /**
-     * This constructor can be used to instantiate a fake object. Only used for tests. Any
-     * attempt to actually use an object constructed this way will fail as there is no
-     * connected Rust object.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(noPointer: NoPointer) {
-        this.pointer = null
-        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
-    }
-    constructor(`dbPath`: kotlin.String) :
-        this(
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_constructor_campusengine_new(
-        FfiConverterString.lower(`dbPath`),_status)
-}
-    )
-
-    protected val pointer: Pointer?
-    protected val cleanable: UniffiCleaner.Cleanable
-
-    private val wasDestroyed = AtomicBoolean(false)
-    private val callCounter = AtomicLong(1)
-
-    override fun destroy() {
-        // Only allow a single call to this method.
-        // TODO: maybe we should log a warning if called more than once?
-        if (this.wasDestroyed.compareAndSet(false, true)) {
-            // This decrement always matches the initial count of 1 given at creation time.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable.clean()
-            }
-        }
-    }
-
-    @Synchronized
-    override fun close() {
-        this.destroy()
-    }
-
-    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
-        // Check and increment the call counter, to keep the object alive.
-        // This needs a compare-and-set retry loop in case of concurrent updates.
-        do {
-            val c = this.callCounter.get()
-            if (c == 0L) {
-                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
-            }
-            if (c == Long.MAX_VALUE) {
-                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
-            }
-        } while (! this.callCounter.compareAndSet(c, c + 1L))
-        // Now we can safely do the method call without the pointer being freed concurrently.
-        try {
-            return block(this.uniffiClonePointer())
-        } finally {
-            // This decrement always matches the increment we performed above.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable.clean()
-            }
-        }
-    }
-
-    // Use a static inner class instead of a closure so as not to accidentally
-    // capture `this` as part of the cleanable's action.
-    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
-        override fun run() {
-            pointer?.let { ptr ->
-                uniffiRustCall { status ->
-                    UniffiLib.INSTANCE.uniffi_campus_core_fn_free_campusengine(ptr, status)
-                }
-            }
-        }
-    }
-
-    fun uniffiClonePointer(): Pointer {
-        return uniffiRustCall() { status ->
-            UniffiLib.INSTANCE.uniffi_campus_core_fn_clone_campusengine(pointer!!, status)
-        }
-    }
-
-    
-    @Throws(CampusException::class)override fun `addScheduleSlot`(`courseId`: kotlin.String, `dayOfWeek`: kotlin.UInt, `startTime`: kotlin.String, `endTime`: kotlin.String, `building`: kotlin.String, `room`: kotlin.String, `shortLocation`: kotlin.String): CourseScheduleSlotItem {
-            return FfiConverterTypeCourseScheduleSlotItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_add_schedule_slot(
-        it, FfiConverterString.lower(`courseId`),FfiConverterUInt.lower(`dayOfWeek`),FfiConverterString.lower(`startTime`),FfiConverterString.lower(`endTime`),FfiConverterString.lower(`building`),FfiConverterString.lower(`room`),FfiConverterString.lower(`shortLocation`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `applyUfopTemplate`(`templateId`: kotlin.String, `semester`: kotlin.String): kotlin.UInt {
-            return FfiConverterUInt.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_apply_ufop_template(
-        it, FfiConverterString.lower(`templateId`),FfiConverterString.lower(`semester`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `createAssessment`(`courseId`: kotlin.String, `title`: kotlin.String, `kind`: kotlin.String, `dueDate`: kotlin.String, `dueTime`: kotlin.String): AssessmentItem {
-            return FfiConverterTypeAssessmentItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_create_assessment(
-        it, FfiConverterString.lower(`courseId`),FfiConverterString.lower(`title`),FfiConverterString.lower(`kind`),FfiConverterString.lower(`dueDate`),FfiConverterString.lower(`dueTime`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `createCommitment`(`title`: kotlin.String, `description`: kotlin.String, `commitmentDate`: kotlin.String, `startTime`: kotlin.String, `endTime`: kotlin.String, `location`: kotlin.String, `weatherTempC`: kotlin.Int?): AgendaTimelineItem {
-            return FfiConverterTypeAgendaTimelineItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_create_commitment(
-        it, FfiConverterString.lower(`title`),FfiConverterString.lower(`description`),FfiConverterString.lower(`commitmentDate`),FfiConverterString.lower(`startTime`),FfiConverterString.lower(`endTime`),FfiConverterString.lower(`location`),FfiConverterOptionalInt.lower(`weatherTempC`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `createCourse`(`semester`: kotlin.String, `departmentId`: kotlin.String, `name`: kotlin.String, `professor`: kotlin.String, `workloadHours`: kotlin.UInt, `colorOverrideHex`: kotlin.String?): DisciplineSummaryCard {
-            return FfiConverterTypeDisciplineSummaryCard.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_create_course(
-        it, FfiConverterString.lower(`semester`),FfiConverterString.lower(`departmentId`),FfiConverterString.lower(`name`),FfiConverterString.lower(`professor`),FfiConverterUInt.lower(`workloadHours`),FfiConverterOptionalString.lower(`colorOverrideHex`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `deleteAssessment`(`assessmentId`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_delete_assessment(
-        it, FfiConverterString.lower(`assessmentId`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(CampusException::class)override fun `deleteCommitment`(`commitmentId`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_delete_commitment(
-        it, FfiConverterString.lower(`commitmentId`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(CampusException::class)override fun `deleteCourse`(`courseId`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_delete_course(
-        it, FfiConverterString.lower(`courseId`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(CampusException::class)override fun `deleteScheduleSlot`(`slotId`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_delete_schedule_slot(
-        it, FfiConverterString.lower(`slotId`),_status)
-}
-    }
-    
-    
-
-    
-    @Throws(CampusException::class)override fun `exportSchedulePayload`(`semester`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_export_schedule_payload(
-        it, FfiConverterString.lower(`semester`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `getAcademicProfileSummary`(`semester`: kotlin.String): AcademicProfileSummary {
-            return FfiConverterTypeAcademicProfileSummary.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_get_academic_profile_summary(
-        it, FfiConverterString.lower(`semester`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `getAgendaDay`(`isoDate`: kotlin.String): AgendaDayOverview {
-            return FfiConverterTypeAgendaDayOverview.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_get_agenda_day(
-        it, FfiConverterString.lower(`isoDate`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `getClassCheckIn`(`slotId`: kotlin.String, `isoDate`: kotlin.String): ClassCheckInDetail {
-            return FfiConverterTypeClassCheckInDetail.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_get_class_check_in(
-        it, FfiConverterString.lower(`slotId`),FfiConverterString.lower(`isoDate`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `getDisciplineDetail`(`courseId`: kotlin.String): DisciplineDetail {
-            return FfiConverterTypeDisciplineDetail.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_get_discipline_detail(
-        it, FfiConverterString.lower(`courseId`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `getWeeklyTimetable`(`semester`: kotlin.String): WeeklyTimetable {
-            return FfiConverterTypeWeeklyTimetable.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_get_weekly_timetable(
-        it, FfiConverterString.lower(`semester`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `importSchedulePayload`(`jsonPayload`: kotlin.String): kotlin.UInt {
-            return FfiConverterUInt.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_import_schedule_payload(
-        it, FfiConverterString.lower(`jsonPayload`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listAbsenceHistory`(`courseId`: kotlin.String): List<AbsenceHistoryEntry> {
-            return FfiConverterSequenceTypeAbsenceHistoryEntry.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_absence_history(
-        it, FfiConverterString.lower(`courseId`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listAllAssessments`(`semester`: kotlin.String, `kindFilter`: kotlin.String?): List<AssessmentWithCourse> {
-            return FfiConverterSequenceTypeAssessmentWithCourse.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_all_assessments(
-        it, FfiConverterString.lower(`semester`),FfiConverterOptionalString.lower(`kindFilter`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listCourseSlots`(`courseId`: kotlin.String): List<CourseScheduleSlotItem> {
-            return FfiConverterSequenceTypeCourseScheduleSlotItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_course_slots(
-        it, FfiConverterString.lower(`courseId`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listDepartments`(): List<DepartmentColorOption> {
-            return FfiConverterSequenceTypeDepartmentColorOption.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_departments(
-        it, _status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listDisciplines`(`semester`: kotlin.String, `departmentId`: kotlin.String?): List<DisciplineSummaryCard> {
-            return FfiConverterSequenceTypeDisciplineSummaryCard.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_disciplines(
-        it, FfiConverterString.lower(`semester`),FfiConverterOptionalString.lower(`departmentId`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `listUfopTemplates`(): List<UfopCurriculumTemplate> {
-            return FfiConverterSequenceTypeUfopCurriculumTemplate.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_list_ufop_templates(
-        it, _status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `resetSemesterToDefaultSeed`(`semester`: kotlin.String): kotlin.UInt {
-            return FfiConverterUInt.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_reset_semester_to_default_seed(
-        it, FfiConverterString.lower(`semester`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `saveClassCheckIn`(`slotId`: kotlin.String, `isoDate`: kotlin.String, `status`: AttendanceStatus, `colorOverrideHex`: kotlin.String?): DisciplineSummaryCard {
-            return FfiConverterTypeDisciplineSummaryCard.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_save_class_check_in(
-        it, FfiConverterString.lower(`slotId`),FfiConverterString.lower(`isoDate`),FfiConverterTypeAttendanceStatus.lower(`status`),FfiConverterOptionalString.lower(`colorOverrideHex`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `searchCampusItems`(`semester`: kotlin.String, `query`: kotlin.String): CampusSearchResults {
-            return FfiConverterTypeCampusSearchResults.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_search_campus_items(
-        it, FfiConverterString.lower(`semester`),FfiConverterString.lower(`query`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `setActiveCampus`(`campusId`: kotlin.String): UfopCampusInfo {
-            return FfiConverterTypeUfopCampusInfo.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_set_active_campus(
-        it, FfiConverterString.lower(`campusId`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `toggleAssessmentCompleted`(`assessmentId`: kotlin.String, `completed`: kotlin.Boolean): AssessmentItem {
-            return FfiConverterTypeAssessmentItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_toggle_assessment_completed(
-        it, FfiConverterString.lower(`assessmentId`),FfiConverterBoolean.lower(`completed`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `updateCommitment`(`commitmentId`: kotlin.String, `title`: kotlin.String, `description`: kotlin.String, `commitmentDate`: kotlin.String, `startTime`: kotlin.String, `endTime`: kotlin.String, `location`: kotlin.String): AgendaTimelineItem {
-            return FfiConverterTypeAgendaTimelineItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_update_commitment(
-        it, FfiConverterString.lower(`commitmentId`),FfiConverterString.lower(`title`),FfiConverterString.lower(`description`),FfiConverterString.lower(`commitmentDate`),FfiConverterString.lower(`startTime`),FfiConverterString.lower(`endTime`),FfiConverterString.lower(`location`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `updateCourse`(`courseId`: kotlin.String, `name`: kotlin.String, `professor`: kotlin.String, `departmentId`: kotlin.String, `workloadHours`: kotlin.UInt): DisciplineSummaryCard {
-            return FfiConverterTypeDisciplineSummaryCard.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_update_course(
-        it, FfiConverterString.lower(`courseId`),FfiConverterString.lower(`name`),FfiConverterString.lower(`professor`),FfiConverterString.lower(`departmentId`),FfiConverterUInt.lower(`workloadHours`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `updateDisciplineNotes`(`courseId`: kotlin.String, `notes`: kotlin.String): DisciplineDetail {
-            return FfiConverterTypeDisciplineDetail.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_update_discipline_notes(
-        it, FfiConverterString.lower(`courseId`),FfiConverterString.lower(`notes`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    @Throws(CampusException::class)override fun `updateScheduleSlot`(`slotId`: kotlin.String, `dayOfWeek`: kotlin.UInt, `startTime`: kotlin.String, `endTime`: kotlin.String, `building`: kotlin.String, `room`: kotlin.String, `shortLocation`: kotlin.String): CourseScheduleSlotItem {
-            return FfiConverterTypeCourseScheduleSlotItem.lift(
-    callWithPointer {
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_method_campusengine_update_schedule_slot(
-        it, FfiConverterString.lower(`slotId`),FfiConverterUInt.lower(`dayOfWeek`),FfiConverterString.lower(`startTime`),FfiConverterString.lower(`endTime`),FfiConverterString.lower(`building`),FfiConverterString.lower(`room`),FfiConverterString.lower(`shortLocation`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-
-    
-    companion object {
-        
-    @Throws(CampusException::class) fun `newEmpty`(`dbPath`: kotlin.String): CampusEngine {
-            return FfiConverterTypeCampusEngine.lift(
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_constructor_campusengine_new_empty(
-        FfiConverterString.lower(`dbPath`),_status)
-}
-    )
-    }
-    
-
-        
-    @Throws(CampusException::class) fun `newInMemory`(): CampusEngine {
-            return FfiConverterTypeCampusEngine.lift(
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_constructor_campusengine_new_in_memory(
-        _status)
-}
-    )
-    }
-    
-
-        
-    @Throws(CampusException::class) fun `newInMemoryEmpty`(): CampusEngine {
-            return FfiConverterTypeCampusEngine.lift(
-    uniffiRustCallWithError(CampusException) { _status ->
-    UniffiLib.INSTANCE.uniffi_campus_core_fn_constructor_campusengine_new_in_memory_empty(
-        _status)
-}
-    )
-    }
-    
-
-        
-    }
-    
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCampusEngine: FfiConverter<CampusEngine, Pointer> {
-
-    override fun lower(value: CampusEngine): Pointer {
-        return value.uniffiClonePointer()
-    }
-
-    override fun lift(value: Pointer): CampusEngine {
-        return CampusEngine(value)
-    }
-
-    override fun read(buf: ByteBuffer): CampusEngine {
-        // The Rust code always writes pointers as 8 bytes, and will
-        // fail to compile if they don't fit.
-        return lift(Pointer(buf.getLong()))
-    }
-
-    override fun allocationSize(value: CampusEngine) = 8UL
-
-    override fun write(value: CampusEngine, buf: ByteBuffer) {
-        // The Rust code always expects pointers written as 8 bytes,
-        // and will fail to compile if they don't fit.
-        buf.putLong(Pointer.nativeValue(lower(value)))
-    }
-}
-
-
-// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
-// to the live Rust struct on the other side of the FFI.
-//
-// Each instance implements core operations for working with the Rust `Arc<T>` and the
-// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
-//
-// There's some subtlety here, because we have to be careful not to operate on a Rust
-// struct after it has been dropped, and because we must expose a public API for freeing
-// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
-//
-//   * Each instance holds an opaque pointer to the underlying Rust struct.
-//     Method calls need to read this pointer from the object's state and pass it in to
-//     the Rust FFI.
-//
-//   * When an instance is no longer needed, its pointer should be passed to a
-//     special destructor function provided by the Rust FFI, which will drop the
-//     underlying Rust struct.
-//
-//   * Given an instance, calling code is expected to call the special
-//     `destroy` method in order to free it after use, either by calling it explicitly
-//     or by using a higher-level helper like the `use` method. Failing to do so risks
-//     leaking the underlying Rust struct.
-//
-//   * We can't assume that calling code will do the right thing, and must be prepared
-//     to handle Kotlin method calls executing concurrently with or even after a call to
-//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
-//
-//   * We must never allow Rust code to operate on the underlying Rust struct after
-//     the destructor has been called, and must never call the destructor more than once.
-//     Doing so may trigger memory unsafety.
-//
-//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
-//     is implemented to call the destructor when the Kotlin object becomes unreachable.
-//     This is done in a background thread. This is not a panacea, and client code should be aware that
-//      1. the thread may starve if some there are objects that have poorly performing
-//     `drop` methods or do significant work in their `drop` methods.
-//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
-//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
-//
-// If we try to implement this with mutual exclusion on access to the pointer, there is the
-// possibility of a race between a method call and a concurrent call to `destroy`:
-//
-//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
-//      before it can pass the pointer over the FFI to Rust.
-//    * Thread B calls `destroy` and frees the underlying Rust struct.
-//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
-//      a use-after-free.
-//
-// One possible solution would be to use a `ReadWriteLock`, with each method call taking
-// a read lock (and thus allowed to run concurrently) and the special `destroy` method
-// taking a write lock (and thus blocking on live method calls). However, we aim not to
-// generate methods with any hidden blocking semantics, and a `destroy` method that might
-// block if called incorrectly seems to meet that bar.
-//
-// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
-// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
-// has been called. These are updated according to the following rules:
-//
-//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
-//      The initial value for the flag is false.
-//
-//    * At the start of each method call, we atomically check the counter.
-//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
-//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
-//
-//    * At the end of each method call, we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-//    * When `destroy` is called, we atomically flip the flag from false to true.
-//      If the flag was already true we silently fail.
-//      Otherwise we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
-// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
-//
-// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
-// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
-// of the underlying Rust code.
-//
-// This makes a cleaner a better alternative to _not_ calling `destroy()` as
-// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
-// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
-// thread may be starved, and the app will leak memory.
-//
-// In this case, `destroy`ing manually may be a better solution.
-//
-// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
-// with Rust peers are reclaimed:
-//
-// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
-// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
-// 3. The memory is reclaimed when the process terminates.
-//
-// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
-//
-
-
 /**
  * Motor vetorial offline 2D para os campi da UFOP e ocupação multi-campus 2026/2.
  */
@@ -2743,414 +1938,6 @@ public object FfiConverterTypeCampusMapEngine: FfiConverter<CampusMapEngine, Poi
 
 
 
-data class AbsenceHistoryEntry (
-    var `sessionId`: kotlin.String, 
-    var `slotId`: kotlin.String, 
-    var `courseId`: kotlin.String, 
-    var `sessionDate`: kotlin.String, 
-    var `formattedDate`: kotlin.String, 
-    var `startTime`: kotlin.String, 
-    var `endTime`: kotlin.String, 
-    var `status`: AttendanceStatus, 
-    var `classWeight`: kotlin.UInt
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAbsenceHistoryEntry: FfiConverterRustBuffer<AbsenceHistoryEntry> {
-    override fun read(buf: ByteBuffer): AbsenceHistoryEntry {
-        return AbsenceHistoryEntry(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterTypeAttendanceStatus.read(buf),
-            FfiConverterUInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AbsenceHistoryEntry) = (
-            FfiConverterString.allocationSize(value.`sessionId`) +
-            FfiConverterString.allocationSize(value.`slotId`) +
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterString.allocationSize(value.`sessionDate`) +
-            FfiConverterString.allocationSize(value.`formattedDate`) +
-            FfiConverterString.allocationSize(value.`startTime`) +
-            FfiConverterString.allocationSize(value.`endTime`) +
-            FfiConverterTypeAttendanceStatus.allocationSize(value.`status`) +
-            FfiConverterUInt.allocationSize(value.`classWeight`)
-    )
-
-    override fun write(value: AbsenceHistoryEntry, buf: ByteBuffer) {
-            FfiConverterString.write(value.`sessionId`, buf)
-            FfiConverterString.write(value.`slotId`, buf)
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterString.write(value.`sessionDate`, buf)
-            FfiConverterString.write(value.`formattedDate`, buf)
-            FfiConverterString.write(value.`startTime`, buf)
-            FfiConverterString.write(value.`endTime`, buf)
-            FfiConverterTypeAttendanceStatus.write(value.`status`, buf)
-            FfiConverterUInt.write(value.`classWeight`, buf)
-    }
-}
-
-
-
-data class AcademicCalendarEvent (
-    var `id`: kotlin.String, 
-    var `semester`: kotlin.String, 
-    var `eventDate`: kotlin.String, 
-    var `dayNumber`: kotlin.String, 
-    var `monthShort`: kotlin.String, 
-    var `title`: kotlin.String, 
-    var `category`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAcademicCalendarEvent: FfiConverterRustBuffer<AcademicCalendarEvent> {
-    override fun read(buf: ByteBuffer): AcademicCalendarEvent {
-        return AcademicCalendarEvent(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AcademicCalendarEvent) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterString.allocationSize(value.`semester`) +
-            FfiConverterString.allocationSize(value.`eventDate`) +
-            FfiConverterString.allocationSize(value.`dayNumber`) +
-            FfiConverterString.allocationSize(value.`monthShort`) +
-            FfiConverterString.allocationSize(value.`title`) +
-            FfiConverterString.allocationSize(value.`category`)
-    )
-
-    override fun write(value: AcademicCalendarEvent, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterString.write(value.`semester`, buf)
-            FfiConverterString.write(value.`eventDate`, buf)
-            FfiConverterString.write(value.`dayNumber`, buf)
-            FfiConverterString.write(value.`monthShort`, buf)
-            FfiConverterString.write(value.`title`, buf)
-            FfiConverterString.write(value.`category`, buf)
-    }
-}
-
-
-
-data class AcademicProfileSummary (
-    var `semester`: kotlin.String, 
-    var `activeCampus`: UfopCampusInfo, 
-    var `campuses`: List<UfopCampusInfo>, 
-    var `totalCourses`: kotlin.UInt, 
-    var `totalAbsences`: kotlin.UInt, 
-    var `totalMaxAbsences`: kotlin.UInt, 
-    var `totalCancelledClasses`: kotlin.UInt, 
-    var `coursesAtRisk`: kotlin.UInt, 
-    var `pendingAssessments`: kotlin.UInt, 
-    var `completedAssessments`: kotlin.UInt, 
-    var `calendarEvents`: List<AcademicCalendarEvent>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAcademicProfileSummary: FfiConverterRustBuffer<AcademicProfileSummary> {
-    override fun read(buf: ByteBuffer): AcademicProfileSummary {
-        return AcademicProfileSummary(
-            FfiConverterString.read(buf),
-            FfiConverterTypeUfopCampusInfo.read(buf),
-            FfiConverterSequenceTypeUfopCampusInfo.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceTypeAcademicCalendarEvent.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AcademicProfileSummary) = (
-            FfiConverterString.allocationSize(value.`semester`) +
-            FfiConverterTypeUfopCampusInfo.allocationSize(value.`activeCampus`) +
-            FfiConverterSequenceTypeUfopCampusInfo.allocationSize(value.`campuses`) +
-            FfiConverterUInt.allocationSize(value.`totalCourses`) +
-            FfiConverterUInt.allocationSize(value.`totalAbsences`) +
-            FfiConverterUInt.allocationSize(value.`totalMaxAbsences`) +
-            FfiConverterUInt.allocationSize(value.`totalCancelledClasses`) +
-            FfiConverterUInt.allocationSize(value.`coursesAtRisk`) +
-            FfiConverterUInt.allocationSize(value.`pendingAssessments`) +
-            FfiConverterUInt.allocationSize(value.`completedAssessments`) +
-            FfiConverterSequenceTypeAcademicCalendarEvent.allocationSize(value.`calendarEvents`)
-    )
-
-    override fun write(value: AcademicProfileSummary, buf: ByteBuffer) {
-            FfiConverterString.write(value.`semester`, buf)
-            FfiConverterTypeUfopCampusInfo.write(value.`activeCampus`, buf)
-            FfiConverterSequenceTypeUfopCampusInfo.write(value.`campuses`, buf)
-            FfiConverterUInt.write(value.`totalCourses`, buf)
-            FfiConverterUInt.write(value.`totalAbsences`, buf)
-            FfiConverterUInt.write(value.`totalMaxAbsences`, buf)
-            FfiConverterUInt.write(value.`totalCancelledClasses`, buf)
-            FfiConverterUInt.write(value.`coursesAtRisk`, buf)
-            FfiConverterUInt.write(value.`pendingAssessments`, buf)
-            FfiConverterUInt.write(value.`completedAssessments`, buf)
-            FfiConverterSequenceTypeAcademicCalendarEvent.write(value.`calendarEvents`, buf)
-    }
-}
-
-
-
-data class AgendaDayOverview (
-    var `isoDate`: kotlin.String, 
-    var `monthYearLabel`: kotlin.String, 
-    var `formattedDate`: kotlin.String, 
-    var `weekNumber`: kotlin.UInt, 
-    var `weekDays`: List<DayPillItem>, 
-    var `classesCount`: kotlin.UInt, 
-    var `commitmentsCount`: kotlin.UInt, 
-    var `items`: List<AgendaTimelineItem>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAgendaDayOverview: FfiConverterRustBuffer<AgendaDayOverview> {
-    override fun read(buf: ByteBuffer): AgendaDayOverview {
-        return AgendaDayOverview(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceTypeDayPillItem.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceTypeAgendaTimelineItem.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AgendaDayOverview) = (
-            FfiConverterString.allocationSize(value.`isoDate`) +
-            FfiConverterString.allocationSize(value.`monthYearLabel`) +
-            FfiConverterString.allocationSize(value.`formattedDate`) +
-            FfiConverterUInt.allocationSize(value.`weekNumber`) +
-            FfiConverterSequenceTypeDayPillItem.allocationSize(value.`weekDays`) +
-            FfiConverterUInt.allocationSize(value.`classesCount`) +
-            FfiConverterUInt.allocationSize(value.`commitmentsCount`) +
-            FfiConverterSequenceTypeAgendaTimelineItem.allocationSize(value.`items`)
-    )
-
-    override fun write(value: AgendaDayOverview, buf: ByteBuffer) {
-            FfiConverterString.write(value.`isoDate`, buf)
-            FfiConverterString.write(value.`monthYearLabel`, buf)
-            FfiConverterString.write(value.`formattedDate`, buf)
-            FfiConverterUInt.write(value.`weekNumber`, buf)
-            FfiConverterSequenceTypeDayPillItem.write(value.`weekDays`, buf)
-            FfiConverterUInt.write(value.`classesCount`, buf)
-            FfiConverterUInt.write(value.`commitmentsCount`, buf)
-            FfiConverterSequenceTypeAgendaTimelineItem.write(value.`items`, buf)
-    }
-}
-
-
-
-data class AgendaTimelineItem (
-    var `id`: kotlin.String, 
-    var `slotId`: kotlin.String?, 
-    var `courseId`: kotlin.String?, 
-    var `kind`: TimelineItemKind, 
-    var `title`: kotlin.String, 
-    var `startTime`: kotlin.String, 
-    var `endTime`: kotlin.String, 
-    var `location`: kotlin.String, 
-    var `subtitle`: kotlin.String, 
-    var `colorHex`: kotlin.String, 
-    var `weatherTempC`: kotlin.Int?, 
-    var `status`: AttendanceStatus?
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAgendaTimelineItem: FfiConverterRustBuffer<AgendaTimelineItem> {
-    override fun read(buf: ByteBuffer): AgendaTimelineItem {
-        return AgendaTimelineItem(
-            FfiConverterString.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterTypeTimelineItemKind.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterOptionalInt.read(buf),
-            FfiConverterOptionalTypeAttendanceStatus.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AgendaTimelineItem) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterOptionalString.allocationSize(value.`slotId`) +
-            FfiConverterOptionalString.allocationSize(value.`courseId`) +
-            FfiConverterTypeTimelineItemKind.allocationSize(value.`kind`) +
-            FfiConverterString.allocationSize(value.`title`) +
-            FfiConverterString.allocationSize(value.`startTime`) +
-            FfiConverterString.allocationSize(value.`endTime`) +
-            FfiConverterString.allocationSize(value.`location`) +
-            FfiConverterString.allocationSize(value.`subtitle`) +
-            FfiConverterString.allocationSize(value.`colorHex`) +
-            FfiConverterOptionalInt.allocationSize(value.`weatherTempC`) +
-            FfiConverterOptionalTypeAttendanceStatus.allocationSize(value.`status`)
-    )
-
-    override fun write(value: AgendaTimelineItem, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterOptionalString.write(value.`slotId`, buf)
-            FfiConverterOptionalString.write(value.`courseId`, buf)
-            FfiConverterTypeTimelineItemKind.write(value.`kind`, buf)
-            FfiConverterString.write(value.`title`, buf)
-            FfiConverterString.write(value.`startTime`, buf)
-            FfiConverterString.write(value.`endTime`, buf)
-            FfiConverterString.write(value.`location`, buf)
-            FfiConverterString.write(value.`subtitle`, buf)
-            FfiConverterString.write(value.`colorHex`, buf)
-            FfiConverterOptionalInt.write(value.`weatherTempC`, buf)
-            FfiConverterOptionalTypeAttendanceStatus.write(value.`status`, buf)
-    }
-}
-
-
-
-data class AssessmentItem (
-    var `id`: kotlin.String, 
-    var `courseId`: kotlin.String, 
-    var `dayNumber`: kotlin.String, 
-    var `monthShort`: kotlin.String, 
-    var `title`: kotlin.String, 
-    var `kind`: kotlin.String, 
-    var `dueDate`: kotlin.String, 
-    var `dueTime`: kotlin.String, 
-    var `completed`: kotlin.Boolean
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAssessmentItem: FfiConverterRustBuffer<AssessmentItem> {
-    override fun read(buf: ByteBuffer): AssessmentItem {
-        return AssessmentItem(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AssessmentItem) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterString.allocationSize(value.`dayNumber`) +
-            FfiConverterString.allocationSize(value.`monthShort`) +
-            FfiConverterString.allocationSize(value.`title`) +
-            FfiConverterString.allocationSize(value.`kind`) +
-            FfiConverterString.allocationSize(value.`dueDate`) +
-            FfiConverterString.allocationSize(value.`dueTime`) +
-            FfiConverterBoolean.allocationSize(value.`completed`)
-    )
-
-    override fun write(value: AssessmentItem, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterString.write(value.`dayNumber`, buf)
-            FfiConverterString.write(value.`monthShort`, buf)
-            FfiConverterString.write(value.`title`, buf)
-            FfiConverterString.write(value.`kind`, buf)
-            FfiConverterString.write(value.`dueDate`, buf)
-            FfiConverterString.write(value.`dueTime`, buf)
-            FfiConverterBoolean.write(value.`completed`, buf)
-    }
-}
-
-
-
-data class AssessmentWithCourse (
-    var `assessment`: AssessmentItem, 
-    var `courseName`: kotlin.String, 
-    var `departmentName`: kotlin.String, 
-    var `colorHex`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAssessmentWithCourse: FfiConverterRustBuffer<AssessmentWithCourse> {
-    override fun read(buf: ByteBuffer): AssessmentWithCourse {
-        return AssessmentWithCourse(
-            FfiConverterTypeAssessmentItem.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AssessmentWithCourse) = (
-            FfiConverterTypeAssessmentItem.allocationSize(value.`assessment`) +
-            FfiConverterString.allocationSize(value.`courseName`) +
-            FfiConverterString.allocationSize(value.`departmentName`) +
-            FfiConverterString.allocationSize(value.`colorHex`)
-    )
-
-    override fun write(value: AssessmentWithCourse, buf: ByteBuffer) {
-            FfiConverterTypeAssessmentItem.write(value.`assessment`, buf)
-            FfiConverterString.write(value.`courseName`, buf)
-            FfiConverterString.write(value.`departmentName`, buf)
-            FfiConverterString.write(value.`colorHex`, buf)
-    }
-}
-
-
-
 /**
  * Alvo de foco de câmera retornado por buscas, resoluções de aula ou seleção direta.
  */
@@ -3253,312 +2040,14 @@ public object FfiConverterTypeCampusMapSummary: FfiConverterRustBuffer<CampusMap
 
 
 
-data class CampusSearchResults (
-    var `query`: kotlin.String, 
-    var `courses`: List<DisciplineSummaryCard>, 
-    var `assessments`: List<AssessmentWithCourse>, 
-    var `commitments`: List<AgendaTimelineItem>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCampusSearchResults: FfiConverterRustBuffer<CampusSearchResults> {
-    override fun read(buf: ByteBuffer): CampusSearchResults {
-        return CampusSearchResults(
-            FfiConverterString.read(buf),
-            FfiConverterSequenceTypeDisciplineSummaryCard.read(buf),
-            FfiConverterSequenceTypeAssessmentWithCourse.read(buf),
-            FfiConverterSequenceTypeAgendaTimelineItem.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: CampusSearchResults) = (
-            FfiConverterString.allocationSize(value.`query`) +
-            FfiConverterSequenceTypeDisciplineSummaryCard.allocationSize(value.`courses`) +
-            FfiConverterSequenceTypeAssessmentWithCourse.allocationSize(value.`assessments`) +
-            FfiConverterSequenceTypeAgendaTimelineItem.allocationSize(value.`commitments`)
-    )
-
-    override fun write(value: CampusSearchResults, buf: ByteBuffer) {
-            FfiConverterString.write(value.`query`, buf)
-            FfiConverterSequenceTypeDisciplineSummaryCard.write(value.`courses`, buf)
-            FfiConverterSequenceTypeAssessmentWithCourse.write(value.`assessments`, buf)
-            FfiConverterSequenceTypeAgendaTimelineItem.write(value.`commitments`, buf)
-    }
-}
-
-
-
-data class ClassCheckInDetail (
-    var `slotId`: kotlin.String, 
-    var `courseId`: kotlin.String, 
-    var `departmentId`: kotlin.String, 
-    var `departmentName`: kotlin.String, 
-    var `courseName`: kotlin.String, 
-    var `formattedDate`: kotlin.String, 
-    var `startTime`: kotlin.String, 
-    var `endTime`: kotlin.String, 
-    var `weatherTempC`: kotlin.Int, 
-    var `weatherCondition`: kotlin.String, 
-    var `buildingAndRoom`: kotlin.String, 
-    var `professor`: kotlin.String, 
-    var `selectedColorHex`: kotlin.String, 
-    var `availableColors`: List<DepartmentColorOption>, 
-    var `status`: AttendanceStatus
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeClassCheckInDetail: FfiConverterRustBuffer<ClassCheckInDetail> {
-    override fun read(buf: ByteBuffer): ClassCheckInDetail {
-        return ClassCheckInDetail(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterSequenceTypeDepartmentColorOption.read(buf),
-            FfiConverterTypeAttendanceStatus.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ClassCheckInDetail) = (
-            FfiConverterString.allocationSize(value.`slotId`) +
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterString.allocationSize(value.`departmentId`) +
-            FfiConverterString.allocationSize(value.`departmentName`) +
-            FfiConverterString.allocationSize(value.`courseName`) +
-            FfiConverterString.allocationSize(value.`formattedDate`) +
-            FfiConverterString.allocationSize(value.`startTime`) +
-            FfiConverterString.allocationSize(value.`endTime`) +
-            FfiConverterInt.allocationSize(value.`weatherTempC`) +
-            FfiConverterString.allocationSize(value.`weatherCondition`) +
-            FfiConverterString.allocationSize(value.`buildingAndRoom`) +
-            FfiConverterString.allocationSize(value.`professor`) +
-            FfiConverterString.allocationSize(value.`selectedColorHex`) +
-            FfiConverterSequenceTypeDepartmentColorOption.allocationSize(value.`availableColors`) +
-            FfiConverterTypeAttendanceStatus.allocationSize(value.`status`)
-    )
-
-    override fun write(value: ClassCheckInDetail, buf: ByteBuffer) {
-            FfiConverterString.write(value.`slotId`, buf)
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterString.write(value.`departmentId`, buf)
-            FfiConverterString.write(value.`departmentName`, buf)
-            FfiConverterString.write(value.`courseName`, buf)
-            FfiConverterString.write(value.`formattedDate`, buf)
-            FfiConverterString.write(value.`startTime`, buf)
-            FfiConverterString.write(value.`endTime`, buf)
-            FfiConverterInt.write(value.`weatherTempC`, buf)
-            FfiConverterString.write(value.`weatherCondition`, buf)
-            FfiConverterString.write(value.`buildingAndRoom`, buf)
-            FfiConverterString.write(value.`professor`, buf)
-            FfiConverterString.write(value.`selectedColorHex`, buf)
-            FfiConverterSequenceTypeDepartmentColorOption.write(value.`availableColors`, buf)
-            FfiConverterTypeAttendanceStatus.write(value.`status`, buf)
-    }
-}
-
-
-
-data class CourseScheduleSlotItem (
-    var `slotId`: kotlin.String, 
-    var `courseId`: kotlin.String, 
-    var `dayOfWeek`: kotlin.UInt, 
-    var `dayLabel`: kotlin.String, 
-    var `startTime`: kotlin.String, 
-    var `endTime`: kotlin.String, 
-    var `building`: kotlin.String, 
-    var `room`: kotlin.String, 
-    var `shortLocation`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCourseScheduleSlotItem: FfiConverterRustBuffer<CourseScheduleSlotItem> {
-    override fun read(buf: ByteBuffer): CourseScheduleSlotItem {
-        return CourseScheduleSlotItem(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: CourseScheduleSlotItem) = (
-            FfiConverterString.allocationSize(value.`slotId`) +
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterUInt.allocationSize(value.`dayOfWeek`) +
-            FfiConverterString.allocationSize(value.`dayLabel`) +
-            FfiConverterString.allocationSize(value.`startTime`) +
-            FfiConverterString.allocationSize(value.`endTime`) +
-            FfiConverterString.allocationSize(value.`building`) +
-            FfiConverterString.allocationSize(value.`room`) +
-            FfiConverterString.allocationSize(value.`shortLocation`)
-    )
-
-    override fun write(value: CourseScheduleSlotItem, buf: ByteBuffer) {
-            FfiConverterString.write(value.`slotId`, buf)
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterUInt.write(value.`dayOfWeek`, buf)
-            FfiConverterString.write(value.`dayLabel`, buf)
-            FfiConverterString.write(value.`startTime`, buf)
-            FfiConverterString.write(value.`endTime`, buf)
-            FfiConverterString.write(value.`building`, buf)
-            FfiConverterString.write(value.`room`, buf)
-            FfiConverterString.write(value.`shortLocation`, buf)
-    }
-}
-
-
-
-data class DayPillItem (
-    var `isoDate`: kotlin.String, 
-    var `dayShort`: kotlin.String, 
-    var `dayNumber`: kotlin.UInt
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeDayPillItem: FfiConverterRustBuffer<DayPillItem> {
-    override fun read(buf: ByteBuffer): DayPillItem {
-        return DayPillItem(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: DayPillItem) = (
-            FfiConverterString.allocationSize(value.`isoDate`) +
-            FfiConverterString.allocationSize(value.`dayShort`) +
-            FfiConverterUInt.allocationSize(value.`dayNumber`)
-    )
-
-    override fun write(value: DayPillItem, buf: ByteBuffer) {
-            FfiConverterString.write(value.`isoDate`, buf)
-            FfiConverterString.write(value.`dayShort`, buf)
-            FfiConverterUInt.write(value.`dayNumber`, buf)
-    }
-}
-
-
-
-data class DepartmentColorOption (
-    var `id`: kotlin.String, 
+data class CurriculumCourseNode (
+    var `code`: kotlin.String, 
     var `name`: kotlin.String, 
-    var `colorHex`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeDepartmentColorOption: FfiConverterRustBuffer<DepartmentColorOption> {
-    override fun read(buf: ByteBuffer): DepartmentColorOption {
-        return DepartmentColorOption(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: DepartmentColorOption) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterString.allocationSize(value.`colorHex`)
-    )
-
-    override fun write(value: DepartmentColorOption, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterString.write(value.`colorHex`, buf)
-    }
-}
-
-
-
-data class DisciplineDetail (
-    var `summary`: DisciplineSummaryCard, 
-    var `semester`: kotlin.String, 
-    var `assessments`: List<AssessmentItem>, 
-    var `notes`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeDisciplineDetail: FfiConverterRustBuffer<DisciplineDetail> {
-    override fun read(buf: ByteBuffer): DisciplineDetail {
-        return DisciplineDetail(
-            FfiConverterTypeDisciplineSummaryCard.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterSequenceTypeAssessmentItem.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: DisciplineDetail) = (
-            FfiConverterTypeDisciplineSummaryCard.allocationSize(value.`summary`) +
-            FfiConverterString.allocationSize(value.`semester`) +
-            FfiConverterSequenceTypeAssessmentItem.allocationSize(value.`assessments`) +
-            FfiConverterString.allocationSize(value.`notes`)
-    )
-
-    override fun write(value: DisciplineDetail, buf: ByteBuffer) {
-            FfiConverterTypeDisciplineSummaryCard.write(value.`summary`, buf)
-            FfiConverterString.write(value.`semester`, buf)
-            FfiConverterSequenceTypeAssessmentItem.write(value.`assessments`, buf)
-            FfiConverterString.write(value.`notes`, buf)
-    }
-}
-
-
-
-data class DisciplineSummaryCard (
-    var `courseId`: kotlin.String, 
-    var `name`: kotlin.String, 
-    var `departmentId`: kotlin.String, 
-    var `departmentName`: kotlin.String, 
-    var `colorHex`: kotlin.String, 
     var `workloadHours`: kotlin.UInt, 
-    var `currentAbsences`: kotlin.UInt, 
-    var `maxAbsences`: kotlin.UInt, 
-    var `cancelledClasses`: kotlin.UInt
+    var `period`: kotlin.UInt, 
+    var `prerequisites`: List<kotlin.String>, 
+    var `minHoursRequired`: kotlin.UInt, 
+    var `isElective`: kotlin.Boolean
 ) {
     
     companion object
@@ -3567,14 +2056,270 @@ data class DisciplineSummaryCard (
 /**
  * @suppress
  */
-public object FfiConverterTypeDisciplineSummaryCard: FfiConverterRustBuffer<DisciplineSummaryCard> {
-    override fun read(buf: ByteBuffer): DisciplineSummaryCard {
-        return DisciplineSummaryCard(
+public object FfiConverterTypeCurriculumCourseNode: FfiConverterRustBuffer<CurriculumCourseNode> {
+    override fun read(buf: ByteBuffer): CurriculumCourseNode {
+        return CurriculumCourseNode(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumCourseNode) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterUInt.allocationSize(value.`workloadHours`) +
+            FfiConverterUInt.allocationSize(value.`period`) +
+            FfiConverterSequenceString.allocationSize(value.`prerequisites`) +
+            FfiConverterUInt.allocationSize(value.`minHoursRequired`) +
+            FfiConverterBoolean.allocationSize(value.`isElective`)
+    )
+
+    override fun write(value: CurriculumCourseNode, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterUInt.write(value.`workloadHours`, buf)
+            FfiConverterUInt.write(value.`period`, buf)
+            FfiConverterSequenceString.write(value.`prerequisites`, buf)
+            FfiConverterUInt.write(value.`minHoursRequired`, buf)
+            FfiConverterBoolean.write(value.`isElective`, buf)
+    }
+}
+
+
+
+data class CurriculumCourseState (
+    var `code`: kotlin.String, 
+    var `status`: CurriculumCourseStatus, 
+    var `missingPrerequisites`: List<kotlin.String>, 
+    var `missingHours`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumCourseState: FfiConverterRustBuffer<CurriculumCourseState> {
+    override fun read(buf: ByteBuffer): CurriculumCourseState {
+        return CurriculumCourseState(
+            FfiConverterString.read(buf),
+            FfiConverterTypeCurriculumCourseStatus.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumCourseState) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterTypeCurriculumCourseStatus.allocationSize(value.`status`) +
+            FfiConverterSequenceString.allocationSize(value.`missingPrerequisites`) +
+            FfiConverterUInt.allocationSize(value.`missingHours`)
+    )
+
+    override fun write(value: CurriculumCourseState, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterTypeCurriculumCourseStatus.write(value.`status`, buf)
+            FfiConverterSequenceString.write(value.`missingPrerequisites`, buf)
+            FfiConverterUInt.write(value.`missingHours`, buf)
+    }
+}
+
+
+
+data class CurriculumGridSummary (
+    var `completedHours`: kotlin.UInt, 
+    var `totalGridHours`: kotlin.UInt, 
+    var `completionPercent`: kotlin.UInt, 
+    var `completedCount`: kotlin.UInt, 
+    var `totalCount`: kotlin.UInt, 
+    var `periods`: List<CurriculumPeriodProgress>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumGridSummary: FfiConverterRustBuffer<CurriculumGridSummary> {
+    override fun read(buf: ByteBuffer): CurriculumGridSummary {
+        return CurriculumGridSummary(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeCurriculumPeriodProgress.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumGridSummary) = (
+            FfiConverterUInt.allocationSize(value.`completedHours`) +
+            FfiConverterUInt.allocationSize(value.`totalGridHours`) +
+            FfiConverterUInt.allocationSize(value.`completionPercent`) +
+            FfiConverterUInt.allocationSize(value.`completedCount`) +
+            FfiConverterUInt.allocationSize(value.`totalCount`) +
+            FfiConverterSequenceTypeCurriculumPeriodProgress.allocationSize(value.`periods`)
+    )
+
+    override fun write(value: CurriculumGridSummary, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`completedHours`, buf)
+            FfiConverterUInt.write(value.`totalGridHours`, buf)
+            FfiConverterUInt.write(value.`completionPercent`, buf)
+            FfiConverterUInt.write(value.`completedCount`, buf)
+            FfiConverterUInt.write(value.`totalCount`, buf)
+            FfiConverterSequenceTypeCurriculumPeriodProgress.write(value.`periods`, buf)
+    }
+}
+
+
+
+data class CurriculumMatrixSpec (
+    var `id`: kotlin.String, 
+    var `courseName`: kotlin.String, 
+    var `curriculumLabel`: kotlin.String, 
+    var `totalPeriods`: kotlin.UInt, 
+    var `requiredActivitiesHours`: kotlin.UInt, 
+    var `totalCourseHours`: kotlin.UInt, 
+    var `courses`: List<CurriculumCourseNode>, 
+    var `courseCode`: kotlin.String, 
+    var `courseAliases`: List<kotlin.String>, 
+    var `effectiveFrom`: CurriculumSemesterTerm, 
+    var `effectiveUntil`: CurriculumSemesterTerm?, 
+    var `legacyIds`: List<kotlin.String>, 
+    var `campus`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumMatrixSpec: FfiConverterRustBuffer<CurriculumMatrixSpec> {
+    override fun read(buf: ByteBuffer): CurriculumMatrixSpec {
+        return CurriculumMatrixSpec(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeCurriculumCourseNode.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterTypeCurriculumSemesterTerm.read(buf),
+            FfiConverterOptionalTypeCurriculumSemesterTerm.read(buf),
+            FfiConverterSequenceString.read(buf),
             FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumMatrixSpec) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`courseName`) +
+            FfiConverterString.allocationSize(value.`curriculumLabel`) +
+            FfiConverterUInt.allocationSize(value.`totalPeriods`) +
+            FfiConverterUInt.allocationSize(value.`requiredActivitiesHours`) +
+            FfiConverterUInt.allocationSize(value.`totalCourseHours`) +
+            FfiConverterSequenceTypeCurriculumCourseNode.allocationSize(value.`courses`) +
+            FfiConverterString.allocationSize(value.`courseCode`) +
+            FfiConverterSequenceString.allocationSize(value.`courseAliases`) +
+            FfiConverterTypeCurriculumSemesterTerm.allocationSize(value.`effectiveFrom`) +
+            FfiConverterOptionalTypeCurriculumSemesterTerm.allocationSize(value.`effectiveUntil`) +
+            FfiConverterSequenceString.allocationSize(value.`legacyIds`) +
+            FfiConverterString.allocationSize(value.`campus`)
+    )
+
+    override fun write(value: CurriculumMatrixSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`courseName`, buf)
+            FfiConverterString.write(value.`curriculumLabel`, buf)
+            FfiConverterUInt.write(value.`totalPeriods`, buf)
+            FfiConverterUInt.write(value.`requiredActivitiesHours`, buf)
+            FfiConverterUInt.write(value.`totalCourseHours`, buf)
+            FfiConverterSequenceTypeCurriculumCourseNode.write(value.`courses`, buf)
+            FfiConverterString.write(value.`courseCode`, buf)
+            FfiConverterSequenceString.write(value.`courseAliases`, buf)
+            FfiConverterTypeCurriculumSemesterTerm.write(value.`effectiveFrom`, buf)
+            FfiConverterOptionalTypeCurriculumSemesterTerm.write(value.`effectiveUntil`, buf)
+            FfiConverterSequenceString.write(value.`legacyIds`, buf)
+            FfiConverterString.write(value.`campus`, buf)
+    }
+}
+
+
+
+data class CurriculumMatrixVersionMatch (
+    var `matrixId`: kotlin.String, 
+    var `studentEntryTerm`: CurriculumSemesterTerm?, 
+    var `isCourseMatched`: kotlin.Boolean, 
+    var `isExactVersionMatch`: kotlin.Boolean, 
+    var `note`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumMatrixVersionMatch: FfiConverterRustBuffer<CurriculumMatrixVersionMatch> {
+    override fun read(buf: ByteBuffer): CurriculumMatrixVersionMatch {
+        return CurriculumMatrixVersionMatch(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeCurriculumSemesterTerm.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumMatrixVersionMatch) = (
+            FfiConverterString.allocationSize(value.`matrixId`) +
+            FfiConverterOptionalTypeCurriculumSemesterTerm.allocationSize(value.`studentEntryTerm`) +
+            FfiConverterBoolean.allocationSize(value.`isCourseMatched`) +
+            FfiConverterBoolean.allocationSize(value.`isExactVersionMatch`) +
+            FfiConverterOptionalString.allocationSize(value.`note`)
+    )
+
+    override fun write(value: CurriculumMatrixVersionMatch, buf: ByteBuffer) {
+            FfiConverterString.write(value.`matrixId`, buf)
+            FfiConverterOptionalTypeCurriculumSemesterTerm.write(value.`studentEntryTerm`, buf)
+            FfiConverterBoolean.write(value.`isCourseMatched`, buf)
+            FfiConverterBoolean.write(value.`isExactVersionMatch`, buf)
+            FfiConverterOptionalString.write(value.`note`, buf)
+    }
+}
+
+
+
+data class CurriculumPeriodProgress (
+    var `period`: kotlin.UInt, 
+    var `completedHours`: kotlin.UInt, 
+    var `totalHours`: kotlin.UInt, 
+    var `completedCount`: kotlin.UInt, 
+    var `totalCount`: kotlin.UInt, 
+    var `completionPercent`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumPeriodProgress: FfiConverterRustBuffer<CurriculumPeriodProgress> {
+    override fun read(buf: ByteBuffer): CurriculumPeriodProgress {
+        return CurriculumPeriodProgress(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
@@ -3582,28 +2327,102 @@ public object FfiConverterTypeDisciplineSummaryCard: FfiConverterRustBuffer<Disc
         )
     }
 
-    override fun allocationSize(value: DisciplineSummaryCard) = (
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterString.allocationSize(value.`departmentId`) +
-            FfiConverterString.allocationSize(value.`departmentName`) +
-            FfiConverterString.allocationSize(value.`colorHex`) +
-            FfiConverterUInt.allocationSize(value.`workloadHours`) +
-            FfiConverterUInt.allocationSize(value.`currentAbsences`) +
-            FfiConverterUInt.allocationSize(value.`maxAbsences`) +
-            FfiConverterUInt.allocationSize(value.`cancelledClasses`)
+    override fun allocationSize(value: CurriculumPeriodProgress) = (
+            FfiConverterUInt.allocationSize(value.`period`) +
+            FfiConverterUInt.allocationSize(value.`completedHours`) +
+            FfiConverterUInt.allocationSize(value.`totalHours`) +
+            FfiConverterUInt.allocationSize(value.`completedCount`) +
+            FfiConverterUInt.allocationSize(value.`totalCount`) +
+            FfiConverterUInt.allocationSize(value.`completionPercent`)
     )
 
-    override fun write(value: DisciplineSummaryCard, buf: ByteBuffer) {
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterString.write(value.`departmentId`, buf)
-            FfiConverterString.write(value.`departmentName`, buf)
-            FfiConverterString.write(value.`colorHex`, buf)
-            FfiConverterUInt.write(value.`workloadHours`, buf)
-            FfiConverterUInt.write(value.`currentAbsences`, buf)
-            FfiConverterUInt.write(value.`maxAbsences`, buf)
-            FfiConverterUInt.write(value.`cancelledClasses`, buf)
+    override fun write(value: CurriculumPeriodProgress, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`period`, buf)
+            FfiConverterUInt.write(value.`completedHours`, buf)
+            FfiConverterUInt.write(value.`totalHours`, buf)
+            FfiConverterUInt.write(value.`completedCount`, buf)
+            FfiConverterUInt.write(value.`totalCount`, buf)
+            FfiConverterUInt.write(value.`completionPercent`, buf)
+    }
+}
+
+
+
+data class CurriculumSemesterTerm (
+    var `year`: kotlin.UInt, 
+    var `semester`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumSemesterTerm: FfiConverterRustBuffer<CurriculumSemesterTerm> {
+    override fun read(buf: ByteBuffer): CurriculumSemesterTerm {
+        return CurriculumSemesterTerm(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumSemesterTerm) = (
+            FfiConverterUInt.allocationSize(value.`year`) +
+            FfiConverterUInt.allocationSize(value.`semester`)
+    )
+
+    override fun write(value: CurriculumSemesterTerm, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`year`, buf)
+            FfiConverterUInt.write(value.`semester`, buf)
+    }
+}
+
+
+
+data class CurriculumToggleResult (
+    var `updatedCompletedCodes`: List<kotlin.String>, 
+    var `action`: CurriculumToggleAction, 
+    var `affectedCode`: kotlin.String, 
+    var `cascadeRemovedCodes`: List<kotlin.String>, 
+    var `missingPrerequisites`: List<kotlin.String>, 
+    var `missingHours`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumToggleResult: FfiConverterRustBuffer<CurriculumToggleResult> {
+    override fun read(buf: ByteBuffer): CurriculumToggleResult {
+        return CurriculumToggleResult(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterTypeCurriculumToggleAction.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumToggleResult) = (
+            FfiConverterSequenceString.allocationSize(value.`updatedCompletedCodes`) +
+            FfiConverterTypeCurriculumToggleAction.allocationSize(value.`action`) +
+            FfiConverterString.allocationSize(value.`affectedCode`) +
+            FfiConverterSequenceString.allocationSize(value.`cascadeRemovedCodes`) +
+            FfiConverterSequenceString.allocationSize(value.`missingPrerequisites`) +
+            FfiConverterUInt.allocationSize(value.`missingHours`)
+    )
+
+    override fun write(value: CurriculumToggleResult, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`updatedCompletedCodes`, buf)
+            FfiConverterTypeCurriculumToggleAction.write(value.`action`, buf)
+            FfiConverterString.write(value.`affectedCode`, buf)
+            FfiConverterSequenceString.write(value.`cascadeRemovedCodes`, buf)
+            FfiConverterSequenceString.write(value.`missingPrerequisites`, buf)
+            FfiConverterUInt.write(value.`missingHours`, buf)
     }
 }
 
@@ -3759,6 +2578,202 @@ public object FfiConverterTypeFloorLabel: FfiConverterRustBuffer<FloorLabel> {
 
 
 
+data class GradeBundlePreview (
+    var `friendName`: kotlin.String, 
+    var `courseName`: kotlin.String, 
+    var `semester`: kotlin.String, 
+    var `campusId`: kotlin.String, 
+    var `courseCount`: kotlin.UInt, 
+    var `slotCount`: kotlin.UInt, 
+    var `avatarBase64`: kotlin.String?, 
+    var `canonicalJson`: kotlin.String, 
+    var `sourceLabel`: kotlin.String, 
+    var `courses`: List<GradeCourseRecord>, 
+    var `slots`: List<GradeSlotRecord>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGradeBundlePreview: FfiConverterRustBuffer<GradeBundlePreview> {
+    override fun read(buf: ByteBuffer): GradeBundlePreview {
+        return GradeBundlePreview(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeGradeCourseRecord.read(buf),
+            FfiConverterSequenceTypeGradeSlotRecord.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GradeBundlePreview) = (
+            FfiConverterString.allocationSize(value.`friendName`) +
+            FfiConverterString.allocationSize(value.`courseName`) +
+            FfiConverterString.allocationSize(value.`semester`) +
+            FfiConverterString.allocationSize(value.`campusId`) +
+            FfiConverterUInt.allocationSize(value.`courseCount`) +
+            FfiConverterUInt.allocationSize(value.`slotCount`) +
+            FfiConverterOptionalString.allocationSize(value.`avatarBase64`) +
+            FfiConverterString.allocationSize(value.`canonicalJson`) +
+            FfiConverterString.allocationSize(value.`sourceLabel`) +
+            FfiConverterSequenceTypeGradeCourseRecord.allocationSize(value.`courses`) +
+            FfiConverterSequenceTypeGradeSlotRecord.allocationSize(value.`slots`)
+    )
+
+    override fun write(value: GradeBundlePreview, buf: ByteBuffer) {
+            FfiConverterString.write(value.`friendName`, buf)
+            FfiConverterString.write(value.`courseName`, buf)
+            FfiConverterString.write(value.`semester`, buf)
+            FfiConverterString.write(value.`campusId`, buf)
+            FfiConverterUInt.write(value.`courseCount`, buf)
+            FfiConverterUInt.write(value.`slotCount`, buf)
+            FfiConverterOptionalString.write(value.`avatarBase64`, buf)
+            FfiConverterString.write(value.`canonicalJson`, buf)
+            FfiConverterString.write(value.`sourceLabel`, buf)
+            FfiConverterSequenceTypeGradeCourseRecord.write(value.`courses`, buf)
+            FfiConverterSequenceTypeGradeSlotRecord.write(value.`slots`, buf)
+    }
+}
+
+
+
+data class GradeCourseRecord (
+    var `courseId`: kotlin.String, 
+    var `code`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `departmentId`: kotlin.String, 
+    var `departmentName`: kotlin.String, 
+    var `colorHex`: kotlin.String, 
+    var `workloadHours`: kotlin.UInt, 
+    var `maxAbsences`: kotlin.UInt, 
+    var `professor`: kotlin.String, 
+    var `buildingAndRoom`: kotlin.String, 
+    var `shortLocation`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGradeCourseRecord: FfiConverterRustBuffer<GradeCourseRecord> {
+    override fun read(buf: ByteBuffer): GradeCourseRecord {
+        return GradeCourseRecord(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GradeCourseRecord) = (
+            FfiConverterString.allocationSize(value.`courseId`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`departmentId`) +
+            FfiConverterString.allocationSize(value.`departmentName`) +
+            FfiConverterString.allocationSize(value.`colorHex`) +
+            FfiConverterUInt.allocationSize(value.`workloadHours`) +
+            FfiConverterUInt.allocationSize(value.`maxAbsences`) +
+            FfiConverterString.allocationSize(value.`professor`) +
+            FfiConverterString.allocationSize(value.`buildingAndRoom`) +
+            FfiConverterString.allocationSize(value.`shortLocation`)
+    )
+
+    override fun write(value: GradeCourseRecord, buf: ByteBuffer) {
+            FfiConverterString.write(value.`courseId`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`departmentId`, buf)
+            FfiConverterString.write(value.`departmentName`, buf)
+            FfiConverterString.write(value.`colorHex`, buf)
+            FfiConverterUInt.write(value.`workloadHours`, buf)
+            FfiConverterUInt.write(value.`maxAbsences`, buf)
+            FfiConverterString.write(value.`professor`, buf)
+            FfiConverterString.write(value.`buildingAndRoom`, buf)
+            FfiConverterString.write(value.`shortLocation`, buf)
+    }
+}
+
+
+
+data class GradeSlotRecord (
+    var `slotId`: kotlin.String, 
+    var `courseId`: kotlin.String, 
+    var `dayOfWeek`: kotlin.UInt, 
+    var `startTime`: kotlin.String, 
+    var `endTime`: kotlin.String, 
+    var `building`: kotlin.String, 
+    var `room`: kotlin.String, 
+    var `shortLocation`: kotlin.String, 
+    var `classWeight`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGradeSlotRecord: FfiConverterRustBuffer<GradeSlotRecord> {
+    override fun read(buf: ByteBuffer): GradeSlotRecord {
+        return GradeSlotRecord(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GradeSlotRecord) = (
+            FfiConverterString.allocationSize(value.`slotId`) +
+            FfiConverterString.allocationSize(value.`courseId`) +
+            FfiConverterUInt.allocationSize(value.`dayOfWeek`) +
+            FfiConverterString.allocationSize(value.`startTime`) +
+            FfiConverterString.allocationSize(value.`endTime`) +
+            FfiConverterString.allocationSize(value.`building`) +
+            FfiConverterString.allocationSize(value.`room`) +
+            FfiConverterString.allocationSize(value.`shortLocation`) +
+            FfiConverterUInt.allocationSize(value.`classWeight`)
+    )
+
+    override fun write(value: GradeSlotRecord, buf: ByteBuffer) {
+            FfiConverterString.write(value.`slotId`, buf)
+            FfiConverterString.write(value.`courseId`, buf)
+            FfiConverterUInt.write(value.`dayOfWeek`, buf)
+            FfiConverterString.write(value.`startTime`, buf)
+            FfiConverterString.write(value.`endTime`, buf)
+            FfiConverterString.write(value.`building`, buf)
+            FfiConverterString.write(value.`room`, buf)
+            FfiConverterString.write(value.`shortLocation`, buf)
+            FfiConverterUInt.write(value.`classWeight`, buf)
+    }
+}
+
+
+
 /**
  * Resultado de `hit_test` em coordenadas locais do mapa.
  */
@@ -3828,6 +2843,510 @@ public object FfiConverterTypeOverlayValidationReport: FfiConverterRustBuffer<Ov
             FfiConverterString.write(value.`buildingId`, buf)
             FfiConverterUInt.write(value.`checkedFeatures`, buf)
             FfiConverterSequenceInt.write(value.`replacedFloors`, buf)
+    }
+}
+
+
+
+data class ParsedCalendarEvent (
+    var `id`: kotlin.String, 
+    var `semester`: kotlin.String, 
+    var `eventDate`: kotlin.String, 
+    var `dayNumber`: kotlin.String, 
+    var `monthShort`: kotlin.String, 
+    var `title`: kotlin.String, 
+    var `category`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedCalendarEvent: FfiConverterRustBuffer<ParsedCalendarEvent> {
+    override fun read(buf: ByteBuffer): ParsedCalendarEvent {
+        return ParsedCalendarEvent(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedCalendarEvent) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`semester`) +
+            FfiConverterString.allocationSize(value.`eventDate`) +
+            FfiConverterString.allocationSize(value.`dayNumber`) +
+            FfiConverterString.allocationSize(value.`monthShort`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`category`)
+    )
+
+    override fun write(value: ParsedCalendarEvent, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`semester`, buf)
+            FfiConverterString.write(value.`eventDate`, buf)
+            FfiConverterString.write(value.`dayNumber`, buf)
+            FfiConverterString.write(value.`monthShort`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`category`, buf)
+    }
+}
+
+
+
+data class ParsedEnrollmentCertificate (
+    var `semester`: kotlin.String, 
+    var `studentName`: kotlin.String?, 
+    var `registrationNumber`: kotlin.String?, 
+    var `courseName`: kotlin.String?, 
+    var `campusId`: kotlin.String?, 
+    var `campusName`: kotlin.String?, 
+    var `semesterStartDate`: kotlin.String?, 
+    var `semesterEndDate`: kotlin.String?, 
+    var `courses`: List<ParsedEnrollmentCourse>, 
+    var `gridTokens`: List<ParsedEnrollmentGridToken>, 
+    var `mergedSlots`: List<ParsedEnrollmentMergedSlot>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedEnrollmentCertificate: FfiConverterRustBuffer<ParsedEnrollmentCertificate> {
+    override fun read(buf: ByteBuffer): ParsedEnrollmentCertificate {
+        return ParsedEnrollmentCertificate(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeParsedEnrollmentCourse.read(buf),
+            FfiConverterSequenceTypeParsedEnrollmentGridToken.read(buf),
+            FfiConverterSequenceTypeParsedEnrollmentMergedSlot.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedEnrollmentCertificate) = (
+            FfiConverterString.allocationSize(value.`semester`) +
+            FfiConverterOptionalString.allocationSize(value.`studentName`) +
+            FfiConverterOptionalString.allocationSize(value.`registrationNumber`) +
+            FfiConverterOptionalString.allocationSize(value.`courseName`) +
+            FfiConverterOptionalString.allocationSize(value.`campusId`) +
+            FfiConverterOptionalString.allocationSize(value.`campusName`) +
+            FfiConverterOptionalString.allocationSize(value.`semesterStartDate`) +
+            FfiConverterOptionalString.allocationSize(value.`semesterEndDate`) +
+            FfiConverterSequenceTypeParsedEnrollmentCourse.allocationSize(value.`courses`) +
+            FfiConverterSequenceTypeParsedEnrollmentGridToken.allocationSize(value.`gridTokens`) +
+            FfiConverterSequenceTypeParsedEnrollmentMergedSlot.allocationSize(value.`mergedSlots`)
+    )
+
+    override fun write(value: ParsedEnrollmentCertificate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`semester`, buf)
+            FfiConverterOptionalString.write(value.`studentName`, buf)
+            FfiConverterOptionalString.write(value.`registrationNumber`, buf)
+            FfiConverterOptionalString.write(value.`courseName`, buf)
+            FfiConverterOptionalString.write(value.`campusId`, buf)
+            FfiConverterOptionalString.write(value.`campusName`, buf)
+            FfiConverterOptionalString.write(value.`semesterStartDate`, buf)
+            FfiConverterOptionalString.write(value.`semesterEndDate`, buf)
+            FfiConverterSequenceTypeParsedEnrollmentCourse.write(value.`courses`, buf)
+            FfiConverterSequenceTypeParsedEnrollmentGridToken.write(value.`gridTokens`, buf)
+            FfiConverterSequenceTypeParsedEnrollmentMergedSlot.write(value.`mergedSlots`, buf)
+    }
+}
+
+
+
+data class ParsedEnrollmentCourse (
+    var `code`: kotlin.String, 
+    var `turma`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `building`: kotlin.String, 
+    var `language`: kotlin.String, 
+    var `isEad`: kotlin.Boolean, 
+    var `departmentId`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedEnrollmentCourse: FfiConverterRustBuffer<ParsedEnrollmentCourse> {
+    override fun read(buf: ByteBuffer): ParsedEnrollmentCourse {
+        return ParsedEnrollmentCourse(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedEnrollmentCourse) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`turma`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`building`) +
+            FfiConverterString.allocationSize(value.`language`) +
+            FfiConverterBoolean.allocationSize(value.`isEad`) +
+            FfiConverterString.allocationSize(value.`departmentId`)
+    )
+
+    override fun write(value: ParsedEnrollmentCourse, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`turma`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`building`, buf)
+            FfiConverterString.write(value.`language`, buf)
+            FfiConverterBoolean.write(value.`isEad`, buf)
+            FfiConverterString.write(value.`departmentId`, buf)
+    }
+}
+
+
+
+data class ParsedEnrollmentGridToken (
+    var `courseCode`: kotlin.String, 
+    var `turma`: kotlin.String, 
+    var `kind`: kotlin.String, 
+    var `dayOfWeek`: kotlin.UInt, 
+    var `startTime`: kotlin.String, 
+    var `endTime`: kotlin.String, 
+    var `hasEadMarker`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedEnrollmentGridToken: FfiConverterRustBuffer<ParsedEnrollmentGridToken> {
+    override fun read(buf: ByteBuffer): ParsedEnrollmentGridToken {
+        return ParsedEnrollmentGridToken(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedEnrollmentGridToken) = (
+            FfiConverterString.allocationSize(value.`courseCode`) +
+            FfiConverterString.allocationSize(value.`turma`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterUInt.allocationSize(value.`dayOfWeek`) +
+            FfiConverterString.allocationSize(value.`startTime`) +
+            FfiConverterString.allocationSize(value.`endTime`) +
+            FfiConverterBoolean.allocationSize(value.`hasEadMarker`)
+    )
+
+    override fun write(value: ParsedEnrollmentGridToken, buf: ByteBuffer) {
+            FfiConverterString.write(value.`courseCode`, buf)
+            FfiConverterString.write(value.`turma`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterUInt.write(value.`dayOfWeek`, buf)
+            FfiConverterString.write(value.`startTime`, buf)
+            FfiConverterString.write(value.`endTime`, buf)
+            FfiConverterBoolean.write(value.`hasEadMarker`, buf)
+    }
+}
+
+
+
+data class ParsedEnrollmentMergedSlot (
+    var `courseCode`: kotlin.String, 
+    var `turma`: kotlin.String, 
+    var `dayOfWeek`: kotlin.UInt, 
+    var `startTime`: kotlin.String, 
+    var `endTime`: kotlin.String, 
+    var `kind`: kotlin.String, 
+    var `weight`: kotlin.UInt, 
+    var `hasEadMarker`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedEnrollmentMergedSlot: FfiConverterRustBuffer<ParsedEnrollmentMergedSlot> {
+    override fun read(buf: ByteBuffer): ParsedEnrollmentMergedSlot {
+        return ParsedEnrollmentMergedSlot(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedEnrollmentMergedSlot) = (
+            FfiConverterString.allocationSize(value.`courseCode`) +
+            FfiConverterString.allocationSize(value.`turma`) +
+            FfiConverterUInt.allocationSize(value.`dayOfWeek`) +
+            FfiConverterString.allocationSize(value.`startTime`) +
+            FfiConverterString.allocationSize(value.`endTime`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterUInt.allocationSize(value.`weight`) +
+            FfiConverterBoolean.allocationSize(value.`hasEadMarker`)
+    )
+
+    override fun write(value: ParsedEnrollmentMergedSlot, buf: ByteBuffer) {
+            FfiConverterString.write(value.`courseCode`, buf)
+            FfiConverterString.write(value.`turma`, buf)
+            FfiConverterUInt.write(value.`dayOfWeek`, buf)
+            FfiConverterString.write(value.`startTime`, buf)
+            FfiConverterString.write(value.`endTime`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterUInt.write(value.`weight`, buf)
+            FfiConverterBoolean.write(value.`hasEadMarker`, buf)
+    }
+}
+
+
+
+data class ParsedSyllabusAssessment (
+    var `title`: kotlin.String, 
+    var `kind`: kotlin.String, 
+    var `dueDate`: kotlin.String, 
+    var `dueTime`: kotlin.String, 
+    var `dayNumber`: kotlin.String, 
+    var `monthShort`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedSyllabusAssessment: FfiConverterRustBuffer<ParsedSyllabusAssessment> {
+    override fun read(buf: ByteBuffer): ParsedSyllabusAssessment {
+        return ParsedSyllabusAssessment(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedSyllabusAssessment) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`dueDate`) +
+            FfiConverterString.allocationSize(value.`dueTime`) +
+            FfiConverterString.allocationSize(value.`dayNumber`) +
+            FfiConverterString.allocationSize(value.`monthShort`)
+    )
+
+    override fun write(value: ParsedSyllabusAssessment, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterString.write(value.`dueDate`, buf)
+            FfiConverterString.write(value.`dueTime`, buf)
+            FfiConverterString.write(value.`dayNumber`, buf)
+            FfiConverterString.write(value.`monthShort`, buf)
+    }
+}
+
+
+
+data class ParsedSyllabusReport (
+    var `matchedCourse`: kotlin.Boolean, 
+    var `matchedCourseId`: kotlin.String?, 
+    var `detectedCode`: kotlin.String?, 
+    var `detectedTitle`: kotlin.String?, 
+    var `extractedProfessor`: kotlin.String, 
+    var `hasGradeDistribution`: kotlin.Boolean, 
+    var `hasAssessmentDates`: kotlin.Boolean, 
+    var `assessments`: List<ParsedSyllabusAssessment>, 
+    var `warningMessage`: kotlin.String?, 
+    var `errorMessage`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedSyllabusReport: FfiConverterRustBuffer<ParsedSyllabusReport> {
+    override fun read(buf: ByteBuffer): ParsedSyllabusReport {
+        return ParsedSyllabusReport(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeParsedSyllabusAssessment.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedSyllabusReport) = (
+            FfiConverterBoolean.allocationSize(value.`matchedCourse`) +
+            FfiConverterOptionalString.allocationSize(value.`matchedCourseId`) +
+            FfiConverterOptionalString.allocationSize(value.`detectedCode`) +
+            FfiConverterOptionalString.allocationSize(value.`detectedTitle`) +
+            FfiConverterString.allocationSize(value.`extractedProfessor`) +
+            FfiConverterBoolean.allocationSize(value.`hasGradeDistribution`) +
+            FfiConverterBoolean.allocationSize(value.`hasAssessmentDates`) +
+            FfiConverterSequenceTypeParsedSyllabusAssessment.allocationSize(value.`assessments`) +
+            FfiConverterOptionalString.allocationSize(value.`warningMessage`) +
+            FfiConverterOptionalString.allocationSize(value.`errorMessage`)
+    )
+
+    override fun write(value: ParsedSyllabusReport, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`matchedCourse`, buf)
+            FfiConverterOptionalString.write(value.`matchedCourseId`, buf)
+            FfiConverterOptionalString.write(value.`detectedCode`, buf)
+            FfiConverterOptionalString.write(value.`detectedTitle`, buf)
+            FfiConverterString.write(value.`extractedProfessor`, buf)
+            FfiConverterBoolean.write(value.`hasGradeDistribution`, buf)
+            FfiConverterBoolean.write(value.`hasAssessmentDates`, buf)
+            FfiConverterSequenceTypeParsedSyllabusAssessment.write(value.`assessments`, buf)
+            FfiConverterOptionalString.write(value.`warningMessage`, buf)
+            FfiConverterOptionalString.write(value.`errorMessage`, buf)
+    }
+}
+
+
+
+data class ParsedTranscriptDocument (
+    var `fullName`: kotlin.String?, 
+    var `registrationNumber`: kotlin.String?, 
+    var `courseName`: kotlin.String?, 
+    var `totalRequiredHours`: kotlin.UInt?, 
+    var `completedHours`: kotlin.UInt?, 
+    var `entries`: List<ParsedTranscriptEntry>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedTranscriptDocument: FfiConverterRustBuffer<ParsedTranscriptDocument> {
+    override fun read(buf: ByteBuffer): ParsedTranscriptDocument {
+        return ParsedTranscriptDocument(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterSequenceTypeParsedTranscriptEntry.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedTranscriptDocument) = (
+            FfiConverterOptionalString.allocationSize(value.`fullName`) +
+            FfiConverterOptionalString.allocationSize(value.`registrationNumber`) +
+            FfiConverterOptionalString.allocationSize(value.`courseName`) +
+            FfiConverterOptionalUInt.allocationSize(value.`totalRequiredHours`) +
+            FfiConverterOptionalUInt.allocationSize(value.`completedHours`) +
+            FfiConverterSequenceTypeParsedTranscriptEntry.allocationSize(value.`entries`)
+    )
+
+    override fun write(value: ParsedTranscriptDocument, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`fullName`, buf)
+            FfiConverterOptionalString.write(value.`registrationNumber`, buf)
+            FfiConverterOptionalString.write(value.`courseName`, buf)
+            FfiConverterOptionalUInt.write(value.`totalRequiredHours`, buf)
+            FfiConverterOptionalUInt.write(value.`completedHours`, buf)
+            FfiConverterSequenceTypeParsedTranscriptEntry.write(value.`entries`, buf)
+    }
+}
+
+
+
+data class ParsedTranscriptEntry (
+    var `id`: kotlin.String, 
+    var `semester`: kotlin.String, 
+    var `code`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `workloadHours`: kotlin.UInt, 
+    var `grade`: kotlin.Double?, 
+    var `absences`: kotlin.UInt, 
+    var `totalClasses`: kotlin.UInt, 
+    var `status`: kotlin.String, 
+    var `professor`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeParsedTranscriptEntry: FfiConverterRustBuffer<ParsedTranscriptEntry> {
+    override fun read(buf: ByteBuffer): ParsedTranscriptEntry {
+        return ParsedTranscriptEntry(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ParsedTranscriptEntry) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`semester`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterUInt.allocationSize(value.`workloadHours`) +
+            FfiConverterOptionalDouble.allocationSize(value.`grade`) +
+            FfiConverterUInt.allocationSize(value.`absences`) +
+            FfiConverterUInt.allocationSize(value.`totalClasses`) +
+            FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterString.allocationSize(value.`professor`)
+    )
+
+    override fun write(value: ParsedTranscriptEntry, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`semester`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterUInt.write(value.`workloadHours`, buf)
+            FfiConverterOptionalDouble.write(value.`grade`, buf)
+            FfiConverterUInt.write(value.`absences`, buf)
+            FfiConverterUInt.write(value.`totalClasses`, buf)
+            FfiConverterString.write(value.`status`, buf)
+            FfiConverterString.write(value.`professor`, buf)
     }
 }
 
@@ -4219,186 +3738,12 @@ public object FfiConverterTypeSlotInfo: FfiConverterRustBuffer<SlotInfo> {
 
 
 
-data class TimetableCell (
-    var `slotId`: kotlin.String, 
+data class SyllabusCourseCandidate (
     var `courseId`: kotlin.String, 
-    var `courseName`: kotlin.String, 
-    var `shortLocation`: kotlin.String, 
-    var `departmentId`: kotlin.String, 
-    var `departmentName`: kotlin.String, 
-    var `colorHex`: kotlin.String
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTimetableCell: FfiConverterRustBuffer<TimetableCell> {
-    override fun read(buf: ByteBuffer): TimetableCell {
-        return TimetableCell(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TimetableCell) = (
-            FfiConverterString.allocationSize(value.`slotId`) +
-            FfiConverterString.allocationSize(value.`courseId`) +
-            FfiConverterString.allocationSize(value.`courseName`) +
-            FfiConverterString.allocationSize(value.`shortLocation`) +
-            FfiConverterString.allocationSize(value.`departmentId`) +
-            FfiConverterString.allocationSize(value.`departmentName`) +
-            FfiConverterString.allocationSize(value.`colorHex`)
-    )
-
-    override fun write(value: TimetableCell, buf: ByteBuffer) {
-            FfiConverterString.write(value.`slotId`, buf)
-            FfiConverterString.write(value.`courseId`, buf)
-            FfiConverterString.write(value.`courseName`, buf)
-            FfiConverterString.write(value.`shortLocation`, buf)
-            FfiConverterString.write(value.`departmentId`, buf)
-            FfiConverterString.write(value.`departmentName`, buf)
-            FfiConverterString.write(value.`colorHex`, buf)
-    }
-}
-
-
-
-data class TimetableDayCell (
-    var `dayOfWeek`: kotlin.UInt, 
-    var `dayLabel`: kotlin.String, 
-    var `cell`: TimetableCell?
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTimetableDayCell: FfiConverterRustBuffer<TimetableDayCell> {
-    override fun read(buf: ByteBuffer): TimetableDayCell {
-        return TimetableDayCell(
-            FfiConverterUInt.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterOptionalTypeTimetableCell.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TimetableDayCell) = (
-            FfiConverterUInt.allocationSize(value.`dayOfWeek`) +
-            FfiConverterString.allocationSize(value.`dayLabel`) +
-            FfiConverterOptionalTypeTimetableCell.allocationSize(value.`cell`)
-    )
-
-    override fun write(value: TimetableDayCell, buf: ByteBuffer) {
-            FfiConverterUInt.write(value.`dayOfWeek`, buf)
-            FfiConverterString.write(value.`dayLabel`, buf)
-            FfiConverterOptionalTypeTimetableCell.write(value.`cell`, buf)
-    }
-}
-
-
-
-data class TimetableRow (
-    var `startTime`: kotlin.String, 
-    var `endTime`: kotlin.String, 
-    var `cells`: List<TimetableDayCell>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTimetableRow: FfiConverterRustBuffer<TimetableRow> {
-    override fun read(buf: ByteBuffer): TimetableRow {
-        return TimetableRow(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterSequenceTypeTimetableDayCell.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TimetableRow) = (
-            FfiConverterString.allocationSize(value.`startTime`) +
-            FfiConverterString.allocationSize(value.`endTime`) +
-            FfiConverterSequenceTypeTimetableDayCell.allocationSize(value.`cells`)
-    )
-
-    override fun write(value: TimetableRow, buf: ByteBuffer) {
-            FfiConverterString.write(value.`startTime`, buf)
-            FfiConverterString.write(value.`endTime`, buf)
-            FfiConverterSequenceTypeTimetableDayCell.write(value.`cells`, buf)
-    }
-}
-
-
-
-data class UfopCampusInfo (
-    var `id`: kotlin.String, 
-    var `name`: kotlin.String, 
-    var `city`: kotlin.String, 
-    var `weatherTempC`: kotlin.Int, 
-    var `weatherCondition`: kotlin.String, 
-    var `isActive`: kotlin.Boolean
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeUfopCampusInfo: FfiConverterRustBuffer<UfopCampusInfo> {
-    override fun read(buf: ByteBuffer): UfopCampusInfo {
-        return UfopCampusInfo(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: UfopCampusInfo) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterString.allocationSize(value.`city`) +
-            FfiConverterInt.allocationSize(value.`weatherTempC`) +
-            FfiConverterString.allocationSize(value.`weatherCondition`) +
-            FfiConverterBoolean.allocationSize(value.`isActive`)
-    )
-
-    override fun write(value: UfopCampusInfo, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterString.write(value.`city`, buf)
-            FfiConverterInt.write(value.`weatherTempC`, buf)
-            FfiConverterString.write(value.`weatherCondition`, buf)
-            FfiConverterBoolean.write(value.`isActive`, buf)
-    }
-}
-
-
-
-data class UfopCurriculumTemplate (
-    var `id`: kotlin.String, 
     var `code`: kotlin.String, 
     var `name`: kotlin.String, 
-    var `departmentName`: kotlin.String, 
-    var `campusName`: kotlin.String, 
-    var `description`: kotlin.String, 
-    var `coursesCount`: kotlin.UInt
+    var `notes`: kotlin.String, 
+    var `semester`: kotlin.String
 ) {
     
     companion object
@@ -4407,48 +3752,44 @@ data class UfopCurriculumTemplate (
 /**
  * @suppress
  */
-public object FfiConverterTypeUfopCurriculumTemplate: FfiConverterRustBuffer<UfopCurriculumTemplate> {
-    override fun read(buf: ByteBuffer): UfopCurriculumTemplate {
-        return UfopCurriculumTemplate(
+public object FfiConverterTypeSyllabusCourseCandidate: FfiConverterRustBuffer<SyllabusCourseCandidate> {
+    override fun read(buf: ByteBuffer): SyllabusCourseCandidate {
+        return SyllabusCourseCandidate(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
         )
     }
 
-    override fun allocationSize(value: UfopCurriculumTemplate) = (
-            FfiConverterString.allocationSize(value.`id`) +
+    override fun allocationSize(value: SyllabusCourseCandidate) = (
+            FfiConverterString.allocationSize(value.`courseId`) +
             FfiConverterString.allocationSize(value.`code`) +
             FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterString.allocationSize(value.`departmentName`) +
-            FfiConverterString.allocationSize(value.`campusName`) +
-            FfiConverterString.allocationSize(value.`description`) +
-            FfiConverterUInt.allocationSize(value.`coursesCount`)
+            FfiConverterString.allocationSize(value.`notes`) +
+            FfiConverterString.allocationSize(value.`semester`)
     )
 
-    override fun write(value: UfopCurriculumTemplate, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
+    override fun write(value: SyllabusCourseCandidate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`courseId`, buf)
             FfiConverterString.write(value.`code`, buf)
             FfiConverterString.write(value.`name`, buf)
-            FfiConverterString.write(value.`departmentName`, buf)
-            FfiConverterString.write(value.`campusName`, buf)
-            FfiConverterString.write(value.`description`, buf)
-            FfiConverterUInt.write(value.`coursesCount`, buf)
+            FfiConverterString.write(value.`notes`, buf)
+            FfiConverterString.write(value.`semester`, buf)
     }
 }
 
 
 
-data class WeeklyTimetable (
-    var `semester`: kotlin.String, 
-    var `gridTitle`: kotlin.String, 
-    var `days`: List<kotlin.String>, 
-    var `rows`: List<TimetableRow>, 
-    var `legend`: List<DepartmentColorOption>
+data class TranscriptCreReport (
+    var `overallCre`: kotlin.Double, 
+    var `totalRequiredHours`: kotlin.UInt, 
+    var `completedHours`: kotlin.UInt, 
+    var `totalApproved`: kotlin.UInt, 
+    var `totalFailedByGrade`: kotlin.UInt, 
+    var `totalFailedByAbsence`: kotlin.UInt, 
+    var `semesters`: List<TranscriptSemesterSummary>
 ) {
     
     companion object
@@ -4457,64 +3798,123 @@ data class WeeklyTimetable (
 /**
  * @suppress
  */
-public object FfiConverterTypeWeeklyTimetable: FfiConverterRustBuffer<WeeklyTimetable> {
-    override fun read(buf: ByteBuffer): WeeklyTimetable {
-        return WeeklyTimetable(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterSequenceString.read(buf),
-            FfiConverterSequenceTypeTimetableRow.read(buf),
-            FfiConverterSequenceTypeDepartmentColorOption.read(buf),
+public object FfiConverterTypeTranscriptCreReport: FfiConverterRustBuffer<TranscriptCreReport> {
+    override fun read(buf: ByteBuffer): TranscriptCreReport {
+        return TranscriptCreReport(
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeTranscriptSemesterSummary.read(buf),
         )
     }
 
-    override fun allocationSize(value: WeeklyTimetable) = (
-            FfiConverterString.allocationSize(value.`semester`) +
-            FfiConverterString.allocationSize(value.`gridTitle`) +
-            FfiConverterSequenceString.allocationSize(value.`days`) +
-            FfiConverterSequenceTypeTimetableRow.allocationSize(value.`rows`) +
-            FfiConverterSequenceTypeDepartmentColorOption.allocationSize(value.`legend`)
+    override fun allocationSize(value: TranscriptCreReport) = (
+            FfiConverterDouble.allocationSize(value.`overallCre`) +
+            FfiConverterUInt.allocationSize(value.`totalRequiredHours`) +
+            FfiConverterUInt.allocationSize(value.`completedHours`) +
+            FfiConverterUInt.allocationSize(value.`totalApproved`) +
+            FfiConverterUInt.allocationSize(value.`totalFailedByGrade`) +
+            FfiConverterUInt.allocationSize(value.`totalFailedByAbsence`) +
+            FfiConverterSequenceTypeTranscriptSemesterSummary.allocationSize(value.`semesters`)
     )
 
-    override fun write(value: WeeklyTimetable, buf: ByteBuffer) {
-            FfiConverterString.write(value.`semester`, buf)
-            FfiConverterString.write(value.`gridTitle`, buf)
-            FfiConverterSequenceString.write(value.`days`, buf)
-            FfiConverterSequenceTypeTimetableRow.write(value.`rows`, buf)
-            FfiConverterSequenceTypeDepartmentColorOption.write(value.`legend`, buf)
+    override fun write(value: TranscriptCreReport, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`overallCre`, buf)
+            FfiConverterUInt.write(value.`totalRequiredHours`, buf)
+            FfiConverterUInt.write(value.`completedHours`, buf)
+            FfiConverterUInt.write(value.`totalApproved`, buf)
+            FfiConverterUInt.write(value.`totalFailedByGrade`, buf)
+            FfiConverterUInt.write(value.`totalFailedByAbsence`, buf)
+            FfiConverterSequenceTypeTranscriptSemesterSummary.write(value.`semesters`, buf)
     }
 }
 
 
 
-
-enum class AttendanceStatus {
+data class TranscriptSemesterSummary (
+    var `semester`: kotlin.String, 
+    var `cre`: kotlin.Double, 
+    var `totalWorkloadHours`: kotlin.UInt, 
+    var `approvedCount`: kotlin.UInt, 
+    var `failedCount`: kotlin.UInt, 
+    var `inProgressCount`: kotlin.UInt, 
+    var `courses`: List<ParsedTranscriptEntry>
+) {
     
-    ATTENDING,
-    ABSENT,
-    CANCELLED;
     companion object
 }
-
 
 /**
  * @suppress
  */
-public object FfiConverterTypeAttendanceStatus: FfiConverterRustBuffer<AttendanceStatus> {
-    override fun read(buf: ByteBuffer) = try {
-        AttendanceStatus.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+public object FfiConverterTypeTranscriptSemesterSummary: FfiConverterRustBuffer<TranscriptSemesterSummary> {
+    override fun read(buf: ByteBuffer): TranscriptSemesterSummary {
+        return TranscriptSemesterSummary(
+            FfiConverterString.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeParsedTranscriptEntry.read(buf),
+        )
     }
 
-    override fun allocationSize(value: AttendanceStatus) = 4UL
+    override fun allocationSize(value: TranscriptSemesterSummary) = (
+            FfiConverterString.allocationSize(value.`semester`) +
+            FfiConverterDouble.allocationSize(value.`cre`) +
+            FfiConverterUInt.allocationSize(value.`totalWorkloadHours`) +
+            FfiConverterUInt.allocationSize(value.`approvedCount`) +
+            FfiConverterUInt.allocationSize(value.`failedCount`) +
+            FfiConverterUInt.allocationSize(value.`inProgressCount`) +
+            FfiConverterSequenceTypeParsedTranscriptEntry.allocationSize(value.`courses`)
+    )
 
-    override fun write(value: AttendanceStatus, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
+    override fun write(value: TranscriptSemesterSummary, buf: ByteBuffer) {
+            FfiConverterString.write(value.`semester`, buf)
+            FfiConverterDouble.write(value.`cre`, buf)
+            FfiConverterUInt.write(value.`totalWorkloadHours`, buf)
+            FfiConverterUInt.write(value.`approvedCount`, buf)
+            FfiConverterUInt.write(value.`failedCount`, buf)
+            FfiConverterUInt.write(value.`inProgressCount`, buf)
+            FfiConverterSequenceTypeParsedTranscriptEntry.write(value.`courses`, buf)
     }
 }
 
 
+
+data class TranscriptSimulationCourse (
+    var `workloadHours`: kotlin.UInt, 
+    var `grade`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTranscriptSimulationCourse: FfiConverterRustBuffer<TranscriptSimulationCourse> {
+    override fun read(buf: ByteBuffer): TranscriptSimulationCourse {
+        return TranscriptSimulationCourse(
+            FfiConverterUInt.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TranscriptSimulationCourse) = (
+            FfiConverterUInt.allocationSize(value.`workloadHours`) +
+            FfiConverterDouble.allocationSize(value.`grade`)
+    )
+
+    override fun write(value: TranscriptSimulationCourse, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`workloadHours`, buf)
+            FfiConverterDouble.write(value.`grade`, buf)
+    }
+}
 
 
 
@@ -4571,6 +3971,69 @@ public object FfiConverterTypeCampusError : FfiConverterRustBuffer<CampusExcepti
     }
 
 }
+
+
+
+
+enum class CurriculumCourseStatus {
+    
+    COMPLETED,
+    AVAILABLE,
+    LOCKED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumCourseStatus: FfiConverterRustBuffer<CurriculumCourseStatus> {
+    override fun read(buf: ByteBuffer) = try {
+        CurriculumCourseStatus.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CurriculumCourseStatus) = 4UL
+
+    override fun write(value: CurriculumCourseStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class CurriculumToggleAction {
+    
+    MARKED_COMPLETED,
+    UNMARKED_WITH_CASCADE,
+    BLOCKED_BY_PREREQUISITES,
+    NO_CHANGE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumToggleAction: FfiConverterRustBuffer<CurriculumToggleAction> {
+    override fun read(buf: ByteBuffer) = try {
+        CurriculumToggleAction.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CurriculumToggleAction) = 4UL
+
+    override fun write(value: CurriculumToggleAction, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -4964,32 +4427,34 @@ public object FfiConverterTypeResolution : FfiConverterRustBuffer<Resolution>{
 
 
 
-enum class TimelineItemKind {
-    
-    CLASS_SESSION,
-    COMMITMENT;
-    companion object
-}
-
-
 /**
  * @suppress
  */
-public object FfiConverterTypeTimelineItemKind: FfiConverterRustBuffer<TimelineItemKind> {
-    override fun read(buf: ByteBuffer) = try {
-        TimelineItemKind.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
     }
 
-    override fun allocationSize(value: TimelineItemKind) = 4UL
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
 
-    override fun write(value: TimelineItemKind, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
     }
 }
-
-
 
 
 
@@ -5019,6 +4484,38 @@ public object FfiConverterOptionalInt: FfiConverterRustBuffer<kotlin.Int?> {
         } else {
             buf.put(1)
             FfiConverterInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
         }
     }
 }
@@ -5093,6 +4590,70 @@ public object FfiConverterOptionalTypeCameraFocus: FfiConverterRustBuffer<Camera
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeCurriculumMatrixVersionMatch: FfiConverterRustBuffer<CurriculumMatrixVersionMatch?> {
+    override fun read(buf: ByteBuffer): CurriculumMatrixVersionMatch? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCurriculumMatrixVersionMatch.read(buf)
+    }
+
+    override fun allocationSize(value: CurriculumMatrixVersionMatch?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCurriculumMatrixVersionMatch.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CurriculumMatrixVersionMatch?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCurriculumMatrixVersionMatch.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeCurriculumSemesterTerm: FfiConverterRustBuffer<CurriculumSemesterTerm?> {
+    override fun read(buf: ByteBuffer): CurriculumSemesterTerm? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCurriculumSemesterTerm.read(buf)
+    }
+
+    override fun allocationSize(value: CurriculumSemesterTerm?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCurriculumSemesterTerm.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CurriculumSemesterTerm?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCurriculumSemesterTerm.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFeatureInfo: FfiConverterRustBuffer<FeatureInfo?> {
     override fun read(buf: ByteBuffer): FeatureInfo? {
         if (buf.get().toInt() == 0) {
@@ -5147,70 +4708,6 @@ public object FfiConverterOptionalTypeMapHit: FfiConverterRustBuffer<MapHit?> {
         } else {
             buf.put(1)
             FfiConverterTypeMapHit.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTimetableCell: FfiConverterRustBuffer<TimetableCell?> {
-    override fun read(buf: ByteBuffer): TimetableCell? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTimetableCell.read(buf)
-    }
-
-    override fun allocationSize(value: TimetableCell?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTimetableCell.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TimetableCell?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTimetableCell.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeAttendanceStatus: FfiConverterRustBuffer<AttendanceStatus?> {
-    override fun read(buf: ByteBuffer): AttendanceStatus? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeAttendanceStatus.read(buf)
-    }
-
-    override fun allocationSize(value: AttendanceStatus?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeAttendanceStatus.allocationSize(value)
-        }
-    }
-
-    override fun write(value: AttendanceStatus?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeAttendanceStatus.write(value, buf)
         }
     }
 }
@@ -5365,146 +4862,6 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeAbsenceHistoryEntry: FfiConverterRustBuffer<List<AbsenceHistoryEntry>> {
-    override fun read(buf: ByteBuffer): List<AbsenceHistoryEntry> {
-        val len = buf.getInt()
-        return List<AbsenceHistoryEntry>(len) {
-            FfiConverterTypeAbsenceHistoryEntry.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<AbsenceHistoryEntry>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeAbsenceHistoryEntry.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<AbsenceHistoryEntry>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeAbsenceHistoryEntry.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeAcademicCalendarEvent: FfiConverterRustBuffer<List<AcademicCalendarEvent>> {
-    override fun read(buf: ByteBuffer): List<AcademicCalendarEvent> {
-        val len = buf.getInt()
-        return List<AcademicCalendarEvent>(len) {
-            FfiConverterTypeAcademicCalendarEvent.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<AcademicCalendarEvent>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeAcademicCalendarEvent.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<AcademicCalendarEvent>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeAcademicCalendarEvent.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeAgendaTimelineItem: FfiConverterRustBuffer<List<AgendaTimelineItem>> {
-    override fun read(buf: ByteBuffer): List<AgendaTimelineItem> {
-        val len = buf.getInt()
-        return List<AgendaTimelineItem>(len) {
-            FfiConverterTypeAgendaTimelineItem.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<AgendaTimelineItem>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeAgendaTimelineItem.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<AgendaTimelineItem>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeAgendaTimelineItem.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeAssessmentItem: FfiConverterRustBuffer<List<AssessmentItem>> {
-    override fun read(buf: ByteBuffer): List<AssessmentItem> {
-        val len = buf.getInt()
-        return List<AssessmentItem>(len) {
-            FfiConverterTypeAssessmentItem.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<AssessmentItem>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeAssessmentItem.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<AssessmentItem>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeAssessmentItem.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeAssessmentWithCourse: FfiConverterRustBuffer<List<AssessmentWithCourse>> {
-    override fun read(buf: ByteBuffer): List<AssessmentWithCourse> {
-        val len = buf.getInt()
-        return List<AssessmentWithCourse>(len) {
-            FfiConverterTypeAssessmentWithCourse.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<AssessmentWithCourse>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeAssessmentWithCourse.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<AssessmentWithCourse>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeAssessmentWithCourse.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuffer<List<CampusMapSummary>> {
     override fun read(buf: ByteBuffer): List<CampusMapSummary> {
         val len = buf.getInt()
@@ -5533,24 +4890,24 @@ public object FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeCourseScheduleSlotItem: FfiConverterRustBuffer<List<CourseScheduleSlotItem>> {
-    override fun read(buf: ByteBuffer): List<CourseScheduleSlotItem> {
+public object FfiConverterSequenceTypeCurriculumCourseNode: FfiConverterRustBuffer<List<CurriculumCourseNode>> {
+    override fun read(buf: ByteBuffer): List<CurriculumCourseNode> {
         val len = buf.getInt()
-        return List<CourseScheduleSlotItem>(len) {
-            FfiConverterTypeCourseScheduleSlotItem.read(buf)
+        return List<CurriculumCourseNode>(len) {
+            FfiConverterTypeCurriculumCourseNode.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<CourseScheduleSlotItem>): ULong {
+    override fun allocationSize(value: List<CurriculumCourseNode>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeCourseScheduleSlotItem.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeCurriculumCourseNode.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<CourseScheduleSlotItem>, buf: ByteBuffer) {
+    override fun write(value: List<CurriculumCourseNode>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeCourseScheduleSlotItem.write(it, buf)
+            FfiConverterTypeCurriculumCourseNode.write(it, buf)
         }
     }
 }
@@ -5561,24 +4918,24 @@ public object FfiConverterSequenceTypeCourseScheduleSlotItem: FfiConverterRustBu
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeDayPillItem: FfiConverterRustBuffer<List<DayPillItem>> {
-    override fun read(buf: ByteBuffer): List<DayPillItem> {
+public object FfiConverterSequenceTypeCurriculumCourseState: FfiConverterRustBuffer<List<CurriculumCourseState>> {
+    override fun read(buf: ByteBuffer): List<CurriculumCourseState> {
         val len = buf.getInt()
-        return List<DayPillItem>(len) {
-            FfiConverterTypeDayPillItem.read(buf)
+        return List<CurriculumCourseState>(len) {
+            FfiConverterTypeCurriculumCourseState.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<DayPillItem>): ULong {
+    override fun allocationSize(value: List<CurriculumCourseState>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeDayPillItem.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeCurriculumCourseState.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<DayPillItem>, buf: ByteBuffer) {
+    override fun write(value: List<CurriculumCourseState>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeDayPillItem.write(it, buf)
+            FfiConverterTypeCurriculumCourseState.write(it, buf)
         }
     }
 }
@@ -5589,24 +4946,24 @@ public object FfiConverterSequenceTypeDayPillItem: FfiConverterRustBuffer<List<D
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeDepartmentColorOption: FfiConverterRustBuffer<List<DepartmentColorOption>> {
-    override fun read(buf: ByteBuffer): List<DepartmentColorOption> {
+public object FfiConverterSequenceTypeCurriculumMatrixSpec: FfiConverterRustBuffer<List<CurriculumMatrixSpec>> {
+    override fun read(buf: ByteBuffer): List<CurriculumMatrixSpec> {
         val len = buf.getInt()
-        return List<DepartmentColorOption>(len) {
-            FfiConverterTypeDepartmentColorOption.read(buf)
+        return List<CurriculumMatrixSpec>(len) {
+            FfiConverterTypeCurriculumMatrixSpec.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<DepartmentColorOption>): ULong {
+    override fun allocationSize(value: List<CurriculumMatrixSpec>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeDepartmentColorOption.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeCurriculumMatrixSpec.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<DepartmentColorOption>, buf: ByteBuffer) {
+    override fun write(value: List<CurriculumMatrixSpec>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeDepartmentColorOption.write(it, buf)
+            FfiConverterTypeCurriculumMatrixSpec.write(it, buf)
         }
     }
 }
@@ -5617,24 +4974,24 @@ public object FfiConverterSequenceTypeDepartmentColorOption: FfiConverterRustBuf
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeDisciplineSummaryCard: FfiConverterRustBuffer<List<DisciplineSummaryCard>> {
-    override fun read(buf: ByteBuffer): List<DisciplineSummaryCard> {
+public object FfiConverterSequenceTypeCurriculumPeriodProgress: FfiConverterRustBuffer<List<CurriculumPeriodProgress>> {
+    override fun read(buf: ByteBuffer): List<CurriculumPeriodProgress> {
         val len = buf.getInt()
-        return List<DisciplineSummaryCard>(len) {
-            FfiConverterTypeDisciplineSummaryCard.read(buf)
+        return List<CurriculumPeriodProgress>(len) {
+            FfiConverterTypeCurriculumPeriodProgress.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<DisciplineSummaryCard>): ULong {
+    override fun allocationSize(value: List<CurriculumPeriodProgress>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeDisciplineSummaryCard.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeCurriculumPeriodProgress.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<DisciplineSummaryCard>, buf: ByteBuffer) {
+    override fun write(value: List<CurriculumPeriodProgress>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeDisciplineSummaryCard.write(it, buf)
+            FfiConverterTypeCurriculumPeriodProgress.write(it, buf)
         }
     }
 }
@@ -5663,6 +5020,230 @@ public object FfiConverterSequenceTypeFloorLabel: FfiConverterRustBuffer<List<Fl
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFloorLabel.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeGradeCourseRecord: FfiConverterRustBuffer<List<GradeCourseRecord>> {
+    override fun read(buf: ByteBuffer): List<GradeCourseRecord> {
+        val len = buf.getInt()
+        return List<GradeCourseRecord>(len) {
+            FfiConverterTypeGradeCourseRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<GradeCourseRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeGradeCourseRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<GradeCourseRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeGradeCourseRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeGradeSlotRecord: FfiConverterRustBuffer<List<GradeSlotRecord>> {
+    override fun read(buf: ByteBuffer): List<GradeSlotRecord> {
+        val len = buf.getInt()
+        return List<GradeSlotRecord>(len) {
+            FfiConverterTypeGradeSlotRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<GradeSlotRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeGradeSlotRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<GradeSlotRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeGradeSlotRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedCalendarEvent: FfiConverterRustBuffer<List<ParsedCalendarEvent>> {
+    override fun read(buf: ByteBuffer): List<ParsedCalendarEvent> {
+        val len = buf.getInt()
+        return List<ParsedCalendarEvent>(len) {
+            FfiConverterTypeParsedCalendarEvent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedCalendarEvent>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedCalendarEvent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedCalendarEvent>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedCalendarEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedEnrollmentCourse: FfiConverterRustBuffer<List<ParsedEnrollmentCourse>> {
+    override fun read(buf: ByteBuffer): List<ParsedEnrollmentCourse> {
+        val len = buf.getInt()
+        return List<ParsedEnrollmentCourse>(len) {
+            FfiConverterTypeParsedEnrollmentCourse.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedEnrollmentCourse>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedEnrollmentCourse.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedEnrollmentCourse>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedEnrollmentCourse.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedEnrollmentGridToken: FfiConverterRustBuffer<List<ParsedEnrollmentGridToken>> {
+    override fun read(buf: ByteBuffer): List<ParsedEnrollmentGridToken> {
+        val len = buf.getInt()
+        return List<ParsedEnrollmentGridToken>(len) {
+            FfiConverterTypeParsedEnrollmentGridToken.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedEnrollmentGridToken>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedEnrollmentGridToken.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedEnrollmentGridToken>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedEnrollmentGridToken.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedEnrollmentMergedSlot: FfiConverterRustBuffer<List<ParsedEnrollmentMergedSlot>> {
+    override fun read(buf: ByteBuffer): List<ParsedEnrollmentMergedSlot> {
+        val len = buf.getInt()
+        return List<ParsedEnrollmentMergedSlot>(len) {
+            FfiConverterTypeParsedEnrollmentMergedSlot.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedEnrollmentMergedSlot>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedEnrollmentMergedSlot.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedEnrollmentMergedSlot>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedEnrollmentMergedSlot.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedSyllabusAssessment: FfiConverterRustBuffer<List<ParsedSyllabusAssessment>> {
+    override fun read(buf: ByteBuffer): List<ParsedSyllabusAssessment> {
+        val len = buf.getInt()
+        return List<ParsedSyllabusAssessment>(len) {
+            FfiConverterTypeParsedSyllabusAssessment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedSyllabusAssessment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedSyllabusAssessment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedSyllabusAssessment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedSyllabusAssessment.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeParsedTranscriptEntry: FfiConverterRustBuffer<List<ParsedTranscriptEntry>> {
+    override fun read(buf: ByteBuffer): List<ParsedTranscriptEntry> {
+        val len = buf.getInt()
+        return List<ParsedTranscriptEntry>(len) {
+            FfiConverterTypeParsedTranscriptEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ParsedTranscriptEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeParsedTranscriptEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ParsedTranscriptEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeParsedTranscriptEntry.write(it, buf)
         }
     }
 }
@@ -5757,24 +5338,24 @@ public object FfiConverterSequenceTypeSearchResult: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTimetableDayCell: FfiConverterRustBuffer<List<TimetableDayCell>> {
-    override fun read(buf: ByteBuffer): List<TimetableDayCell> {
+public object FfiConverterSequenceTypeSyllabusCourseCandidate: FfiConverterRustBuffer<List<SyllabusCourseCandidate>> {
+    override fun read(buf: ByteBuffer): List<SyllabusCourseCandidate> {
         val len = buf.getInt()
-        return List<TimetableDayCell>(len) {
-            FfiConverterTypeTimetableDayCell.read(buf)
+        return List<SyllabusCourseCandidate>(len) {
+            FfiConverterTypeSyllabusCourseCandidate.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<TimetableDayCell>): ULong {
+    override fun allocationSize(value: List<SyllabusCourseCandidate>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTimetableDayCell.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeSyllabusCourseCandidate.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<TimetableDayCell>, buf: ByteBuffer) {
+    override fun write(value: List<SyllabusCourseCandidate>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeTimetableDayCell.write(it, buf)
+            FfiConverterTypeSyllabusCourseCandidate.write(it, buf)
         }
     }
 }
@@ -5785,24 +5366,24 @@ public object FfiConverterSequenceTypeTimetableDayCell: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTimetableRow: FfiConverterRustBuffer<List<TimetableRow>> {
-    override fun read(buf: ByteBuffer): List<TimetableRow> {
+public object FfiConverterSequenceTypeTranscriptSemesterSummary: FfiConverterRustBuffer<List<TranscriptSemesterSummary>> {
+    override fun read(buf: ByteBuffer): List<TranscriptSemesterSummary> {
         val len = buf.getInt()
-        return List<TimetableRow>(len) {
-            FfiConverterTypeTimetableRow.read(buf)
+        return List<TranscriptSemesterSummary>(len) {
+            FfiConverterTypeTranscriptSemesterSummary.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<TimetableRow>): ULong {
+    override fun allocationSize(value: List<TranscriptSemesterSummary>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTimetableRow.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeTranscriptSemesterSummary.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<TimetableRow>, buf: ByteBuffer) {
+    override fun write(value: List<TranscriptSemesterSummary>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeTimetableRow.write(it, buf)
+            FfiConverterTypeTranscriptSemesterSummary.write(it, buf)
         }
     }
 }
@@ -5813,52 +5394,24 @@ public object FfiConverterSequenceTypeTimetableRow: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeUfopCampusInfo: FfiConverterRustBuffer<List<UfopCampusInfo>> {
-    override fun read(buf: ByteBuffer): List<UfopCampusInfo> {
+public object FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRustBuffer<List<TranscriptSimulationCourse>> {
+    override fun read(buf: ByteBuffer): List<TranscriptSimulationCourse> {
         val len = buf.getInt()
-        return List<UfopCampusInfo>(len) {
-            FfiConverterTypeUfopCampusInfo.read(buf)
+        return List<TranscriptSimulationCourse>(len) {
+            FfiConverterTypeTranscriptSimulationCourse.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<UfopCampusInfo>): ULong {
+    override fun allocationSize(value: List<TranscriptSimulationCourse>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeUfopCampusInfo.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeTranscriptSimulationCourse.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<UfopCampusInfo>, buf: ByteBuffer) {
+    override fun write(value: List<TranscriptSimulationCourse>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeUfopCampusInfo.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeUfopCurriculumTemplate: FfiConverterRustBuffer<List<UfopCurriculumTemplate>> {
-    override fun read(buf: ByteBuffer): List<UfopCurriculumTemplate> {
-        val len = buf.getInt()
-        return List<UfopCurriculumTemplate>(len) {
-            FfiConverterTypeUfopCurriculumTemplate.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<UfopCurriculumTemplate>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeUfopCurriculumTemplate.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<UfopCurriculumTemplate>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeUfopCurriculumTemplate.write(it, buf)
+            FfiConverterTypeTranscriptSimulationCourse.write(it, buf)
         }
     }
 }
@@ -5869,6 +5422,227 @@ public object FfiConverterSequenceTypeUfopCurriculumTemplate: FfiConverterRustBu
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_campus_core_fn_func_calculate_max_absences(
         FfiConverterUInt.lower(`workloadHours`),_status)
+}
+    )
+    }
+    
+ fun `computeTranscriptCreReport`(`entries`: List<ParsedTranscriptEntry>, `totalRequiredHours`: kotlin.UInt, `extraCourses`: List<TranscriptSimulationCourse>): TranscriptCreReport {
+            return FfiConverterTypeTranscriptCreReport.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_compute_transcript_cre_report(
+        FfiConverterSequenceTypeParsedTranscriptEntry.lower(`entries`),FfiConverterUInt.lower(`totalRequiredHours`),FfiConverterSequenceTypeTranscriptSimulationCourse.lower(`extraCourses`),_status)
+}
+    )
+    }
+    
+ fun `curriculumCourseStatus`(`matrix`: CurriculumMatrixSpec, `courseCode`: kotlin.String, `completedCodes`: List<kotlin.String>): CurriculumCourseStatus {
+            return FfiConverterTypeCurriculumCourseStatus.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_course_status(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterString.lower(`courseCode`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+ fun `curriculumEvaluateAllStatuses`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>): List<CurriculumCourseState> {
+            return FfiConverterSequenceTypeCurriculumCourseState.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+ fun `curriculumParseSemesterTerm`(`raw`: kotlin.String): CurriculumSemesterTerm? {
+            return FfiConverterOptionalTypeCurriculumSemesterTerm.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_parse_semester_term(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `curriculumResolveMatrixVersion`(`matrices`: List<CurriculumMatrixSpec>, `courseName`: kotlin.String, `registrationNumber`: kotlin.String, `earliestTranscriptSemester`: kotlin.String?): CurriculumMatrixVersionMatch? {
+            return FfiConverterOptionalTypeCurriculumMatrixVersionMatch.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_resolve_matrix_version(
+        FfiConverterSequenceTypeCurriculumMatrixSpec.lower(`matrices`),FfiConverterString.lower(`courseName`),FfiConverterString.lower(`registrationNumber`),FfiConverterOptionalString.lower(`earliestTranscriptSemester`),_status)
+}
+    )
+    }
+    
+ fun `curriculumSanitizeCompleted`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_sanitize_completed(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+ fun `curriculumSearchMatrices`(`matrices`: List<CurriculumMatrixSpec>, `query`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_search_matrices(
+        FfiConverterSequenceTypeCurriculumMatrixSpec.lower(`matrices`),FfiConverterString.lower(`query`),_status)
+}
+    )
+    }
+    
+ fun `curriculumSummarizeProgress`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>, `alreadySanitized`: kotlin.Boolean): CurriculumGridSummary {
+            return FfiConverterTypeCurriculumGridSummary.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_summarize_progress(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterBoolean.lower(`alreadySanitized`),_status)
+}
+    )
+    }
+    
+ fun `curriculumToggleCourse`(`matrix`: CurriculumMatrixSpec, `courseCode`: kotlin.String, `completedCodes`: List<kotlin.String>): CurriculumToggleResult {
+            return FfiConverterTypeCurriculumToggleResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_toggle_course(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterString.lower(`courseCode`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CampusException::class) fun `decodeUfopGradeQr`(`qrText`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CampusException) { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_decode_ufop_grade_qr(
+        FfiConverterString.lower(`qrText`),_status)
+}
+    )
+    }
+    
+ fun `deriveCourseCodeFallback`(`explicitCode`: kotlin.String?, `notes`: kotlin.String, `courseId`: kotlin.String, `courseName`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_derive_course_code_fallback(
+        FfiConverterOptionalString.lower(`explicitCode`),FfiConverterString.lower(`notes`),FfiConverterString.lower(`courseId`),FfiConverterString.lower(`courseName`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CampusException::class) fun `encodeUfopGradeQr`(`bundleJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CampusException) { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_encode_ufop_grade_qr(
+        FfiConverterString.lower(`bundleJson`),_status)
+}
+    )
+    }
+    
+ fun `extractDepartmentAcronym`(`raw`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_extract_department_acronym(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `formatAcademicAssessmentTitle`(`raw`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_format_academic_assessment_title(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `normalizeUfopPortugueseText`(`raw`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_normalize_ufop_portuguese_text(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `parseAcademicCalendarText`(`rawText`: kotlin.String, `semester`: kotlin.String, `defaultYear`: kotlin.UInt): List<ParsedCalendarEvent> {
+            return FfiConverterSequenceTypeParsedCalendarEvent.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_academic_calendar_text(
+        FfiConverterString.lower(`rawText`),FfiConverterString.lower(`semester`),FfiConverterUInt.lower(`defaultYear`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CampusException::class) fun `parseAcademicTranscriptText`(`rawText`: kotlin.String): ParsedTranscriptDocument {
+            return FfiConverterTypeParsedTranscriptDocument.lift(
+    uniffiRustCallWithError(CampusException) { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_academic_transcript_text(
+        FfiConverterString.lower(`rawText`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CampusException::class) fun `parseEnrollmentCertificateText`(`rawText`: kotlin.String): ParsedEnrollmentCertificate {
+            return FfiConverterTypeParsedEnrollmentCertificate.lift(
+    uniffiRustCallWithError(CampusException) { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_enrollment_certificate_text(
+        FfiConverterString.lower(`rawText`),_status)
+}
+    )
+    }
+    
+ fun `parseSyllabusAutoDetectText`(`rawText`: kotlin.String, `candidates`: List<SyllabusCourseCandidate>, `semester`: kotlin.String): ParsedSyllabusReport {
+            return FfiConverterTypeParsedSyllabusReport.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_syllabus_auto_detect_text(
+        FfiConverterString.lower(`rawText`),FfiConverterSequenceTypeSyllabusCourseCandidate.lower(`candidates`),FfiConverterString.lower(`semester`),_status)
+}
+    )
+    }
+    
+ fun `parseSyllabusText`(`rawText`: kotlin.String, `targetCourseCode`: kotlin.String, `targetCourseName`: kotlin.String, `targetCourseNotes`: kotlin.String, `semester`: kotlin.String): ParsedSyllabusReport {
+            return FfiConverterTypeParsedSyllabusReport.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_syllabus_text(
+        FfiConverterString.lower(`rawText`),FfiConverterString.lower(`targetCourseCode`),FfiConverterString.lower(`targetCourseName`),FfiConverterString.lower(`targetCourseNotes`),FfiConverterString.lower(`semester`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CampusException::class) fun `parseUfopGradePreview`(`rawText`: kotlin.String, `sourceLabel`: kotlin.String): GradeBundlePreview {
+            return FfiConverterTypeGradeBundlePreview.lift(
+    uniffiRustCallWithError(CampusException) { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_parse_ufop_grade_preview(
+        FfiConverterString.lower(`rawText`),FfiConverterString.lower(`sourceLabel`),_status)
+}
+    )
+    }
+    
+ fun `sanitizeGradeFilenameToken`(`raw`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_sanitize_grade_filename_token(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `stripDiacriticsLower`(`value`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_strip_diacritics_lower(
+        FfiConverterString.lower(`value`),_status)
+}
+    )
+    }
+    
+ fun `suggestedGradeFilename`(`studentName`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_suggested_grade_filename(
+        FfiConverterString.lower(`studentName`),_status)
 }
     )
     }

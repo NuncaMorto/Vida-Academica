@@ -32,6 +32,8 @@ targets:
       - path: CampusUFOP/Resources/Data/ufop_room_allocations_2026_2.json
         buildPhase: resources
     dependencies:
+      - target: CampusCoreFFI
+        embed: false
       - target: VidaAcademicaWidgetExtension
         embed: true
     settings:
@@ -55,6 +57,31 @@ targets:
       configs:
         Debug:
           ENABLE_TESTABILITY: YES
+
+  CampusCoreFFI:
+    type: framework
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: CampusUFOP/CoreFFI/Generated/CampusCoreFFI.swift
+    dependencies:
+      - framework: Frameworks/CampusCoreFFI.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: CampusCoreFFI
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nuncamorto.vidaacademica.ffi
+        MARKETING_VERSION: "1.9.22"
+        CURRENT_PROJECT_VERSION: "39"
+        SWIFT_VERSION: "5.9"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        MACH_O_TYPE: staticlib
+        DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
 
   VidaAcademicaWidgetExtension:
     type: app-extension

@@ -1,4 +1,10 @@
+#[cfg(feature = "legacy-sqlite")]
 pub mod agenda;
 pub mod attendance;
+pub mod curriculum_grid;
+pub mod grade_codec;
 pub mod map;
+pub mod parsers;
+pub mod text_normalizer;
+#[cfg(feature = "legacy-sqlite")]
 pub mod timetable;

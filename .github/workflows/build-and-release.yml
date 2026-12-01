@@ -333,16 +333,24 @@ jobs:
           path: dist/*.apk
 
   ios-ipa:
-    name: Build iOS (.ipa unsigned)
+    name: Build iOS (.ipa unsigned + CampusCoreFFI)
     needs: prepare
     if: ${{ needs.prepare.outputs.run_ios == 'true' }}
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust toolchain (iOS Device target)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Rust build & Cargo registry
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Select Xcode 26 SDK (fail-fast)
         run: |
@@ -381,6 +389,12 @@ jobs:
           key: ${{ runner.os }}-ios-ipa-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift') }}
           restore-keys: |
             ${{ runner.os }}-ios-ipa-derived-
+
+      - name: Build CampusCoreFFI.xcframework (Device-only)
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build-ios-xcframework.sh
+          ./scripts/build-ios-xcframework.sh --device-only
 
       - name: Build iOS .ipa (unsigned)
         env:

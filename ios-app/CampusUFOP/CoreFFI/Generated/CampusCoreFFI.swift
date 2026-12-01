@@ -447,6 +447,22 @@ fileprivate struct FfiConverterFloat: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
+    typealias FfiType = Double
+    typealias SwiftType = Double
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Double {
+        return try lift(readDouble(&buf))
+    }
+
+    public static func write(_ value: Double, into buf: inout [UInt8]) {
+        writeDouble(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterBool : FfiConverter {
     typealias FfiType = Int8
     typealias SwiftType = Bool
@@ -507,498 +523,6 @@ fileprivate struct FfiConverterString: FfiConverter {
         writeInt(&buf, len)
         writeBytes(&buf, value.utf8)
     }
-}
-
-
-
-
-public protocol CampusEngineProtocol : AnyObject {
-    
-    func addScheduleSlot(courseId: String, dayOfWeek: UInt32, startTime: String, endTime: String, building: String, room: String, shortLocation: String) throws  -> CourseScheduleSlotItem
-    
-    func applyUfopTemplate(templateId: String, semester: String) throws  -> UInt32
-    
-    func createAssessment(courseId: String, title: String, kind: String, dueDate: String, dueTime: String) throws  -> AssessmentItem
-    
-    func createCommitment(title: String, description: String, commitmentDate: String, startTime: String, endTime: String, location: String, weatherTempC: Int32?) throws  -> AgendaTimelineItem
-    
-    func createCourse(semester: String, departmentId: String, name: String, professor: String, workloadHours: UInt32, colorOverrideHex: String?) throws  -> DisciplineSummaryCard
-    
-    func deleteAssessment(assessmentId: String) throws 
-    
-    func deleteCommitment(commitmentId: String) throws 
-    
-    func deleteCourse(courseId: String) throws 
-    
-    func deleteScheduleSlot(slotId: String) throws 
-    
-    func exportSchedulePayload(semester: String) throws  -> String
-    
-    func getAcademicProfileSummary(semester: String) throws  -> AcademicProfileSummary
-    
-    func getAgendaDay(isoDate: String) throws  -> AgendaDayOverview
-    
-    func getClassCheckIn(slotId: String, isoDate: String) throws  -> ClassCheckInDetail
-    
-    func getDisciplineDetail(courseId: String) throws  -> DisciplineDetail
-    
-    func getWeeklyTimetable(semester: String) throws  -> WeeklyTimetable
-    
-    func importSchedulePayload(jsonPayload: String) throws  -> UInt32
-    
-    func listAbsenceHistory(courseId: String) throws  -> [AbsenceHistoryEntry]
-    
-    func listAllAssessments(semester: String, kindFilter: String?) throws  -> [AssessmentWithCourse]
-    
-    func listCourseSlots(courseId: String) throws  -> [CourseScheduleSlotItem]
-    
-    func listDepartments() throws  -> [DepartmentColorOption]
-    
-    func listDisciplines(semester: String, departmentId: String?) throws  -> [DisciplineSummaryCard]
-    
-    func listUfopTemplates() throws  -> [UfopCurriculumTemplate]
-    
-    func resetSemesterToDefaultSeed(semester: String) throws  -> UInt32
-    
-    func saveClassCheckIn(slotId: String, isoDate: String, status: AttendanceStatus, colorOverrideHex: String?) throws  -> DisciplineSummaryCard
-    
-    func searchCampusItems(semester: String, query: String) throws  -> CampusSearchResults
-    
-    func setActiveCampus(campusId: String) throws  -> UfopCampusInfo
-    
-    func toggleAssessmentCompleted(assessmentId: String, completed: Bool) throws  -> AssessmentItem
-    
-    func updateCommitment(commitmentId: String, title: String, description: String, commitmentDate: String, startTime: String, endTime: String, location: String) throws  -> AgendaTimelineItem
-    
-    func updateCourse(courseId: String, name: String, professor: String, departmentId: String, workloadHours: UInt32) throws  -> DisciplineSummaryCard
-    
-    func updateDisciplineNotes(courseId: String, notes: String) throws  -> DisciplineDetail
-    
-    func updateScheduleSlot(slotId: String, dayOfWeek: UInt32, startTime: String, endTime: String, building: String, room: String, shortLocation: String) throws  -> CourseScheduleSlotItem
-    
-}
-
-open class CampusEngine:
-    CampusEngineProtocol {
-    fileprivate let pointer: UnsafeMutableRawPointer!
-
-    /// Used to instantiate a [FFIObject] without an actual pointer, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoPointer {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-    required public init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
-        self.pointer = pointer
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noPointer: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing [Pointer] the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noPointer: NoPointer) {
-        self.pointer = nil
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiClonePointer() -> UnsafeMutableRawPointer {
-        return try! rustCall { uniffi_campus_core_fn_clone_campusengine(self.pointer, $0) }
-    }
-public convenience init(dbPath: String)throws  {
-    let pointer =
-        try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_constructor_campusengine_new(
-        FfiConverterString.lower(dbPath),$0
-    )
-}
-    self.init(unsafeFromRawPointer: pointer)
-}
-
-    deinit {
-        guard let pointer = pointer else {
-            return
-        }
-
-        try! rustCall { uniffi_campus_core_fn_free_campusengine(pointer, $0) }
-    }
-
-    
-public static func newEmpty(dbPath: String)throws  -> CampusEngine {
-    return try  FfiConverterTypeCampusEngine.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_constructor_campusengine_new_empty(
-        FfiConverterString.lower(dbPath),$0
-    )
-})
-}
-    
-public static func newInMemory()throws  -> CampusEngine {
-    return try  FfiConverterTypeCampusEngine.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_constructor_campusengine_new_in_memory($0
-    )
-})
-}
-    
-public static func newInMemoryEmpty()throws  -> CampusEngine {
-    return try  FfiConverterTypeCampusEngine.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_constructor_campusengine_new_in_memory_empty($0
-    )
-})
-}
-    
-
-    
-open func addScheduleSlot(courseId: String, dayOfWeek: UInt32, startTime: String, endTime: String, building: String, room: String, shortLocation: String)throws  -> CourseScheduleSlotItem {
-    return try  FfiConverterTypeCourseScheduleSlotItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_add_schedule_slot(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),
-        FfiConverterUInt32.lower(dayOfWeek),
-        FfiConverterString.lower(startTime),
-        FfiConverterString.lower(endTime),
-        FfiConverterString.lower(building),
-        FfiConverterString.lower(room),
-        FfiConverterString.lower(shortLocation),$0
-    )
-})
-}
-    
-open func applyUfopTemplate(templateId: String, semester: String)throws  -> UInt32 {
-    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_apply_ufop_template(self.uniffiClonePointer(),
-        FfiConverterString.lower(templateId),
-        FfiConverterString.lower(semester),$0
-    )
-})
-}
-    
-open func createAssessment(courseId: String, title: String, kind: String, dueDate: String, dueTime: String)throws  -> AssessmentItem {
-    return try  FfiConverterTypeAssessmentItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_create_assessment(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),
-        FfiConverterString.lower(title),
-        FfiConverterString.lower(kind),
-        FfiConverterString.lower(dueDate),
-        FfiConverterString.lower(dueTime),$0
-    )
-})
-}
-    
-open func createCommitment(title: String, description: String, commitmentDate: String, startTime: String, endTime: String, location: String, weatherTempC: Int32?)throws  -> AgendaTimelineItem {
-    return try  FfiConverterTypeAgendaTimelineItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_create_commitment(self.uniffiClonePointer(),
-        FfiConverterString.lower(title),
-        FfiConverterString.lower(description),
-        FfiConverterString.lower(commitmentDate),
-        FfiConverterString.lower(startTime),
-        FfiConverterString.lower(endTime),
-        FfiConverterString.lower(location),
-        FfiConverterOptionInt32.lower(weatherTempC),$0
-    )
-})
-}
-    
-open func createCourse(semester: String, departmentId: String, name: String, professor: String, workloadHours: UInt32, colorOverrideHex: String?)throws  -> DisciplineSummaryCard {
-    return try  FfiConverterTypeDisciplineSummaryCard.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_create_course(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),
-        FfiConverterString.lower(departmentId),
-        FfiConverterString.lower(name),
-        FfiConverterString.lower(professor),
-        FfiConverterUInt32.lower(workloadHours),
-        FfiConverterOptionString.lower(colorOverrideHex),$0
-    )
-})
-}
-    
-open func deleteAssessment(assessmentId: String)throws  {try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_delete_assessment(self.uniffiClonePointer(),
-        FfiConverterString.lower(assessmentId),$0
-    )
-}
-}
-    
-open func deleteCommitment(commitmentId: String)throws  {try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_delete_commitment(self.uniffiClonePointer(),
-        FfiConverterString.lower(commitmentId),$0
-    )
-}
-}
-    
-open func deleteCourse(courseId: String)throws  {try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_delete_course(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),$0
-    )
-}
-}
-    
-open func deleteScheduleSlot(slotId: String)throws  {try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_delete_schedule_slot(self.uniffiClonePointer(),
-        FfiConverterString.lower(slotId),$0
-    )
-}
-}
-    
-open func exportSchedulePayload(semester: String)throws  -> String {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_export_schedule_payload(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),$0
-    )
-})
-}
-    
-open func getAcademicProfileSummary(semester: String)throws  -> AcademicProfileSummary {
-    return try  FfiConverterTypeAcademicProfileSummary.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_get_academic_profile_summary(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),$0
-    )
-})
-}
-    
-open func getAgendaDay(isoDate: String)throws  -> AgendaDayOverview {
-    return try  FfiConverterTypeAgendaDayOverview.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_get_agenda_day(self.uniffiClonePointer(),
-        FfiConverterString.lower(isoDate),$0
-    )
-})
-}
-    
-open func getClassCheckIn(slotId: String, isoDate: String)throws  -> ClassCheckInDetail {
-    return try  FfiConverterTypeClassCheckInDetail.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_get_class_check_in(self.uniffiClonePointer(),
-        FfiConverterString.lower(slotId),
-        FfiConverterString.lower(isoDate),$0
-    )
-})
-}
-    
-open func getDisciplineDetail(courseId: String)throws  -> DisciplineDetail {
-    return try  FfiConverterTypeDisciplineDetail.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_get_discipline_detail(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),$0
-    )
-})
-}
-    
-open func getWeeklyTimetable(semester: String)throws  -> WeeklyTimetable {
-    return try  FfiConverterTypeWeeklyTimetable.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_get_weekly_timetable(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),$0
-    )
-})
-}
-    
-open func importSchedulePayload(jsonPayload: String)throws  -> UInt32 {
-    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_import_schedule_payload(self.uniffiClonePointer(),
-        FfiConverterString.lower(jsonPayload),$0
-    )
-})
-}
-    
-open func listAbsenceHistory(courseId: String)throws  -> [AbsenceHistoryEntry] {
-    return try  FfiConverterSequenceTypeAbsenceHistoryEntry.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_absence_history(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),$0
-    )
-})
-}
-    
-open func listAllAssessments(semester: String, kindFilter: String?)throws  -> [AssessmentWithCourse] {
-    return try  FfiConverterSequenceTypeAssessmentWithCourse.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_all_assessments(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),
-        FfiConverterOptionString.lower(kindFilter),$0
-    )
-})
-}
-    
-open func listCourseSlots(courseId: String)throws  -> [CourseScheduleSlotItem] {
-    return try  FfiConverterSequenceTypeCourseScheduleSlotItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_course_slots(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),$0
-    )
-})
-}
-    
-open func listDepartments()throws  -> [DepartmentColorOption] {
-    return try  FfiConverterSequenceTypeDepartmentColorOption.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_departments(self.uniffiClonePointer(),$0
-    )
-})
-}
-    
-open func listDisciplines(semester: String, departmentId: String?)throws  -> [DisciplineSummaryCard] {
-    return try  FfiConverterSequenceTypeDisciplineSummaryCard.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_disciplines(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),
-        FfiConverterOptionString.lower(departmentId),$0
-    )
-})
-}
-    
-open func listUfopTemplates()throws  -> [UfopCurriculumTemplate] {
-    return try  FfiConverterSequenceTypeUfopCurriculumTemplate.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_list_ufop_templates(self.uniffiClonePointer(),$0
-    )
-})
-}
-    
-open func resetSemesterToDefaultSeed(semester: String)throws  -> UInt32 {
-    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_reset_semester_to_default_seed(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),$0
-    )
-})
-}
-    
-open func saveClassCheckIn(slotId: String, isoDate: String, status: AttendanceStatus, colorOverrideHex: String?)throws  -> DisciplineSummaryCard {
-    return try  FfiConverterTypeDisciplineSummaryCard.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_save_class_check_in(self.uniffiClonePointer(),
-        FfiConverterString.lower(slotId),
-        FfiConverterString.lower(isoDate),
-        FfiConverterTypeAttendanceStatus.lower(status),
-        FfiConverterOptionString.lower(colorOverrideHex),$0
-    )
-})
-}
-    
-open func searchCampusItems(semester: String, query: String)throws  -> CampusSearchResults {
-    return try  FfiConverterTypeCampusSearchResults.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_search_campus_items(self.uniffiClonePointer(),
-        FfiConverterString.lower(semester),
-        FfiConverterString.lower(query),$0
-    )
-})
-}
-    
-open func setActiveCampus(campusId: String)throws  -> UfopCampusInfo {
-    return try  FfiConverterTypeUfopCampusInfo.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_set_active_campus(self.uniffiClonePointer(),
-        FfiConverterString.lower(campusId),$0
-    )
-})
-}
-    
-open func toggleAssessmentCompleted(assessmentId: String, completed: Bool)throws  -> AssessmentItem {
-    return try  FfiConverterTypeAssessmentItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_toggle_assessment_completed(self.uniffiClonePointer(),
-        FfiConverterString.lower(assessmentId),
-        FfiConverterBool.lower(completed),$0
-    )
-})
-}
-    
-open func updateCommitment(commitmentId: String, title: String, description: String, commitmentDate: String, startTime: String, endTime: String, location: String)throws  -> AgendaTimelineItem {
-    return try  FfiConverterTypeAgendaTimelineItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_update_commitment(self.uniffiClonePointer(),
-        FfiConverterString.lower(commitmentId),
-        FfiConverterString.lower(title),
-        FfiConverterString.lower(description),
-        FfiConverterString.lower(commitmentDate),
-        FfiConverterString.lower(startTime),
-        FfiConverterString.lower(endTime),
-        FfiConverterString.lower(location),$0
-    )
-})
-}
-    
-open func updateCourse(courseId: String, name: String, professor: String, departmentId: String, workloadHours: UInt32)throws  -> DisciplineSummaryCard {
-    return try  FfiConverterTypeDisciplineSummaryCard.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_update_course(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),
-        FfiConverterString.lower(name),
-        FfiConverterString.lower(professor),
-        FfiConverterString.lower(departmentId),
-        FfiConverterUInt32.lower(workloadHours),$0
-    )
-})
-}
-    
-open func updateDisciplineNotes(courseId: String, notes: String)throws  -> DisciplineDetail {
-    return try  FfiConverterTypeDisciplineDetail.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_update_discipline_notes(self.uniffiClonePointer(),
-        FfiConverterString.lower(courseId),
-        FfiConverterString.lower(notes),$0
-    )
-})
-}
-    
-open func updateScheduleSlot(slotId: String, dayOfWeek: UInt32, startTime: String, endTime: String, building: String, room: String, shortLocation: String)throws  -> CourseScheduleSlotItem {
-    return try  FfiConverterTypeCourseScheduleSlotItem.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
-    uniffi_campus_core_fn_method_campusengine_update_schedule_slot(self.uniffiClonePointer(),
-        FfiConverterString.lower(slotId),
-        FfiConverterUInt32.lower(dayOfWeek),
-        FfiConverterString.lower(startTime),
-        FfiConverterString.lower(endTime),
-        FfiConverterString.lower(building),
-        FfiConverterString.lower(room),
-        FfiConverterString.lower(shortLocation),$0
-    )
-})
-}
-    
-
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCampusEngine: FfiConverter {
-
-    typealias FfiType = UnsafeMutableRawPointer
-    typealias SwiftType = CampusEngine
-
-    public static func lift(_ pointer: UnsafeMutableRawPointer) throws -> CampusEngine {
-        return CampusEngine(unsafeFromRawPointer: pointer)
-    }
-
-    public static func lower(_ value: CampusEngine) -> UnsafeMutableRawPointer {
-        return value.uniffiClonePointer()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CampusEngine {
-        let v: UInt64 = try readInt(&buf)
-        // The Rust code won't compile if a pointer won't fit in a UInt64.
-        // We have to go via `UInt` because that's the thing that's the size of a pointer.
-        let ptr = UnsafeMutableRawPointer(bitPattern: UInt(truncatingIfNeeded: v))
-        if (ptr == nil) {
-            throw UniffiInternalError.unexpectedNullPointer
-        }
-        return try lift(ptr!)
-    }
-
-    public static func write(_ value: CampusEngine, into buf: inout [UInt8]) {
-        // This fiddling is because `Int` is the thing that's the same size as a pointer.
-        // The Rust code won't compile if a pointer won't fit in a `UInt64`.
-        writeInt(&buf, UInt64(bitPattern: Int64(Int(bitPattern: lower(value)))))
-    }
-}
-
-
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCampusEngine_lift(_ pointer: UnsafeMutableRawPointer) throws -> CampusEngine {
-    return try FfiConverterTypeCampusEngine.lift(pointer)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCampusEngine_lower(_ value: CampusEngine) -> UnsafeMutableRawPointer {
-    return FfiConverterTypeCampusEngine.lower(value)
 }
 
 
@@ -1274,836 +798,6 @@ public func FfiConverterTypeCampusMapEngine_lower(_ value: CampusMapEngine) -> U
 }
 
 
-public struct AbsenceHistoryEntry {
-    public var sessionId: String
-    public var slotId: String
-    public var courseId: String
-    public var sessionDate: String
-    public var formattedDate: String
-    public var startTime: String
-    public var endTime: String
-    public var status: AttendanceStatus
-    public var classWeight: UInt32
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(sessionId: String, slotId: String, courseId: String, sessionDate: String, formattedDate: String, startTime: String, endTime: String, status: AttendanceStatus, classWeight: UInt32) {
-        self.sessionId = sessionId
-        self.slotId = slotId
-        self.courseId = courseId
-        self.sessionDate = sessionDate
-        self.formattedDate = formattedDate
-        self.startTime = startTime
-        self.endTime = endTime
-        self.status = status
-        self.classWeight = classWeight
-    }
-}
-
-
-
-extension AbsenceHistoryEntry: Equatable, Hashable {
-    public static func ==(lhs: AbsenceHistoryEntry, rhs: AbsenceHistoryEntry) -> Bool {
-        if lhs.sessionId != rhs.sessionId {
-            return false
-        }
-        if lhs.slotId != rhs.slotId {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.sessionDate != rhs.sessionDate {
-            return false
-        }
-        if lhs.formattedDate != rhs.formattedDate {
-            return false
-        }
-        if lhs.startTime != rhs.startTime {
-            return false
-        }
-        if lhs.endTime != rhs.endTime {
-            return false
-        }
-        if lhs.status != rhs.status {
-            return false
-        }
-        if lhs.classWeight != rhs.classWeight {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(sessionId)
-        hasher.combine(slotId)
-        hasher.combine(courseId)
-        hasher.combine(sessionDate)
-        hasher.combine(formattedDate)
-        hasher.combine(startTime)
-        hasher.combine(endTime)
-        hasher.combine(status)
-        hasher.combine(classWeight)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAbsenceHistoryEntry: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AbsenceHistoryEntry {
-        return
-            try AbsenceHistoryEntry(
-                sessionId: FfiConverterString.read(from: &buf), 
-                slotId: FfiConverterString.read(from: &buf), 
-                courseId: FfiConverterString.read(from: &buf), 
-                sessionDate: FfiConverterString.read(from: &buf), 
-                formattedDate: FfiConverterString.read(from: &buf), 
-                startTime: FfiConverterString.read(from: &buf), 
-                endTime: FfiConverterString.read(from: &buf), 
-                status: FfiConverterTypeAttendanceStatus.read(from: &buf), 
-                classWeight: FfiConverterUInt32.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AbsenceHistoryEntry, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.sessionId, into: &buf)
-        FfiConverterString.write(value.slotId, into: &buf)
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterString.write(value.sessionDate, into: &buf)
-        FfiConverterString.write(value.formattedDate, into: &buf)
-        FfiConverterString.write(value.startTime, into: &buf)
-        FfiConverterString.write(value.endTime, into: &buf)
-        FfiConverterTypeAttendanceStatus.write(value.status, into: &buf)
-        FfiConverterUInt32.write(value.classWeight, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAbsenceHistoryEntry_lift(_ buf: RustBuffer) throws -> AbsenceHistoryEntry {
-    return try FfiConverterTypeAbsenceHistoryEntry.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAbsenceHistoryEntry_lower(_ value: AbsenceHistoryEntry) -> RustBuffer {
-    return FfiConverterTypeAbsenceHistoryEntry.lower(value)
-}
-
-
-public struct AcademicCalendarEvent {
-    public var id: String
-    public var semester: String
-    public var eventDate: String
-    public var dayNumber: String
-    public var monthShort: String
-    public var title: String
-    public var category: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(id: String, semester: String, eventDate: String, dayNumber: String, monthShort: String, title: String, category: String) {
-        self.id = id
-        self.semester = semester
-        self.eventDate = eventDate
-        self.dayNumber = dayNumber
-        self.monthShort = monthShort
-        self.title = title
-        self.category = category
-    }
-}
-
-
-
-extension AcademicCalendarEvent: Equatable, Hashable {
-    public static func ==(lhs: AcademicCalendarEvent, rhs: AcademicCalendarEvent) -> Bool {
-        if lhs.id != rhs.id {
-            return false
-        }
-        if lhs.semester != rhs.semester {
-            return false
-        }
-        if lhs.eventDate != rhs.eventDate {
-            return false
-        }
-        if lhs.dayNumber != rhs.dayNumber {
-            return false
-        }
-        if lhs.monthShort != rhs.monthShort {
-            return false
-        }
-        if lhs.title != rhs.title {
-            return false
-        }
-        if lhs.category != rhs.category {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(semester)
-        hasher.combine(eventDate)
-        hasher.combine(dayNumber)
-        hasher.combine(monthShort)
-        hasher.combine(title)
-        hasher.combine(category)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAcademicCalendarEvent: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AcademicCalendarEvent {
-        return
-            try AcademicCalendarEvent(
-                id: FfiConverterString.read(from: &buf), 
-                semester: FfiConverterString.read(from: &buf), 
-                eventDate: FfiConverterString.read(from: &buf), 
-                dayNumber: FfiConverterString.read(from: &buf), 
-                monthShort: FfiConverterString.read(from: &buf), 
-                title: FfiConverterString.read(from: &buf), 
-                category: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AcademicCalendarEvent, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterString.write(value.semester, into: &buf)
-        FfiConverterString.write(value.eventDate, into: &buf)
-        FfiConverterString.write(value.dayNumber, into: &buf)
-        FfiConverterString.write(value.monthShort, into: &buf)
-        FfiConverterString.write(value.title, into: &buf)
-        FfiConverterString.write(value.category, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcademicCalendarEvent_lift(_ buf: RustBuffer) throws -> AcademicCalendarEvent {
-    return try FfiConverterTypeAcademicCalendarEvent.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcademicCalendarEvent_lower(_ value: AcademicCalendarEvent) -> RustBuffer {
-    return FfiConverterTypeAcademicCalendarEvent.lower(value)
-}
-
-
-public struct AcademicProfileSummary {
-    public var semester: String
-    public var activeCampus: UfopCampusInfo
-    public var campuses: [UfopCampusInfo]
-    public var totalCourses: UInt32
-    public var totalAbsences: UInt32
-    public var totalMaxAbsences: UInt32
-    public var totalCancelledClasses: UInt32
-    public var coursesAtRisk: UInt32
-    public var pendingAssessments: UInt32
-    public var completedAssessments: UInt32
-    public var calendarEvents: [AcademicCalendarEvent]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(semester: String, activeCampus: UfopCampusInfo, campuses: [UfopCampusInfo], totalCourses: UInt32, totalAbsences: UInt32, totalMaxAbsences: UInt32, totalCancelledClasses: UInt32, coursesAtRisk: UInt32, pendingAssessments: UInt32, completedAssessments: UInt32, calendarEvents: [AcademicCalendarEvent]) {
-        self.semester = semester
-        self.activeCampus = activeCampus
-        self.campuses = campuses
-        self.totalCourses = totalCourses
-        self.totalAbsences = totalAbsences
-        self.totalMaxAbsences = totalMaxAbsences
-        self.totalCancelledClasses = totalCancelledClasses
-        self.coursesAtRisk = coursesAtRisk
-        self.pendingAssessments = pendingAssessments
-        self.completedAssessments = completedAssessments
-        self.calendarEvents = calendarEvents
-    }
-}
-
-
-
-extension AcademicProfileSummary: Equatable, Hashable {
-    public static func ==(lhs: AcademicProfileSummary, rhs: AcademicProfileSummary) -> Bool {
-        if lhs.semester != rhs.semester {
-            return false
-        }
-        if lhs.activeCampus != rhs.activeCampus {
-            return false
-        }
-        if lhs.campuses != rhs.campuses {
-            return false
-        }
-        if lhs.totalCourses != rhs.totalCourses {
-            return false
-        }
-        if lhs.totalAbsences != rhs.totalAbsences {
-            return false
-        }
-        if lhs.totalMaxAbsences != rhs.totalMaxAbsences {
-            return false
-        }
-        if lhs.totalCancelledClasses != rhs.totalCancelledClasses {
-            return false
-        }
-        if lhs.coursesAtRisk != rhs.coursesAtRisk {
-            return false
-        }
-        if lhs.pendingAssessments != rhs.pendingAssessments {
-            return false
-        }
-        if lhs.completedAssessments != rhs.completedAssessments {
-            return false
-        }
-        if lhs.calendarEvents != rhs.calendarEvents {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(semester)
-        hasher.combine(activeCampus)
-        hasher.combine(campuses)
-        hasher.combine(totalCourses)
-        hasher.combine(totalAbsences)
-        hasher.combine(totalMaxAbsences)
-        hasher.combine(totalCancelledClasses)
-        hasher.combine(coursesAtRisk)
-        hasher.combine(pendingAssessments)
-        hasher.combine(completedAssessments)
-        hasher.combine(calendarEvents)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAcademicProfileSummary: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AcademicProfileSummary {
-        return
-            try AcademicProfileSummary(
-                semester: FfiConverterString.read(from: &buf), 
-                activeCampus: FfiConverterTypeUfopCampusInfo.read(from: &buf), 
-                campuses: FfiConverterSequenceTypeUfopCampusInfo.read(from: &buf), 
-                totalCourses: FfiConverterUInt32.read(from: &buf), 
-                totalAbsences: FfiConverterUInt32.read(from: &buf), 
-                totalMaxAbsences: FfiConverterUInt32.read(from: &buf), 
-                totalCancelledClasses: FfiConverterUInt32.read(from: &buf), 
-                coursesAtRisk: FfiConverterUInt32.read(from: &buf), 
-                pendingAssessments: FfiConverterUInt32.read(from: &buf), 
-                completedAssessments: FfiConverterUInt32.read(from: &buf), 
-                calendarEvents: FfiConverterSequenceTypeAcademicCalendarEvent.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AcademicProfileSummary, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.semester, into: &buf)
-        FfiConverterTypeUfopCampusInfo.write(value.activeCampus, into: &buf)
-        FfiConverterSequenceTypeUfopCampusInfo.write(value.campuses, into: &buf)
-        FfiConverterUInt32.write(value.totalCourses, into: &buf)
-        FfiConverterUInt32.write(value.totalAbsences, into: &buf)
-        FfiConverterUInt32.write(value.totalMaxAbsences, into: &buf)
-        FfiConverterUInt32.write(value.totalCancelledClasses, into: &buf)
-        FfiConverterUInt32.write(value.coursesAtRisk, into: &buf)
-        FfiConverterUInt32.write(value.pendingAssessments, into: &buf)
-        FfiConverterUInt32.write(value.completedAssessments, into: &buf)
-        FfiConverterSequenceTypeAcademicCalendarEvent.write(value.calendarEvents, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcademicProfileSummary_lift(_ buf: RustBuffer) throws -> AcademicProfileSummary {
-    return try FfiConverterTypeAcademicProfileSummary.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcademicProfileSummary_lower(_ value: AcademicProfileSummary) -> RustBuffer {
-    return FfiConverterTypeAcademicProfileSummary.lower(value)
-}
-
-
-public struct AgendaDayOverview {
-    public var isoDate: String
-    public var monthYearLabel: String
-    public var formattedDate: String
-    public var weekNumber: UInt32
-    public var weekDays: [DayPillItem]
-    public var classesCount: UInt32
-    public var commitmentsCount: UInt32
-    public var items: [AgendaTimelineItem]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(isoDate: String, monthYearLabel: String, formattedDate: String, weekNumber: UInt32, weekDays: [DayPillItem], classesCount: UInt32, commitmentsCount: UInt32, items: [AgendaTimelineItem]) {
-        self.isoDate = isoDate
-        self.monthYearLabel = monthYearLabel
-        self.formattedDate = formattedDate
-        self.weekNumber = weekNumber
-        self.weekDays = weekDays
-        self.classesCount = classesCount
-        self.commitmentsCount = commitmentsCount
-        self.items = items
-    }
-}
-
-
-
-extension AgendaDayOverview: Equatable, Hashable {
-    public static func ==(lhs: AgendaDayOverview, rhs: AgendaDayOverview) -> Bool {
-        if lhs.isoDate != rhs.isoDate {
-            return false
-        }
-        if lhs.monthYearLabel != rhs.monthYearLabel {
-            return false
-        }
-        if lhs.formattedDate != rhs.formattedDate {
-            return false
-        }
-        if lhs.weekNumber != rhs.weekNumber {
-            return false
-        }
-        if lhs.weekDays != rhs.weekDays {
-            return false
-        }
-        if lhs.classesCount != rhs.classesCount {
-            return false
-        }
-        if lhs.commitmentsCount != rhs.commitmentsCount {
-            return false
-        }
-        if lhs.items != rhs.items {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(isoDate)
-        hasher.combine(monthYearLabel)
-        hasher.combine(formattedDate)
-        hasher.combine(weekNumber)
-        hasher.combine(weekDays)
-        hasher.combine(classesCount)
-        hasher.combine(commitmentsCount)
-        hasher.combine(items)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAgendaDayOverview: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgendaDayOverview {
-        return
-            try AgendaDayOverview(
-                isoDate: FfiConverterString.read(from: &buf), 
-                monthYearLabel: FfiConverterString.read(from: &buf), 
-                formattedDate: FfiConverterString.read(from: &buf), 
-                weekNumber: FfiConverterUInt32.read(from: &buf), 
-                weekDays: FfiConverterSequenceTypeDayPillItem.read(from: &buf), 
-                classesCount: FfiConverterUInt32.read(from: &buf), 
-                commitmentsCount: FfiConverterUInt32.read(from: &buf), 
-                items: FfiConverterSequenceTypeAgendaTimelineItem.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AgendaDayOverview, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.isoDate, into: &buf)
-        FfiConverterString.write(value.monthYearLabel, into: &buf)
-        FfiConverterString.write(value.formattedDate, into: &buf)
-        FfiConverterUInt32.write(value.weekNumber, into: &buf)
-        FfiConverterSequenceTypeDayPillItem.write(value.weekDays, into: &buf)
-        FfiConverterUInt32.write(value.classesCount, into: &buf)
-        FfiConverterUInt32.write(value.commitmentsCount, into: &buf)
-        FfiConverterSequenceTypeAgendaTimelineItem.write(value.items, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAgendaDayOverview_lift(_ buf: RustBuffer) throws -> AgendaDayOverview {
-    return try FfiConverterTypeAgendaDayOverview.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAgendaDayOverview_lower(_ value: AgendaDayOverview) -> RustBuffer {
-    return FfiConverterTypeAgendaDayOverview.lower(value)
-}
-
-
-public struct AgendaTimelineItem {
-    public var id: String
-    public var slotId: String?
-    public var courseId: String?
-    public var kind: TimelineItemKind
-    public var title: String
-    public var startTime: String
-    public var endTime: String
-    public var location: String
-    public var subtitle: String
-    public var colorHex: String
-    public var weatherTempC: Int32?
-    public var status: AttendanceStatus?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(id: String, slotId: String?, courseId: String?, kind: TimelineItemKind, title: String, startTime: String, endTime: String, location: String, subtitle: String, colorHex: String, weatherTempC: Int32?, status: AttendanceStatus?) {
-        self.id = id
-        self.slotId = slotId
-        self.courseId = courseId
-        self.kind = kind
-        self.title = title
-        self.startTime = startTime
-        self.endTime = endTime
-        self.location = location
-        self.subtitle = subtitle
-        self.colorHex = colorHex
-        self.weatherTempC = weatherTempC
-        self.status = status
-    }
-}
-
-
-
-extension AgendaTimelineItem: Equatable, Hashable {
-    public static func ==(lhs: AgendaTimelineItem, rhs: AgendaTimelineItem) -> Bool {
-        if lhs.id != rhs.id {
-            return false
-        }
-        if lhs.slotId != rhs.slotId {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.kind != rhs.kind {
-            return false
-        }
-        if lhs.title != rhs.title {
-            return false
-        }
-        if lhs.startTime != rhs.startTime {
-            return false
-        }
-        if lhs.endTime != rhs.endTime {
-            return false
-        }
-        if lhs.location != rhs.location {
-            return false
-        }
-        if lhs.subtitle != rhs.subtitle {
-            return false
-        }
-        if lhs.colorHex != rhs.colorHex {
-            return false
-        }
-        if lhs.weatherTempC != rhs.weatherTempC {
-            return false
-        }
-        if lhs.status != rhs.status {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(slotId)
-        hasher.combine(courseId)
-        hasher.combine(kind)
-        hasher.combine(title)
-        hasher.combine(startTime)
-        hasher.combine(endTime)
-        hasher.combine(location)
-        hasher.combine(subtitle)
-        hasher.combine(colorHex)
-        hasher.combine(weatherTempC)
-        hasher.combine(status)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAgendaTimelineItem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgendaTimelineItem {
-        return
-            try AgendaTimelineItem(
-                id: FfiConverterString.read(from: &buf), 
-                slotId: FfiConverterOptionString.read(from: &buf), 
-                courseId: FfiConverterOptionString.read(from: &buf), 
-                kind: FfiConverterTypeTimelineItemKind.read(from: &buf), 
-                title: FfiConverterString.read(from: &buf), 
-                startTime: FfiConverterString.read(from: &buf), 
-                endTime: FfiConverterString.read(from: &buf), 
-                location: FfiConverterString.read(from: &buf), 
-                subtitle: FfiConverterString.read(from: &buf), 
-                colorHex: FfiConverterString.read(from: &buf), 
-                weatherTempC: FfiConverterOptionInt32.read(from: &buf), 
-                status: FfiConverterOptionTypeAttendanceStatus.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AgendaTimelineItem, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterOptionString.write(value.slotId, into: &buf)
-        FfiConverterOptionString.write(value.courseId, into: &buf)
-        FfiConverterTypeTimelineItemKind.write(value.kind, into: &buf)
-        FfiConverterString.write(value.title, into: &buf)
-        FfiConverterString.write(value.startTime, into: &buf)
-        FfiConverterString.write(value.endTime, into: &buf)
-        FfiConverterString.write(value.location, into: &buf)
-        FfiConverterString.write(value.subtitle, into: &buf)
-        FfiConverterString.write(value.colorHex, into: &buf)
-        FfiConverterOptionInt32.write(value.weatherTempC, into: &buf)
-        FfiConverterOptionTypeAttendanceStatus.write(value.status, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAgendaTimelineItem_lift(_ buf: RustBuffer) throws -> AgendaTimelineItem {
-    return try FfiConverterTypeAgendaTimelineItem.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAgendaTimelineItem_lower(_ value: AgendaTimelineItem) -> RustBuffer {
-    return FfiConverterTypeAgendaTimelineItem.lower(value)
-}
-
-
-public struct AssessmentItem {
-    public var id: String
-    public var courseId: String
-    public var dayNumber: String
-    public var monthShort: String
-    public var title: String
-    public var kind: String
-    public var dueDate: String
-    public var dueTime: String
-    public var completed: Bool
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(id: String, courseId: String, dayNumber: String, monthShort: String, title: String, kind: String, dueDate: String, dueTime: String, completed: Bool) {
-        self.id = id
-        self.courseId = courseId
-        self.dayNumber = dayNumber
-        self.monthShort = monthShort
-        self.title = title
-        self.kind = kind
-        self.dueDate = dueDate
-        self.dueTime = dueTime
-        self.completed = completed
-    }
-}
-
-
-
-extension AssessmentItem: Equatable, Hashable {
-    public static func ==(lhs: AssessmentItem, rhs: AssessmentItem) -> Bool {
-        if lhs.id != rhs.id {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.dayNumber != rhs.dayNumber {
-            return false
-        }
-        if lhs.monthShort != rhs.monthShort {
-            return false
-        }
-        if lhs.title != rhs.title {
-            return false
-        }
-        if lhs.kind != rhs.kind {
-            return false
-        }
-        if lhs.dueDate != rhs.dueDate {
-            return false
-        }
-        if lhs.dueTime != rhs.dueTime {
-            return false
-        }
-        if lhs.completed != rhs.completed {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(courseId)
-        hasher.combine(dayNumber)
-        hasher.combine(monthShort)
-        hasher.combine(title)
-        hasher.combine(kind)
-        hasher.combine(dueDate)
-        hasher.combine(dueTime)
-        hasher.combine(completed)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAssessmentItem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AssessmentItem {
-        return
-            try AssessmentItem(
-                id: FfiConverterString.read(from: &buf), 
-                courseId: FfiConverterString.read(from: &buf), 
-                dayNumber: FfiConverterString.read(from: &buf), 
-                monthShort: FfiConverterString.read(from: &buf), 
-                title: FfiConverterString.read(from: &buf), 
-                kind: FfiConverterString.read(from: &buf), 
-                dueDate: FfiConverterString.read(from: &buf), 
-                dueTime: FfiConverterString.read(from: &buf), 
-                completed: FfiConverterBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AssessmentItem, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterString.write(value.dayNumber, into: &buf)
-        FfiConverterString.write(value.monthShort, into: &buf)
-        FfiConverterString.write(value.title, into: &buf)
-        FfiConverterString.write(value.kind, into: &buf)
-        FfiConverterString.write(value.dueDate, into: &buf)
-        FfiConverterString.write(value.dueTime, into: &buf)
-        FfiConverterBool.write(value.completed, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAssessmentItem_lift(_ buf: RustBuffer) throws -> AssessmentItem {
-    return try FfiConverterTypeAssessmentItem.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAssessmentItem_lower(_ value: AssessmentItem) -> RustBuffer {
-    return FfiConverterTypeAssessmentItem.lower(value)
-}
-
-
-public struct AssessmentWithCourse {
-    public var assessment: AssessmentItem
-    public var courseName: String
-    public var departmentName: String
-    public var colorHex: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(assessment: AssessmentItem, courseName: String, departmentName: String, colorHex: String) {
-        self.assessment = assessment
-        self.courseName = courseName
-        self.departmentName = departmentName
-        self.colorHex = colorHex
-    }
-}
-
-
-
-extension AssessmentWithCourse: Equatable, Hashable {
-    public static func ==(lhs: AssessmentWithCourse, rhs: AssessmentWithCourse) -> Bool {
-        if lhs.assessment != rhs.assessment {
-            return false
-        }
-        if lhs.courseName != rhs.courseName {
-            return false
-        }
-        if lhs.departmentName != rhs.departmentName {
-            return false
-        }
-        if lhs.colorHex != rhs.colorHex {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(assessment)
-        hasher.combine(courseName)
-        hasher.combine(departmentName)
-        hasher.combine(colorHex)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAssessmentWithCourse: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AssessmentWithCourse {
-        return
-            try AssessmentWithCourse(
-                assessment: FfiConverterTypeAssessmentItem.read(from: &buf), 
-                courseName: FfiConverterString.read(from: &buf), 
-                departmentName: FfiConverterString.read(from: &buf), 
-                colorHex: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AssessmentWithCourse, into buf: inout [UInt8]) {
-        FfiConverterTypeAssessmentItem.write(value.assessment, into: &buf)
-        FfiConverterString.write(value.courseName, into: &buf)
-        FfiConverterString.write(value.departmentName, into: &buf)
-        FfiConverterString.write(value.colorHex, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAssessmentWithCourse_lift(_ buf: RustBuffer) throws -> AssessmentWithCourse {
-    return try FfiConverterTypeAssessmentWithCourse.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAssessmentWithCourse_lower(_ value: AssessmentWithCourse) -> RustBuffer {
-    return FfiConverterTypeAssessmentWithCourse.lower(value)
-}
-
-
 /**
  * Alvo de foco de câmera retornado por buscas, resoluções de aula ou seleção direta.
  */
@@ -2306,479 +1000,367 @@ public func FfiConverterTypeCampusMapSummary_lower(_ value: CampusMapSummary) ->
 }
 
 
-public struct CampusSearchResults {
-    public var query: String
-    public var courses: [DisciplineSummaryCard]
-    public var assessments: [AssessmentWithCourse]
-    public var commitments: [AgendaTimelineItem]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(query: String, courses: [DisciplineSummaryCard], assessments: [AssessmentWithCourse], commitments: [AgendaTimelineItem]) {
-        self.query = query
-        self.courses = courses
-        self.assessments = assessments
-        self.commitments = commitments
-    }
-}
-
-
-
-extension CampusSearchResults: Equatable, Hashable {
-    public static func ==(lhs: CampusSearchResults, rhs: CampusSearchResults) -> Bool {
-        if lhs.query != rhs.query {
-            return false
-        }
-        if lhs.courses != rhs.courses {
-            return false
-        }
-        if lhs.assessments != rhs.assessments {
-            return false
-        }
-        if lhs.commitments != rhs.commitments {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(query)
-        hasher.combine(courses)
-        hasher.combine(assessments)
-        hasher.combine(commitments)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCampusSearchResults: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CampusSearchResults {
-        return
-            try CampusSearchResults(
-                query: FfiConverterString.read(from: &buf), 
-                courses: FfiConverterSequenceTypeDisciplineSummaryCard.read(from: &buf), 
-                assessments: FfiConverterSequenceTypeAssessmentWithCourse.read(from: &buf), 
-                commitments: FfiConverterSequenceTypeAgendaTimelineItem.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: CampusSearchResults, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.query, into: &buf)
-        FfiConverterSequenceTypeDisciplineSummaryCard.write(value.courses, into: &buf)
-        FfiConverterSequenceTypeAssessmentWithCourse.write(value.assessments, into: &buf)
-        FfiConverterSequenceTypeAgendaTimelineItem.write(value.commitments, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCampusSearchResults_lift(_ buf: RustBuffer) throws -> CampusSearchResults {
-    return try FfiConverterTypeCampusSearchResults.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCampusSearchResults_lower(_ value: CampusSearchResults) -> RustBuffer {
-    return FfiConverterTypeCampusSearchResults.lower(value)
-}
-
-
-public struct ClassCheckInDetail {
-    public var slotId: String
-    public var courseId: String
-    public var departmentId: String
-    public var departmentName: String
-    public var courseName: String
-    public var formattedDate: String
-    public var startTime: String
-    public var endTime: String
-    public var weatherTempC: Int32
-    public var weatherCondition: String
-    public var buildingAndRoom: String
-    public var professor: String
-    public var selectedColorHex: String
-    public var availableColors: [DepartmentColorOption]
-    public var status: AttendanceStatus
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(slotId: String, courseId: String, departmentId: String, departmentName: String, courseName: String, formattedDate: String, startTime: String, endTime: String, weatherTempC: Int32, weatherCondition: String, buildingAndRoom: String, professor: String, selectedColorHex: String, availableColors: [DepartmentColorOption], status: AttendanceStatus) {
-        self.slotId = slotId
-        self.courseId = courseId
-        self.departmentId = departmentId
-        self.departmentName = departmentName
-        self.courseName = courseName
-        self.formattedDate = formattedDate
-        self.startTime = startTime
-        self.endTime = endTime
-        self.weatherTempC = weatherTempC
-        self.weatherCondition = weatherCondition
-        self.buildingAndRoom = buildingAndRoom
-        self.professor = professor
-        self.selectedColorHex = selectedColorHex
-        self.availableColors = availableColors
-        self.status = status
-    }
-}
-
-
-
-extension ClassCheckInDetail: Equatable, Hashable {
-    public static func ==(lhs: ClassCheckInDetail, rhs: ClassCheckInDetail) -> Bool {
-        if lhs.slotId != rhs.slotId {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.departmentId != rhs.departmentId {
-            return false
-        }
-        if lhs.departmentName != rhs.departmentName {
-            return false
-        }
-        if lhs.courseName != rhs.courseName {
-            return false
-        }
-        if lhs.formattedDate != rhs.formattedDate {
-            return false
-        }
-        if lhs.startTime != rhs.startTime {
-            return false
-        }
-        if lhs.endTime != rhs.endTime {
-            return false
-        }
-        if lhs.weatherTempC != rhs.weatherTempC {
-            return false
-        }
-        if lhs.weatherCondition != rhs.weatherCondition {
-            return false
-        }
-        if lhs.buildingAndRoom != rhs.buildingAndRoom {
-            return false
-        }
-        if lhs.professor != rhs.professor {
-            return false
-        }
-        if lhs.selectedColorHex != rhs.selectedColorHex {
-            return false
-        }
-        if lhs.availableColors != rhs.availableColors {
-            return false
-        }
-        if lhs.status != rhs.status {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(slotId)
-        hasher.combine(courseId)
-        hasher.combine(departmentId)
-        hasher.combine(departmentName)
-        hasher.combine(courseName)
-        hasher.combine(formattedDate)
-        hasher.combine(startTime)
-        hasher.combine(endTime)
-        hasher.combine(weatherTempC)
-        hasher.combine(weatherCondition)
-        hasher.combine(buildingAndRoom)
-        hasher.combine(professor)
-        hasher.combine(selectedColorHex)
-        hasher.combine(availableColors)
-        hasher.combine(status)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeClassCheckInDetail: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ClassCheckInDetail {
-        return
-            try ClassCheckInDetail(
-                slotId: FfiConverterString.read(from: &buf), 
-                courseId: FfiConverterString.read(from: &buf), 
-                departmentId: FfiConverterString.read(from: &buf), 
-                departmentName: FfiConverterString.read(from: &buf), 
-                courseName: FfiConverterString.read(from: &buf), 
-                formattedDate: FfiConverterString.read(from: &buf), 
-                startTime: FfiConverterString.read(from: &buf), 
-                endTime: FfiConverterString.read(from: &buf), 
-                weatherTempC: FfiConverterInt32.read(from: &buf), 
-                weatherCondition: FfiConverterString.read(from: &buf), 
-                buildingAndRoom: FfiConverterString.read(from: &buf), 
-                professor: FfiConverterString.read(from: &buf), 
-                selectedColorHex: FfiConverterString.read(from: &buf), 
-                availableColors: FfiConverterSequenceTypeDepartmentColorOption.read(from: &buf), 
-                status: FfiConverterTypeAttendanceStatus.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ClassCheckInDetail, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.slotId, into: &buf)
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterString.write(value.departmentId, into: &buf)
-        FfiConverterString.write(value.departmentName, into: &buf)
-        FfiConverterString.write(value.courseName, into: &buf)
-        FfiConverterString.write(value.formattedDate, into: &buf)
-        FfiConverterString.write(value.startTime, into: &buf)
-        FfiConverterString.write(value.endTime, into: &buf)
-        FfiConverterInt32.write(value.weatherTempC, into: &buf)
-        FfiConverterString.write(value.weatherCondition, into: &buf)
-        FfiConverterString.write(value.buildingAndRoom, into: &buf)
-        FfiConverterString.write(value.professor, into: &buf)
-        FfiConverterString.write(value.selectedColorHex, into: &buf)
-        FfiConverterSequenceTypeDepartmentColorOption.write(value.availableColors, into: &buf)
-        FfiConverterTypeAttendanceStatus.write(value.status, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeClassCheckInDetail_lift(_ buf: RustBuffer) throws -> ClassCheckInDetail {
-    return try FfiConverterTypeClassCheckInDetail.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeClassCheckInDetail_lower(_ value: ClassCheckInDetail) -> RustBuffer {
-    return FfiConverterTypeClassCheckInDetail.lower(value)
-}
-
-
-public struct CourseScheduleSlotItem {
-    public var slotId: String
-    public var courseId: String
-    public var dayOfWeek: UInt32
-    public var dayLabel: String
-    public var startTime: String
-    public var endTime: String
-    public var building: String
-    public var room: String
-    public var shortLocation: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(slotId: String, courseId: String, dayOfWeek: UInt32, dayLabel: String, startTime: String, endTime: String, building: String, room: String, shortLocation: String) {
-        self.slotId = slotId
-        self.courseId = courseId
-        self.dayOfWeek = dayOfWeek
-        self.dayLabel = dayLabel
-        self.startTime = startTime
-        self.endTime = endTime
-        self.building = building
-        self.room = room
-        self.shortLocation = shortLocation
-    }
-}
-
-
-
-extension CourseScheduleSlotItem: Equatable, Hashable {
-    public static func ==(lhs: CourseScheduleSlotItem, rhs: CourseScheduleSlotItem) -> Bool {
-        if lhs.slotId != rhs.slotId {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.dayOfWeek != rhs.dayOfWeek {
-            return false
-        }
-        if lhs.dayLabel != rhs.dayLabel {
-            return false
-        }
-        if lhs.startTime != rhs.startTime {
-            return false
-        }
-        if lhs.endTime != rhs.endTime {
-            return false
-        }
-        if lhs.building != rhs.building {
-            return false
-        }
-        if lhs.room != rhs.room {
-            return false
-        }
-        if lhs.shortLocation != rhs.shortLocation {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(slotId)
-        hasher.combine(courseId)
-        hasher.combine(dayOfWeek)
-        hasher.combine(dayLabel)
-        hasher.combine(startTime)
-        hasher.combine(endTime)
-        hasher.combine(building)
-        hasher.combine(room)
-        hasher.combine(shortLocation)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCourseScheduleSlotItem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CourseScheduleSlotItem {
-        return
-            try CourseScheduleSlotItem(
-                slotId: FfiConverterString.read(from: &buf), 
-                courseId: FfiConverterString.read(from: &buf), 
-                dayOfWeek: FfiConverterUInt32.read(from: &buf), 
-                dayLabel: FfiConverterString.read(from: &buf), 
-                startTime: FfiConverterString.read(from: &buf), 
-                endTime: FfiConverterString.read(from: &buf), 
-                building: FfiConverterString.read(from: &buf), 
-                room: FfiConverterString.read(from: &buf), 
-                shortLocation: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: CourseScheduleSlotItem, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.slotId, into: &buf)
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterUInt32.write(value.dayOfWeek, into: &buf)
-        FfiConverterString.write(value.dayLabel, into: &buf)
-        FfiConverterString.write(value.startTime, into: &buf)
-        FfiConverterString.write(value.endTime, into: &buf)
-        FfiConverterString.write(value.building, into: &buf)
-        FfiConverterString.write(value.room, into: &buf)
-        FfiConverterString.write(value.shortLocation, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCourseScheduleSlotItem_lift(_ buf: RustBuffer) throws -> CourseScheduleSlotItem {
-    return try FfiConverterTypeCourseScheduleSlotItem.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCourseScheduleSlotItem_lower(_ value: CourseScheduleSlotItem) -> RustBuffer {
-    return FfiConverterTypeCourseScheduleSlotItem.lower(value)
-}
-
-
-public struct DayPillItem {
-    public var isoDate: String
-    public var dayShort: String
-    public var dayNumber: UInt32
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(isoDate: String, dayShort: String, dayNumber: UInt32) {
-        self.isoDate = isoDate
-        self.dayShort = dayShort
-        self.dayNumber = dayNumber
-    }
-}
-
-
-
-extension DayPillItem: Equatable, Hashable {
-    public static func ==(lhs: DayPillItem, rhs: DayPillItem) -> Bool {
-        if lhs.isoDate != rhs.isoDate {
-            return false
-        }
-        if lhs.dayShort != rhs.dayShort {
-            return false
-        }
-        if lhs.dayNumber != rhs.dayNumber {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(isoDate)
-        hasher.combine(dayShort)
-        hasher.combine(dayNumber)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeDayPillItem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DayPillItem {
-        return
-            try DayPillItem(
-                isoDate: FfiConverterString.read(from: &buf), 
-                dayShort: FfiConverterString.read(from: &buf), 
-                dayNumber: FfiConverterUInt32.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: DayPillItem, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.isoDate, into: &buf)
-        FfiConverterString.write(value.dayShort, into: &buf)
-        FfiConverterUInt32.write(value.dayNumber, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeDayPillItem_lift(_ buf: RustBuffer) throws -> DayPillItem {
-    return try FfiConverterTypeDayPillItem.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeDayPillItem_lower(_ value: DayPillItem) -> RustBuffer {
-    return FfiConverterTypeDayPillItem.lower(value)
-}
-
-
-public struct DepartmentColorOption {
-    public var id: String
+public struct CurriculumCourseNode {
+    public var code: String
     public var name: String
-    public var colorHex: String
+    public var workloadHours: UInt32
+    public var period: UInt32
+    public var prerequisites: [String]
+    public var minHoursRequired: UInt32
+    public var isElective: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, name: String, colorHex: String) {
-        self.id = id
+    public init(code: String, name: String, workloadHours: UInt32, period: UInt32, prerequisites: [String], minHoursRequired: UInt32, isElective: Bool) {
+        self.code = code
         self.name = name
-        self.colorHex = colorHex
+        self.workloadHours = workloadHours
+        self.period = period
+        self.prerequisites = prerequisites
+        self.minHoursRequired = minHoursRequired
+        self.isElective = isElective
     }
 }
 
 
 
-extension DepartmentColorOption: Equatable, Hashable {
-    public static func ==(lhs: DepartmentColorOption, rhs: DepartmentColorOption) -> Bool {
-        if lhs.id != rhs.id {
+extension CurriculumCourseNode: Equatable, Hashable {
+    public static func ==(lhs: CurriculumCourseNode, rhs: CurriculumCourseNode) -> Bool {
+        if lhs.code != rhs.code {
             return false
         }
         if lhs.name != rhs.name {
             return false
         }
-        if lhs.colorHex != rhs.colorHex {
+        if lhs.workloadHours != rhs.workloadHours {
+            return false
+        }
+        if lhs.period != rhs.period {
+            return false
+        }
+        if lhs.prerequisites != rhs.prerequisites {
+            return false
+        }
+        if lhs.minHoursRequired != rhs.minHoursRequired {
+            return false
+        }
+        if lhs.isElective != rhs.isElective {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(name)
+        hasher.combine(workloadHours)
+        hasher.combine(period)
+        hasher.combine(prerequisites)
+        hasher.combine(minHoursRequired)
+        hasher.combine(isElective)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseNode: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseNode {
+        return
+            try CurriculumCourseNode(
+                code: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                workloadHours: FfiConverterUInt32.read(from: &buf), 
+                period: FfiConverterUInt32.read(from: &buf), 
+                prerequisites: FfiConverterSequenceString.read(from: &buf), 
+                minHoursRequired: FfiConverterUInt32.read(from: &buf), 
+                isElective: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumCourseNode, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt32.write(value.workloadHours, into: &buf)
+        FfiConverterUInt32.write(value.period, into: &buf)
+        FfiConverterSequenceString.write(value.prerequisites, into: &buf)
+        FfiConverterUInt32.write(value.minHoursRequired, into: &buf)
+        FfiConverterBool.write(value.isElective, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseNode_lift(_ buf: RustBuffer) throws -> CurriculumCourseNode {
+    return try FfiConverterTypeCurriculumCourseNode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseNode_lower(_ value: CurriculumCourseNode) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseNode.lower(value)
+}
+
+
+public struct CurriculumCourseState {
+    public var code: String
+    public var status: CurriculumCourseStatus
+    public var missingPrerequisites: [String]
+    public var missingHours: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(code: String, status: CurriculumCourseStatus, missingPrerequisites: [String], missingHours: UInt32) {
+        self.code = code
+        self.status = status
+        self.missingPrerequisites = missingPrerequisites
+        self.missingHours = missingHours
+    }
+}
+
+
+
+extension CurriculumCourseState: Equatable, Hashable {
+    public static func ==(lhs: CurriculumCourseState, rhs: CurriculumCourseState) -> Bool {
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.missingPrerequisites != rhs.missingPrerequisites {
+            return false
+        }
+        if lhs.missingHours != rhs.missingHours {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(status)
+        hasher.combine(missingPrerequisites)
+        hasher.combine(missingHours)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseState: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseState {
+        return
+            try CurriculumCourseState(
+                code: FfiConverterString.read(from: &buf), 
+                status: FfiConverterTypeCurriculumCourseStatus.read(from: &buf), 
+                missingPrerequisites: FfiConverterSequenceString.read(from: &buf), 
+                missingHours: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumCourseState, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterTypeCurriculumCourseStatus.write(value.status, into: &buf)
+        FfiConverterSequenceString.write(value.missingPrerequisites, into: &buf)
+        FfiConverterUInt32.write(value.missingHours, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseState_lift(_ buf: RustBuffer) throws -> CurriculumCourseState {
+    return try FfiConverterTypeCurriculumCourseState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseState_lower(_ value: CurriculumCourseState) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseState.lower(value)
+}
+
+
+public struct CurriculumGridSummary {
+    public var completedHours: UInt32
+    public var totalGridHours: UInt32
+    public var completionPercent: UInt32
+    public var completedCount: UInt32
+    public var totalCount: UInt32
+    public var periods: [CurriculumPeriodProgress]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(completedHours: UInt32, totalGridHours: UInt32, completionPercent: UInt32, completedCount: UInt32, totalCount: UInt32, periods: [CurriculumPeriodProgress]) {
+        self.completedHours = completedHours
+        self.totalGridHours = totalGridHours
+        self.completionPercent = completionPercent
+        self.completedCount = completedCount
+        self.totalCount = totalCount
+        self.periods = periods
+    }
+}
+
+
+
+extension CurriculumGridSummary: Equatable, Hashable {
+    public static func ==(lhs: CurriculumGridSummary, rhs: CurriculumGridSummary) -> Bool {
+        if lhs.completedHours != rhs.completedHours {
+            return false
+        }
+        if lhs.totalGridHours != rhs.totalGridHours {
+            return false
+        }
+        if lhs.completionPercent != rhs.completionPercent {
+            return false
+        }
+        if lhs.completedCount != rhs.completedCount {
+            return false
+        }
+        if lhs.totalCount != rhs.totalCount {
+            return false
+        }
+        if lhs.periods != rhs.periods {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(completedHours)
+        hasher.combine(totalGridHours)
+        hasher.combine(completionPercent)
+        hasher.combine(completedCount)
+        hasher.combine(totalCount)
+        hasher.combine(periods)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumGridSummary: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumGridSummary {
+        return
+            try CurriculumGridSummary(
+                completedHours: FfiConverterUInt32.read(from: &buf), 
+                totalGridHours: FfiConverterUInt32.read(from: &buf), 
+                completionPercent: FfiConverterUInt32.read(from: &buf), 
+                completedCount: FfiConverterUInt32.read(from: &buf), 
+                totalCount: FfiConverterUInt32.read(from: &buf), 
+                periods: FfiConverterSequenceTypeCurriculumPeriodProgress.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumGridSummary, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.completedHours, into: &buf)
+        FfiConverterUInt32.write(value.totalGridHours, into: &buf)
+        FfiConverterUInt32.write(value.completionPercent, into: &buf)
+        FfiConverterUInt32.write(value.completedCount, into: &buf)
+        FfiConverterUInt32.write(value.totalCount, into: &buf)
+        FfiConverterSequenceTypeCurriculumPeriodProgress.write(value.periods, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumGridSummary_lift(_ buf: RustBuffer) throws -> CurriculumGridSummary {
+    return try FfiConverterTypeCurriculumGridSummary.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumGridSummary_lower(_ value: CurriculumGridSummary) -> RustBuffer {
+    return FfiConverterTypeCurriculumGridSummary.lower(value)
+}
+
+
+public struct CurriculumMatrixSpec {
+    public var id: String
+    public var courseName: String
+    public var curriculumLabel: String
+    public var totalPeriods: UInt32
+    public var requiredActivitiesHours: UInt32
+    public var totalCourseHours: UInt32
+    public var courses: [CurriculumCourseNode]
+    public var courseCode: String
+    public var courseAliases: [String]
+    public var effectiveFrom: CurriculumSemesterTerm
+    public var effectiveUntil: CurriculumSemesterTerm?
+    public var legacyIds: [String]
+    public var campus: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, courseName: String, curriculumLabel: String, totalPeriods: UInt32, requiredActivitiesHours: UInt32, totalCourseHours: UInt32, courses: [CurriculumCourseNode], courseCode: String, courseAliases: [String], effectiveFrom: CurriculumSemesterTerm, effectiveUntil: CurriculumSemesterTerm?, legacyIds: [String], campus: String) {
+        self.id = id
+        self.courseName = courseName
+        self.curriculumLabel = curriculumLabel
+        self.totalPeriods = totalPeriods
+        self.requiredActivitiesHours = requiredActivitiesHours
+        self.totalCourseHours = totalCourseHours
+        self.courses = courses
+        self.courseCode = courseCode
+        self.courseAliases = courseAliases
+        self.effectiveFrom = effectiveFrom
+        self.effectiveUntil = effectiveUntil
+        self.legacyIds = legacyIds
+        self.campus = campus
+    }
+}
+
+
+
+extension CurriculumMatrixSpec: Equatable, Hashable {
+    public static func ==(lhs: CurriculumMatrixSpec, rhs: CurriculumMatrixSpec) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.courseName != rhs.courseName {
+            return false
+        }
+        if lhs.curriculumLabel != rhs.curriculumLabel {
+            return false
+        }
+        if lhs.totalPeriods != rhs.totalPeriods {
+            return false
+        }
+        if lhs.requiredActivitiesHours != rhs.requiredActivitiesHours {
+            return false
+        }
+        if lhs.totalCourseHours != rhs.totalCourseHours {
+            return false
+        }
+        if lhs.courses != rhs.courses {
+            return false
+        }
+        if lhs.courseCode != rhs.courseCode {
+            return false
+        }
+        if lhs.courseAliases != rhs.courseAliases {
+            return false
+        }
+        if lhs.effectiveFrom != rhs.effectiveFrom {
+            return false
+        }
+        if lhs.effectiveUntil != rhs.effectiveUntil {
+            return false
+        }
+        if lhs.legacyIds != rhs.legacyIds {
+            return false
+        }
+        if lhs.campus != rhs.campus {
             return false
         }
         return true
@@ -2786,8 +1368,18 @@ extension DepartmentColorOption: Equatable, Hashable {
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
-        hasher.combine(name)
-        hasher.combine(colorHex)
+        hasher.combine(courseName)
+        hasher.combine(curriculumLabel)
+        hasher.combine(totalPeriods)
+        hasher.combine(requiredActivitiesHours)
+        hasher.combine(totalCourseHours)
+        hasher.combine(courses)
+        hasher.combine(courseCode)
+        hasher.combine(courseAliases)
+        hasher.combine(effectiveFrom)
+        hasher.combine(effectiveUntil)
+        hasher.combine(legacyIds)
+        hasher.combine(campus)
     }
 }
 
@@ -2795,20 +1387,40 @@ extension DepartmentColorOption: Equatable, Hashable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeDepartmentColorOption: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DepartmentColorOption {
+public struct FfiConverterTypeCurriculumMatrixSpec: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumMatrixSpec {
         return
-            try DepartmentColorOption(
+            try CurriculumMatrixSpec(
                 id: FfiConverterString.read(from: &buf), 
-                name: FfiConverterString.read(from: &buf), 
-                colorHex: FfiConverterString.read(from: &buf)
+                courseName: FfiConverterString.read(from: &buf), 
+                curriculumLabel: FfiConverterString.read(from: &buf), 
+                totalPeriods: FfiConverterUInt32.read(from: &buf), 
+                requiredActivitiesHours: FfiConverterUInt32.read(from: &buf), 
+                totalCourseHours: FfiConverterUInt32.read(from: &buf), 
+                courses: FfiConverterSequenceTypeCurriculumCourseNode.read(from: &buf), 
+                courseCode: FfiConverterString.read(from: &buf), 
+                courseAliases: FfiConverterSequenceString.read(from: &buf), 
+                effectiveFrom: FfiConverterTypeCurriculumSemesterTerm.read(from: &buf), 
+                effectiveUntil: FfiConverterOptionTypeCurriculumSemesterTerm.read(from: &buf), 
+                legacyIds: FfiConverterSequenceString.read(from: &buf), 
+                campus: FfiConverterString.read(from: &buf)
         )
     }
 
-    public static func write(_ value: DepartmentColorOption, into buf: inout [UInt8]) {
+    public static func write(_ value: CurriculumMatrixSpec, into buf: inout [UInt8]) {
         FfiConverterString.write(value.id, into: &buf)
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.colorHex, into: &buf)
+        FfiConverterString.write(value.courseName, into: &buf)
+        FfiConverterString.write(value.curriculumLabel, into: &buf)
+        FfiConverterUInt32.write(value.totalPeriods, into: &buf)
+        FfiConverterUInt32.write(value.requiredActivitiesHours, into: &buf)
+        FfiConverterUInt32.write(value.totalCourseHours, into: &buf)
+        FfiConverterSequenceTypeCurriculumCourseNode.write(value.courses, into: &buf)
+        FfiConverterString.write(value.courseCode, into: &buf)
+        FfiConverterSequenceString.write(value.courseAliases, into: &buf)
+        FfiConverterTypeCurriculumSemesterTerm.write(value.effectiveFrom, into: &buf)
+        FfiConverterOptionTypeCurriculumSemesterTerm.write(value.effectiveUntil, into: &buf)
+        FfiConverterSequenceString.write(value.legacyIds, into: &buf)
+        FfiConverterString.write(value.campus, into: &buf)
     }
 }
 
@@ -2816,58 +1428,234 @@ public struct FfiConverterTypeDepartmentColorOption: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDepartmentColorOption_lift(_ buf: RustBuffer) throws -> DepartmentColorOption {
-    return try FfiConverterTypeDepartmentColorOption.lift(buf)
+public func FfiConverterTypeCurriculumMatrixSpec_lift(_ buf: RustBuffer) throws -> CurriculumMatrixSpec {
+    return try FfiConverterTypeCurriculumMatrixSpec.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDepartmentColorOption_lower(_ value: DepartmentColorOption) -> RustBuffer {
-    return FfiConverterTypeDepartmentColorOption.lower(value)
+public func FfiConverterTypeCurriculumMatrixSpec_lower(_ value: CurriculumMatrixSpec) -> RustBuffer {
+    return FfiConverterTypeCurriculumMatrixSpec.lower(value)
 }
 
 
-public struct DisciplineDetail {
-    public var summary: DisciplineSummaryCard
-    public var semester: String
-    public var assessments: [AssessmentItem]
-    public var notes: String
+public struct CurriculumMatrixVersionMatch {
+    public var matrixId: String
+    public var studentEntryTerm: CurriculumSemesterTerm?
+    public var isCourseMatched: Bool
+    public var isExactVersionMatch: Bool
+    public var note: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(summary: DisciplineSummaryCard, semester: String, assessments: [AssessmentItem], notes: String) {
-        self.summary = summary
-        self.semester = semester
-        self.assessments = assessments
-        self.notes = notes
+    public init(matrixId: String, studentEntryTerm: CurriculumSemesterTerm?, isCourseMatched: Bool, isExactVersionMatch: Bool, note: String?) {
+        self.matrixId = matrixId
+        self.studentEntryTerm = studentEntryTerm
+        self.isCourseMatched = isCourseMatched
+        self.isExactVersionMatch = isExactVersionMatch
+        self.note = note
     }
 }
 
 
 
-extension DisciplineDetail: Equatable, Hashable {
-    public static func ==(lhs: DisciplineDetail, rhs: DisciplineDetail) -> Bool {
-        if lhs.summary != rhs.summary {
+extension CurriculumMatrixVersionMatch: Equatable, Hashable {
+    public static func ==(lhs: CurriculumMatrixVersionMatch, rhs: CurriculumMatrixVersionMatch) -> Bool {
+        if lhs.matrixId != rhs.matrixId {
+            return false
+        }
+        if lhs.studentEntryTerm != rhs.studentEntryTerm {
+            return false
+        }
+        if lhs.isCourseMatched != rhs.isCourseMatched {
+            return false
+        }
+        if lhs.isExactVersionMatch != rhs.isExactVersionMatch {
+            return false
+        }
+        if lhs.note != rhs.note {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(matrixId)
+        hasher.combine(studentEntryTerm)
+        hasher.combine(isCourseMatched)
+        hasher.combine(isExactVersionMatch)
+        hasher.combine(note)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumMatrixVersionMatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumMatrixVersionMatch {
+        return
+            try CurriculumMatrixVersionMatch(
+                matrixId: FfiConverterString.read(from: &buf), 
+                studentEntryTerm: FfiConverterOptionTypeCurriculumSemesterTerm.read(from: &buf), 
+                isCourseMatched: FfiConverterBool.read(from: &buf), 
+                isExactVersionMatch: FfiConverterBool.read(from: &buf), 
+                note: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumMatrixVersionMatch, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.matrixId, into: &buf)
+        FfiConverterOptionTypeCurriculumSemesterTerm.write(value.studentEntryTerm, into: &buf)
+        FfiConverterBool.write(value.isCourseMatched, into: &buf)
+        FfiConverterBool.write(value.isExactVersionMatch, into: &buf)
+        FfiConverterOptionString.write(value.note, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumMatrixVersionMatch_lift(_ buf: RustBuffer) throws -> CurriculumMatrixVersionMatch {
+    return try FfiConverterTypeCurriculumMatrixVersionMatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumMatrixVersionMatch_lower(_ value: CurriculumMatrixVersionMatch) -> RustBuffer {
+    return FfiConverterTypeCurriculumMatrixVersionMatch.lower(value)
+}
+
+
+public struct CurriculumPeriodProgress {
+    public var period: UInt32
+    public var completedHours: UInt32
+    public var totalHours: UInt32
+    public var completedCount: UInt32
+    public var totalCount: UInt32
+    public var completionPercent: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(period: UInt32, completedHours: UInt32, totalHours: UInt32, completedCount: UInt32, totalCount: UInt32, completionPercent: UInt32) {
+        self.period = period
+        self.completedHours = completedHours
+        self.totalHours = totalHours
+        self.completedCount = completedCount
+        self.totalCount = totalCount
+        self.completionPercent = completionPercent
+    }
+}
+
+
+
+extension CurriculumPeriodProgress: Equatable, Hashable {
+    public static func ==(lhs: CurriculumPeriodProgress, rhs: CurriculumPeriodProgress) -> Bool {
+        if lhs.period != rhs.period {
+            return false
+        }
+        if lhs.completedHours != rhs.completedHours {
+            return false
+        }
+        if lhs.totalHours != rhs.totalHours {
+            return false
+        }
+        if lhs.completedCount != rhs.completedCount {
+            return false
+        }
+        if lhs.totalCount != rhs.totalCount {
+            return false
+        }
+        if lhs.completionPercent != rhs.completionPercent {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(period)
+        hasher.combine(completedHours)
+        hasher.combine(totalHours)
+        hasher.combine(completedCount)
+        hasher.combine(totalCount)
+        hasher.combine(completionPercent)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumPeriodProgress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumPeriodProgress {
+        return
+            try CurriculumPeriodProgress(
+                period: FfiConverterUInt32.read(from: &buf), 
+                completedHours: FfiConverterUInt32.read(from: &buf), 
+                totalHours: FfiConverterUInt32.read(from: &buf), 
+                completedCount: FfiConverterUInt32.read(from: &buf), 
+                totalCount: FfiConverterUInt32.read(from: &buf), 
+                completionPercent: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumPeriodProgress, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.period, into: &buf)
+        FfiConverterUInt32.write(value.completedHours, into: &buf)
+        FfiConverterUInt32.write(value.totalHours, into: &buf)
+        FfiConverterUInt32.write(value.completedCount, into: &buf)
+        FfiConverterUInt32.write(value.totalCount, into: &buf)
+        FfiConverterUInt32.write(value.completionPercent, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumPeriodProgress_lift(_ buf: RustBuffer) throws -> CurriculumPeriodProgress {
+    return try FfiConverterTypeCurriculumPeriodProgress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumPeriodProgress_lower(_ value: CurriculumPeriodProgress) -> RustBuffer {
+    return FfiConverterTypeCurriculumPeriodProgress.lower(value)
+}
+
+
+public struct CurriculumSemesterTerm {
+    public var year: UInt32
+    public var semester: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(year: UInt32, semester: UInt32) {
+        self.year = year
+        self.semester = semester
+    }
+}
+
+
+
+extension CurriculumSemesterTerm: Equatable, Hashable {
+    public static func ==(lhs: CurriculumSemesterTerm, rhs: CurriculumSemesterTerm) -> Bool {
+        if lhs.year != rhs.year {
             return false
         }
         if lhs.semester != rhs.semester {
             return false
         }
-        if lhs.assessments != rhs.assessments {
-            return false
-        }
-        if lhs.notes != rhs.notes {
-            return false
-        }
         return true
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(summary)
+        hasher.combine(year)
         hasher.combine(semester)
-        hasher.combine(assessments)
-        hasher.combine(notes)
     }
 }
 
@@ -2875,22 +1663,18 @@ extension DisciplineDetail: Equatable, Hashable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeDisciplineDetail: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DisciplineDetail {
+public struct FfiConverterTypeCurriculumSemesterTerm: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumSemesterTerm {
         return
-            try DisciplineDetail(
-                summary: FfiConverterTypeDisciplineSummaryCard.read(from: &buf), 
-                semester: FfiConverterString.read(from: &buf), 
-                assessments: FfiConverterSequenceTypeAssessmentItem.read(from: &buf), 
-                notes: FfiConverterString.read(from: &buf)
+            try CurriculumSemesterTerm(
+                year: FfiConverterUInt32.read(from: &buf), 
+                semester: FfiConverterUInt32.read(from: &buf)
         )
     }
 
-    public static func write(_ value: DisciplineDetail, into buf: inout [UInt8]) {
-        FfiConverterTypeDisciplineSummaryCard.write(value.summary, into: &buf)
-        FfiConverterString.write(value.semester, into: &buf)
-        FfiConverterSequenceTypeAssessmentItem.write(value.assessments, into: &buf)
-        FfiConverterString.write(value.notes, into: &buf)
+    public static func write(_ value: CurriculumSemesterTerm, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.year, into: &buf)
+        FfiConverterUInt32.write(value.semester, into: &buf)
     }
 }
 
@@ -2898,88 +1682,70 @@ public struct FfiConverterTypeDisciplineDetail: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDisciplineDetail_lift(_ buf: RustBuffer) throws -> DisciplineDetail {
-    return try FfiConverterTypeDisciplineDetail.lift(buf)
+public func FfiConverterTypeCurriculumSemesterTerm_lift(_ buf: RustBuffer) throws -> CurriculumSemesterTerm {
+    return try FfiConverterTypeCurriculumSemesterTerm.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDisciplineDetail_lower(_ value: DisciplineDetail) -> RustBuffer {
-    return FfiConverterTypeDisciplineDetail.lower(value)
+public func FfiConverterTypeCurriculumSemesterTerm_lower(_ value: CurriculumSemesterTerm) -> RustBuffer {
+    return FfiConverterTypeCurriculumSemesterTerm.lower(value)
 }
 
 
-public struct DisciplineSummaryCard {
-    public var courseId: String
-    public var name: String
-    public var departmentId: String
-    public var departmentName: String
-    public var colorHex: String
-    public var workloadHours: UInt32
-    public var currentAbsences: UInt32
-    public var maxAbsences: UInt32
-    public var cancelledClasses: UInt32
+public struct CurriculumToggleResult {
+    public var updatedCompletedCodes: [String]
+    public var action: CurriculumToggleAction
+    public var affectedCode: String
+    public var cascadeRemovedCodes: [String]
+    public var missingPrerequisites: [String]
+    public var missingHours: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(courseId: String, name: String, departmentId: String, departmentName: String, colorHex: String, workloadHours: UInt32, currentAbsences: UInt32, maxAbsences: UInt32, cancelledClasses: UInt32) {
-        self.courseId = courseId
-        self.name = name
-        self.departmentId = departmentId
-        self.departmentName = departmentName
-        self.colorHex = colorHex
-        self.workloadHours = workloadHours
-        self.currentAbsences = currentAbsences
-        self.maxAbsences = maxAbsences
-        self.cancelledClasses = cancelledClasses
+    public init(updatedCompletedCodes: [String], action: CurriculumToggleAction, affectedCode: String, cascadeRemovedCodes: [String], missingPrerequisites: [String], missingHours: UInt32) {
+        self.updatedCompletedCodes = updatedCompletedCodes
+        self.action = action
+        self.affectedCode = affectedCode
+        self.cascadeRemovedCodes = cascadeRemovedCodes
+        self.missingPrerequisites = missingPrerequisites
+        self.missingHours = missingHours
     }
 }
 
 
 
-extension DisciplineSummaryCard: Equatable, Hashable {
-    public static func ==(lhs: DisciplineSummaryCard, rhs: DisciplineSummaryCard) -> Bool {
-        if lhs.courseId != rhs.courseId {
+extension CurriculumToggleResult: Equatable, Hashable {
+    public static func ==(lhs: CurriculumToggleResult, rhs: CurriculumToggleResult) -> Bool {
+        if lhs.updatedCompletedCodes != rhs.updatedCompletedCodes {
             return false
         }
-        if lhs.name != rhs.name {
+        if lhs.action != rhs.action {
             return false
         }
-        if lhs.departmentId != rhs.departmentId {
+        if lhs.affectedCode != rhs.affectedCode {
             return false
         }
-        if lhs.departmentName != rhs.departmentName {
+        if lhs.cascadeRemovedCodes != rhs.cascadeRemovedCodes {
             return false
         }
-        if lhs.colorHex != rhs.colorHex {
+        if lhs.missingPrerequisites != rhs.missingPrerequisites {
             return false
         }
-        if lhs.workloadHours != rhs.workloadHours {
-            return false
-        }
-        if lhs.currentAbsences != rhs.currentAbsences {
-            return false
-        }
-        if lhs.maxAbsences != rhs.maxAbsences {
-            return false
-        }
-        if lhs.cancelledClasses != rhs.cancelledClasses {
+        if lhs.missingHours != rhs.missingHours {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(courseId)
-        hasher.combine(name)
-        hasher.combine(departmentId)
-        hasher.combine(departmentName)
-        hasher.combine(colorHex)
-        hasher.combine(workloadHours)
-        hasher.combine(currentAbsences)
-        hasher.combine(maxAbsences)
-        hasher.combine(cancelledClasses)
+        hasher.combine(updatedCompletedCodes)
+        hasher.combine(action)
+        hasher.combine(affectedCode)
+        hasher.combine(cascadeRemovedCodes)
+        hasher.combine(missingPrerequisites)
+        hasher.combine(missingHours)
     }
 }
 
@@ -2987,32 +1753,26 @@ extension DisciplineSummaryCard: Equatable, Hashable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeDisciplineSummaryCard: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DisciplineSummaryCard {
+public struct FfiConverterTypeCurriculumToggleResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumToggleResult {
         return
-            try DisciplineSummaryCard(
-                courseId: FfiConverterString.read(from: &buf), 
-                name: FfiConverterString.read(from: &buf), 
-                departmentId: FfiConverterString.read(from: &buf), 
-                departmentName: FfiConverterString.read(from: &buf), 
-                colorHex: FfiConverterString.read(from: &buf), 
-                workloadHours: FfiConverterUInt32.read(from: &buf), 
-                currentAbsences: FfiConverterUInt32.read(from: &buf), 
-                maxAbsences: FfiConverterUInt32.read(from: &buf), 
-                cancelledClasses: FfiConverterUInt32.read(from: &buf)
+            try CurriculumToggleResult(
+                updatedCompletedCodes: FfiConverterSequenceString.read(from: &buf), 
+                action: FfiConverterTypeCurriculumToggleAction.read(from: &buf), 
+                affectedCode: FfiConverterString.read(from: &buf), 
+                cascadeRemovedCodes: FfiConverterSequenceString.read(from: &buf), 
+                missingPrerequisites: FfiConverterSequenceString.read(from: &buf), 
+                missingHours: FfiConverterUInt32.read(from: &buf)
         )
     }
 
-    public static func write(_ value: DisciplineSummaryCard, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.departmentId, into: &buf)
-        FfiConverterString.write(value.departmentName, into: &buf)
-        FfiConverterString.write(value.colorHex, into: &buf)
-        FfiConverterUInt32.write(value.workloadHours, into: &buf)
-        FfiConverterUInt32.write(value.currentAbsences, into: &buf)
-        FfiConverterUInt32.write(value.maxAbsences, into: &buf)
-        FfiConverterUInt32.write(value.cancelledClasses, into: &buf)
+    public static func write(_ value: CurriculumToggleResult, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.updatedCompletedCodes, into: &buf)
+        FfiConverterTypeCurriculumToggleAction.write(value.action, into: &buf)
+        FfiConverterString.write(value.affectedCode, into: &buf)
+        FfiConverterSequenceString.write(value.cascadeRemovedCodes, into: &buf)
+        FfiConverterSequenceString.write(value.missingPrerequisites, into: &buf)
+        FfiConverterUInt32.write(value.missingHours, into: &buf)
     }
 }
 
@@ -3020,15 +1780,15 @@ public struct FfiConverterTypeDisciplineSummaryCard: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDisciplineSummaryCard_lift(_ buf: RustBuffer) throws -> DisciplineSummaryCard {
-    return try FfiConverterTypeDisciplineSummaryCard.lift(buf)
+public func FfiConverterTypeCurriculumToggleResult_lift(_ buf: RustBuffer) throws -> CurriculumToggleResult {
+    return try FfiConverterTypeCurriculumToggleResult.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDisciplineSummaryCard_lower(_ value: DisciplineSummaryCard) -> RustBuffer {
-    return FfiConverterTypeDisciplineSummaryCard.lower(value)
+public func FfiConverterTypeCurriculumToggleResult_lower(_ value: CurriculumToggleResult) -> RustBuffer {
+    return FfiConverterTypeCurriculumToggleResult.lower(value)
 }
 
 
@@ -3330,6 +2090,404 @@ public func FfiConverterTypeFloorLabel_lower(_ value: FloorLabel) -> RustBuffer 
 }
 
 
+public struct GradeBundlePreview {
+    public var friendName: String
+    public var courseName: String
+    public var semester: String
+    public var campusId: String
+    public var courseCount: UInt32
+    public var slotCount: UInt32
+    public var avatarBase64: String?
+    public var canonicalJson: String
+    public var sourceLabel: String
+    public var courses: [GradeCourseRecord]
+    public var slots: [GradeSlotRecord]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(friendName: String, courseName: String, semester: String, campusId: String, courseCount: UInt32, slotCount: UInt32, avatarBase64: String?, canonicalJson: String, sourceLabel: String, courses: [GradeCourseRecord], slots: [GradeSlotRecord]) {
+        self.friendName = friendName
+        self.courseName = courseName
+        self.semester = semester
+        self.campusId = campusId
+        self.courseCount = courseCount
+        self.slotCount = slotCount
+        self.avatarBase64 = avatarBase64
+        self.canonicalJson = canonicalJson
+        self.sourceLabel = sourceLabel
+        self.courses = courses
+        self.slots = slots
+    }
+}
+
+
+
+extension GradeBundlePreview: Equatable, Hashable {
+    public static func ==(lhs: GradeBundlePreview, rhs: GradeBundlePreview) -> Bool {
+        if lhs.friendName != rhs.friendName {
+            return false
+        }
+        if lhs.courseName != rhs.courseName {
+            return false
+        }
+        if lhs.semester != rhs.semester {
+            return false
+        }
+        if lhs.campusId != rhs.campusId {
+            return false
+        }
+        if lhs.courseCount != rhs.courseCount {
+            return false
+        }
+        if lhs.slotCount != rhs.slotCount {
+            return false
+        }
+        if lhs.avatarBase64 != rhs.avatarBase64 {
+            return false
+        }
+        if lhs.canonicalJson != rhs.canonicalJson {
+            return false
+        }
+        if lhs.sourceLabel != rhs.sourceLabel {
+            return false
+        }
+        if lhs.courses != rhs.courses {
+            return false
+        }
+        if lhs.slots != rhs.slots {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(friendName)
+        hasher.combine(courseName)
+        hasher.combine(semester)
+        hasher.combine(campusId)
+        hasher.combine(courseCount)
+        hasher.combine(slotCount)
+        hasher.combine(avatarBase64)
+        hasher.combine(canonicalJson)
+        hasher.combine(sourceLabel)
+        hasher.combine(courses)
+        hasher.combine(slots)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeGradeBundlePreview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> GradeBundlePreview {
+        return
+            try GradeBundlePreview(
+                friendName: FfiConverterString.read(from: &buf), 
+                courseName: FfiConverterString.read(from: &buf), 
+                semester: FfiConverterString.read(from: &buf), 
+                campusId: FfiConverterString.read(from: &buf), 
+                courseCount: FfiConverterUInt32.read(from: &buf), 
+                slotCount: FfiConverterUInt32.read(from: &buf), 
+                avatarBase64: FfiConverterOptionString.read(from: &buf), 
+                canonicalJson: FfiConverterString.read(from: &buf), 
+                sourceLabel: FfiConverterString.read(from: &buf), 
+                courses: FfiConverterSequenceTypeGradeCourseRecord.read(from: &buf), 
+                slots: FfiConverterSequenceTypeGradeSlotRecord.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: GradeBundlePreview, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.friendName, into: &buf)
+        FfiConverterString.write(value.courseName, into: &buf)
+        FfiConverterString.write(value.semester, into: &buf)
+        FfiConverterString.write(value.campusId, into: &buf)
+        FfiConverterUInt32.write(value.courseCount, into: &buf)
+        FfiConverterUInt32.write(value.slotCount, into: &buf)
+        FfiConverterOptionString.write(value.avatarBase64, into: &buf)
+        FfiConverterString.write(value.canonicalJson, into: &buf)
+        FfiConverterString.write(value.sourceLabel, into: &buf)
+        FfiConverterSequenceTypeGradeCourseRecord.write(value.courses, into: &buf)
+        FfiConverterSequenceTypeGradeSlotRecord.write(value.slots, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeBundlePreview_lift(_ buf: RustBuffer) throws -> GradeBundlePreview {
+    return try FfiConverterTypeGradeBundlePreview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeBundlePreview_lower(_ value: GradeBundlePreview) -> RustBuffer {
+    return FfiConverterTypeGradeBundlePreview.lower(value)
+}
+
+
+public struct GradeCourseRecord {
+    public var courseId: String
+    public var code: String
+    public var name: String
+    public var departmentId: String
+    public var departmentName: String
+    public var colorHex: String
+    public var workloadHours: UInt32
+    public var maxAbsences: UInt32
+    public var professor: String
+    public var buildingAndRoom: String
+    public var shortLocation: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(courseId: String, code: String, name: String, departmentId: String, departmentName: String, colorHex: String, workloadHours: UInt32, maxAbsences: UInt32, professor: String, buildingAndRoom: String, shortLocation: String) {
+        self.courseId = courseId
+        self.code = code
+        self.name = name
+        self.departmentId = departmentId
+        self.departmentName = departmentName
+        self.colorHex = colorHex
+        self.workloadHours = workloadHours
+        self.maxAbsences = maxAbsences
+        self.professor = professor
+        self.buildingAndRoom = buildingAndRoom
+        self.shortLocation = shortLocation
+    }
+}
+
+
+
+extension GradeCourseRecord: Equatable, Hashable {
+    public static func ==(lhs: GradeCourseRecord, rhs: GradeCourseRecord) -> Bool {
+        if lhs.courseId != rhs.courseId {
+            return false
+        }
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.departmentId != rhs.departmentId {
+            return false
+        }
+        if lhs.departmentName != rhs.departmentName {
+            return false
+        }
+        if lhs.colorHex != rhs.colorHex {
+            return false
+        }
+        if lhs.workloadHours != rhs.workloadHours {
+            return false
+        }
+        if lhs.maxAbsences != rhs.maxAbsences {
+            return false
+        }
+        if lhs.professor != rhs.professor {
+            return false
+        }
+        if lhs.buildingAndRoom != rhs.buildingAndRoom {
+            return false
+        }
+        if lhs.shortLocation != rhs.shortLocation {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(courseId)
+        hasher.combine(code)
+        hasher.combine(name)
+        hasher.combine(departmentId)
+        hasher.combine(departmentName)
+        hasher.combine(colorHex)
+        hasher.combine(workloadHours)
+        hasher.combine(maxAbsences)
+        hasher.combine(professor)
+        hasher.combine(buildingAndRoom)
+        hasher.combine(shortLocation)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeGradeCourseRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> GradeCourseRecord {
+        return
+            try GradeCourseRecord(
+                courseId: FfiConverterString.read(from: &buf), 
+                code: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                departmentId: FfiConverterString.read(from: &buf), 
+                departmentName: FfiConverterString.read(from: &buf), 
+                colorHex: FfiConverterString.read(from: &buf), 
+                workloadHours: FfiConverterUInt32.read(from: &buf), 
+                maxAbsences: FfiConverterUInt32.read(from: &buf), 
+                professor: FfiConverterString.read(from: &buf), 
+                buildingAndRoom: FfiConverterString.read(from: &buf), 
+                shortLocation: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: GradeCourseRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.courseId, into: &buf)
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.departmentId, into: &buf)
+        FfiConverterString.write(value.departmentName, into: &buf)
+        FfiConverterString.write(value.colorHex, into: &buf)
+        FfiConverterUInt32.write(value.workloadHours, into: &buf)
+        FfiConverterUInt32.write(value.maxAbsences, into: &buf)
+        FfiConverterString.write(value.professor, into: &buf)
+        FfiConverterString.write(value.buildingAndRoom, into: &buf)
+        FfiConverterString.write(value.shortLocation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeCourseRecord_lift(_ buf: RustBuffer) throws -> GradeCourseRecord {
+    return try FfiConverterTypeGradeCourseRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeCourseRecord_lower(_ value: GradeCourseRecord) -> RustBuffer {
+    return FfiConverterTypeGradeCourseRecord.lower(value)
+}
+
+
+public struct GradeSlotRecord {
+    public var slotId: String
+    public var courseId: String
+    public var dayOfWeek: UInt32
+    public var startTime: String
+    public var endTime: String
+    public var building: String
+    public var room: String
+    public var shortLocation: String
+    public var classWeight: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(slotId: String, courseId: String, dayOfWeek: UInt32, startTime: String, endTime: String, building: String, room: String, shortLocation: String, classWeight: UInt32) {
+        self.slotId = slotId
+        self.courseId = courseId
+        self.dayOfWeek = dayOfWeek
+        self.startTime = startTime
+        self.endTime = endTime
+        self.building = building
+        self.room = room
+        self.shortLocation = shortLocation
+        self.classWeight = classWeight
+    }
+}
+
+
+
+extension GradeSlotRecord: Equatable, Hashable {
+    public static func ==(lhs: GradeSlotRecord, rhs: GradeSlotRecord) -> Bool {
+        if lhs.slotId != rhs.slotId {
+            return false
+        }
+        if lhs.courseId != rhs.courseId {
+            return false
+        }
+        if lhs.dayOfWeek != rhs.dayOfWeek {
+            return false
+        }
+        if lhs.startTime != rhs.startTime {
+            return false
+        }
+        if lhs.endTime != rhs.endTime {
+            return false
+        }
+        if lhs.building != rhs.building {
+            return false
+        }
+        if lhs.room != rhs.room {
+            return false
+        }
+        if lhs.shortLocation != rhs.shortLocation {
+            return false
+        }
+        if lhs.classWeight != rhs.classWeight {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(slotId)
+        hasher.combine(courseId)
+        hasher.combine(dayOfWeek)
+        hasher.combine(startTime)
+        hasher.combine(endTime)
+        hasher.combine(building)
+        hasher.combine(room)
+        hasher.combine(shortLocation)
+        hasher.combine(classWeight)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeGradeSlotRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> GradeSlotRecord {
+        return
+            try GradeSlotRecord(
+                slotId: FfiConverterString.read(from: &buf), 
+                courseId: FfiConverterString.read(from: &buf), 
+                dayOfWeek: FfiConverterUInt32.read(from: &buf), 
+                startTime: FfiConverterString.read(from: &buf), 
+                endTime: FfiConverterString.read(from: &buf), 
+                building: FfiConverterString.read(from: &buf), 
+                room: FfiConverterString.read(from: &buf), 
+                shortLocation: FfiConverterString.read(from: &buf), 
+                classWeight: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: GradeSlotRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.slotId, into: &buf)
+        FfiConverterString.write(value.courseId, into: &buf)
+        FfiConverterUInt32.write(value.dayOfWeek, into: &buf)
+        FfiConverterString.write(value.startTime, into: &buf)
+        FfiConverterString.write(value.endTime, into: &buf)
+        FfiConverterString.write(value.building, into: &buf)
+        FfiConverterString.write(value.room, into: &buf)
+        FfiConverterString.write(value.shortLocation, into: &buf)
+        FfiConverterUInt32.write(value.classWeight, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeSlotRecord_lift(_ buf: RustBuffer) throws -> GradeSlotRecord {
+    return try FfiConverterTypeGradeSlotRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGradeSlotRecord_lower(_ value: GradeSlotRecord) -> RustBuffer {
+    return FfiConverterTypeGradeSlotRecord.lower(value)
+}
+
+
 /**
  * Resultado de `hit_test` em coordenadas locais do mapa.
  */
@@ -3473,6 +2631,1032 @@ public func FfiConverterTypeOverlayValidationReport_lift(_ buf: RustBuffer) thro
 #endif
 public func FfiConverterTypeOverlayValidationReport_lower(_ value: OverlayValidationReport) -> RustBuffer {
     return FfiConverterTypeOverlayValidationReport.lower(value)
+}
+
+
+public struct ParsedCalendarEvent {
+    public var id: String
+    public var semester: String
+    public var eventDate: String
+    public var dayNumber: String
+    public var monthShort: String
+    public var title: String
+    public var category: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, semester: String, eventDate: String, dayNumber: String, monthShort: String, title: String, category: String) {
+        self.id = id
+        self.semester = semester
+        self.eventDate = eventDate
+        self.dayNumber = dayNumber
+        self.monthShort = monthShort
+        self.title = title
+        self.category = category
+    }
+}
+
+
+
+extension ParsedCalendarEvent: Equatable, Hashable {
+    public static func ==(lhs: ParsedCalendarEvent, rhs: ParsedCalendarEvent) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.semester != rhs.semester {
+            return false
+        }
+        if lhs.eventDate != rhs.eventDate {
+            return false
+        }
+        if lhs.dayNumber != rhs.dayNumber {
+            return false
+        }
+        if lhs.monthShort != rhs.monthShort {
+            return false
+        }
+        if lhs.title != rhs.title {
+            return false
+        }
+        if lhs.category != rhs.category {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(semester)
+        hasher.combine(eventDate)
+        hasher.combine(dayNumber)
+        hasher.combine(monthShort)
+        hasher.combine(title)
+        hasher.combine(category)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedCalendarEvent: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedCalendarEvent {
+        return
+            try ParsedCalendarEvent(
+                id: FfiConverterString.read(from: &buf), 
+                semester: FfiConverterString.read(from: &buf), 
+                eventDate: FfiConverterString.read(from: &buf), 
+                dayNumber: FfiConverterString.read(from: &buf), 
+                monthShort: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                category: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedCalendarEvent, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.semester, into: &buf)
+        FfiConverterString.write(value.eventDate, into: &buf)
+        FfiConverterString.write(value.dayNumber, into: &buf)
+        FfiConverterString.write(value.monthShort, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.category, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedCalendarEvent_lift(_ buf: RustBuffer) throws -> ParsedCalendarEvent {
+    return try FfiConverterTypeParsedCalendarEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedCalendarEvent_lower(_ value: ParsedCalendarEvent) -> RustBuffer {
+    return FfiConverterTypeParsedCalendarEvent.lower(value)
+}
+
+
+public struct ParsedEnrollmentCertificate {
+    public var semester: String
+    public var studentName: String?
+    public var registrationNumber: String?
+    public var courseName: String?
+    public var campusId: String?
+    public var campusName: String?
+    public var semesterStartDate: String?
+    public var semesterEndDate: String?
+    public var courses: [ParsedEnrollmentCourse]
+    public var gridTokens: [ParsedEnrollmentGridToken]
+    public var mergedSlots: [ParsedEnrollmentMergedSlot]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(semester: String, studentName: String?, registrationNumber: String?, courseName: String?, campusId: String?, campusName: String?, semesterStartDate: String?, semesterEndDate: String?, courses: [ParsedEnrollmentCourse], gridTokens: [ParsedEnrollmentGridToken], mergedSlots: [ParsedEnrollmentMergedSlot]) {
+        self.semester = semester
+        self.studentName = studentName
+        self.registrationNumber = registrationNumber
+        self.courseName = courseName
+        self.campusId = campusId
+        self.campusName = campusName
+        self.semesterStartDate = semesterStartDate
+        self.semesterEndDate = semesterEndDate
+        self.courses = courses
+        self.gridTokens = gridTokens
+        self.mergedSlots = mergedSlots
+    }
+}
+
+
+
+extension ParsedEnrollmentCertificate: Equatable, Hashable {
+    public static func ==(lhs: ParsedEnrollmentCertificate, rhs: ParsedEnrollmentCertificate) -> Bool {
+        if lhs.semester != rhs.semester {
+            return false
+        }
+        if lhs.studentName != rhs.studentName {
+            return false
+        }
+        if lhs.registrationNumber != rhs.registrationNumber {
+            return false
+        }
+        if lhs.courseName != rhs.courseName {
+            return false
+        }
+        if lhs.campusId != rhs.campusId {
+            return false
+        }
+        if lhs.campusName != rhs.campusName {
+            return false
+        }
+        if lhs.semesterStartDate != rhs.semesterStartDate {
+            return false
+        }
+        if lhs.semesterEndDate != rhs.semesterEndDate {
+            return false
+        }
+        if lhs.courses != rhs.courses {
+            return false
+        }
+        if lhs.gridTokens != rhs.gridTokens {
+            return false
+        }
+        if lhs.mergedSlots != rhs.mergedSlots {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(semester)
+        hasher.combine(studentName)
+        hasher.combine(registrationNumber)
+        hasher.combine(courseName)
+        hasher.combine(campusId)
+        hasher.combine(campusName)
+        hasher.combine(semesterStartDate)
+        hasher.combine(semesterEndDate)
+        hasher.combine(courses)
+        hasher.combine(gridTokens)
+        hasher.combine(mergedSlots)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedEnrollmentCertificate: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedEnrollmentCertificate {
+        return
+            try ParsedEnrollmentCertificate(
+                semester: FfiConverterString.read(from: &buf), 
+                studentName: FfiConverterOptionString.read(from: &buf), 
+                registrationNumber: FfiConverterOptionString.read(from: &buf), 
+                courseName: FfiConverterOptionString.read(from: &buf), 
+                campusId: FfiConverterOptionString.read(from: &buf), 
+                campusName: FfiConverterOptionString.read(from: &buf), 
+                semesterStartDate: FfiConverterOptionString.read(from: &buf), 
+                semesterEndDate: FfiConverterOptionString.read(from: &buf), 
+                courses: FfiConverterSequenceTypeParsedEnrollmentCourse.read(from: &buf), 
+                gridTokens: FfiConverterSequenceTypeParsedEnrollmentGridToken.read(from: &buf), 
+                mergedSlots: FfiConverterSequenceTypeParsedEnrollmentMergedSlot.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedEnrollmentCertificate, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.semester, into: &buf)
+        FfiConverterOptionString.write(value.studentName, into: &buf)
+        FfiConverterOptionString.write(value.registrationNumber, into: &buf)
+        FfiConverterOptionString.write(value.courseName, into: &buf)
+        FfiConverterOptionString.write(value.campusId, into: &buf)
+        FfiConverterOptionString.write(value.campusName, into: &buf)
+        FfiConverterOptionString.write(value.semesterStartDate, into: &buf)
+        FfiConverterOptionString.write(value.semesterEndDate, into: &buf)
+        FfiConverterSequenceTypeParsedEnrollmentCourse.write(value.courses, into: &buf)
+        FfiConverterSequenceTypeParsedEnrollmentGridToken.write(value.gridTokens, into: &buf)
+        FfiConverterSequenceTypeParsedEnrollmentMergedSlot.write(value.mergedSlots, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentCertificate_lift(_ buf: RustBuffer) throws -> ParsedEnrollmentCertificate {
+    return try FfiConverterTypeParsedEnrollmentCertificate.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentCertificate_lower(_ value: ParsedEnrollmentCertificate) -> RustBuffer {
+    return FfiConverterTypeParsedEnrollmentCertificate.lower(value)
+}
+
+
+public struct ParsedEnrollmentCourse {
+    public var code: String
+    public var turma: String
+    public var name: String
+    public var building: String
+    public var language: String
+    public var isEad: Bool
+    public var departmentId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(code: String, turma: String, name: String, building: String, language: String, isEad: Bool, departmentId: String) {
+        self.code = code
+        self.turma = turma
+        self.name = name
+        self.building = building
+        self.language = language
+        self.isEad = isEad
+        self.departmentId = departmentId
+    }
+}
+
+
+
+extension ParsedEnrollmentCourse: Equatable, Hashable {
+    public static func ==(lhs: ParsedEnrollmentCourse, rhs: ParsedEnrollmentCourse) -> Bool {
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.turma != rhs.turma {
+            return false
+        }
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.building != rhs.building {
+            return false
+        }
+        if lhs.language != rhs.language {
+            return false
+        }
+        if lhs.isEad != rhs.isEad {
+            return false
+        }
+        if lhs.departmentId != rhs.departmentId {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(turma)
+        hasher.combine(name)
+        hasher.combine(building)
+        hasher.combine(language)
+        hasher.combine(isEad)
+        hasher.combine(departmentId)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedEnrollmentCourse: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedEnrollmentCourse {
+        return
+            try ParsedEnrollmentCourse(
+                code: FfiConverterString.read(from: &buf), 
+                turma: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                building: FfiConverterString.read(from: &buf), 
+                language: FfiConverterString.read(from: &buf), 
+                isEad: FfiConverterBool.read(from: &buf), 
+                departmentId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedEnrollmentCourse, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.turma, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.building, into: &buf)
+        FfiConverterString.write(value.language, into: &buf)
+        FfiConverterBool.write(value.isEad, into: &buf)
+        FfiConverterString.write(value.departmentId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentCourse_lift(_ buf: RustBuffer) throws -> ParsedEnrollmentCourse {
+    return try FfiConverterTypeParsedEnrollmentCourse.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentCourse_lower(_ value: ParsedEnrollmentCourse) -> RustBuffer {
+    return FfiConverterTypeParsedEnrollmentCourse.lower(value)
+}
+
+
+public struct ParsedEnrollmentGridToken {
+    public var courseCode: String
+    public var turma: String
+    public var kind: String
+    public var dayOfWeek: UInt32
+    public var startTime: String
+    public var endTime: String
+    public var hasEadMarker: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(courseCode: String, turma: String, kind: String, dayOfWeek: UInt32, startTime: String, endTime: String, hasEadMarker: Bool) {
+        self.courseCode = courseCode
+        self.turma = turma
+        self.kind = kind
+        self.dayOfWeek = dayOfWeek
+        self.startTime = startTime
+        self.endTime = endTime
+        self.hasEadMarker = hasEadMarker
+    }
+}
+
+
+
+extension ParsedEnrollmentGridToken: Equatable, Hashable {
+    public static func ==(lhs: ParsedEnrollmentGridToken, rhs: ParsedEnrollmentGridToken) -> Bool {
+        if lhs.courseCode != rhs.courseCode {
+            return false
+        }
+        if lhs.turma != rhs.turma {
+            return false
+        }
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.dayOfWeek != rhs.dayOfWeek {
+            return false
+        }
+        if lhs.startTime != rhs.startTime {
+            return false
+        }
+        if lhs.endTime != rhs.endTime {
+            return false
+        }
+        if lhs.hasEadMarker != rhs.hasEadMarker {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(courseCode)
+        hasher.combine(turma)
+        hasher.combine(kind)
+        hasher.combine(dayOfWeek)
+        hasher.combine(startTime)
+        hasher.combine(endTime)
+        hasher.combine(hasEadMarker)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedEnrollmentGridToken: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedEnrollmentGridToken {
+        return
+            try ParsedEnrollmentGridToken(
+                courseCode: FfiConverterString.read(from: &buf), 
+                turma: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                dayOfWeek: FfiConverterUInt32.read(from: &buf), 
+                startTime: FfiConverterString.read(from: &buf), 
+                endTime: FfiConverterString.read(from: &buf), 
+                hasEadMarker: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedEnrollmentGridToken, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.courseCode, into: &buf)
+        FfiConverterString.write(value.turma, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterUInt32.write(value.dayOfWeek, into: &buf)
+        FfiConverterString.write(value.startTime, into: &buf)
+        FfiConverterString.write(value.endTime, into: &buf)
+        FfiConverterBool.write(value.hasEadMarker, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentGridToken_lift(_ buf: RustBuffer) throws -> ParsedEnrollmentGridToken {
+    return try FfiConverterTypeParsedEnrollmentGridToken.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentGridToken_lower(_ value: ParsedEnrollmentGridToken) -> RustBuffer {
+    return FfiConverterTypeParsedEnrollmentGridToken.lower(value)
+}
+
+
+public struct ParsedEnrollmentMergedSlot {
+    public var courseCode: String
+    public var turma: String
+    public var dayOfWeek: UInt32
+    public var startTime: String
+    public var endTime: String
+    public var kind: String
+    public var weight: UInt32
+    public var hasEadMarker: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(courseCode: String, turma: String, dayOfWeek: UInt32, startTime: String, endTime: String, kind: String, weight: UInt32, hasEadMarker: Bool) {
+        self.courseCode = courseCode
+        self.turma = turma
+        self.dayOfWeek = dayOfWeek
+        self.startTime = startTime
+        self.endTime = endTime
+        self.kind = kind
+        self.weight = weight
+        self.hasEadMarker = hasEadMarker
+    }
+}
+
+
+
+extension ParsedEnrollmentMergedSlot: Equatable, Hashable {
+    public static func ==(lhs: ParsedEnrollmentMergedSlot, rhs: ParsedEnrollmentMergedSlot) -> Bool {
+        if lhs.courseCode != rhs.courseCode {
+            return false
+        }
+        if lhs.turma != rhs.turma {
+            return false
+        }
+        if lhs.dayOfWeek != rhs.dayOfWeek {
+            return false
+        }
+        if lhs.startTime != rhs.startTime {
+            return false
+        }
+        if lhs.endTime != rhs.endTime {
+            return false
+        }
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.weight != rhs.weight {
+            return false
+        }
+        if lhs.hasEadMarker != rhs.hasEadMarker {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(courseCode)
+        hasher.combine(turma)
+        hasher.combine(dayOfWeek)
+        hasher.combine(startTime)
+        hasher.combine(endTime)
+        hasher.combine(kind)
+        hasher.combine(weight)
+        hasher.combine(hasEadMarker)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedEnrollmentMergedSlot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedEnrollmentMergedSlot {
+        return
+            try ParsedEnrollmentMergedSlot(
+                courseCode: FfiConverterString.read(from: &buf), 
+                turma: FfiConverterString.read(from: &buf), 
+                dayOfWeek: FfiConverterUInt32.read(from: &buf), 
+                startTime: FfiConverterString.read(from: &buf), 
+                endTime: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                weight: FfiConverterUInt32.read(from: &buf), 
+                hasEadMarker: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedEnrollmentMergedSlot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.courseCode, into: &buf)
+        FfiConverterString.write(value.turma, into: &buf)
+        FfiConverterUInt32.write(value.dayOfWeek, into: &buf)
+        FfiConverterString.write(value.startTime, into: &buf)
+        FfiConverterString.write(value.endTime, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterUInt32.write(value.weight, into: &buf)
+        FfiConverterBool.write(value.hasEadMarker, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentMergedSlot_lift(_ buf: RustBuffer) throws -> ParsedEnrollmentMergedSlot {
+    return try FfiConverterTypeParsedEnrollmentMergedSlot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedEnrollmentMergedSlot_lower(_ value: ParsedEnrollmentMergedSlot) -> RustBuffer {
+    return FfiConverterTypeParsedEnrollmentMergedSlot.lower(value)
+}
+
+
+public struct ParsedSyllabusAssessment {
+    public var title: String
+    public var kind: String
+    public var dueDate: String
+    public var dueTime: String
+    public var dayNumber: String
+    public var monthShort: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(title: String, kind: String, dueDate: String, dueTime: String, dayNumber: String, monthShort: String) {
+        self.title = title
+        self.kind = kind
+        self.dueDate = dueDate
+        self.dueTime = dueTime
+        self.dayNumber = dayNumber
+        self.monthShort = monthShort
+    }
+}
+
+
+
+extension ParsedSyllabusAssessment: Equatable, Hashable {
+    public static func ==(lhs: ParsedSyllabusAssessment, rhs: ParsedSyllabusAssessment) -> Bool {
+        if lhs.title != rhs.title {
+            return false
+        }
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.dueDate != rhs.dueDate {
+            return false
+        }
+        if lhs.dueTime != rhs.dueTime {
+            return false
+        }
+        if lhs.dayNumber != rhs.dayNumber {
+            return false
+        }
+        if lhs.monthShort != rhs.monthShort {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(title)
+        hasher.combine(kind)
+        hasher.combine(dueDate)
+        hasher.combine(dueTime)
+        hasher.combine(dayNumber)
+        hasher.combine(monthShort)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedSyllabusAssessment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedSyllabusAssessment {
+        return
+            try ParsedSyllabusAssessment(
+                title: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                dueDate: FfiConverterString.read(from: &buf), 
+                dueTime: FfiConverterString.read(from: &buf), 
+                dayNumber: FfiConverterString.read(from: &buf), 
+                monthShort: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedSyllabusAssessment, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterString.write(value.dueDate, into: &buf)
+        FfiConverterString.write(value.dueTime, into: &buf)
+        FfiConverterString.write(value.dayNumber, into: &buf)
+        FfiConverterString.write(value.monthShort, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedSyllabusAssessment_lift(_ buf: RustBuffer) throws -> ParsedSyllabusAssessment {
+    return try FfiConverterTypeParsedSyllabusAssessment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedSyllabusAssessment_lower(_ value: ParsedSyllabusAssessment) -> RustBuffer {
+    return FfiConverterTypeParsedSyllabusAssessment.lower(value)
+}
+
+
+public struct ParsedSyllabusReport {
+    public var matchedCourse: Bool
+    public var matchedCourseId: String?
+    public var detectedCode: String?
+    public var detectedTitle: String?
+    public var extractedProfessor: String
+    public var hasGradeDistribution: Bool
+    public var hasAssessmentDates: Bool
+    public var assessments: [ParsedSyllabusAssessment]
+    public var warningMessage: String?
+    public var errorMessage: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(matchedCourse: Bool, matchedCourseId: String?, detectedCode: String?, detectedTitle: String?, extractedProfessor: String, hasGradeDistribution: Bool, hasAssessmentDates: Bool, assessments: [ParsedSyllabusAssessment], warningMessage: String?, errorMessage: String?) {
+        self.matchedCourse = matchedCourse
+        self.matchedCourseId = matchedCourseId
+        self.detectedCode = detectedCode
+        self.detectedTitle = detectedTitle
+        self.extractedProfessor = extractedProfessor
+        self.hasGradeDistribution = hasGradeDistribution
+        self.hasAssessmentDates = hasAssessmentDates
+        self.assessments = assessments
+        self.warningMessage = warningMessage
+        self.errorMessage = errorMessage
+    }
+}
+
+
+
+extension ParsedSyllabusReport: Equatable, Hashable {
+    public static func ==(lhs: ParsedSyllabusReport, rhs: ParsedSyllabusReport) -> Bool {
+        if lhs.matchedCourse != rhs.matchedCourse {
+            return false
+        }
+        if lhs.matchedCourseId != rhs.matchedCourseId {
+            return false
+        }
+        if lhs.detectedCode != rhs.detectedCode {
+            return false
+        }
+        if lhs.detectedTitle != rhs.detectedTitle {
+            return false
+        }
+        if lhs.extractedProfessor != rhs.extractedProfessor {
+            return false
+        }
+        if lhs.hasGradeDistribution != rhs.hasGradeDistribution {
+            return false
+        }
+        if lhs.hasAssessmentDates != rhs.hasAssessmentDates {
+            return false
+        }
+        if lhs.assessments != rhs.assessments {
+            return false
+        }
+        if lhs.warningMessage != rhs.warningMessage {
+            return false
+        }
+        if lhs.errorMessage != rhs.errorMessage {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(matchedCourse)
+        hasher.combine(matchedCourseId)
+        hasher.combine(detectedCode)
+        hasher.combine(detectedTitle)
+        hasher.combine(extractedProfessor)
+        hasher.combine(hasGradeDistribution)
+        hasher.combine(hasAssessmentDates)
+        hasher.combine(assessments)
+        hasher.combine(warningMessage)
+        hasher.combine(errorMessage)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedSyllabusReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedSyllabusReport {
+        return
+            try ParsedSyllabusReport(
+                matchedCourse: FfiConverterBool.read(from: &buf), 
+                matchedCourseId: FfiConverterOptionString.read(from: &buf), 
+                detectedCode: FfiConverterOptionString.read(from: &buf), 
+                detectedTitle: FfiConverterOptionString.read(from: &buf), 
+                extractedProfessor: FfiConverterString.read(from: &buf), 
+                hasGradeDistribution: FfiConverterBool.read(from: &buf), 
+                hasAssessmentDates: FfiConverterBool.read(from: &buf), 
+                assessments: FfiConverterSequenceTypeParsedSyllabusAssessment.read(from: &buf), 
+                warningMessage: FfiConverterOptionString.read(from: &buf), 
+                errorMessage: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedSyllabusReport, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.matchedCourse, into: &buf)
+        FfiConverterOptionString.write(value.matchedCourseId, into: &buf)
+        FfiConverterOptionString.write(value.detectedCode, into: &buf)
+        FfiConverterOptionString.write(value.detectedTitle, into: &buf)
+        FfiConverterString.write(value.extractedProfessor, into: &buf)
+        FfiConverterBool.write(value.hasGradeDistribution, into: &buf)
+        FfiConverterBool.write(value.hasAssessmentDates, into: &buf)
+        FfiConverterSequenceTypeParsedSyllabusAssessment.write(value.assessments, into: &buf)
+        FfiConverterOptionString.write(value.warningMessage, into: &buf)
+        FfiConverterOptionString.write(value.errorMessage, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedSyllabusReport_lift(_ buf: RustBuffer) throws -> ParsedSyllabusReport {
+    return try FfiConverterTypeParsedSyllabusReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedSyllabusReport_lower(_ value: ParsedSyllabusReport) -> RustBuffer {
+    return FfiConverterTypeParsedSyllabusReport.lower(value)
+}
+
+
+public struct ParsedTranscriptDocument {
+    public var fullName: String?
+    public var registrationNumber: String?
+    public var courseName: String?
+    public var totalRequiredHours: UInt32?
+    public var completedHours: UInt32?
+    public var entries: [ParsedTranscriptEntry]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(fullName: String?, registrationNumber: String?, courseName: String?, totalRequiredHours: UInt32?, completedHours: UInt32?, entries: [ParsedTranscriptEntry]) {
+        self.fullName = fullName
+        self.registrationNumber = registrationNumber
+        self.courseName = courseName
+        self.totalRequiredHours = totalRequiredHours
+        self.completedHours = completedHours
+        self.entries = entries
+    }
+}
+
+
+
+extension ParsedTranscriptDocument: Equatable, Hashable {
+    public static func ==(lhs: ParsedTranscriptDocument, rhs: ParsedTranscriptDocument) -> Bool {
+        if lhs.fullName != rhs.fullName {
+            return false
+        }
+        if lhs.registrationNumber != rhs.registrationNumber {
+            return false
+        }
+        if lhs.courseName != rhs.courseName {
+            return false
+        }
+        if lhs.totalRequiredHours != rhs.totalRequiredHours {
+            return false
+        }
+        if lhs.completedHours != rhs.completedHours {
+            return false
+        }
+        if lhs.entries != rhs.entries {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(fullName)
+        hasher.combine(registrationNumber)
+        hasher.combine(courseName)
+        hasher.combine(totalRequiredHours)
+        hasher.combine(completedHours)
+        hasher.combine(entries)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedTranscriptDocument: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedTranscriptDocument {
+        return
+            try ParsedTranscriptDocument(
+                fullName: FfiConverterOptionString.read(from: &buf), 
+                registrationNumber: FfiConverterOptionString.read(from: &buf), 
+                courseName: FfiConverterOptionString.read(from: &buf), 
+                totalRequiredHours: FfiConverterOptionUInt32.read(from: &buf), 
+                completedHours: FfiConverterOptionUInt32.read(from: &buf), 
+                entries: FfiConverterSequenceTypeParsedTranscriptEntry.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedTranscriptDocument, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.fullName, into: &buf)
+        FfiConverterOptionString.write(value.registrationNumber, into: &buf)
+        FfiConverterOptionString.write(value.courseName, into: &buf)
+        FfiConverterOptionUInt32.write(value.totalRequiredHours, into: &buf)
+        FfiConverterOptionUInt32.write(value.completedHours, into: &buf)
+        FfiConverterSequenceTypeParsedTranscriptEntry.write(value.entries, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedTranscriptDocument_lift(_ buf: RustBuffer) throws -> ParsedTranscriptDocument {
+    return try FfiConverterTypeParsedTranscriptDocument.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedTranscriptDocument_lower(_ value: ParsedTranscriptDocument) -> RustBuffer {
+    return FfiConverterTypeParsedTranscriptDocument.lower(value)
+}
+
+
+public struct ParsedTranscriptEntry {
+    public var id: String
+    public var semester: String
+    public var code: String
+    public var name: String
+    public var workloadHours: UInt32
+    public var grade: Double?
+    public var absences: UInt32
+    public var totalClasses: UInt32
+    public var status: String
+    public var professor: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, semester: String, code: String, name: String, workloadHours: UInt32, grade: Double?, absences: UInt32, totalClasses: UInt32, status: String, professor: String) {
+        self.id = id
+        self.semester = semester
+        self.code = code
+        self.name = name
+        self.workloadHours = workloadHours
+        self.grade = grade
+        self.absences = absences
+        self.totalClasses = totalClasses
+        self.status = status
+        self.professor = professor
+    }
+}
+
+
+
+extension ParsedTranscriptEntry: Equatable, Hashable {
+    public static func ==(lhs: ParsedTranscriptEntry, rhs: ParsedTranscriptEntry) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.semester != rhs.semester {
+            return false
+        }
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.workloadHours != rhs.workloadHours {
+            return false
+        }
+        if lhs.grade != rhs.grade {
+            return false
+        }
+        if lhs.absences != rhs.absences {
+            return false
+        }
+        if lhs.totalClasses != rhs.totalClasses {
+            return false
+        }
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.professor != rhs.professor {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(semester)
+        hasher.combine(code)
+        hasher.combine(name)
+        hasher.combine(workloadHours)
+        hasher.combine(grade)
+        hasher.combine(absences)
+        hasher.combine(totalClasses)
+        hasher.combine(status)
+        hasher.combine(professor)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeParsedTranscriptEntry: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ParsedTranscriptEntry {
+        return
+            try ParsedTranscriptEntry(
+                id: FfiConverterString.read(from: &buf), 
+                semester: FfiConverterString.read(from: &buf), 
+                code: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                workloadHours: FfiConverterUInt32.read(from: &buf), 
+                grade: FfiConverterOptionDouble.read(from: &buf), 
+                absences: FfiConverterUInt32.read(from: &buf), 
+                totalClasses: FfiConverterUInt32.read(from: &buf), 
+                status: FfiConverterString.read(from: &buf), 
+                professor: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ParsedTranscriptEntry, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.semester, into: &buf)
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt32.write(value.workloadHours, into: &buf)
+        FfiConverterOptionDouble.write(value.grade, into: &buf)
+        FfiConverterUInt32.write(value.absences, into: &buf)
+        FfiConverterUInt32.write(value.totalClasses, into: &buf)
+        FfiConverterString.write(value.status, into: &buf)
+        FfiConverterString.write(value.professor, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedTranscriptEntry_lift(_ buf: RustBuffer) throws -> ParsedTranscriptEntry {
+    return try FfiConverterTypeParsedTranscriptEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeParsedTranscriptEntry_lower(_ value: ParsedTranscriptEntry) -> RustBuffer {
+    return FfiConverterTypeParsedTranscriptEntry.lower(value)
 }
 
 
@@ -4242,385 +4426,29 @@ public func FfiConverterTypeSlotInfo_lower(_ value: SlotInfo) -> RustBuffer {
 }
 
 
-public struct TimetableCell {
-    public var slotId: String
+public struct SyllabusCourseCandidate {
     public var courseId: String
-    public var courseName: String
-    public var shortLocation: String
-    public var departmentId: String
-    public var departmentName: String
-    public var colorHex: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(slotId: String, courseId: String, courseName: String, shortLocation: String, departmentId: String, departmentName: String, colorHex: String) {
-        self.slotId = slotId
-        self.courseId = courseId
-        self.courseName = courseName
-        self.shortLocation = shortLocation
-        self.departmentId = departmentId
-        self.departmentName = departmentName
-        self.colorHex = colorHex
-    }
-}
-
-
-
-extension TimetableCell: Equatable, Hashable {
-    public static func ==(lhs: TimetableCell, rhs: TimetableCell) -> Bool {
-        if lhs.slotId != rhs.slotId {
-            return false
-        }
-        if lhs.courseId != rhs.courseId {
-            return false
-        }
-        if lhs.courseName != rhs.courseName {
-            return false
-        }
-        if lhs.shortLocation != rhs.shortLocation {
-            return false
-        }
-        if lhs.departmentId != rhs.departmentId {
-            return false
-        }
-        if lhs.departmentName != rhs.departmentName {
-            return false
-        }
-        if lhs.colorHex != rhs.colorHex {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(slotId)
-        hasher.combine(courseId)
-        hasher.combine(courseName)
-        hasher.combine(shortLocation)
-        hasher.combine(departmentId)
-        hasher.combine(departmentName)
-        hasher.combine(colorHex)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTimetableCell: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TimetableCell {
-        return
-            try TimetableCell(
-                slotId: FfiConverterString.read(from: &buf), 
-                courseId: FfiConverterString.read(from: &buf), 
-                courseName: FfiConverterString.read(from: &buf), 
-                shortLocation: FfiConverterString.read(from: &buf), 
-                departmentId: FfiConverterString.read(from: &buf), 
-                departmentName: FfiConverterString.read(from: &buf), 
-                colorHex: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TimetableCell, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.slotId, into: &buf)
-        FfiConverterString.write(value.courseId, into: &buf)
-        FfiConverterString.write(value.courseName, into: &buf)
-        FfiConverterString.write(value.shortLocation, into: &buf)
-        FfiConverterString.write(value.departmentId, into: &buf)
-        FfiConverterString.write(value.departmentName, into: &buf)
-        FfiConverterString.write(value.colorHex, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableCell_lift(_ buf: RustBuffer) throws -> TimetableCell {
-    return try FfiConverterTypeTimetableCell.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableCell_lower(_ value: TimetableCell) -> RustBuffer {
-    return FfiConverterTypeTimetableCell.lower(value)
-}
-
-
-public struct TimetableDayCell {
-    public var dayOfWeek: UInt32
-    public var dayLabel: String
-    public var cell: TimetableCell?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(dayOfWeek: UInt32, dayLabel: String, cell: TimetableCell?) {
-        self.dayOfWeek = dayOfWeek
-        self.dayLabel = dayLabel
-        self.cell = cell
-    }
-}
-
-
-
-extension TimetableDayCell: Equatable, Hashable {
-    public static func ==(lhs: TimetableDayCell, rhs: TimetableDayCell) -> Bool {
-        if lhs.dayOfWeek != rhs.dayOfWeek {
-            return false
-        }
-        if lhs.dayLabel != rhs.dayLabel {
-            return false
-        }
-        if lhs.cell != rhs.cell {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(dayOfWeek)
-        hasher.combine(dayLabel)
-        hasher.combine(cell)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTimetableDayCell: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TimetableDayCell {
-        return
-            try TimetableDayCell(
-                dayOfWeek: FfiConverterUInt32.read(from: &buf), 
-                dayLabel: FfiConverterString.read(from: &buf), 
-                cell: FfiConverterOptionTypeTimetableCell.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TimetableDayCell, into buf: inout [UInt8]) {
-        FfiConverterUInt32.write(value.dayOfWeek, into: &buf)
-        FfiConverterString.write(value.dayLabel, into: &buf)
-        FfiConverterOptionTypeTimetableCell.write(value.cell, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableDayCell_lift(_ buf: RustBuffer) throws -> TimetableDayCell {
-    return try FfiConverterTypeTimetableDayCell.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableDayCell_lower(_ value: TimetableDayCell) -> RustBuffer {
-    return FfiConverterTypeTimetableDayCell.lower(value)
-}
-
-
-public struct TimetableRow {
-    public var startTime: String
-    public var endTime: String
-    public var cells: [TimetableDayCell]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(startTime: String, endTime: String, cells: [TimetableDayCell]) {
-        self.startTime = startTime
-        self.endTime = endTime
-        self.cells = cells
-    }
-}
-
-
-
-extension TimetableRow: Equatable, Hashable {
-    public static func ==(lhs: TimetableRow, rhs: TimetableRow) -> Bool {
-        if lhs.startTime != rhs.startTime {
-            return false
-        }
-        if lhs.endTime != rhs.endTime {
-            return false
-        }
-        if lhs.cells != rhs.cells {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(startTime)
-        hasher.combine(endTime)
-        hasher.combine(cells)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTimetableRow: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TimetableRow {
-        return
-            try TimetableRow(
-                startTime: FfiConverterString.read(from: &buf), 
-                endTime: FfiConverterString.read(from: &buf), 
-                cells: FfiConverterSequenceTypeTimetableDayCell.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TimetableRow, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.startTime, into: &buf)
-        FfiConverterString.write(value.endTime, into: &buf)
-        FfiConverterSequenceTypeTimetableDayCell.write(value.cells, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableRow_lift(_ buf: RustBuffer) throws -> TimetableRow {
-    return try FfiConverterTypeTimetableRow.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimetableRow_lower(_ value: TimetableRow) -> RustBuffer {
-    return FfiConverterTypeTimetableRow.lower(value)
-}
-
-
-public struct UfopCampusInfo {
-    public var id: String
-    public var name: String
-    public var city: String
-    public var weatherTempC: Int32
-    public var weatherCondition: String
-    public var isActive: Bool
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(id: String, name: String, city: String, weatherTempC: Int32, weatherCondition: String, isActive: Bool) {
-        self.id = id
-        self.name = name
-        self.city = city
-        self.weatherTempC = weatherTempC
-        self.weatherCondition = weatherCondition
-        self.isActive = isActive
-    }
-}
-
-
-
-extension UfopCampusInfo: Equatable, Hashable {
-    public static func ==(lhs: UfopCampusInfo, rhs: UfopCampusInfo) -> Bool {
-        if lhs.id != rhs.id {
-            return false
-        }
-        if lhs.name != rhs.name {
-            return false
-        }
-        if lhs.city != rhs.city {
-            return false
-        }
-        if lhs.weatherTempC != rhs.weatherTempC {
-            return false
-        }
-        if lhs.weatherCondition != rhs.weatherCondition {
-            return false
-        }
-        if lhs.isActive != rhs.isActive {
-            return false
-        }
-        return true
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(name)
-        hasher.combine(city)
-        hasher.combine(weatherTempC)
-        hasher.combine(weatherCondition)
-        hasher.combine(isActive)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeUfopCampusInfo: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UfopCampusInfo {
-        return
-            try UfopCampusInfo(
-                id: FfiConverterString.read(from: &buf), 
-                name: FfiConverterString.read(from: &buf), 
-                city: FfiConverterString.read(from: &buf), 
-                weatherTempC: FfiConverterInt32.read(from: &buf), 
-                weatherCondition: FfiConverterString.read(from: &buf), 
-                isActive: FfiConverterBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: UfopCampusInfo, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.city, into: &buf)
-        FfiConverterInt32.write(value.weatherTempC, into: &buf)
-        FfiConverterString.write(value.weatherCondition, into: &buf)
-        FfiConverterBool.write(value.isActive, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUfopCampusInfo_lift(_ buf: RustBuffer) throws -> UfopCampusInfo {
-    return try FfiConverterTypeUfopCampusInfo.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUfopCampusInfo_lower(_ value: UfopCampusInfo) -> RustBuffer {
-    return FfiConverterTypeUfopCampusInfo.lower(value)
-}
-
-
-public struct UfopCurriculumTemplate {
-    public var id: String
     public var code: String
     public var name: String
-    public var departmentName: String
-    public var campusName: String
-    public var description: String
-    public var coursesCount: UInt32
+    public var notes: String
+    public var semester: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, code: String, name: String, departmentName: String, campusName: String, description: String, coursesCount: UInt32) {
-        self.id = id
+    public init(courseId: String, code: String, name: String, notes: String, semester: String) {
+        self.courseId = courseId
         self.code = code
         self.name = name
-        self.departmentName = departmentName
-        self.campusName = campusName
-        self.description = description
-        self.coursesCount = coursesCount
+        self.notes = notes
+        self.semester = semester
     }
 }
 
 
 
-extension UfopCurriculumTemplate: Equatable, Hashable {
-    public static func ==(lhs: UfopCurriculumTemplate, rhs: UfopCurriculumTemplate) -> Bool {
-        if lhs.id != rhs.id {
+extension SyllabusCourseCandidate: Equatable, Hashable {
+    public static func ==(lhs: SyllabusCourseCandidate, rhs: SyllabusCourseCandidate) -> Bool {
+        if lhs.courseId != rhs.courseId {
             return false
         }
         if lhs.code != rhs.code {
@@ -4629,29 +4457,21 @@ extension UfopCurriculumTemplate: Equatable, Hashable {
         if lhs.name != rhs.name {
             return false
         }
-        if lhs.departmentName != rhs.departmentName {
+        if lhs.notes != rhs.notes {
             return false
         }
-        if lhs.campusName != rhs.campusName {
-            return false
-        }
-        if lhs.description != rhs.description {
-            return false
-        }
-        if lhs.coursesCount != rhs.coursesCount {
+        if lhs.semester != rhs.semester {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
+        hasher.combine(courseId)
         hasher.combine(code)
         hasher.combine(name)
-        hasher.combine(departmentName)
-        hasher.combine(campusName)
-        hasher.combine(description)
-        hasher.combine(coursesCount)
+        hasher.combine(notes)
+        hasher.combine(semester)
     }
 }
 
@@ -4659,28 +4479,24 @@ extension UfopCurriculumTemplate: Equatable, Hashable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeUfopCurriculumTemplate: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UfopCurriculumTemplate {
+public struct FfiConverterTypeSyllabusCourseCandidate: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SyllabusCourseCandidate {
         return
-            try UfopCurriculumTemplate(
-                id: FfiConverterString.read(from: &buf), 
+            try SyllabusCourseCandidate(
+                courseId: FfiConverterString.read(from: &buf), 
                 code: FfiConverterString.read(from: &buf), 
                 name: FfiConverterString.read(from: &buf), 
-                departmentName: FfiConverterString.read(from: &buf), 
-                campusName: FfiConverterString.read(from: &buf), 
-                description: FfiConverterString.read(from: &buf), 
-                coursesCount: FfiConverterUInt32.read(from: &buf)
+                notes: FfiConverterString.read(from: &buf), 
+                semester: FfiConverterString.read(from: &buf)
         )
     }
 
-    public static func write(_ value: UfopCurriculumTemplate, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
+    public static func write(_ value: SyllabusCourseCandidate, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.courseId, into: &buf)
         FfiConverterString.write(value.code, into: &buf)
         FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.departmentName, into: &buf)
-        FfiConverterString.write(value.campusName, into: &buf)
-        FfiConverterString.write(value.description, into: &buf)
-        FfiConverterUInt32.write(value.coursesCount, into: &buf)
+        FfiConverterString.write(value.notes, into: &buf)
+        FfiConverterString.write(value.semester, into: &buf)
     }
 }
 
@@ -4688,53 +4504,169 @@ public struct FfiConverterTypeUfopCurriculumTemplate: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUfopCurriculumTemplate_lift(_ buf: RustBuffer) throws -> UfopCurriculumTemplate {
-    return try FfiConverterTypeUfopCurriculumTemplate.lift(buf)
+public func FfiConverterTypeSyllabusCourseCandidate_lift(_ buf: RustBuffer) throws -> SyllabusCourseCandidate {
+    return try FfiConverterTypeSyllabusCourseCandidate.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUfopCurriculumTemplate_lower(_ value: UfopCurriculumTemplate) -> RustBuffer {
-    return FfiConverterTypeUfopCurriculumTemplate.lower(value)
+public func FfiConverterTypeSyllabusCourseCandidate_lower(_ value: SyllabusCourseCandidate) -> RustBuffer {
+    return FfiConverterTypeSyllabusCourseCandidate.lower(value)
 }
 
 
-public struct WeeklyTimetable {
-    public var semester: String
-    public var gridTitle: String
-    public var days: [String]
-    public var rows: [TimetableRow]
-    public var legend: [DepartmentColorOption]
+public struct TranscriptCreReport {
+    public var overallCre: Double
+    public var totalRequiredHours: UInt32
+    public var completedHours: UInt32
+    public var totalApproved: UInt32
+    public var totalFailedByGrade: UInt32
+    public var totalFailedByAbsence: UInt32
+    public var semesters: [TranscriptSemesterSummary]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(semester: String, gridTitle: String, days: [String], rows: [TimetableRow], legend: [DepartmentColorOption]) {
-        self.semester = semester
-        self.gridTitle = gridTitle
-        self.days = days
-        self.rows = rows
-        self.legend = legend
+    public init(overallCre: Double, totalRequiredHours: UInt32, completedHours: UInt32, totalApproved: UInt32, totalFailedByGrade: UInt32, totalFailedByAbsence: UInt32, semesters: [TranscriptSemesterSummary]) {
+        self.overallCre = overallCre
+        self.totalRequiredHours = totalRequiredHours
+        self.completedHours = completedHours
+        self.totalApproved = totalApproved
+        self.totalFailedByGrade = totalFailedByGrade
+        self.totalFailedByAbsence = totalFailedByAbsence
+        self.semesters = semesters
     }
 }
 
 
 
-extension WeeklyTimetable: Equatable, Hashable {
-    public static func ==(lhs: WeeklyTimetable, rhs: WeeklyTimetable) -> Bool {
+extension TranscriptCreReport: Equatable, Hashable {
+    public static func ==(lhs: TranscriptCreReport, rhs: TranscriptCreReport) -> Bool {
+        if lhs.overallCre != rhs.overallCre {
+            return false
+        }
+        if lhs.totalRequiredHours != rhs.totalRequiredHours {
+            return false
+        }
+        if lhs.completedHours != rhs.completedHours {
+            return false
+        }
+        if lhs.totalApproved != rhs.totalApproved {
+            return false
+        }
+        if lhs.totalFailedByGrade != rhs.totalFailedByGrade {
+            return false
+        }
+        if lhs.totalFailedByAbsence != rhs.totalFailedByAbsence {
+            return false
+        }
+        if lhs.semesters != rhs.semesters {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(overallCre)
+        hasher.combine(totalRequiredHours)
+        hasher.combine(completedHours)
+        hasher.combine(totalApproved)
+        hasher.combine(totalFailedByGrade)
+        hasher.combine(totalFailedByAbsence)
+        hasher.combine(semesters)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTranscriptCreReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TranscriptCreReport {
+        return
+            try TranscriptCreReport(
+                overallCre: FfiConverterDouble.read(from: &buf), 
+                totalRequiredHours: FfiConverterUInt32.read(from: &buf), 
+                completedHours: FfiConverterUInt32.read(from: &buf), 
+                totalApproved: FfiConverterUInt32.read(from: &buf), 
+                totalFailedByGrade: FfiConverterUInt32.read(from: &buf), 
+                totalFailedByAbsence: FfiConverterUInt32.read(from: &buf), 
+                semesters: FfiConverterSequenceTypeTranscriptSemesterSummary.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TranscriptCreReport, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.overallCre, into: &buf)
+        FfiConverterUInt32.write(value.totalRequiredHours, into: &buf)
+        FfiConverterUInt32.write(value.completedHours, into: &buf)
+        FfiConverterUInt32.write(value.totalApproved, into: &buf)
+        FfiConverterUInt32.write(value.totalFailedByGrade, into: &buf)
+        FfiConverterUInt32.write(value.totalFailedByAbsence, into: &buf)
+        FfiConverterSequenceTypeTranscriptSemesterSummary.write(value.semesters, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTranscriptCreReport_lift(_ buf: RustBuffer) throws -> TranscriptCreReport {
+    return try FfiConverterTypeTranscriptCreReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTranscriptCreReport_lower(_ value: TranscriptCreReport) -> RustBuffer {
+    return FfiConverterTypeTranscriptCreReport.lower(value)
+}
+
+
+public struct TranscriptSemesterSummary {
+    public var semester: String
+    public var cre: Double
+    public var totalWorkloadHours: UInt32
+    public var approvedCount: UInt32
+    public var failedCount: UInt32
+    public var inProgressCount: UInt32
+    public var courses: [ParsedTranscriptEntry]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(semester: String, cre: Double, totalWorkloadHours: UInt32, approvedCount: UInt32, failedCount: UInt32, inProgressCount: UInt32, courses: [ParsedTranscriptEntry]) {
+        self.semester = semester
+        self.cre = cre
+        self.totalWorkloadHours = totalWorkloadHours
+        self.approvedCount = approvedCount
+        self.failedCount = failedCount
+        self.inProgressCount = inProgressCount
+        self.courses = courses
+    }
+}
+
+
+
+extension TranscriptSemesterSummary: Equatable, Hashable {
+    public static func ==(lhs: TranscriptSemesterSummary, rhs: TranscriptSemesterSummary) -> Bool {
         if lhs.semester != rhs.semester {
             return false
         }
-        if lhs.gridTitle != rhs.gridTitle {
+        if lhs.cre != rhs.cre {
             return false
         }
-        if lhs.days != rhs.days {
+        if lhs.totalWorkloadHours != rhs.totalWorkloadHours {
             return false
         }
-        if lhs.rows != rhs.rows {
+        if lhs.approvedCount != rhs.approvedCount {
             return false
         }
-        if lhs.legend != rhs.legend {
+        if lhs.failedCount != rhs.failedCount {
+            return false
+        }
+        if lhs.inProgressCount != rhs.inProgressCount {
+            return false
+        }
+        if lhs.courses != rhs.courses {
             return false
         }
         return true
@@ -4742,10 +4674,12 @@ extension WeeklyTimetable: Equatable, Hashable {
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(semester)
-        hasher.combine(gridTitle)
-        hasher.combine(days)
-        hasher.combine(rows)
-        hasher.combine(legend)
+        hasher.combine(cre)
+        hasher.combine(totalWorkloadHours)
+        hasher.combine(approvedCount)
+        hasher.combine(failedCount)
+        hasher.combine(inProgressCount)
+        hasher.combine(courses)
     }
 }
 
@@ -4753,24 +4687,28 @@ extension WeeklyTimetable: Equatable, Hashable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWeeklyTimetable: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WeeklyTimetable {
+public struct FfiConverterTypeTranscriptSemesterSummary: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TranscriptSemesterSummary {
         return
-            try WeeklyTimetable(
+            try TranscriptSemesterSummary(
                 semester: FfiConverterString.read(from: &buf), 
-                gridTitle: FfiConverterString.read(from: &buf), 
-                days: FfiConverterSequenceString.read(from: &buf), 
-                rows: FfiConverterSequenceTypeTimetableRow.read(from: &buf), 
-                legend: FfiConverterSequenceTypeDepartmentColorOption.read(from: &buf)
+                cre: FfiConverterDouble.read(from: &buf), 
+                totalWorkloadHours: FfiConverterUInt32.read(from: &buf), 
+                approvedCount: FfiConverterUInt32.read(from: &buf), 
+                failedCount: FfiConverterUInt32.read(from: &buf), 
+                inProgressCount: FfiConverterUInt32.read(from: &buf), 
+                courses: FfiConverterSequenceTypeParsedTranscriptEntry.read(from: &buf)
         )
     }
 
-    public static func write(_ value: WeeklyTimetable, into buf: inout [UInt8]) {
+    public static func write(_ value: TranscriptSemesterSummary, into buf: inout [UInt8]) {
         FfiConverterString.write(value.semester, into: &buf)
-        FfiConverterString.write(value.gridTitle, into: &buf)
-        FfiConverterSequenceString.write(value.days, into: &buf)
-        FfiConverterSequenceTypeTimetableRow.write(value.rows, into: &buf)
-        FfiConverterSequenceTypeDepartmentColorOption.write(value.legend, into: &buf)
+        FfiConverterDouble.write(value.cre, into: &buf)
+        FfiConverterUInt32.write(value.totalWorkloadHours, into: &buf)
+        FfiConverterUInt32.write(value.approvedCount, into: &buf)
+        FfiConverterUInt32.write(value.failedCount, into: &buf)
+        FfiConverterUInt32.write(value.inProgressCount, into: &buf)
+        FfiConverterSequenceTypeParsedTranscriptEntry.write(value.courses, into: &buf)
     }
 }
 
@@ -4778,64 +4716,46 @@ public struct FfiConverterTypeWeeklyTimetable: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWeeklyTimetable_lift(_ buf: RustBuffer) throws -> WeeklyTimetable {
-    return try FfiConverterTypeWeeklyTimetable.lift(buf)
+public func FfiConverterTypeTranscriptSemesterSummary_lift(_ buf: RustBuffer) throws -> TranscriptSemesterSummary {
+    return try FfiConverterTypeTranscriptSemesterSummary.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWeeklyTimetable_lower(_ value: WeeklyTimetable) -> RustBuffer {
-    return FfiConverterTypeWeeklyTimetable.lower(value)
-}
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum AttendanceStatus {
-    
-    case attending
-    case absent
-    case cancelled
+public func FfiConverterTypeTranscriptSemesterSummary_lower(_ value: TranscriptSemesterSummary) -> RustBuffer {
+    return FfiConverterTypeTranscriptSemesterSummary.lower(value)
 }
 
 
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAttendanceStatus: FfiConverterRustBuffer {
-    typealias SwiftType = AttendanceStatus
+public struct TranscriptSimulationCourse {
+    public var workloadHours: UInt32
+    public var grade: Double
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AttendanceStatus {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .attending
-        
-        case 2: return .absent
-        
-        case 3: return .cancelled
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(workloadHours: UInt32, grade: Double) {
+        self.workloadHours = workloadHours
+        self.grade = grade
+    }
+}
+
+
+
+extension TranscriptSimulationCourse: Equatable, Hashable {
+    public static func ==(lhs: TranscriptSimulationCourse, rhs: TranscriptSimulationCourse) -> Bool {
+        if lhs.workloadHours != rhs.workloadHours {
+            return false
         }
-    }
-
-    public static func write(_ value: AttendanceStatus, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .attending:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .absent:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .cancelled:
-            writeInt(&buf, Int32(3))
-        
+        if lhs.grade != rhs.grade {
+            return false
         }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(workloadHours)
+        hasher.combine(grade)
     }
 }
 
@@ -4843,22 +4763,35 @@ public struct FfiConverterTypeAttendanceStatus: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAttendanceStatus_lift(_ buf: RustBuffer) throws -> AttendanceStatus {
-    return try FfiConverterTypeAttendanceStatus.lift(buf)
+public struct FfiConverterTypeTranscriptSimulationCourse: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TranscriptSimulationCourse {
+        return
+            try TranscriptSimulationCourse(
+                workloadHours: FfiConverterUInt32.read(from: &buf), 
+                grade: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TranscriptSimulationCourse, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.workloadHours, into: &buf)
+        FfiConverterDouble.write(value.grade, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTranscriptSimulationCourse_lift(_ buf: RustBuffer) throws -> TranscriptSimulationCourse {
+    return try FfiConverterTypeTranscriptSimulationCourse.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeAttendanceStatus_lower(_ value: AttendanceStatus) -> RustBuffer {
-    return FfiConverterTypeAttendanceStatus.lower(value)
+public func FfiConverterTypeTranscriptSimulationCourse_lower(_ value: TranscriptSimulationCourse) -> RustBuffer {
+    return FfiConverterTypeTranscriptSimulationCourse.lower(value)
 }
-
-
-
-extension AttendanceStatus: Equatable, Hashable {}
-
-
 
 
 public enum CampusError {
@@ -4930,6 +4863,155 @@ extension CampusError: Foundation.LocalizedError {
         String(reflecting: self)
     }
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum CurriculumCourseStatus {
+    
+    case completed
+    case available
+    case locked
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseStatus: FfiConverterRustBuffer {
+    typealias SwiftType = CurriculumCourseStatus
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseStatus {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .completed
+        
+        case 2: return .available
+        
+        case 3: return .locked
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CurriculumCourseStatus, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .completed:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .available:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .locked:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseStatus_lift(_ buf: RustBuffer) throws -> CurriculumCourseStatus {
+    return try FfiConverterTypeCurriculumCourseStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseStatus_lower(_ value: CurriculumCourseStatus) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseStatus.lower(value)
+}
+
+
+
+extension CurriculumCourseStatus: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum CurriculumToggleAction {
+    
+    case markedCompleted
+    case unmarkedWithCascade
+    case blockedByPrerequisites
+    case noChange
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumToggleAction: FfiConverterRustBuffer {
+    typealias SwiftType = CurriculumToggleAction
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumToggleAction {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .markedCompleted
+        
+        case 2: return .unmarkedWithCascade
+        
+        case 3: return .blockedByPrerequisites
+        
+        case 4: return .noChange
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CurriculumToggleAction, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .markedCompleted:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .unmarkedWithCascade:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .blockedByPrerequisites:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .noChange:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumToggleAction_lift(_ buf: RustBuffer) throws -> CurriculumToggleAction {
+    return try FfiConverterTypeCurriculumToggleAction.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumToggleAction_lower(_ value: CurriculumToggleAction) -> RustBuffer {
+    return FfiConverterTypeCurriculumToggleAction.lower(value)
+}
+
+
+
+extension CurriculumToggleAction: Equatable, Hashable {}
+
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -5562,69 +5644,29 @@ extension Resolution: Equatable, Hashable {}
 
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum TimelineItemKind {
-    
-    case classSession
-    case commitment
-}
-
-
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeTimelineItemKind: FfiConverterRustBuffer {
-    typealias SwiftType = TimelineItemKind
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TimelineItemKind {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .classSession
-        
-        case 2: return .commitment
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
         }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
     }
 
-    public static func write(_ value: TimelineItemKind, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .classSession:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .commitment:
-            writeInt(&buf, Int32(2))
-        
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
 }
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimelineItemKind_lift(_ buf: RustBuffer) throws -> TimelineItemKind {
-    return try FfiConverterTypeTimelineItemKind.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTimelineItemKind_lower(_ value: TimelineItemKind) -> RustBuffer {
-    return FfiConverterTypeTimelineItemKind.lower(value)
-}
-
-
-
-extension TimelineItemKind: Equatable, Hashable {}
-
-
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -5645,6 +5687,30 @@ fileprivate struct FfiConverterOptionInt32: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5701,6 +5767,54 @@ fileprivate struct FfiConverterOptionTypeCameraFocus: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeCurriculumMatrixVersionMatch: FfiConverterRustBuffer {
+    typealias SwiftType = CurriculumMatrixVersionMatch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCurriculumMatrixVersionMatch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCurriculumMatrixVersionMatch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeCurriculumSemesterTerm: FfiConverterRustBuffer {
+    typealias SwiftType = CurriculumSemesterTerm?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCurriculumSemesterTerm.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCurriculumSemesterTerm.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeFeatureInfo: FfiConverterRustBuffer {
     typealias SwiftType = FeatureInfo?
 
@@ -5741,54 +5855,6 @@ fileprivate struct FfiConverterOptionTypeMapHit: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeMapHit.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeTimetableCell: FfiConverterRustBuffer {
-    typealias SwiftType = TimetableCell?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeTimetableCell.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeTimetableCell.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeAttendanceStatus: FfiConverterRustBuffer {
-    typealias SwiftType = AttendanceStatus?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeAttendanceStatus.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeAttendanceStatus.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5921,131 +5987,6 @@ fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeAbsenceHistoryEntry: FfiConverterRustBuffer {
-    typealias SwiftType = [AbsenceHistoryEntry]
-
-    public static func write(_ value: [AbsenceHistoryEntry], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeAbsenceHistoryEntry.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AbsenceHistoryEntry] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [AbsenceHistoryEntry]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeAbsenceHistoryEntry.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeAcademicCalendarEvent: FfiConverterRustBuffer {
-    typealias SwiftType = [AcademicCalendarEvent]
-
-    public static func write(_ value: [AcademicCalendarEvent], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeAcademicCalendarEvent.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AcademicCalendarEvent] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [AcademicCalendarEvent]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeAcademicCalendarEvent.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeAgendaTimelineItem: FfiConverterRustBuffer {
-    typealias SwiftType = [AgendaTimelineItem]
-
-    public static func write(_ value: [AgendaTimelineItem], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeAgendaTimelineItem.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AgendaTimelineItem] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [AgendaTimelineItem]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeAgendaTimelineItem.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeAssessmentItem: FfiConverterRustBuffer {
-    typealias SwiftType = [AssessmentItem]
-
-    public static func write(_ value: [AssessmentItem], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeAssessmentItem.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AssessmentItem] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [AssessmentItem]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeAssessmentItem.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeAssessmentWithCourse: FfiConverterRustBuffer {
-    typealias SwiftType = [AssessmentWithCourse]
-
-    public static func write(_ value: [AssessmentWithCourse], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeAssessmentWithCourse.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AssessmentWithCourse] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [AssessmentWithCourse]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeAssessmentWithCourse.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuffer {
     typealias SwiftType = [CampusMapSummary]
 
@@ -6071,23 +6012,23 @@ fileprivate struct FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeCourseScheduleSlotItem: FfiConverterRustBuffer {
-    typealias SwiftType = [CourseScheduleSlotItem]
+fileprivate struct FfiConverterSequenceTypeCurriculumCourseNode: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumCourseNode]
 
-    public static func write(_ value: [CourseScheduleSlotItem], into buf: inout [UInt8]) {
+    public static func write(_ value: [CurriculumCourseNode], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeCourseScheduleSlotItem.write(item, into: &buf)
+            FfiConverterTypeCurriculumCourseNode.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CourseScheduleSlotItem] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumCourseNode] {
         let len: Int32 = try readInt(&buf)
-        var seq = [CourseScheduleSlotItem]()
+        var seq = [CurriculumCourseNode]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeCourseScheduleSlotItem.read(from: &buf))
+            seq.append(try FfiConverterTypeCurriculumCourseNode.read(from: &buf))
         }
         return seq
     }
@@ -6096,23 +6037,23 @@ fileprivate struct FfiConverterSequenceTypeCourseScheduleSlotItem: FfiConverterR
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeDayPillItem: FfiConverterRustBuffer {
-    typealias SwiftType = [DayPillItem]
+fileprivate struct FfiConverterSequenceTypeCurriculumCourseState: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumCourseState]
 
-    public static func write(_ value: [DayPillItem], into buf: inout [UInt8]) {
+    public static func write(_ value: [CurriculumCourseState], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeDayPillItem.write(item, into: &buf)
+            FfiConverterTypeCurriculumCourseState.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DayPillItem] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumCourseState] {
         let len: Int32 = try readInt(&buf)
-        var seq = [DayPillItem]()
+        var seq = [CurriculumCourseState]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeDayPillItem.read(from: &buf))
+            seq.append(try FfiConverterTypeCurriculumCourseState.read(from: &buf))
         }
         return seq
     }
@@ -6121,23 +6062,23 @@ fileprivate struct FfiConverterSequenceTypeDayPillItem: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeDepartmentColorOption: FfiConverterRustBuffer {
-    typealias SwiftType = [DepartmentColorOption]
+fileprivate struct FfiConverterSequenceTypeCurriculumMatrixSpec: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumMatrixSpec]
 
-    public static func write(_ value: [DepartmentColorOption], into buf: inout [UInt8]) {
+    public static func write(_ value: [CurriculumMatrixSpec], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeDepartmentColorOption.write(item, into: &buf)
+            FfiConverterTypeCurriculumMatrixSpec.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DepartmentColorOption] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumMatrixSpec] {
         let len: Int32 = try readInt(&buf)
-        var seq = [DepartmentColorOption]()
+        var seq = [CurriculumMatrixSpec]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeDepartmentColorOption.read(from: &buf))
+            seq.append(try FfiConverterTypeCurriculumMatrixSpec.read(from: &buf))
         }
         return seq
     }
@@ -6146,23 +6087,23 @@ fileprivate struct FfiConverterSequenceTypeDepartmentColorOption: FfiConverterRu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeDisciplineSummaryCard: FfiConverterRustBuffer {
-    typealias SwiftType = [DisciplineSummaryCard]
+fileprivate struct FfiConverterSequenceTypeCurriculumPeriodProgress: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumPeriodProgress]
 
-    public static func write(_ value: [DisciplineSummaryCard], into buf: inout [UInt8]) {
+    public static func write(_ value: [CurriculumPeriodProgress], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeDisciplineSummaryCard.write(item, into: &buf)
+            FfiConverterTypeCurriculumPeriodProgress.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DisciplineSummaryCard] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumPeriodProgress] {
         let len: Int32 = try readInt(&buf)
-        var seq = [DisciplineSummaryCard]()
+        var seq = [CurriculumPeriodProgress]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeDisciplineSummaryCard.read(from: &buf))
+            seq.append(try FfiConverterTypeCurriculumPeriodProgress.read(from: &buf))
         }
         return seq
     }
@@ -6188,6 +6129,206 @@ fileprivate struct FfiConverterSequenceTypeFloorLabel: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeFloorLabel.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeGradeCourseRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [GradeCourseRecord]
+
+    public static func write(_ value: [GradeCourseRecord], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeGradeCourseRecord.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [GradeCourseRecord] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [GradeCourseRecord]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeGradeCourseRecord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeGradeSlotRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [GradeSlotRecord]
+
+    public static func write(_ value: [GradeSlotRecord], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeGradeSlotRecord.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [GradeSlotRecord] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [GradeSlotRecord]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeGradeSlotRecord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedCalendarEvent: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedCalendarEvent]
+
+    public static func write(_ value: [ParsedCalendarEvent], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedCalendarEvent.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedCalendarEvent] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedCalendarEvent]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedCalendarEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedEnrollmentCourse: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedEnrollmentCourse]
+
+    public static func write(_ value: [ParsedEnrollmentCourse], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedEnrollmentCourse.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedEnrollmentCourse] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedEnrollmentCourse]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedEnrollmentCourse.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedEnrollmentGridToken: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedEnrollmentGridToken]
+
+    public static func write(_ value: [ParsedEnrollmentGridToken], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedEnrollmentGridToken.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedEnrollmentGridToken] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedEnrollmentGridToken]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedEnrollmentGridToken.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedEnrollmentMergedSlot: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedEnrollmentMergedSlot]
+
+    public static func write(_ value: [ParsedEnrollmentMergedSlot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedEnrollmentMergedSlot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedEnrollmentMergedSlot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedEnrollmentMergedSlot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedEnrollmentMergedSlot.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedSyllabusAssessment: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedSyllabusAssessment]
+
+    public static func write(_ value: [ParsedSyllabusAssessment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedSyllabusAssessment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedSyllabusAssessment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedSyllabusAssessment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedSyllabusAssessment.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeParsedTranscriptEntry: FfiConverterRustBuffer {
+    typealias SwiftType = [ParsedTranscriptEntry]
+
+    public static func write(_ value: [ParsedTranscriptEntry], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeParsedTranscriptEntry.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ParsedTranscriptEntry] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ParsedTranscriptEntry]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeParsedTranscriptEntry.read(from: &buf))
         }
         return seq
     }
@@ -6271,23 +6412,23 @@ fileprivate struct FfiConverterSequenceTypeSearchResult: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeTimetableDayCell: FfiConverterRustBuffer {
-    typealias SwiftType = [TimetableDayCell]
+fileprivate struct FfiConverterSequenceTypeSyllabusCourseCandidate: FfiConverterRustBuffer {
+    typealias SwiftType = [SyllabusCourseCandidate]
 
-    public static func write(_ value: [TimetableDayCell], into buf: inout [UInt8]) {
+    public static func write(_ value: [SyllabusCourseCandidate], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeTimetableDayCell.write(item, into: &buf)
+            FfiConverterTypeSyllabusCourseCandidate.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [TimetableDayCell] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SyllabusCourseCandidate] {
         let len: Int32 = try readInt(&buf)
-        var seq = [TimetableDayCell]()
+        var seq = [SyllabusCourseCandidate]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeTimetableDayCell.read(from: &buf))
+            seq.append(try FfiConverterTypeSyllabusCourseCandidate.read(from: &buf))
         }
         return seq
     }
@@ -6296,23 +6437,23 @@ fileprivate struct FfiConverterSequenceTypeTimetableDayCell: FfiConverterRustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeTimetableRow: FfiConverterRustBuffer {
-    typealias SwiftType = [TimetableRow]
+fileprivate struct FfiConverterSequenceTypeTranscriptSemesterSummary: FfiConverterRustBuffer {
+    typealias SwiftType = [TranscriptSemesterSummary]
 
-    public static func write(_ value: [TimetableRow], into buf: inout [UInt8]) {
+    public static func write(_ value: [TranscriptSemesterSummary], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeTimetableRow.write(item, into: &buf)
+            FfiConverterTypeTranscriptSemesterSummary.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [TimetableRow] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [TranscriptSemesterSummary] {
         let len: Int32 = try readInt(&buf)
-        var seq = [TimetableRow]()
+        var seq = [TranscriptSemesterSummary]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeTimetableRow.read(from: &buf))
+            seq.append(try FfiConverterTypeTranscriptSemesterSummary.read(from: &buf))
         }
         return seq
     }
@@ -6321,48 +6462,23 @@ fileprivate struct FfiConverterSequenceTypeTimetableRow: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeUfopCampusInfo: FfiConverterRustBuffer {
-    typealias SwiftType = [UfopCampusInfo]
+fileprivate struct FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRustBuffer {
+    typealias SwiftType = [TranscriptSimulationCourse]
 
-    public static func write(_ value: [UfopCampusInfo], into buf: inout [UInt8]) {
+    public static func write(_ value: [TranscriptSimulationCourse], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeUfopCampusInfo.write(item, into: &buf)
+            FfiConverterTypeTranscriptSimulationCourse.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UfopCampusInfo] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [TranscriptSimulationCourse] {
         let len: Int32 = try readInt(&buf)
-        var seq = [UfopCampusInfo]()
+        var seq = [TranscriptSimulationCourse]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeUfopCampusInfo.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeUfopCurriculumTemplate: FfiConverterRustBuffer {
-    typealias SwiftType = [UfopCurriculumTemplate]
-
-    public static func write(_ value: [UfopCurriculumTemplate], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeUfopCurriculumTemplate.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UfopCurriculumTemplate] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [UfopCurriculumTemplate]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeUfopCurriculumTemplate.read(from: &buf))
+            seq.append(try FfiConverterTypeTranscriptSimulationCourse.read(from: &buf))
         }
         return seq
     }
@@ -6374,6 +6490,200 @@ public func calculateMaxAbsences(workloadHours: UInt32) -> UInt32 {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
     uniffi_campus_core_fn_func_calculate_max_absences(
         FfiConverterUInt32.lower(workloadHours),$0
+    )
+})
+}
+public func computeTranscriptCreReport(entries: [ParsedTranscriptEntry], totalRequiredHours: UInt32, extraCourses: [TranscriptSimulationCourse]) -> TranscriptCreReport {
+    return try!  FfiConverterTypeTranscriptCreReport.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_compute_transcript_cre_report(
+        FfiConverterSequenceTypeParsedTranscriptEntry.lower(entries),
+        FfiConverterUInt32.lower(totalRequiredHours),
+        FfiConverterSequenceTypeTranscriptSimulationCourse.lower(extraCourses),$0
+    )
+})
+}
+public func curriculumCourseStatus(matrix: CurriculumMatrixSpec, courseCode: String, completedCodes: [String]) -> CurriculumCourseStatus {
+    return try!  FfiConverterTypeCurriculumCourseStatus.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_course_status(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterString.lower(courseCode),
+        FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func curriculumEvaluateAllStatuses(matrix: CurriculumMatrixSpec, completedCodes: [String]) -> [CurriculumCourseState] {
+    return try!  FfiConverterSequenceTypeCurriculumCourseState.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func curriculumParseSemesterTerm(raw: String) -> CurriculumSemesterTerm? {
+    return try!  FfiConverterOptionTypeCurriculumSemesterTerm.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_parse_semester_term(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func curriculumResolveMatrixVersion(matrices: [CurriculumMatrixSpec], courseName: String, registrationNumber: String, earliestTranscriptSemester: String?) -> CurriculumMatrixVersionMatch? {
+    return try!  FfiConverterOptionTypeCurriculumMatrixVersionMatch.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_resolve_matrix_version(
+        FfiConverterSequenceTypeCurriculumMatrixSpec.lower(matrices),
+        FfiConverterString.lower(courseName),
+        FfiConverterString.lower(registrationNumber),
+        FfiConverterOptionString.lower(earliestTranscriptSemester),$0
+    )
+})
+}
+public func curriculumSanitizeCompleted(matrix: CurriculumMatrixSpec, completedCodes: [String]) -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_sanitize_completed(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func curriculumSearchMatrices(matrices: [CurriculumMatrixSpec], query: String) -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_search_matrices(
+        FfiConverterSequenceTypeCurriculumMatrixSpec.lower(matrices),
+        FfiConverterString.lower(query),$0
+    )
+})
+}
+public func curriculumSummarizeProgress(matrix: CurriculumMatrixSpec, completedCodes: [String], alreadySanitized: Bool) -> CurriculumGridSummary {
+    return try!  FfiConverterTypeCurriculumGridSummary.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_summarize_progress(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterBool.lower(alreadySanitized),$0
+    )
+})
+}
+public func curriculumToggleCourse(matrix: CurriculumMatrixSpec, courseCode: String, completedCodes: [String]) -> CurriculumToggleResult {
+    return try!  FfiConverterTypeCurriculumToggleResult.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_toggle_course(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterString.lower(courseCode),
+        FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func decodeUfopGradeQr(qrText: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
+    uniffi_campus_core_fn_func_decode_ufop_grade_qr(
+        FfiConverterString.lower(qrText),$0
+    )
+})
+}
+public func deriveCourseCodeFallback(explicitCode: String?, notes: String, courseId: String, courseName: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_derive_course_code_fallback(
+        FfiConverterOptionString.lower(explicitCode),
+        FfiConverterString.lower(notes),
+        FfiConverterString.lower(courseId),
+        FfiConverterString.lower(courseName),$0
+    )
+})
+}
+public func encodeUfopGradeQr(bundleJson: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
+    uniffi_campus_core_fn_func_encode_ufop_grade_qr(
+        FfiConverterString.lower(bundleJson),$0
+    )
+})
+}
+public func extractDepartmentAcronym(raw: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_extract_department_acronym(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func formatAcademicAssessmentTitle(raw: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_format_academic_assessment_title(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func normalizeUfopPortugueseText(raw: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_normalize_ufop_portuguese_text(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func parseAcademicCalendarText(rawText: String, semester: String, defaultYear: UInt32) -> [ParsedCalendarEvent] {
+    return try!  FfiConverterSequenceTypeParsedCalendarEvent.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_parse_academic_calendar_text(
+        FfiConverterString.lower(rawText),
+        FfiConverterString.lower(semester),
+        FfiConverterUInt32.lower(defaultYear),$0
+    )
+})
+}
+public func parseAcademicTranscriptText(rawText: String)throws  -> ParsedTranscriptDocument {
+    return try  FfiConverterTypeParsedTranscriptDocument.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
+    uniffi_campus_core_fn_func_parse_academic_transcript_text(
+        FfiConverterString.lower(rawText),$0
+    )
+})
+}
+public func parseEnrollmentCertificateText(rawText: String)throws  -> ParsedEnrollmentCertificate {
+    return try  FfiConverterTypeParsedEnrollmentCertificate.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
+    uniffi_campus_core_fn_func_parse_enrollment_certificate_text(
+        FfiConverterString.lower(rawText),$0
+    )
+})
+}
+public func parseSyllabusAutoDetectText(rawText: String, candidates: [SyllabusCourseCandidate], semester: String) -> ParsedSyllabusReport {
+    return try!  FfiConverterTypeParsedSyllabusReport.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_parse_syllabus_auto_detect_text(
+        FfiConverterString.lower(rawText),
+        FfiConverterSequenceTypeSyllabusCourseCandidate.lower(candidates),
+        FfiConverterString.lower(semester),$0
+    )
+})
+}
+public func parseSyllabusText(rawText: String, targetCourseCode: String, targetCourseName: String, targetCourseNotes: String, semester: String) -> ParsedSyllabusReport {
+    return try!  FfiConverterTypeParsedSyllabusReport.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_parse_syllabus_text(
+        FfiConverterString.lower(rawText),
+        FfiConverterString.lower(targetCourseCode),
+        FfiConverterString.lower(targetCourseName),
+        FfiConverterString.lower(targetCourseNotes),
+        FfiConverterString.lower(semester),$0
+    )
+})
+}
+public func parseUfopGradePreview(rawText: String, sourceLabel: String)throws  -> GradeBundlePreview {
+    return try  FfiConverterTypeGradeBundlePreview.lift(try rustCallWithError(FfiConverterTypeCampusError.lift) {
+    uniffi_campus_core_fn_func_parse_ufop_grade_preview(
+        FfiConverterString.lower(rawText),
+        FfiConverterString.lower(sourceLabel),$0
+    )
+})
+}
+public func sanitizeGradeFilenameToken(raw: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_sanitize_grade_filename_token(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func stripDiacriticsLower(value: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_strip_diacritics_lower(
+        FfiConverterString.lower(value),$0
+    )
+})
+}
+public func suggestedGradeFilename(studentName: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_suggested_grade_filename(
+        FfiConverterString.lower(studentName),$0
     )
 })
 }
@@ -6407,100 +6717,79 @@ private var initializationResult: InitializationResult = {
     if (uniffi_campus_core_checksum_func_calculate_max_absences() != 40204) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_campus_core_checksum_func_compute_transcript_cre_report() != 46293) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_course_status() != 55067) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses() != 7644) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_parse_semester_term() != 25459) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_resolve_matrix_version() != 61010) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_sanitize_completed() != 5219) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_search_matrices() != 25816) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_summarize_progress() != 22670) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_toggle_course() != 65516) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_decode_ufop_grade_qr() != 917) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_derive_course_code_fallback() != 37561) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_encode_ufop_grade_qr() != 6768) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_extract_department_acronym() != 7397) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_format_academic_assessment_title() != 25675) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_normalize_ufop_portuguese_text() != 18694) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_academic_calendar_text() != 7342) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_academic_transcript_text() != 46312) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_enrollment_certificate_text() != 11419) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_syllabus_auto_detect_text() != 42658) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_syllabus_text() != 4251) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_parse_ufop_grade_preview() != 37466) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_sanitize_grade_filename_token() != 16891) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_strip_diacritics_lower() != 64001) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_suggested_grade_filename() != 28673) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_campus_core_checksum_func_validate_overlay() != 51210) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_add_schedule_slot() != 55654) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_apply_ufop_template() != 14854) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_create_assessment() != 26746) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_create_commitment() != 65420) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_create_course() != 8978) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_delete_assessment() != 15965) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_delete_commitment() != 32490) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_delete_course() != 12390) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_delete_schedule_slot() != 6148) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_export_schedule_payload() != 30771) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_get_academic_profile_summary() != 49886) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_get_agenda_day() != 57110) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_get_class_check_in() != 22907) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_get_discipline_detail() != 34506) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_get_weekly_timetable() != 57797) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_import_schedule_payload() != 57514) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_absence_history() != 50940) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_all_assessments() != 12862) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_course_slots() != 22647) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_departments() != 13680) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_disciplines() != 36965) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_list_ufop_templates() != 61448) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_reset_semester_to_default_seed() != 31695) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_save_class_check_in() != 10450) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_search_campus_items() != 33343) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_set_active_campus() != 12751) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_toggle_assessment_completed() != 12264) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_update_commitment() != 27849) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_update_course() != 10585) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_update_discipline_notes() != 17634) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_method_campusengine_update_schedule_slot() != 12785) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_method_campusmapengine_get_active_campus_id() != 31725) {
@@ -6534,18 +6823,6 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_method_campusmapengine_set_active_campus() != 13744) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_constructor_campusengine_new() != 10319) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_constructor_campusengine_new_empty() != 2165) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_constructor_campusengine_new_in_memory() != 60637) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_campus_core_checksum_constructor_campusengine_new_in_memory_empty() != 44663) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_constructor_campusmapengine_load_with_overlays() != 56948) {

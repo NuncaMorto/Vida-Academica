@@ -22,7 +22,7 @@ function Invoke-CargoStep {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     if (-not $QuietMode) {
         Write-Host "==> $Label" -ForegroundColor Cyan
-        & cargo @CargoArgs
+        & cargo @CargoArgs | Out-Host
         $code = $LASTEXITCODE
         $sw.Stop()
         if ($code -ne 0) {

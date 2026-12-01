@@ -102,7 +102,7 @@ jobs:
           if printf '%s\n' "${FILES}" | grep -qE '^(android-app/|rust-core/src/ffi/|rust-core/src/models\.rs$|rust-core/uniffi\.toml$|\.github/workflows/ci-quality\.yml$)'; then
             ANDROID="true"
           fi
-          if printf '%s\n' "${FILES}" | grep -qE '^(ios-app/|android-app/app/src/main/assets/ufop_(matrizes_2026_2|matrizes_antigas|room_allocations_2026_2)\.json$|scripts/(check-swift-hygiene\.ps1|build-ios-.*\.sh)$|\.github/workflows/ci-quality\.yml$)'; then
+          if printf '%s\n' "${FILES}" | grep -qE '^(ios-app/|rust-core/src/ffi/|rust-core/src/models\.rs$|rust-core/uniffi\.toml$|android-app/app/src/main/assets/ufop_(matrizes_2026_2|matrizes_antigas|room_allocations_2026_2)\.json$|scripts/(check-swift-hygiene\.ps1|build-ios-.*\.sh)$|\.github/workflows/ci-quality\.yml$)'; then
             IOS="true"
           fi
           if printf '%s\n' "${FILES}" | grep -qE '^docs/'; then
@@ -211,10 +211,16 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy (-D warnings)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          set -euo pipefail
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo clippy --workspace --all-targets --features legacy-sqlite -- -D warnings
 
       - name: Run Rust workspace tests
-        run: cargo test --workspace
+        run: |
+          set -euo pipefail
+          cargo test --workspace
+          cargo test --workspace --features legacy-sqlite
 
       - name: Verify UniFFI Kotlin & Swift bindings have zero drift
         run: pwsh -NoProfile -File scripts/sync-uniffi-bindings.ps1 -CheckOnly
@@ -254,16 +260,24 @@ jobs:
           path: android-app/app/build/reports/lint-results-debug.*
 
   ios-quality:
-    name: iOS Quality (XcodeGen & Simulator build)
+    name: iOS Quality (Rust XCFramework, XcodeGen & Simulator build)
     needs: changes
     if: ${{ needs.changes.outputs.ios == 'true' }}
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust toolchain (iOS Simulator target)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - name: Cache Rust build & Cargo registry
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Select Xcode 26 SDK (fail-fast)
         run: |
@@ -302,6 +316,12 @@ jobs:
           key: ${{ runner.os }}-ios-ci-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift', 'ios-app/CampusUFOPTests/**/*.swift') }}
           restore-keys: |
             ${{ runner.os }}-ios-ci-derived-
+
+      - name: Build CampusCoreFFI.xcframework (Simulator-only)
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build-ios-xcframework.sh
+          ./scripts/build-ios-xcframework.sh --simulator-only
 
       - name: Copy UFOP JSON assets, generate project, build & run iOS unit tests
         run: |

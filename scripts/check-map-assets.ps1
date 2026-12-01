@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Validates UFOP offline 2D map assets, strict JSON/GeoJSON structure, privacy hygiene,
     manifest <-> disk <-> assets.rs parity, UniFFI generated Kotlin/Swift bindings,
@@ -555,6 +555,8 @@ function Get-ExpectedRustFfiChecksums {
 
     $rsFiles = Get-ChildItem -LiteralPath $FfiDir -Filter "*.rs" -File | Sort-Object Name
     foreach ($file in $rsFiles) {
+        # campus_engine.rs é compilado apenas com `--features legacy-sqlite` (fora do build mobile padrão).
+        if ($file.Name -eq "campus_engine.rs") { continue }
         $raw = [System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8)
         $clean = Strip-RustComments -Source $raw
 
@@ -631,7 +633,15 @@ function Get-ExpectedRustFfiChecksums {
 if ([string]::IsNullOrWhiteSpace($KotlinPkg) -or [string]::IsNullOrWhiteSpace($KotlinCdylib) -or [string]::IsNullOrWhiteSpace($SwiftModule)) {
     Add-CheckFailure "Failed to parse package_name/cdylib_name/module_name from rust-core/uniffi.toml"
 } else {
-    $RequiredSymbols = @("CampusEngine", "CampusMapEngine", "RenderBatch", "validateOverlay")
+    $RequiredSymbols = @(
+        "CampusMapEngine",
+        "RenderBatch",
+        "validateOverlay",
+        "parseUfopGradePreview",
+        "normalizeUfopPortugueseText",
+        "curriculumToggleCourse",
+        "parseEnrollmentCertificateText"
+    )
     $KotlinContractVersion = $null
     $SwiftContractVersion = $null
     $KotlinChecksums = @{}
