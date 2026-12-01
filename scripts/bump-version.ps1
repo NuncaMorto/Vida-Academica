@@ -11,7 +11,9 @@
 
     [switch]$BumpMinor,
 
-    [switch]$Stable
+    [switch]$Stable,
+
+    [switch]$SyncAppNotes
 )
 
 $ErrorActionPreference = "Stop"
@@ -143,20 +145,29 @@ if (-not $CheckOnly) {
         Write-Host "[OK]      android-app/app/build.gradle.kts already $Version ($Code)"
     }
 
-    # 2. ios-app/project.yml
+    # 2. ios-app/project.yml (multi-target: app + widget)
     $ymlText = Read-Utf8File $targets.projectYml
+    $mvInitialCount = [regex]::Matches($ymlText, 'MARKETING_VERSION:\s*"?\d+\.\d+\.\d+"?').Count
+    $cpvInitialCount = [regex]::Matches($ymlText, 'CURRENT_PROJECT_VERSION:\s*"?\d+"?').Count
+    if ($mvInitialCount -lt 2) {
+        throw "Expected at least 2 MARKETING_VERSION entries in $($targets.projectYml), found $mvInitialCount"
+    }
+    if ($cpvInitialCount -lt 2) {
+        throw "Expected at least 2 CURRENT_PROJECT_VERSION entries in $($targets.projectYml), found $cpvInitialCount"
+    }
     $ymlUpdated = Apply-RegexReplace -Content $ymlText -Pattern 'MARKETING_VERSION:\s*"?\d+\.\d+\.\d+"?' -Replacement "MARKETING_VERSION: `"$Version`"" -Label "MARKETING_VERSION" -FilePath $targets.projectYml
     $ymlUpdated = Apply-RegexReplace -Content $ymlUpdated -Pattern 'CURRENT_PROJECT_VERSION:\s*"?\d+"?' -Replacement "CURRENT_PROJECT_VERSION: `"$Code`"" -Label "CURRENT_PROJECT_VERSION" -FilePath $targets.projectYml
     if ($ymlUpdated -ne $ymlText) {
         Write-Utf8File $targets.projectYml $ymlUpdated
-        Write-Host "[UPDATED] ios-app/project.yml -> $Version ($Code)"
+        Write-Host "[UPDATED] ios-app/project.yml -> $Version ($Code) [$mvInitialCount targets]"
     } else {
-        Write-Host "[OK]      ios-app/project.yml already $Version ($Code)"
+        Write-Host "[OK]      ios-app/project.yml already $Version ($Code) [$mvInitialCount targets]"
     }
 
     # 3. docs/app.js
     $jsText = Read-Utf8File $targets.docsJs
-    $jsUpdated = Apply-RegexReplace -Content $jsText -Pattern 'releases/tag/v\d+\.\d+\.\d+' -Replacement "releases/tag/v$Version" -Label "FALLBACK URL" -FilePath $targets.docsJs
+    $jsUpdated = Apply-RegexReplace -Content $jsText -Pattern '(\bFALLBACK_TAG\s*=\s*["''])v\d+\.\d+\.\d+(["''])' -Replacement "`${1}v$Version`$2" -Label "FALLBACK_TAG" -FilePath $targets.docsJs
+    $jsUpdated = Apply-RegexReplace -Content $jsUpdated -Pattern 'releases/tag/v\d+\.\d+\.\d+' -Replacement "releases/tag/v$Version" -Label "FALLBACK URL" -FilePath $targets.docsJs
     $badgeReplacement = if ($Stable) { "`$1`"v$Version`"" } else { "`$1`"v$Version · Beta`"" }
     $jsUpdated = Apply-RegexReplace -Content $jsUpdated -Pattern '(\$\("ver-badge"\)\.textContent\s*=\s*)"v\d+\.\d+\.\d+(?:\s+[^\r\n"]*?Beta)?"' -Replacement $badgeReplacement -Label "fallback badge" -FilePath $targets.docsJs
     $jsUpdated = Apply-RegexReplace -Content $jsUpdated -Pattern '(vers[^\r\n"]*\sv)\d+\.\d+\.\d+(\s+no GitHub)' -Replacement "`${1}$Version`$2" -Label "fallback status" -FilePath $targets.docsJs
@@ -169,7 +180,9 @@ if (-not $CheckOnly) {
 
     # 4. docs/index.html
     $htmlText = Read-Utf8File $targets.docsHtml
-    $htmlUpdated = Apply-RegexReplace -Content $htmlText -Pattern 'https://github\.com/NuncaMorto/Vida-Academica/releases/tag/v\d+\.\d+\.\d+' -Replacement "https://github.com/NuncaMorto/Vida-Academica/releases/tag/v$Version" -Label "fallback link" -FilePath $targets.docsHtml
+    $htmlBadgeReplacement = if ($Stable) { "`${1}v$Version`$2" } else { "`${1}v$Version · Beta`$2" }
+    $htmlUpdated = Apply-RegexReplace -Content $htmlText -Pattern '(id\s*=\s*["'']ver-badge["''][^>]*>\s*)v\d+\.\d+\.\d+(?:\s*[^\r\n<]*?Beta)?(\s*<)' -Replacement $htmlBadgeReplacement -Label "#ver-badge" -FilePath $targets.docsHtml
+    $htmlUpdated = Apply-RegexReplace -Content $htmlUpdated -Pattern 'https://github\.com/NuncaMorto/Vida-Academica/releases/tag/v\d+\.\d+\.\d+' -Replacement "https://github.com/NuncaMorto/Vida-Academica/releases/tag/v$Version" -Label "fallback link" -FilePath $targets.docsHtml
     if ($htmlUpdated -ne $htmlText) {
         Write-Utf8File $targets.docsHtml $htmlUpdated
         Write-Host "[UPDATED] docs/index.html -> v$Version"
@@ -185,6 +198,20 @@ if (-not $CheckOnly) {
         Write-Host "[UPDATED] ios-app/.../ReleaseNotesSheetView.swift -> $Version"
     } else {
         Write-Host "[OK]      ios-app/.../ReleaseNotesSheetView.swift currentVersionString already $Version"
+    }
+
+    # 6. Sincronização opcional das notas in-app a partir do topo do CHANGELOG.md
+    if ($SyncAppNotes) {
+        $pyCmd = Get-Command "python" -ErrorAction SilentlyContinue
+        if (-not $pyCmd) { $pyCmd = Get-Command "python3" -ErrorAction SilentlyContinue }
+        if ($null -eq $pyCmd) {
+            throw "Python 3 não encontrado no PATH para executar -SyncAppNotes."
+        }
+        $extractScript = Join-Path $PSScriptRoot "extract-release-notes.py"
+        & $pyCmd.Source $extractScript --sync-app-notes
+        if ($LASTEXITCODE -ne 0) {
+            throw "extract-release-notes.py --sync-app-notes falhou (código $LASTEXITCODE)."
+        }
     }
 }
 
@@ -202,16 +229,44 @@ if ($gradleCheck -notmatch "\bversionName\s*=\s*`"$vEsc`"") {
 }
 
 $ymlCheck = Read-Utf8File $targets.projectYml
-if ($ymlCheck -notmatch "MARKETING_VERSION:\s*`"??$vEsc`"??") {
-    $errors.Add("ios-app/project.yml missing MARKETING_VERSION: `"$Version`"")
+$mvMatches = [regex]::Matches($ymlCheck, 'MARKETING_VERSION:\s*"?(\d+\.\d+\.\d+)"?')
+if ($mvMatches.Count -lt 2) {
+    $errors.Add("ios-app/project.yml expected at least 2 MARKETING_VERSION entries (app + widget), found $($mvMatches.Count)")
+} else {
+    $badMv = @($mvMatches | Where-Object { $_.Groups[1].Value -ne $Version } | ForEach-Object { $_.Groups[1].Value })
+    if ($badMv.Count -gt 0) {
+        $errors.Add("ios-app/project.yml MARKETING_VERSION mismatch across targets: expected `"$Version`", found mismatched value(s) [$($badMv -join ', ')] among $($mvMatches.Count) occurrences")
+    }
 }
-if ($ymlCheck -notmatch "CURRENT_PROJECT_VERSION:\s*`"??$Code`"??") {
-    $errors.Add("ios-app/project.yml missing CURRENT_PROJECT_VERSION: `"$Code`"")
+
+$cpvMatches = [regex]::Matches($ymlCheck, 'CURRENT_PROJECT_VERSION:\s*"?(\d+)"?')
+if ($cpvMatches.Count -lt 2) {
+    $errors.Add("ios-app/project.yml expected at least 2 CURRENT_PROJECT_VERSION entries (app + widget), found $($cpvMatches.Count)")
+} else {
+    $badCpv = @($cpvMatches | Where-Object { $_.Groups[1].Value -ne "$Code" } | ForEach-Object { $_.Groups[1].Value })
+    if ($badCpv.Count -gt 0) {
+        $errors.Add("ios-app/project.yml CURRENT_PROJECT_VERSION mismatch across targets: expected `"$Code`", found mismatched value(s) [$($badCpv -join ', ')] among $($cpvMatches.Count) occurrences")
+    }
 }
 
 $jsCheck = Read-Utf8File $targets.docsJs
-if ($jsCheck -notmatch "releases/tag/v$vEsc") {
-    $errors.Add("docs/app.js FALLBACK tag is not v$Version")
+$fallbackTagMatches = [regex]::Matches($jsCheck, '\bFALLBACK_TAG\s*=\s*["'']v(\d+\.\d+\.\d+)["'']')
+if ($fallbackTagMatches.Count -eq 0) {
+    $errors.Add("docs/app.js missing FALLBACK_TAG = `"v$Version`"")
+} else {
+    $badFallbackTags = @($fallbackTagMatches | Where-Object { $_.Groups[1].Value -ne $Version } | ForEach-Object { "v$($_.Groups[1].Value)" })
+    if ($badFallbackTags.Count -gt 0) {
+        $errors.Add("docs/app.js FALLBACK_TAG is not v$Version (found $($badFallbackTags -join ', '))")
+    }
+}
+$jsReleaseTagMatches = [regex]::Matches($jsCheck, 'releases/tag/v(\d+\.\d+\.\d+)')
+if ($jsReleaseTagMatches.Count -eq 0) {
+    $errors.Add("docs/app.js FALLBACK_URL tag is missing (expected v$Version)")
+} else {
+    $badJsReleaseTags = @($jsReleaseTagMatches | Where-Object { $_.Groups[1].Value -ne $Version } | ForEach-Object { "v$($_.Groups[1].Value)" })
+    if ($badJsReleaseTags.Count -gt 0) {
+        $errors.Add("docs/app.js FALLBACK_URL tag is not v$Version (found $($badJsReleaseTags -join ', '))")
+    }
 }
 $badgeCheckRx = '\$\("ver-badge"\)\.textContent\s*=\s*"v' + $vEsc + '(?:\s+[^\r\n"]*?Beta)?"'
 if ($jsCheck -notmatch $badgeCheckRx) {
@@ -224,8 +279,25 @@ if ($jsCheck -notmatch "\sv$vEsc\s+no GitHub") {
 }
 
 $htmlCheck = Read-Utf8File $targets.docsHtml
-if ($htmlCheck -notmatch "releases/tag/v$vEsc") {
-    $errors.Add("docs/index.html fallback link is not v$Version")
+$htmlBadgeMatch = [regex]::Match($htmlCheck, 'id\s*=\s*["'']ver-badge["''][^>]*>\s*v(\d+\.\d+\.\d+)([^\r\n<]*)\s*<')
+if (-not $htmlBadgeMatch.Success) {
+    $errors.Add("docs/index.html missing id=`"ver-badge`" version (expected v$Version)")
+} else {
+    if ($htmlBadgeMatch.Groups[1].Value -ne $Version) {
+        $errors.Add("docs/index.html id=`"ver-badge`" is not v$Version (found v$($htmlBadgeMatch.Groups[1].Value))")
+    }
+    if ($Stable -and $htmlBadgeMatch.Groups[2].Value -match 'Beta') {
+        $errors.Add("docs/index.html id=`"ver-badge`" still has Beta suffix under -Stable")
+    }
+}
+$htmlReleaseTagMatches = [regex]::Matches($htmlCheck, 'releases/tag/v(\d+\.\d+\.\d+)')
+if ($htmlReleaseTagMatches.Count -eq 0) {
+    $errors.Add("docs/index.html fallback link is missing (expected v$Version)")
+} else {
+    $badHtmlReleaseTags = @($htmlReleaseTagMatches | Where-Object { $_.Groups[1].Value -ne $Version } | ForEach-Object { "v$($_.Groups[1].Value)" })
+    if ($badHtmlReleaseTags.Count -gt 0) {
+        $errors.Add("docs/index.html fallback link is not v$Version (found $($badHtmlReleaseTags -join ', '))")
+    }
 }
 
 $swiftCheck = Read-Utf8File $targets.swiftNotes

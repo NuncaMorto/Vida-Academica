@@ -2,10 +2,66 @@
 .SYNOPSIS
     Verifica formatação, lint (clippy) e suíte de testes do núcleo Rust (`campus_core`).
     Configura automaticamente o ambiente MSVC (vcvars64.bat) no Windows se link.exe não estiver no PATH.
+.PARAMETER Quiet
+    Modo silencioso/compacto: suprime saída verbosa do Cargo quando tudo passa e imprime apenas o resumo (ou erro detalhado em caso de falha).
 #>
+param(
+    [switch]$Quiet
+)
+
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+function Invoke-CargoStep {
+    param(
+        [string]$Label,
+        [string[]]$CargoArgs,
+        [switch]$QuietMode
+    )
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    if (-not $QuietMode) {
+        Write-Host "==> $Label" -ForegroundColor Cyan
+        & cargo @CargoArgs
+        $code = $LASTEXITCODE
+        $sw.Stop()
+        if ($code -ne 0) {
+            $exitCode = if ($code -ne 0) { $code } else { 1 }
+            Write-Host "ERRO: Falha em '$Label'. Código de saída: $exitCode" -ForegroundColor Red
+            exit $exitCode
+        }
+        return $sw.ElapsedMilliseconds
+    }
+
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $captured = & cargo @CargoArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    $sw.Stop()
+
+    if ($code -ne 0) {
+        $exitCode = if ($code -ne 0) { $code } else { 1 }
+        Write-Host "[FAIL] $Label ($($sw.ElapsedMilliseconds) ms, exit $exitCode)" -ForegroundColor Red
+        $lines = foreach ($item in $captured) {
+            if ($item -is [System.Management.Automation.ErrorRecord]) {
+                $item.ToString()
+            } else {
+                [string]$item
+            }
+        }
+        $nonEmpty = @($lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $tail = if ($nonEmpty.Count -gt 40) { $nonEmpty[($nonEmpty.Count - 40)..($nonEmpty.Count - 1)] } else { $nonEmpty }
+        foreach ($l in $tail) {
+            Write-Host "  $l"
+        }
+        exit $exitCode
+    }
+    return $sw.ElapsedMilliseconds
+}
 
 # 1. Configurar ambiente MSVC se link.exe não estiver disponível no PATH (Windows)
 if ($IsWindows -or ($env:OS -like "*Windows*")) {
@@ -26,7 +82,9 @@ if ($IsWindows -or ($env:OS -like "*Windows*")) {
         }
 
         if ($VcvarsBat) {
-            Write-Host "==> link.exe não encontrado no PATH. Configurando ambiente MSVC via: $VcvarsBat" -ForegroundColor Yellow
+            if (-not $Quiet) {
+                Write-Host "==> link.exe não encontrado no PATH. Configurando ambiente MSVC via: $VcvarsBat" -ForegroundColor Yellow
+            }
             $EnvOutput = & cmd.exe /c "call `"$VcvarsBat`" >nul 2>&1 && set"
             foreach ($Line in $EnvOutput) {
                 if ($Line -match '^(.*?)=(.*)$') {
@@ -44,34 +102,19 @@ if (-not (Get-Command "cargo" -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+$totalMs = 0L
 Push-Location $RepoRoot
 try {
-    Write-Host "==> 1/3 cargo fmt --all -- --check" -ForegroundColor Cyan
-    & cargo fmt --all -- --check
-    if ($LASTEXITCODE -ne 0) {
-        $Code = if ($LASTEXITCODE -ne 0) { $LASTEXITCODE } else { 1 }
-        Write-Host "ERRO: Falha na verificação de formatação (cargo fmt). Código de saída: $Code" -ForegroundColor Red
-        exit $Code
-    }
-
-    Write-Host "==> 2/3 cargo clippy --workspace --all-targets -- -D warnings" -ForegroundColor Cyan
-    & cargo clippy --workspace --all-targets -- -D warnings
-    if ($LASTEXITCODE -ne 0) {
-        $Code = if ($LASTEXITCODE -ne 0) { $LASTEXITCODE } else { 1 }
-        Write-Host "ERRO: Falha no cargo clippy. Código de saída: $Code" -ForegroundColor Red
-        exit $Code
-    }
-
-    Write-Host "==> 3/3 cargo test --workspace" -ForegroundColor Cyan
-    & cargo test --workspace
-    if ($LASTEXITCODE -ne 0) {
-        $Code = if ($LASTEXITCODE -ne 0) { $LASTEXITCODE } else { 1 }
-        Write-Host "ERRO: Falha nos testes do workspace Rust. Código de saída: $Code" -ForegroundColor Red
-        exit $Code
-    }
+    $totalMs += Invoke-CargoStep -Label "1/3 cargo fmt --all -- --check" -CargoArgs @("fmt", "--all", "--", "--check") -QuietMode:$Quiet
+    $totalMs += Invoke-CargoStep -Label "2/3 cargo clippy --workspace --all-targets -- -D warnings" -CargoArgs @("clippy", "--workspace", "--all-targets", "--", "-D", "warnings") -QuietMode:$Quiet
+    $totalMs += Invoke-CargoStep -Label "3/3 cargo test --workspace" -CargoArgs @("test", "--workspace") -QuietMode:$Quiet
 } finally {
     Pop-Location
 }
 
-Write-Host "==> Tudo verificado com sucesso!" -ForegroundColor Green
+if ($Quiet) {
+    Write-Host "[PASS] Rust Core (fmt, clippy, test) ($totalMs ms)" -ForegroundColor Green
+} else {
+    Write-Host "==> Tudo verificado com sucesso!" -ForegroundColor Green
+}
 exit 0

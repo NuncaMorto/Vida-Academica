@@ -6,7 +6,8 @@
     Compatible with Windows PowerShell 5.1 and cross-platform PowerShell 7+ (pwsh).
 #>
 param(
-    [switch]$StrictNative
+    [switch]$StrictNative,
+    [switch]$SkipPrivacy
 )
 
 $ErrorActionPreference = "Stop"
@@ -461,38 +462,42 @@ if ($AccountingErrors -eq 0) {
 }
 
 # 3. Privacy scan over all files under rust-core/assets/map_data/
-# Construct local-user path regexes via concatenation to avoid self-matching CI git grep checks.
-$WinUserRx = [regex]::new(('[A-Za-z]:' + '\\' + 'Users' + '\\' + '[^\\\s"''`]+'))
-$MacUserRx = [regex]::new(('/' + 'Users' + '/' + '[^/\s"''`]+'))
-$LinuxUserRx = [regex]::new(('/' + 'home' + '/' + '[^/\s"''`]+'))
-$TokenRx = [regex]::new(('(?:' + 'gh' + '[pous]_[A-Za-z0-9]{20,}|' + 'AIza' + '[0-9A-Za-z_-]{30,})'))
-$EmailRx = [regex]::new('[A-Za-z0-9._%+-]+@(?:gmail|hotmail|outlook|yahoo|live|icloud|proton|protonmail|uol|bol|terra)\.(?:com|com\.br|net|org|me)\b')
+if ($SkipPrivacy) {
+    Write-Host "[SKIP] Privacy scan skipped (-SkipPrivacy; covered by caller)." -ForegroundColor DarkGray
+} else {
+    # Construct local-user path regexes via concatenation to avoid self-matching CI git grep checks.
+    $WinUserRx = [regex]::new(('[A-Za-z]:' + '\\' + 'Users' + '\\' + '[^\\\s"''`]+'))
+    $MacUserRx = [regex]::new(('/' + 'Users' + '/' + '[^/\s"''`]+'))
+    $LinuxUserRx = [regex]::new(('/' + 'home' + '/' + '[^/\s"''`]+'))
+    $TokenRx = [regex]::new(('(?:' + 'gh' + '[pous]_[A-Za-z0-9]{20,}|' + 'AIza' + '[0-9A-Za-z_-]{30,})'))
+    $EmailRx = [regex]::new('[A-Za-z0-9._%+-]+@(?:gmail|hotmail|outlook|yahoo|live|icloud|proton|protonmail|uol|bol|terra)\.(?:com|com\.br|net|org|me)\b')
 
-$PrivacyRules = @(
-    @{ Name = "Personal email"; Regex = $EmailRx }
-    @{ Name = "API/GitHub token"; Regex = $TokenRx }
-    @{ Name = "Windows user path"; Regex = $WinUserRx }
-    @{ Name = "macOS user path"; Regex = $MacUserRx }
-    @{ Name = "Linux home path"; Regex = $LinuxUserRx }
-)
+    $PrivacyRules = @(
+        @{ Name = "Personal email"; Regex = $EmailRx }
+        @{ Name = "API/GitHub token"; Regex = $TokenRx }
+        @{ Name = "Windows user path"; Regex = $WinUserRx }
+        @{ Name = "macOS user path"; Regex = $MacUserRx }
+        @{ Name = "Linux home path"; Regex = $LinuxUserRx }
+    )
 
-$PrivacyViolations = 0
-foreach ($file in $AllMapDataFiles) {
-    $rel = [System.IO.Path]::GetFullPath($file.FullName).Substring($MapDataPrefix.Length).Replace('\', '/')
-    $raw = [System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8)
+    $PrivacyViolations = 0
+    foreach ($file in $AllMapDataFiles) {
+        $rel = [System.IO.Path]::GetFullPath($file.FullName).Substring($MapDataPrefix.Length).Replace('\', '/')
+        $raw = [System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8)
 
-    foreach ($rule in $PrivacyRules) {
-        $match = $rule.Regex.Match($raw)
-        if ($match.Success) {
-            $lineNumber = 1 + ($raw.Substring(0, $match.Index) -split "`n").Count - 1
-            $PrivacyViolations++
-            Add-CheckFailure "Privacy violation in map_data/$rel at line $lineNumber (rule: $($rule.Name))"
+        foreach ($rule in $PrivacyRules) {
+            $match = $rule.Regex.Match($raw)
+            if ($match.Success) {
+                $lineNumber = 1 + ($raw.Substring(0, $match.Index) -split "`n").Count - 1
+                $PrivacyViolations++
+                Add-CheckFailure "Privacy violation in map_data/$rel at line $lineNumber (rule: $($rule.Name))"
+            }
         }
     }
-}
 
-if ($PrivacyViolations -eq 0) {
-    Add-CheckPass "Privacy scan passed across $($AllMapDataFiles.Count) map_data file(s) (0 tokens/emails/local paths)."
+    if ($PrivacyViolations -eq 0) {
+        Add-CheckPass "Privacy scan passed across $($AllMapDataFiles.Count) map_data file(s) (0 tokens/emails/local paths)."
+    }
 }
 
 # 4. Parse rust-core/uniffi.toml and validate Kotlin & Swift generated bindings
@@ -842,5 +847,9 @@ if ($Errors.Count -gt 0) {
     exit 1
 }
 
-Write-Host "[PASS] All map assets, manifest parity, privacy, and UniFFI binding checks passed." -ForegroundColor Green
+if ($SkipPrivacy) {
+    Write-Host "[PASS] All map assets, manifest parity, and UniFFI binding checks passed (privacy skipped via -SkipPrivacy)." -ForegroundColor Green
+} else {
+    Write-Host "[PASS] All map assets, manifest parity, privacy, and UniFFI binding checks passed." -ForegroundColor Green
+}
 exit 0

@@ -133,15 +133,52 @@ if (-not $SkipFfiCheck) {
 Write-Host "==> JAVA_HOME:    $env:JAVA_HOME" -ForegroundColor Cyan
 Write-Host "==> ANDROID_HOME: $env:ANDROID_HOME" -ForegroundColor Cyan
 
+function Test-IsGradleOfflineCacheFailure {
+    param([string]$OutputText)
+    if ([string]::IsNullOrWhiteSpace($OutputText)) { return $false }
+    return ($OutputText -match '(?i)(No cached version|offline mode|Could not resolve|Could not download|not available in offline mode|Cannot download|No cached resource)')
+}
+
 Push-Location $AndroidDir
 try {
-    Write-Host "==> Executando gradlew.bat $GradleTask --no-daemon --offline..." -ForegroundColor Cyan
-    & $GradlewBat $GradleTask --no-daemon --offline
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Build offline falhou (código $LASTEXITCODE); tentando novamente sem --offline..."
-        & $GradlewBat $GradleTask --no-daemon
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha ao compilar $GradleTask (código de saída $LASTEXITCODE)."
+    $OfflineArgs = @($GradleTask, "--no-daemon", "--offline", "--console=plain")
+    $OnlineArgs = @($GradleTask, "--no-daemon", "--console=plain")
+
+    Write-Host "==> Executando gradlew.bat $($OfflineArgs -join ' ')..." -ForegroundColor Cyan
+    $CapturedLines = [System.Collections.Generic.List[string]]::new()
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $GradlewBat @OfflineArgs 2>&1 | ForEach-Object {
+            $line = if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { [string]$_ }
+            $CapturedLines.Add($line)
+            Write-Host $line
+        }
+        $gradleExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+
+    if ($gradleExit -ne 0) {
+        $joinedOut = ($CapturedLines -join "`n")
+        if (Test-IsGradleOfflineCacheFailure -OutputText $joinedOut) {
+            Write-Warning "Build offline falhou por ausência de cache/dependência (código $gradleExit); tentando novamente sem --offline..."
+            $prevPref2 = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                & $GradlewBat @OnlineArgs 2>&1 | ForEach-Object {
+                    $line = if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { [string]$_ }
+                    Write-Host $line
+                }
+                $gradleExit = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $prevPref2
+            }
+        } else {
+            Write-Host "ERRO: Falha de build/compilação em $GradleTask (código $gradleExit); fallback online não será tentado." -ForegroundColor Red
+        }
+        if ($gradleExit -ne 0) {
+            throw "Falha ao compilar $GradleTask (código de saída $gradleExit)."
         }
     }
 } finally {
