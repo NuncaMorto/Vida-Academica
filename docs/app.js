@@ -1,6 +1,6 @@
 const REPO = "NuncaMorto/Vida-Academica";
 const API_RELEASES = `https://api.github.com/repos/${REPO}/releases?per_page=8`;
-const FALLBACK_TAG = "v1.9.19";
+const FALLBACK_TAG = "v1.9.22";
 const FALLBACK_URL = "https://github.com/NuncaMorto/Vida-Academica/releases/tag/v1.9.22";
 
 const ACCENT_STORAGE_KEY = "vida_academica_site_accent";

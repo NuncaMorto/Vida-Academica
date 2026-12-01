@@ -18,7 +18,7 @@ Todos os pacotes instaláveis e o histórico completo de notas de atualização 
 - **Canal atual (Beta Android · branch `develop`):** as compilações de teste são distribuídas apenas para **Android** como **Pre-release**, com suporte a **atualização automática dentro do próprio aplicativo** (download com progresso, verificação SHA-256 e reinício preservando todos os dados).
 - **iOS (`Apple Liquid Glass`):** o código-fonte SwiftUI segue mantido no repositório com previsão de lançamento oficial **v1.0.0 na App Store** quando a publicação estiver disponível.
 - **Fluxo de branches:**
-  - **`develop` (Beta / Testes):** concentra o desenvolvimento contínuo. Builds desta fase (como `v1.9.7`) são publicados como **Pre-release** com `.apk` de testes.
+  - **`develop` (Beta / Testes):** concentra o desenvolvimento contínuo. Builds desta fase (como `v1.9.22`) são publicados como **Pre-release** com `.apk` de testes.
   - **`main` (Estável / Produção):** receberá merge da `develop` no lançamento oficial (**`v1.0.0`**), marcando a Release como **Latest** e gerando o APK assinado sem `-debug` no nome (`Vida-Academica-vX.Y.Z.apk`).
 - **Android (`.apk`):** acesse [nuncamorto.github.io/Vida-Academica](https://nuncamorto.github.io/Vida-Academica/) (ou baixe `Vida-Academica-vX.Y.Z.apk` / `-debug.apk` nas Releases) e abra no aparelho para instalar (habilite *"Instalar apps desconhecidos"* se solicitado). Confira a integridade via `SHA256SUMS.txt` / `.sha256`.
 - **APK Release assinado no CI (para `v1.0.0+`):** o workflow `.github/workflows/build-and-release.yml` gera o APK `release` limpo (sem `-debug`) automaticamente quando os 4 secrets opcionais estão configurados no repositório: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` (localmente via `release.storeFile`, `release.storePassword`, `release.keyAlias` e `release.keyPassword` em `android-app/local.properties`).
@@ -39,7 +39,7 @@ Este projeto é distribuído sob a licença **GNU General Public License v3.0 (G
 3. [Estrutura do Repositório](#estrutura-do-repositório)
 4. [Núcleo Compartilhado (`rust-core`)](#núcleo-compartilhado-rust-core)
    - [Regra de Faltas (25%)](#regra-de-faltas-25)
-   - [Migrações SQLite (001 a 004)](#migrações-sqlite-001-a-004)
+   - [Migrações SQLite (001 a 005)](#migrações-sqlite-001-a-005)
    - [API `CampusEngine` e UniFFI](#api-campusengine-e-uniffi)
 5. [Aplicativo Android (`android-app`)](#aplicativo-android-android-app)
 6. [Aplicativo iOS (`ios-app`)](#aplicativo-ios-ios-app)
@@ -55,7 +55,7 @@ Este projeto é distribuído sob a licença **GNU General Public License v3.0 (G
 
 ## Visão Geral e Arquitetura
 
-O projeto CAMPUS unifica as regras acadêmicas, modelo relacional e lógica de negócio da UFOP em uma única biblioteca Rust (`campus_core`). Por meio do **UniFFI**, as mesmas estruturas e funções são expostas de forma type-safe para Android e iOS, garantindo:
+O projeto **Vida Acadêmica** unifica as regras acadêmicas, modelo relacional, motor de mapa 2D offline e lógica de negócio da UFOP em uma única biblioteca Rust (`campus_core`). Por meio do **UniFFI**, as mesmas estruturas e funções são expostas de forma type-safe para Android e iOS, garantindo:
 
 - **Offline-first determinístico:** O banco de dados SQLite opera localmente no dispositivo (com rusqlite bundled).
 - **Consistência de regras:** Cálculo de faltas, resolução de conflitos de horário e templates curriculares são validados no núcleo Rust.
@@ -81,8 +81,8 @@ O projeto CAMPUS unifica as regras acadêmicas, modelo relacional e lógica de n
                             ▼
            ┌─────────────────────────────────┐
            │      rust-core (Rust 2024)      │
-           │  - CampusEngine & Repositories  │
-           │  - SQLite (001-004 Migrations)  │
+           │  - CampusEngine & MapEngine     │
+           │  - SQLite (001-005 Migrations)  │
            │  - UFOP Attendance & Calendar   │
            └─────────────────────────────────┘
 ```
@@ -101,15 +101,21 @@ O projeto CAMPUS unifica as regras acadêmicas, modelo relacional e lógica de n
 │   │   ├── 001_initial_schema.sql             # Tabelas: departments, courses, schedule_slots, class_sessions, commitments, assessments
 │   │   ├── 002_seed_ufop_2026_2.sql           # Dados base do semestre 2026.2 (Cálculo II, Algoritmos, Álgebra Linear, Física I)
 │   │   ├── 003_sprint2_ufop_scale.sql         # Campi UFOP (Ouro Preto, Mariana, João Monlevade) e calendário acadêmico
-│   │   └── 004_sprint3_course_templates.sql   # Templates curriculares (BCC DECOM, ENGC DECSI, Ciclo Básico EM)
+│   │   ├── 004_sprint3_course_templates.sql   # Templates curriculares (BCC DECOM, ENGC DECSI, Ciclo Básico EM)
+│   │   └── 005_sprint13_official_calendars.sql # Calendários acadêmicos oficiais UFOP (2026.2, 2027.1 e 2027.2)
+│   ├── assets/map_data/                       # Manifest, bases vetoriais GeoJSON, plantas indoor e ocupação de salas
 │   └── src/
-│       ├── lib.rs                             # CampusEngine, setup_scaffolding! e 17 testes unitários
+│       ├── lib.rs                             # Ponto de entrada e setup_scaffolding! do UniFFI
+│       ├── tests.rs                           # Suíte de testes unitários do núcleo (35 testes no workspace com domain/map/tests.rs)
 │       ├── db.rs                              # Gerenciador SQLite e execução de migrações idempotentes
 │       ├── models.rs                          # Estruturas de dados exportadas via UniFFI
-│       ├── repository.rs                      # Operações CRUD, busca, transações e templates
+│       ├── ffi/                               # Interfaces UniFFI: campus_engine.rs e map_engine.rs
+│       ├── repository/                        # Operações CRUD modulares (disciplines, agenda, assessments, profile, helpers)
 │       ├── domain/
 │       │   ├── attendance.rs                  # Cálculo do limite de 25% de faltas
-│       │   └── agenda.rs                      # Formatação de datas em português
+│       │   ├── agenda.rs                      # Formatação de datas em português
+│       │   ├── timetable.rs                   # Regras da grade horária semanal
+│       │   └── map/                           # Motor de mapa 2D indoor offline (projeção, busca, ocupação, 14 testes)
 │       └── bin/
 │           └── uniffi-bindgen.rs              # CLI do uniffi-bindgen
 ├── android-app/                               # Cliente Android (Kotlin 2.0 + Jetpack Compose + Material 3)
@@ -121,23 +127,28 @@ O projeto CAMPUS unifica as regras acadêmicas, modelo relacional e lógica de n
 │           └── java/br/ufop/campus/
 │               ├── MainActivity.kt            # Entrada da aplicação e injeção do repositório
 │               ├── core/
-│               │   ├── ffi/
-│               │   │   └── CampusContracts.kt # Interface CampusCoreRepository, CampusEngineBridgeRepository (JNA) e InMemoryCampusRepository
+│               │   ├── ffi/                   # CampusContracts, ponte JNA/UniFFI, InMemoryCampusRepository e parsers de PDF
+│               │   ├── curriculum/            # Grade Dinâmica interativa e catálogo de matrizes (54 cursos UFOP)
+│               │   ├── map/                   # Controller e utilitários matemáticos do Mapa 2D offline
 │               │   └── uniffi/
 │               │       └── campus_core.kt     # Bindings Kotlin gerados via UniFFI
 │               └── ui/
-│                   ├── navigation/            # Barra inferior com 4 abas
+│                   ├── navigation/            # Navegação principal com 5 abas (Agenda, Disciplinas, Atividades, Perfil e Mapa)
 │                   ├── theme/                 # Paleta de cores por departamento, tipografia e tema Material 3
-│                   ├── agenda/                # Aba 1: Linha do tempo diária, clima e check-in de presença
+│                   ├── agenda/                # Aba 1: Linha do tempo diária, calendário mensal e check-in de presença
 │                   ├── disciplines/           # Aba 2: Cards, busca rápida, detalhes e histórico de faltas/cancelamentos
 │                   ├── activities/            # Aba 3: Central de avaliações e compromissos extras
-│                   ├── profile/               # Aba 4: Perfil acadêmico, status de risco e troca de campus
-│                   └── timetable/             # Modal: Matriz semanal, modelos pré-carregados e restauração de padrão
+│                   ├── profile/               # Aba 4: Perfil acadêmico, métricas, calendário, backup e segurança
+│                   ├── map/                   # Aba 5: Mapa 2D offline com plantas internas, busca e ocupação de salas
+│                   ├── curriculum/            # Grade Dinâmica interativa e Matriz Curricular dos 54 cursos UFOP
+│                   └── timetable/             # Modal: Matriz semanal, modelos pré-carregados e comparação de grades
 ├── ios-app/                                   # Cliente iOS (Swift 5.9+ / SwiftUI iOS 17+)
+│   ├── project.yml                            # Configuração XcodeGen do app e targets
 │   ├── Package.swift                          # SPM com isolamento de build (`exclude: ["CoreFFI/Generated"]`)
 │   └── CampusUFOP/
-│       ├── App/                               # Ciclo de vida e MainTabView (4 abas)
+│       ├── App/                               # Ciclo de vida e MainTabView (5 abas)
 │       ├── Theme/                             # Dynamic Color Palette adaptativa (Dark / Light)
+│       ├── Core/                              # Curriculum/, Map/ e Parsers/ (PDFs UFOP)
 │       ├── CoreFFI/
 │       │   ├── CampusCoreBridge.swift         # CampusStore observável (@Observable) e fallback in-memory
 │       │   └── Generated/                     # Bindings Swift + headers C gerados pelo UniFFI
@@ -145,15 +156,24 @@ O projeto CAMPUS unifica as regras acadêmicas, modelo relacional e lógica de n
 │           ├── Agenda/                        # AgendaView e ClassCheckInSheetView
 │           ├── Disciplines/                   # DisciplinesView, DisciplineDetailSheetView com histórico de marcações
 │           ├── Activities/                    # Central de avaliações e compromissos
-│           ├── Profile/                       # Resumo acadêmico, campi e calendário acadêmico
+│           ├── Profile/                       # Resumo acadêmico, campi, calendário e configurações
+│           ├── Map/                           # Mapa 2D offline com andares, busca e ocupação de salas
+│           ├── Curriculum/                    # Grade Dinâmica interativa e Matriz Curricular UFOP
 │           └── Timetable/                     # TimetableGridView com matriz, templates e restauração 2026.2
 ├── dist/                                      # Pacotes prontos para distribuição e instalação
 │   └── Vida-Academica-vX.Y.Z-debug.apk        # Pacote APK instalável em smartphones Android
 └── scripts/
-    ├── build-apk.ps1                          # Geração do APK debug Android e instalação via adb
-    ├── verify-core.ps1                        # Verificação (fmt, clippy, tests) com auto-detecção MSVC vcvars64.bat
+    ├── verify-all.ps1                         # Orquestrador de verificações (change-aware / completo)
+    ├── dev-context.ps1                        # Auxiliar rápido de paridade, outline de símbolos e auditoria pré-commit
+    ├── build-apk.ps1                          # Geração do APK Android, validação (.so/aapt2/apksigner) e instalação via adb
+    ├── verify-core.ps1                        # Verificação Rust (fmt, clippy, tests) com auto-detecção MSVC vcvars64.bat
+    ├── check-map-assets.ps1                   # Validação de assets de mapa, JSON/GeoJSON, privacidade e bindings UniFFI
+    ├── sync-uniffi-bindings.ps1               # Geração e validação sincronizada dos bindings Kotlin e Swift
     ├── build-android-ffi.ps1                  # Compilação cargo-ndk e uniffi-bindgen para Android
-    └── build-ios-xcframework.sh               # Compilação lipo + xcodebuild XCFramework para iOS
+    ├── build-ios-xcframework.sh               # Compilação lipo + xcodebuild XCFramework para iOS
+    ├── build-ios-ipa.sh                       # Empacotamento iOS no CI
+    ├── bump-version.ps1                       # Sincronismo e validação estrita de versão (Android, iOS, docs e notas)
+    └── publish-release.ps1                    # Publicação controlada de Releases/Pre-releases no GitHub
 ```
 
 ---
@@ -175,12 +195,13 @@ Exemplos práticos:
 - Total de faltas = `manual_absences + absent_session_weights`.
 - Aulas com status `CANCELLED` **não contabilizam falta** (+0), incrementando apenas o contador de aulas canceladas da disciplina.
 
-### Migrações SQLite (001 a 004)
+### Migrações SQLite (001 a 005)
 
 1. **`001_initial_schema.sql`**: Define as entidades relacionais fundamentais (`departments`, `courses`, `schedule_slots`, `class_sessions`, `commitments`, `assessments`) com chaves estrangeiras e índices otimizados para busca por data e semestre.
 2. **`002_seed_ufop_2026_2.sql`**: Popula o semestre base `2026.2` com 4 disciplinas (Cálculo II, Algoritmos, Álgebra Linear, Física I), slots semanais, sessões de aula, compromissos e avaliações com datas de exemplo.
 3. **`003_sprint2_ufop_scale.sql`**: Introduz as tabelas `campuses` (com suporte aos campi de Ouro Preto - Morro do Cruzeiro, Mariana - ICHS e João Monlevade - ICEA) e `academic_calendar_events` (marcos do calendário acadêmico).
 4. **`004_sprint3_course_templates.sql`**: Cria o catálogo de modelos de grade pré-carregados (`tpl_bcc_decom` para Ciência da Computação, `tpl_ec_decsi` para Engenharia de Computação e `tpl_eng_basico` para Ciclo Básico da Escola de Minas), permitindo substituição controlada da grade.
+5. **`005_sprint13_official_calendars.sql`**: Incorpora os calendários acadêmicos oficiais da UFOP (`2026.2`, `2027.1` e `2027.2`) conforme Resolução CUNI 2945 e Calendário Presencial UFOP 2027.
 
 ### API `CampusEngine` e UniFFI
 
@@ -211,11 +232,12 @@ A classe principal `CampusEngine` expõe métodos de alto nível para os cliente
 
 O cliente Android é desenvolvido com **Kotlin 2.0** e **Jetpack Compose Material 3**:
 
-- **Navegação em 4 Abas:**
-  1. **Agenda:** Linha do tempo com cartões de aula e compromissos, previsão de temperatura do campus, pills de dias da semana e Bottom Sheet de check-in (`ClassCheckInBottomSheet`).
+- **Navegação em 5 Abas:**
+  1. **Agenda:** Linha do tempo com cartões de aula e compromissos, calendário mensal, pills de dias da semana e Bottom Sheet de check-in (`ClassCheckInBottomSheet`).
   2. **Disciplinas:** Grade de disciplinas com barra de progresso visual no padrão UFOP (verde $\rightarrow$ amarelo $\rightarrow$ vermelho de alerta), filtro por departamento acadêmico, campo de busca rápida (`OutlinedTextField`), folha de detalhes com anotações e **Histórico de marcações** com pills diferenciadas (`Falta (+1)` vs `Cancelada · 0 faltas`).
   3. **Atividades:** Central com listagem de provas, trabalhos e seminários vinculados a cada disciplina, badges de data (`20 NOV`, `24 NOV`) e alternância de conclusão.
-  4. **Perfil:** Resumo com totalizador de faltas, disciplinas em situação de risco (>= 75% do limite de faltas), seletor de campus ativo (Ouro Preto, Mariana, João Monlevade) e calendário acadêmico.
+  4. **Perfil:** Resumo com totalizador de faltas, disciplinas em situação de risco (>= 75% do limite de faltas), seletor de campus ativo (Ouro Preto, Mariana, João Monlevade), calendário acadêmico, backup/segurança, Grade Dinâmica e Matriz Curricular dos 54 cursos da UFOP.
+  5. **Mapa:** Mapa 2D offline com plantas internas por andar, busca de prédios/salas e consulta de ocupação por horário para Ouro Preto, Mariana e João Monlevade.
 - **Grade de Horários (`TimetableModalScreen`):**
   - Matriz visual semanal de horários.
   - Diálogo de confirmação para aplicação de modelos de grade pré-carregados.
@@ -233,7 +255,7 @@ O cliente iOS é construído em **Swift 5.9+ / SwiftUI** com suporte a **iOS 17+
 
 - **Design e Temas:** Paleta dinâmica adaptativa ao Dark Mode e Light Mode via `CampusTheme.swift`.
 - **Paridade Funcional Completa:**
-  - 4 abas estruturadas em `MainTabView` (Agenda, Disciplinas, Atividades e Perfil).
+  - 5 abas estruturadas em `MainTabView` (Agenda, Disciplinas, Atividades, Perfil e Mapa 2D offline).
   - Folha de detalhes `DisciplineDetailSheetView` com visualização do **Histórico de marcações** (faltas e cancelamentos) e anotações.
   - Barra de busca rápida em `DisciplinesView` para filtragem ágil por nome ou professor.
   - Matriz semanal `TimetableGridView` com importação/exportação JSON, aplicação de modelos com alerta de confirmação e restauração de padrão 2026.2.
@@ -275,9 +297,9 @@ O script automatiza:
    ```powershell
    adb devices
    ```
-5. Instale ou atualize o aplicativo mantendo os dados salvos (substitua `v1.9.7` pela versão atual):
+5. Instale ou atualize o aplicativo mantendo os dados salvos (substitua `v1.9.22` pela versão atual):
    ```powershell
-   adb install -r dist\Vida-Academica-v1.9.7-debug.apk
+   adb install -r dist\Vida-Academica-v1.9.22-debug.apk
    ```
 
 #### Opção B: Instalação Manual Direta no Aparelho (Sideloading)
