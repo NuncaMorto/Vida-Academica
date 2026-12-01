@@ -1,0 +1,123 @@
+package br.ufop.campus
+
+import br.ufop.campus.core.ffi.deriveCourseCodeFallback
+import br.ufop.campus.core.ffi.extractDepartmentAcronym
+import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
+import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
+import br.ufop.campus.core.ffi.stripDiacriticsLower
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CampusPortugueseTextNormalizerTest {
+
+    @Test
+    fun normalizeUfopPortugueseText_restoresAccentsParticlesAndRomanNumerals() {
+        assertEquals("", normalizeUfopPortugueseText("   "))
+        assertEquals("Cálculo I", normalizeUfopPortugueseText("CALCULO I"))
+        assertEquals(
+            "Programação Orientada a Objetos",
+            normalizeUfopPortugueseText("PROGRAMACAO ORIENTADA A OBJETOS")
+        )
+        assertEquals(
+            "Introdução às Engenharias",
+            normalizeUfopPortugueseText("INTRODUCAO AS ENGENHARIAS")
+        )
+        assertEquals(
+            "Ciência da Computação na UFOP",
+            normalizeUfopPortugueseText("CIENCIA DA COMPUTACAO NA UFOP")
+        )
+        assertEquals(
+            "Equações Diferenciais Ordinárias III",
+            normalizeUfopPortugueseText("EQUACOES DIFERENCIAIS ORDINARIAS iii")
+        )
+    }
+
+    @Test
+    fun normalizeUfopPortugueseText_preservesAcronymsCodesHyphensAndTitles() {
+        assertEquals(
+            "Laboratório de POO e IA no ICEB",
+            normalizeUfopPortugueseText("LABORATORIO DE POO E IA NO ICEB")
+        )
+        assertEquals(
+            "BCC201 - Estrutura de Dados II",
+            normalizeUfopPortugueseText("bcc201 - ESTRUTURA DE DADOS II")
+        )
+        assertEquals(
+            "Pré-Cálculo e Termodinâmica",
+            normalizeUfopPortugueseText("PRE-CALCULO E TERMODINAMICA")
+        )
+        assertEquals(
+            "Prof.ª Patrícia Araújo",
+            normalizeUfopPortugueseText("prof.ª PATRICIA ARAUJO")
+        )
+        assertEquals(
+            "Dr. João Antônio Gonçalves",
+            normalizeUfopPortugueseText("DR. JOAO ANTONIO GONCALVES")
+        )
+    }
+
+    @Test
+    fun normalizeUfopPortugueseText_appliesSuffixAccentsForUnknownWords() {
+        assertEquals(
+            "Especificações e Verificação de Sistemas",
+            normalizeUfopPortugueseText("ESPECIFICACOES E VERIFICACAO DE SISTEMAS")
+        )
+        assertEquals(
+            "Reconstruções e Manutenções",
+            normalizeUfopPortugueseText("RECONSTRUCOES E MANUTENCOES")
+        )
+    }
+
+    @Test
+    fun extractDepartmentAcronym_splitsSupportedDelimiters() {
+        assertEquals("", extractDepartmentAcronym("   "))
+        assertEquals("DECOM", extractDepartmentAcronym("DECOM · Ciência da Computação"))
+        assertEquals("DEMAT", extractDepartmentAcronym("DEMAT - Matemática"))
+        assertEquals("DECEA", extractDepartmentAcronym("DECEA / Engenharia"))
+        assertEquals("ICEB", extractDepartmentAcronym("ICEB — Instituto"))
+    }
+
+    @Test
+    fun formatAcademicAssessmentTitle_normalizesAllCapsAndPreservesMixedUserCase() {
+        assertEquals("", formatAcademicAssessmentTitle("  "))
+        assertEquals(
+            "Prova P1 de Cálculo I",
+            formatAcademicAssessmentTitle("PROVA P1 DE CALCULO I")
+        )
+        assertEquals(
+            "Trabalho Prático TP2 de BCC201",
+            formatAcademicAssessmentTitle("TRABALHO PRATICO TP2 DE BCC201")
+        )
+        // Texto digitado com maiúsculas/minúsculas mistas mantém estilo, mas sobe siglas/códigos
+        assertEquals(
+            "Revisão de POO para P2 de BCC201",
+            formatAcademicAssessmentTitle("Revisão de poo para p2 de bcc201")
+        )
+    }
+
+    @Test
+    fun stripDiacriticsLower_andDeriveCourseCodeFallback_coverAllStrategies() {
+        assertEquals("programacao avancada", stripDiacriticsLower("Programação Avançada"))
+
+        assertEquals(
+            "BCC201",
+            deriveCourseCodeFallback("bcc201", "", "id_1", "Estrutura de Dados")
+        )
+        assertEquals(
+            "MAT105",
+            deriveCourseCodeFallback(null, "Turma 11 · Código: mat105", "id_2", "Cálculo I")
+        )
+        assertEquals(
+            "ECO310",
+            deriveCourseCodeFallback(null, "", "id_3", "ECO310 Economia Política")
+        )
+        assertEquals(
+            "FIS202",
+            deriveCourseCodeFallback(null, "", "fis202_2026_2", "Física II")
+        )
+        assertEquals(
+            "CALCII",
+            deriveCourseCodeFallback(null, "", "custom_id", "Cálculo II")
+        )
+    }
+}

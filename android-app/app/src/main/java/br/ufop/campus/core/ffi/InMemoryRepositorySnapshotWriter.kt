@@ -1,9 +1,172 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
+internal data class PersistedCourseSnapshot(
+    val courseId: String,
+    val code: String,
+    val semester: String,
+    val departmentId: String,
+    val departmentName: String,
+    val resolvedColorHex: String,
+    val name: String,
+    val professor: String,
+    val workloadHours: Int,
+    val maxAbsences: Int,
+    val baseAbsences: Int,
+    val baseCancelledClasses: Int,
+    val buildingAndRoom: String,
+    val shortLocation: String,
+    val notes: String
+)
+
+internal data class PersistedSessionSnapshot(
+    val slotId: String,
+    val courseId: String,
+    val sessionDate: String,
+    val status: AttendanceStatus,
+    val weatherTempC: Int,
+    val weatherCondition: String,
+    val classWeight: Int,
+    val startTime: String,
+    val endTime: String
+)
+
+internal data class PersistedStateSnapshot(
+    val activeCampusId: String,
+    val generatedIdCounter: Long,
+    val lastWeatherFetchEpochMs: Long,
+    val darkThemePreference: String,
+    val accentColorPreference: String,
+    val attendanceIndicatorStyle: String,
+    val exportFolderTreeUri: String?,
+    val exportFolderDisplayLabel: String,
+    val studentProfile: StudentProfile,
+    val campusWeatherById: Map<String, InMemoryCampusRepository.CampusWeather>,
+    val departmentColorOverrides: Map<String, String>,
+    val courses: List<PersistedCourseSnapshot>,
+    val slots: List<SlotSeed>,
+    val sessions: List<PersistedSessionSnapshot>,
+    val commitments: List<CommitmentSeed>,
+    val assessments: List<AssessmentItem>,
+    val friendSchedules: List<InMemoryCampusRepository.FriendScheduleEntry>,
+    val calendarEventsBySemester: Map<String, List<AcademicCalendarEvent>>,
+    val adminUnlocked: Boolean,
+    val pendingCalendarUpdate: AcademicCalendarUpdatePackage?,
+    val latestPublishedCalendarUpdate: AcademicCalendarUpdatePackage?,
+    val totalRequiredHours: Int,
+    val importedCompletedHours: Int,
+    val transcriptEntries: List<TranscriptCourseEntry>,
+    val guidedTourCompleted: Boolean,
+    val lastSeenReleaseVersion: String,
+    val accessibilitySettings: CampusAccessibilitySettings,
+    val dynamicGridCompletedByMatrix: Map<String, List<String>>,
+    val selectedCurriculumVersionsByCourse: Map<String, String>,
+    val notificationPreferences: NotificationPreferences
+)
+
+/**
+ * Captura um snapshot imutável em memória sob o lock rápido do repositório,
+ * permitindo que a serialização JSON, criptografia AES-GCM e escrita em disco
+ * aconteçam fora do lock e fora da Main Thread.
+ */
+internal fun InMemoryCampusRepository.capturePersistedStateSnapshotLocked(): PersistedStateSnapshot {
+    val slotById = slots.associateBy { it.slotId }
+    val courseSnapshots = courses.values.map { course ->
+        PersistedCourseSnapshot(
+            courseId = course.courseId,
+            code = resolveCourseCode(course),
+            semester = course.semester,
+            departmentId = course.departmentId,
+            departmentName = resolveDepartmentName(course),
+            resolvedColorHex = resolveCourseColor(course),
+            name = course.name,
+            professor = course.professor,
+            workloadHours = course.workloadHours,
+            maxAbsences = course.maxAbsences,
+            baseAbsences = course.baseAbsences,
+            baseCancelledClasses = course.baseCancelledClasses,
+            buildingAndRoom = course.buildingAndRoom,
+            shortLocation = course.shortLocation,
+            notes = notesByCourseId[course.courseId] ?: course.initialNotes
+        )
+    }
+
+    val sessionSnapshots = ArrayList<PersistedSessionSnapshot>(checkInStatusBySessionKey.size)
+    checkInStatusBySessionKey.forEach { (key, status) ->
+        val separator = key.lastIndexOf('_')
+        if (separator > 0) {
+            val slotId = key.substring(0, separator)
+            val sessionDate = key.substring(separator + 1)
+            val slot = slotById[slotId]
+            sessionSnapshots.add(
+                PersistedSessionSnapshot(
+                    slotId = slotId,
+                    courseId = slot?.courseId ?: "",
+                    sessionDate = sessionDate,
+                    status = status,
+                    weatherTempC = slot?.defaultTempC ?: 22,
+                    weatherCondition = slot?.weatherCondition ?: "Ensolarado",
+                    classWeight = if (status == AttendanceStatus.ABSENT) (slot?.classWeight ?: 1) else 0,
+                    startTime = slot?.startTime ?: "08:00",
+                    endTime = slot?.endTime ?: "09:40"
+                )
+            )
+        }
+    }
+
+    val assessmentSnapshots = ArrayList<AssessmentItem>()
+    assessmentsByCourseId.values.forEach { list ->
+        assessmentSnapshots.addAll(list)
+    }
+
+    val calendarSnapshots = LinkedHashMap<String, List<AcademicCalendarEvent>>(calendarEventsBySemester.size)
+    calendarEventsBySemester.forEach { (sem, list) ->
+        calendarSnapshots[sem] = list.toList()
+    }
+
+    val dynamicGridSnapshots = LinkedHashMap<String, List<String>>(dynamicGridCompletedByMatrix.size)
+    dynamicGridCompletedByMatrix.forEach { (matrixId, codes) ->
+        dynamicGridSnapshots[matrixId] = codes.toList()
+    }
+
+    return PersistedStateSnapshot(
+        activeCampusId = activeCampusId,
+        generatedIdCounter = generatedIdCounter,
+        lastWeatherFetchEpochMs = lastWeatherFetchEpochMs,
+        darkThemePreference = darkThemePreference,
+        accentColorPreference = accentColorPreference,
+        attendanceIndicatorStyle = attendanceIndicatorStyle,
+        exportFolderTreeUri = exportFolderTreeUri,
+        exportFolderDisplayLabel = exportFolderDisplayLabel,
+        studentProfile = studentProfile,
+        campusWeatherById = LinkedHashMap(campusWeatherById),
+        departmentColorOverrides = LinkedHashMap(departmentColorOverrides),
+        courses = courseSnapshots,
+        slots = slots.toList(),
+        sessions = sessionSnapshots,
+        commitments = commitments.toList(),
+        assessments = assessmentSnapshots,
+        friendSchedules = friendSchedules.toList(),
+        calendarEventsBySemester = calendarSnapshots,
+        adminUnlocked = adminUnlocked,
+        pendingCalendarUpdate = pendingCalendarUpdate,
+        latestPublishedCalendarUpdate = latestPublishedCalendarUpdate,
+        totalRequiredHours = totalRequiredHours,
+        importedCompletedHours = importedCompletedHours,
+        transcriptEntries = transcriptEntries.toList(),
+        guidedTourCompleted = guidedTourCompleted,
+        lastSeenReleaseVersion = lastSeenReleaseVersion,
+        accessibilitySettings = accessibilitySettings,
+        dynamicGridCompletedByMatrix = dynamicGridSnapshots,
+        selectedCurriculumVersionsByCourse = LinkedHashMap(selectedCurriculumVersionsByCourse),
+        notificationPreferences = notificationPreferences
+    )
+}
+
+internal fun PersistedStateSnapshot.toJsonObject(): JSONObject {
     val root = JSONObject()
     root.put("schemaVersion", PERSISTED_SCHEMA_VERSION)
     root.put("activeCampusId", activeCampusId)
@@ -51,16 +214,16 @@ internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
     root.put("departmentColorOverrides", deptColorsJson)
 
     val coursesArr = JSONArray()
-    courses.values.forEach { course ->
+    courses.forEach { course ->
         val obj = JSONObject()
         obj.put("id", course.courseId)
         obj.put("courseId", course.courseId)
-        obj.put("code", resolveCourseCode(course))
+        obj.put("code", course.code)
         obj.put("semester", course.semester)
         obj.put("departmentId", course.departmentId)
-        obj.put("departmentName", resolveDepartmentName(course))
-        obj.put("colorOverrideHex", resolveCourseColor(course))
-        obj.put("defaultColorHex", resolveCourseColor(course))
+        obj.put("departmentName", course.departmentName)
+        obj.put("colorOverrideHex", course.resolvedColorHex)
+        obj.put("defaultColorHex", course.resolvedColorHex)
         obj.put("name", course.name)
         obj.put("professor", course.professor)
         obj.put("workloadHours", course.workloadHours)
@@ -69,7 +232,7 @@ internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
         obj.put("baseCancelledClasses", course.baseCancelledClasses)
         obj.put("buildingAndRoom", course.buildingAndRoom)
         obj.put("shortLocation", course.shortLocation)
-        obj.put("notes", notesByCourseId[course.courseId] ?: course.initialNotes)
+        obj.put("notes", course.notes)
         coursesArr.put(obj)
     }
     root.put("courses", coursesArr)
@@ -93,24 +256,18 @@ internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
     root.put("slots", slotsArr)
 
     val sessionsArr = JSONArray()
-    checkInStatusBySessionKey.forEach { (key, status) ->
-        val separator = key.lastIndexOf('_')
-        if (separator > 0) {
-            val slotId = key.substring(0, separator)
-            val sessionDate = key.substring(separator + 1)
-            val slot = slots.find { it.slotId == slotId }
-            val obj = JSONObject()
-            obj.put("slotId", slotId)
-            obj.put("courseId", slot?.courseId ?: "")
-            obj.put("sessionDate", sessionDate)
-            obj.put("status", status.name)
-            obj.put("weatherTempC", slot?.defaultTempC ?: 22)
-            obj.put("weatherCondition", slot?.weatherCondition ?: "Ensolarado")
-            obj.put("classWeight", if (status == AttendanceStatus.ABSENT) (slot?.classWeight ?: 1) else 0)
-            obj.put("startTime", slot?.startTime ?: "08:00")
-            obj.put("endTime", slot?.endTime ?: "09:40")
-            sessionsArr.put(obj)
-        }
+    sessions.forEach { session ->
+        val obj = JSONObject()
+        obj.put("slotId", session.slotId)
+        obj.put("courseId", session.courseId)
+        obj.put("sessionDate", session.sessionDate)
+        obj.put("status", session.status.name)
+        obj.put("weatherTempC", session.weatherTempC)
+        obj.put("weatherCondition", session.weatherCondition)
+        obj.put("classWeight", session.classWeight)
+        obj.put("startTime", session.startTime)
+        obj.put("endTime", session.endTime)
+        sessionsArr.put(obj)
     }
     root.put("sessions", sessionsArr)
 
@@ -131,20 +288,18 @@ internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
     root.put("commitments", commitmentsArr)
 
     val assessmentsArr = JSONArray()
-    assessmentsByCourseId.values.forEach { list ->
-        list.forEach { item ->
-            val obj = JSONObject()
-            obj.put("id", item.id)
-            obj.put("courseId", item.courseId)
-            obj.put("dayNumber", item.dayNumber)
-            obj.put("monthShort", item.monthShort)
-            obj.put("title", item.title)
-            obj.put("kind", item.kind)
-            obj.put("dueTime", item.dueTime)
-            obj.put("dueDate", item.dueDate)
-            obj.put("completed", item.completed)
-            assessmentsArr.put(obj)
-        }
+    assessments.forEach { item ->
+        val obj = JSONObject()
+        obj.put("id", item.id)
+        obj.put("courseId", item.courseId)
+        obj.put("dayNumber", item.dayNumber)
+        obj.put("monthShort", item.monthShort)
+        obj.put("title", item.title)
+        obj.put("kind", item.kind)
+        obj.put("dueTime", item.dueTime)
+        obj.put("dueDate", item.dueDate)
+        obj.put("completed", item.completed)
+        assessmentsArr.put(obj)
     }
     root.put("assessments", assessmentsArr)
 
@@ -270,3 +425,6 @@ internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject {
 
     return root
 }
+
+internal fun InMemoryCampusRepository.buildPersistedJsonLocked(): JSONObject =
+    capturePersistedStateSnapshotLocked().toJsonObject()

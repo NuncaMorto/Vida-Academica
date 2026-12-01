@@ -25,7 +25,8 @@ class CampusEngineBridgeRepository(
     private val dbPath: String? = null,
     private val stateFile: File? = null,
     private val onStatePersisted: (() -> Unit)? = null,
-    useNativeAcademicEngine: Boolean = false
+    useNativeAcademicEngine: Boolean = false,
+    asyncPersistence: Boolean = false
 ) : CampusCoreRepository {
 
     private val lock = Any()
@@ -49,11 +50,19 @@ class CampusEngineBridgeRepository(
     private val fallback = InMemoryCampusRepository(
         stateFile = stateFile,
         onMutation = { _mutationVersion.update { it + 1L } },
-        onStatePersisted = onStatePersisted
+        onStatePersisted = onStatePersisted,
+        asyncPersistence = asyncPersistence
     )
+
+    override val themeAndPrefsState: StateFlow<ThemeAndPrefsState>
+        get() = fallback.themeAndPrefsState
 
     override val persistenceLoadError: StateFlow<PersistenceLoadErrorState>
         get() = fallback.persistenceLoadError
+
+    override fun flush() {
+        fallback.flush()
+    }
 
     override fun isPersistenceBlockedDueToLoadError(): Boolean = synchronized(lock) {
         fallback.isPersistenceBlockedDueToLoadError()
@@ -67,11 +76,13 @@ class CampusEngineBridgeRepository(
         recovered
     }
 
-    override fun resetStateAfterLoadErrorAndUnlockPersistence(): Unit = synchronized(lock) {
-        fallback.resetStateAfterLoadErrorAndUnlockPersistence()
-        _mutationVersion.update { it + 1L }
-        runCatching { onStatePersisted?.invoke() }
-        Unit
+    override fun resetStateAfterLoadErrorAndUnlockPersistence() {
+        fallback.persistenceQueue.discardPendingAndWait()
+        synchronized(lock) {
+            fallback.resetStateAfterLoadErrorAndUnlockPersistence()
+            _mutationVersion.update { it + 1L }
+            runCatching { onStatePersisted?.invoke() }
+        }
     }
 
     @Volatile
@@ -771,40 +782,48 @@ class CampusEngineBridgeRepository(
         _mutationVersion.value += 1L
     }
 
-    override fun exportFullAccountSnapshotJson(): String = synchronized(lock) {
-        fallback.exportFullAccountSnapshotJson()
+    override fun exportFullAccountSnapshotJson(): String {
+        fallback.flush()
+        return synchronized(lock) {
+            fallback.exportFullAccountSnapshotJson()
+        }
     }
 
-    override fun restoreFullAccountSnapshotJson(rawJson: String): Boolean = synchronized(lock) {
-        val restored = fallback.restoreFullAccountSnapshotJson(rawJson)
-        if (restored) {
+    override fun restoreFullAccountSnapshotJson(rawJson: String): Boolean {
+        fallback.persistenceQueue.discardPendingAndWait()
+        return synchronized(lock) {
+            val restored = fallback.restoreFullAccountSnapshotJson(rawJson)
+            if (restored) {
+                _mutationVersion.value += 1L
+            }
+            restored
+        }
+    }
+
+    override fun wipeAllUserDataForLogout() {
+        fallback.persistenceQueue.discardPendingAndWait()
+        synchronized(lock) {
+            fallback.wipeAllUserDataForLogout()
+            val engine = uniffiEngine
+            if (engine != null) {
+                runCatching { engine.close() }
+                uniffiEngine = null
+            }
+            dbPath?.let { path ->
+                runCatching { File(path).delete() }
+                runCatching { File("$path-wal").delete() }
+                runCatching { File("$path-shm").delete() }
+                runCatching { File("$path-journal").delete() }
+            }
+            stateFile?.parentFile?.let { dir ->
+                runCatching { File(dir, "campus_ufop.db").delete() }
+                runCatching { File(dir, "campus_ufop.db-wal").delete() }
+                runCatching { File(dir, "campus_ufop.db-shm").delete() }
+                runCatching { File(dir, "campus_ufop.db-journal").delete() }
+            }
             _mutationVersion.value += 1L
+            runCatching { onStatePersisted?.invoke() }
         }
-        restored
-    }
-
-    override fun wipeAllUserDataForLogout(): Unit = synchronized(lock) {
-        fallback.wipeAllUserDataForLogout()
-        val engine = uniffiEngine
-        if (engine != null) {
-            runCatching { engine.close() }
-            uniffiEngine = null
-        }
-        dbPath?.let { path ->
-            runCatching { File(path).delete() }
-            runCatching { File("$path-wal").delete() }
-            runCatching { File("$path-shm").delete() }
-            runCatching { File("$path-journal").delete() }
-        }
-        stateFile?.parentFile?.let { dir ->
-            runCatching { File(dir, "campus_ufop.db").delete() }
-            runCatching { File(dir, "campus_ufop.db-wal").delete() }
-            runCatching { File(dir, "campus_ufop.db-shm").delete() }
-            runCatching { File(dir, "campus_ufop.db-journal").delete() }
-        }
-        _mutationVersion.value += 1L
-        runCatching { onStatePersisted?.invoke() }
-        Unit
     }
 
     // Sprint 14 APIs

@@ -4,7 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import br.ufop.campus.core.security.CampusCryptoEngine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -12,6 +19,89 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+
+/**
+ * Fila serial coalescente para persistência assíncrona em [Dispatchers.IO].
+ *
+ * Múltiplas mutações que chegam enquanto uma gravação está em voo são coalescidas
+ * em um único snapshot pendente (sempre o mais recente), mantendo escrita atômica
+ * e `fd.sync()` fora da Main Thread. [flush] drena de forma síncrona até o último
+ * snapshot pendente concluir.
+ */
+internal class CoalescingPersistenceQueue(
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val writer: (PersistedStateSnapshot, Boolean) -> Boolean
+) {
+    private val queueLock = Any()
+    private var pendingSnapshot: PersistedStateSnapshot? = null
+    private var pendingEncryptPlaintextBackup: Boolean = false
+    private var activeDrain: CompletableDeferred<Unit>? = null
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    fun enqueue(
+        snapshot: PersistedStateSnapshot,
+        encryptExistingPlaintextBackup: Boolean = false
+    ) {
+        synchronized(queueLock) {
+            pendingSnapshot = snapshot
+            pendingEncryptPlaintextBackup =
+                pendingEncryptPlaintextBackup || encryptExistingPlaintextBackup
+            if (activeDrain == null) {
+                val drainSignal = CompletableDeferred<Unit>()
+                activeDrain = drainSignal
+                scope.launch {
+                    drainLoop(drainSignal)
+                }
+            }
+        }
+    }
+
+    private fun drainLoop(drainSignal: CompletableDeferred<Unit>) {
+        while (true) {
+            val nextSnapshot: PersistedStateSnapshot
+            val encryptBackup: Boolean
+            synchronized(queueLock) {
+                val candidate = pendingSnapshot
+                if (candidate == null) {
+                    activeDrain = null
+                    drainSignal.complete(Unit)
+                    return
+                }
+                nextSnapshot = candidate
+                encryptBackup = pendingEncryptPlaintextBackup
+                pendingSnapshot = null
+                pendingEncryptPlaintextBackup = false
+            }
+            runCatching {
+                writer(nextSnapshot, encryptBackup)
+            }
+        }
+    }
+
+    /** Bloqueia o chamador até drenar qualquer gravação em voo e o último snapshot pendente. */
+    fun flush() {
+        while (true) {
+            val signal = synchronized(queueLock) { activeDrain } ?: return
+            runBlocking { signal.await() }
+        }
+    }
+
+    /**
+     * Descarta qualquer snapshot ainda não iniciado e aguarda apenas a gravação em voo
+     * (se houver) concluir — usado antes de apagar arquivos em logout/reset para evitar
+     * que um save assíncrono recrie o arquivo apagado.
+     */
+    fun discardPendingAndWait() {
+        while (true) {
+            val signal = synchronized(queueLock) {
+                pendingSnapshot = null
+                pendingEncryptPlaintextBackup = false
+                activeDrain
+            } ?: return
+            runBlocking { signal.await() }
+        }
+    }
+}
 
 internal fun InMemoryCampusRepository.exportSchedulePayloadImpl(semester: String): String =
     synchronized(lock) {
@@ -247,11 +337,14 @@ internal fun InMemoryCampusRepository.importSchedulePayloadImpl(jsonPayload: Str
         importedCount
     }
 
-internal fun InMemoryCampusRepository.exportFullAccountSnapshotJsonImpl(): String =
-    synchronized(lock) { buildPersistedJsonLocked().toString() }
+internal fun InMemoryCampusRepository.exportFullAccountSnapshotJsonImpl(): String {
+    flushImpl()
+    return synchronized(lock) { buildPersistedJsonLocked().toString() }
+}
 
-internal fun InMemoryCampusRepository.restoreFullAccountSnapshotJsonImpl(rawJson: String): Boolean =
-    synchronized(lock) {
+internal fun InMemoryCampusRepository.restoreFullAccountSnapshotJsonImpl(rawJson: String): Boolean {
+    persistenceQueue.discardPendingAndWait()
+    return synchronized(lock) {
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) return@synchronized false
         val root = try {
@@ -275,16 +368,18 @@ internal fun InMemoryCampusRepository.restoreFullAccountSnapshotJsonImpl(rawJson
 
         val wasBlocked = persistenceBlockedDueToLoadError
         persistenceBlockedDueToLoadError = false
-        val persisted = persistStateLocked()
+        val persisted = persistStateLocked(synchronous = true)
         if (wasBlocked && stateFile != null && !persisted) {
             persistenceBlockedDueToLoadError = true
             applyVirginStateLocked()
             return@synchronized false
         }
         _persistenceLoadError.value = PersistenceLoadErrorState()
+        syncThemeAndPrefsLocked(bumpAvatarVersion = true)
         _mutationVersion.update { it + 1L }
         true
     }
+}
 
 internal fun InMemoryCampusRepository.retryLoadPersistedStateImpl(): Boolean =
     synchronized(lock) {
@@ -294,12 +389,14 @@ internal fun InMemoryCampusRepository.retryLoadPersistedStateImpl(): Boolean =
             allowQuarantineCreation = false
         )
         if (recovered) {
+            syncThemeAndPrefsLocked(bumpAvatarVersion = true)
             _mutationVersion.update { it + 1L }
         }
         recovered
     }
 
 internal fun InMemoryCampusRepository.resetStateAfterLoadErrorAndUnlockPersistenceImpl() {
+    persistenceQueue.discardPendingAndWait()
     synchronized(lock) {
         stateFile?.let { targetFile ->
             val parentDir = targetFile.absoluteFile.parentFile
@@ -319,12 +416,14 @@ internal fun InMemoryCampusRepository.resetStateAfterLoadErrorAndUnlockPersisten
         applyVirginStateLocked()
         persistenceBlockedDueToLoadError = false
         _persistenceLoadError.value = PersistenceLoadErrorState()
+        syncThemeAndPrefsLocked(bumpAvatarVersion = true)
         _mutationVersion.update { it + 1L }
         runCatching { onStatePersisted?.invoke() }
     }
 }
 
 internal fun InMemoryCampusRepository.wipeAllUserDataForLogoutImpl() {
+    persistenceQueue.discardPendingAndWait()
     synchronized(lock) {
         applyVirginStateLocked()
         persistenceBlockedDueToLoadError = false
@@ -337,6 +436,7 @@ internal fun InMemoryCampusRepository.wipeAllUserDataForLogoutImpl() {
                 runCatching { File(parentDir, "${targetFile.name}.tmp").delete() }
             }
         }
+        syncThemeAndPrefsLocked(bumpAvatarVersion = true)
         _mutationVersion.update { it + 1L }
         runCatching { onStatePersisted?.invoke() }
     }
@@ -415,7 +515,7 @@ internal fun InMemoryCampusRepository.loadPersistedStateOrFallbackLocked(
                     }
                 }
                 // Migração v1.7.5 -> v1.8.0: regrava imediatamente criptografado em disco.
-                persistStateLocked(encryptExistingPlaintextBackup = true)
+                persistStateLocked(encryptExistingPlaintextBackup = true, synchronous = true)
             } else if (candidate != file) {
                 runCatching {
                     Files.copy(
@@ -480,18 +580,46 @@ private fun createCorruptQuarantineCopies(existingFiles: List<File>): List<Strin
     return copiedNames
 }
 
+internal fun InMemoryCampusRepository.flushImpl() {
+    persistenceQueue.flush()
+}
+
 internal fun InMemoryCampusRepository.persistStateLocked(
-    encryptExistingPlaintextBackup: Boolean = false
+    encryptExistingPlaintextBackup: Boolean = false,
+    synchronous: Boolean = false
 ): Boolean {
+    syncThemeAndPrefsLocked()
     if (persistenceBlockedDueToLoadError) return false
-    val targetFile = stateFile ?: return true
+    if (stateFile == null) return true
+    val snapshot = capturePersistedStateSnapshotLocked()
+    if (!asyncPersistence || synchronous) {
+        return writePersistedSnapshotToDisk(
+            targetFile = stateFile,
+            snapshot = snapshot,
+            encryptExistingPlaintextBackup = encryptExistingPlaintextBackup,
+            onStatePersisted = onStatePersisted
+        )
+    }
+    persistenceQueue.enqueue(
+        snapshot = snapshot,
+        encryptExistingPlaintextBackup = encryptExistingPlaintextBackup
+    )
+    return true
+}
+
+internal fun writePersistedSnapshotToDisk(
+    targetFile: File,
+    snapshot: PersistedStateSnapshot,
+    encryptExistingPlaintextBackup: Boolean = false,
+    onStatePersisted: (() -> Unit)? = null
+): Boolean {
     var persisted = false
     try {
         val parentDir = targetFile.absoluteFile.parentFile
         if (parentDir != null && !parentDir.exists()) {
             parentDir.mkdirs()
         }
-        val plaintextJson = buildPersistedJsonLocked().toString()
+        val plaintextJson = snapshot.toJsonObject().toString()
         val encryptedPayload = CampusCryptoEngine.encryptStatePayload(plaintextJson)
         val payloadBytes = encryptedPayload.toByteArray(Charsets.UTF_8)
         val tempFile = File(parentDir, "${targetFile.name}.tmp")

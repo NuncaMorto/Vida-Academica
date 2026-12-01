@@ -11,10 +11,13 @@ import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.core.ffi.stripDiacriticsLower
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 data class InitialCourseSlotInput(
@@ -52,7 +55,8 @@ data class DisciplinesUiState(
 }
 
 class DisciplinesViewModel(
-    internal val repository: CampusCoreRepository
+    internal val repository: CampusCoreRepository,
+    observerDispatcher: CoroutineDispatcher? = null
 ) : ViewModel() {
 
     private val initialSemesters = repository.listAvailableSemesters()
@@ -65,6 +69,10 @@ class DisciplinesViewModel(
         departmentId = null
     )
 
+    private var cachedSemesterDisciplines: List<DisciplineSummaryCard> = initialDisciplines
+    private var cachedSlotsByCourseId: Map<String, List<CourseScheduleSlotItem>> =
+        buildSlotsByCourseId(initialDisciplines)
+
     private val _uiState = MutableStateFlow(
         DisciplinesUiState(
             selectedSemester = initialSelectedSemester,
@@ -73,7 +81,7 @@ class DisciplinesViewModel(
             allDepartments = repository.listDepartments(),
             ufopBuildings = repository.listUfopBuildings(),
             disciplines = initialDisciplines,
-            slotsByCourseId = buildSlotsByCourseId(initialDisciplines)
+            slotsByCourseId = cachedSlotsByCourseId
         )
     )
     val uiState: StateFlow<DisciplinesUiState> = _uiState.asStateFlow()
@@ -85,62 +93,47 @@ class DisciplinesViewModel(
         get() = _uiState.value.activeDetailHistory
 
     init {
-        sharedRepository = repository
-        activeInstance = this
-        viewModelScope.launch {
-            repository.mutationVersion.collectLatest {
-                refreshDisciplinesAndDetail()
-            }
+        val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
+            repository.mutationVersion
+                .drop(1)
+                .collectLatest {
+                    refreshDisciplinesAndDetail()
+                }
         }
-    }
-
-    override fun onCleared() {
-        if (activeInstance === this) {
-            activeInstance = null
+        if (observerDispatcher != null) {
+            viewModelScope.launch(observerDispatcher, block = mutationCollectorBlock)
+        } else {
+            viewModelScope.launch(block = mutationCollectorBlock)
         }
-        super.onCleared()
     }
 
     fun onSearchQueryChange(query: String) {
         val current = _uiState.value
-        val semesterDepartments = repository.listDepartmentsForSemester(current.selectedSemester)
-        val effectiveDepartmentId = current.selectedDepartmentId
-            ?.takeIf { id -> semesterDepartments.any { it.id == id } }
-        val updatedList = filterDisciplines(
-            semester = current.selectedSemester,
-            departmentId = effectiveDepartmentId,
+        val updatedList = filterCachedDisciplines(
+            source = cachedSemesterDisciplines,
+            departmentId = current.selectedDepartmentId,
             query = query
         )
         _uiState.value = current.copy(
             searchQuery = query,
-            selectedDepartmentId = effectiveDepartmentId,
-            availableSemesters = repository.listAvailableSemesters()
-                .ifEmpty { listOf(DisciplinesUiState.DEFAULT_SEMESTER) },
-            departments = semesterDepartments,
-            allDepartments = repository.listDepartments(),
             disciplines = updatedList,
-            slotsByCourseId = buildSlotsByCourseId(updatedList)
+            slotsByCourseId = sliceSlotsFor(updatedList)
         )
     }
 
     fun selectDepartment(departmentId: String?) {
         val current = _uiState.value
-        val semesterDepartments = repository.listDepartmentsForSemester(current.selectedSemester)
         val effectiveDepartmentId = departmentId
-            ?.takeIf { id -> semesterDepartments.any { it.id == id } }
-        val updatedList = filterDisciplines(
-            semester = current.selectedSemester,
+            ?.takeIf { id -> current.departments.any { it.id == id } }
+        val updatedList = filterCachedDisciplines(
+            source = cachedSemesterDisciplines,
             departmentId = effectiveDepartmentId,
             query = current.searchQuery
         )
         _uiState.value = current.copy(
             selectedDepartmentId = effectiveDepartmentId,
-            availableSemesters = repository.listAvailableSemesters()
-                .ifEmpty { listOf(DisciplinesUiState.DEFAULT_SEMESTER) },
-            departments = semesterDepartments,
-            allDepartments = repository.listDepartments(),
             disciplines = updatedList,
-            slotsByCourseId = buildSlotsByCourseId(updatedList)
+            slotsByCourseId = sliceSlotsFor(updatedList)
         )
     }
 
@@ -149,8 +142,14 @@ class DisciplinesViewModel(
         val semesterDepartments = repository.listDepartmentsForSemester(semester)
         val effectiveDepartmentId = current.selectedDepartmentId
             ?.takeIf { id -> semesterDepartments.any { it.id == id } }
-        val updatedList = filterDisciplines(
+        val allSemesterDisciplines = repository.listDisciplines(
             semester = semester,
+            departmentId = null
+        )
+        cachedSemesterDisciplines = allSemesterDisciplines
+        cachedSlotsByCourseId = buildSlotsByCourseId(allSemesterDisciplines)
+        val updatedList = filterCachedDisciplines(
+            source = allSemesterDisciplines,
             departmentId = effectiveDepartmentId,
             query = current.searchQuery
         )
@@ -162,7 +161,7 @@ class DisciplinesViewModel(
             departments = semesterDepartments,
             allDepartments = repository.listDepartments(),
             disciplines = updatedList,
-            slotsByCourseId = buildSlotsByCourseId(updatedList)
+            slotsByCourseId = sliceSlotsFor(updatedList)
         )
     }
 
@@ -423,30 +422,33 @@ class DisciplinesViewModel(
         importedCount
     }
 
-    private fun filterDisciplines(
-        semester: String,
+    private fun filterCachedDisciplines(
+        source: List<DisciplineSummaryCard>,
         departmentId: String?,
         query: String
     ): List<DisciplineSummaryCard> {
-        val cleanQuery = query.trim()
-        val baseList = if (cleanQuery.isEmpty()) {
-            repository.listDisciplines(
-                semester = semester,
-                departmentId = departmentId
-            )
+        val byDept = if (departmentId.isNullOrBlank()) {
+            source
         } else {
-            val matched = repository.searchCampusItems(
-                semester = semester,
-                query = cleanQuery
-            ).courses
-            if (departmentId.isNullOrBlank()) {
-                matched
-            } else {
-                matched.filter { it.departmentId == departmentId }
-            }
+            source.filter { it.departmentId == departmentId }
         }
-        return baseList
+        val cleanQuery = query.trim()
+        if (cleanQuery.isEmpty()) return byDept
+        val needle = stripDiacriticsLower(cleanQuery)
+        return byDept.filter { card ->
+            stripDiacriticsLower(card.name).contains(needle) ||
+                stripDiacriticsLower(card.departmentName).contains(needle) ||
+                stripDiacriticsLower(card.courseId).contains(needle) ||
+                stripDiacriticsLower(card.code).contains(needle)
+        }
     }
+
+    private fun sliceSlotsFor(
+        disciplines: List<DisciplineSummaryCard>
+    ): Map<String, List<CourseScheduleSlotItem>> =
+        disciplines.associate { card ->
+            card.courseId to (cachedSlotsByCourseId[card.courseId] ?: emptyList())
+        }
 
     private fun buildSlotsByCourseId(
         disciplines: List<DisciplineSummaryCard>
@@ -471,8 +473,10 @@ class DisciplinesViewModel(
             semester = effectiveSemester,
             departmentId = null
         )
-        val updatedList = filterDisciplines(
-            semester = effectiveSemester,
+        cachedSemesterDisciplines = allSemesterDisciplines
+        cachedSlotsByCourseId = buildSlotsByCourseId(allSemesterDisciplines)
+        val updatedList = filterCachedDisciplines(
+            source = allSemesterDisciplines,
             departmentId = effectiveDepartmentId,
             query = current.searchQuery
         )
@@ -481,7 +485,8 @@ class DisciplinesViewModel(
             ?.takeIf { id -> allSemesterDisciplines.any { it.courseId == id } }
             ?.let { id -> repository.getDisciplineDetail(id) }
         val updatedSlots = if (updatedDetail != null) {
-            repository.listCourseSlots(updatedDetail.summary.courseId)
+            cachedSlotsByCourseId[updatedDetail.summary.courseId]
+                ?: repository.listCourseSlots(updatedDetail.summary.courseId)
         } else {
             emptyList()
         }
@@ -498,7 +503,7 @@ class DisciplinesViewModel(
             allDepartments = updatedAllDepartments,
             ufopBuildings = updatedBuildings,
             disciplines = updatedList,
-            slotsByCourseId = buildSlotsByCourseId(updatedList),
+            slotsByCourseId = sliceSlotsFor(updatedList),
             activeDetail = updatedDetail,
             activeDetailSlots = updatedSlots,
             activeDetailHistory = updatedHistory
@@ -506,14 +511,7 @@ class DisciplinesViewModel(
     }
 
     companion object {
-        @Volatile
-        internal var sharedRepository: CampusCoreRepository? = null
-
-        @Volatile
-        internal var activeInstance: DisciplinesViewModel? = null
-
         fun provideFactory(repository: CampusCoreRepository): ViewModelProvider.Factory {
-            sharedRepository = repository
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {

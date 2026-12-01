@@ -69,6 +69,7 @@ internal fun InMemoryCampusRepository.saveStudentProfileImpl(profile: StudentPro
         val resolvedCampusCity = ufopCampusesSeed.find { it.id == activeCampusId }?.city
             ?: profile.campusName.trim().ifBlank { "Ouro Preto" }
 
+        val previousAvatarPath = studentProfile.avatarPath
         studentProfile = profile.copy(
             fullName = profile.fullName.trim(),
             registrationNumber = profile.registrationNumber.trim(),
@@ -79,6 +80,9 @@ internal fun InMemoryCampusRepository.saveStudentProfileImpl(profile: StudentPro
             semesterEndDate = cleanEnd,
             avatarPath = profile.avatarPath?.trim()?.takeIf { it.isNotEmpty() }
         )
+        if (studentProfile.avatarPath != previousAvatarPath || studentProfile.avatarPath != null) {
+            syncThemeAndPrefsLocked(bumpAvatarVersion = true)
+        }
         persistStateLocked()
         _mutationVersion.value += 1L
         studentProfile

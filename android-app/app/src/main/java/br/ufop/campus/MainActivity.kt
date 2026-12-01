@@ -10,9 +10,12 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -23,7 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
@@ -46,6 +51,7 @@ import br.ufop.campus.ui.security.AppLockOverlay
 import br.ufop.campus.ui.security.PersistenceRecoveryScreen
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.CampusTheme
+import br.ufop.campus.ui.theme.LocalCampusRepository
 import br.ufop.campus.widget.VidaAcademicaWidgetProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
@@ -109,10 +115,37 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val systemDark = isSystemInDarkTheme()
-            val repository: CampusCoreRepository = remember {
-                CampusRepositoryHolder.getOrCreate(applicationContext)
+            var loadedRepository by remember {
+                mutableStateOf(CampusRepositoryHolder.getIfCreated())
             }
-            val mutationVersion by repository.mutationVersion.collectAsState()
+            LaunchedEffect(Unit) {
+                if (loadedRepository == null) {
+                    loadedRepository = withContext(Dispatchers.IO) {
+                        CampusRepositoryHolder.getOrCreate(applicationContext)
+                    }
+                }
+            }
+
+            val repository = loadedRepository
+            if (repository == null) {
+                val loadingBg = if (systemDark) Color(0xFF0F1115) else Color(0xFFF6F7F9)
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = loadingBg
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = if (systemDark) Color(0xFFE57373) else Color(0xFF962038)
+                        )
+                    }
+                }
+                return@setContent
+            }
+
+            val themeAndPrefs by repository.themeAndPrefsState.collectAsState()
             val persistenceLoadError by repository.persistenceLoadError.collectAsState()
 
             // Pré-aquece o catálogo de salas e o catálogo de cursos UFOP (~595 KB) em I/O fora da Main Thread.
@@ -166,8 +199,14 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Mantém tema, cor, acessibilidade e FLAG_SECURE sincronizados após restaurações de backup ou logout.
-            LaunchedEffect(mutationVersion) {
+            // Mantém tema, cor, acessibilidade e FLAG_SECURE sincronizados apenas quando preferências visuais mudam.
+            LaunchedEffect(
+                themeAndPrefs.darkThemePreference,
+                themeAndPrefs.accentColorPreference,
+                themeAndPrefs.attendanceIndicatorStyle,
+                themeAndPrefs.accessibilitySettings,
+                systemDark
+            ) {
                 val syncedDark = CampusRepositoryHolder.loadSavedDarkTheme(
                     context = applicationContext,
                     repository = repository,
@@ -217,84 +256,90 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            CampusTheme(
-                darkTheme = isDarkTheme,
-                accentColor = accentColor,
-                attendanceIndicatorStyle = attendanceIndicatorStyle,
-                accessibility = accessibilitySettings,
-                onToggleDarkTheme = {
-                    val nextDark = !isDarkTheme
-                    isDarkTheme = nextDark
-                    CampusRepositoryHolder.saveDarkTheme(
-                        context = applicationContext,
-                        repository = repository,
-                        isDark = nextDark
-                    )
-                },
-                onSelectAccentColor = { selected ->
-                    accentColorKey = selected.storageKey
-                    CampusRepositoryHolder.saveAccentColor(
-                        context = applicationContext,
-                        repository = repository,
-                        accentKey = selected.storageKey
-                    )
-                },
-                onSelectAttendanceIndicatorStyle = { style ->
-                    val saved = CampusRepositoryHolder.saveAttendanceIndicatorStyle(
-                        context = applicationContext,
-                        repository = repository,
-                        style = style
-                    )
-                    attendanceIndicatorStyle = saved
-                },
-                onUpdateAccessibility = { updated ->
-                    accessibilitySettings = updated
-                    CampusRepositoryHolder.saveAccessibilitySettings(
-                        context = applicationContext,
-                        repository = repository,
-                        settings = updated
-                    )
-                }
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    val saveableStateHolder = rememberSaveableStateHolder()
-                    if (isAppLockedState) {
-                        AppLockOverlay(
-                            onUnlocked = {
-                                lastBackgroundElapsedMs = 0L
-                                isAppLockedState = false
-                            }
-                        )
-                    } else if (persistenceLoadError.hasError) {
-                        PersistenceRecoveryScreen(
+            CompositionLocalProvider(LocalCampusRepository provides repository) {
+                CampusTheme(
+                    darkTheme = isDarkTheme,
+                    accentColor = accentColor,
+                    attendanceIndicatorStyle = attendanceIndicatorStyle,
+                    accessibility = accessibilitySettings,
+                    onToggleDarkTheme = {
+                        val nextDark = !isDarkTheme
+                        isDarkTheme = nextDark
+                        CampusRepositoryHolder.saveDarkTheme(
+                            context = applicationContext,
                             repository = repository,
-                            errorState = persistenceLoadError
+                            isDark = nextDark
                         )
-                    } else {
-                        saveableStateHolder.SaveableStateProvider(key = "campus_main_content") {
-                            CampusNavigation(
-                                repository = repository,
-                                pendingIncomingGrade = if (isAppLockedState) null else pendingIncomingGrade,
-                                incomingGradeError = if (isAppLockedState) null else incomingGradeError,
-                                pendingTargetTab = if (isAppLockedState) null else pendingWidgetTargetTab,
-                                pendingTargetTabNonce = pendingWidgetNavNonce,
-                                pendingMapFocus = if (isAppLockedState) null else pendingMapFocusRequest,
-                                pendingMapFocusNonce = pendingMapFocusNonce,
-                                onConsumeTargetTab = { pendingWidgetTargetTab = null },
-                                onConsumeMapFocus = { pendingMapFocusRequest = null },
-                                onConsumeIncomingGrade = { pendingIncomingGrade = null },
-                                onDismissIncomingGradeError = { incomingGradeError = null },
-                                onAppSecurityChanged = {
-                                    syncWindowSecureFlag()
-                                    if (!AppLockManager.isLockEnabled(applicationContext)) {
-                                        isAppLockedState = false
-                                    }
-                                },
-                                onExitApp = { finishAffinity() }
+                    },
+                    onSelectAccentColor = { selected ->
+                        accentColorKey = selected.storageKey
+                        CampusRepositoryHolder.saveAccentColor(
+                            context = applicationContext,
+                            repository = repository,
+                            accentKey = selected.storageKey
+                        )
+                    },
+                    onSelectAttendanceIndicatorStyle = { style ->
+                        val saved = CampusRepositoryHolder.saveAttendanceIndicatorStyle(
+                            context = applicationContext,
+                            repository = repository,
+                            style = style
+                        )
+                        attendanceIndicatorStyle = saved
+                    },
+                    onUpdateAccessibility = { updated ->
+                        accessibilitySettings = updated
+                        CampusRepositoryHolder.saveAccessibilitySettings(
+                            context = applicationContext,
+                            repository = repository,
+                            settings = updated
+                        )
+                    }
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        val saveableStateHolder = rememberSaveableStateHolder()
+                        if (isAppLockedState) {
+                            AppLockOverlay(
+                                onUnlocked = {
+                                    lastBackgroundElapsedMs = 0L
+                                    isAppLockedState = false
+                                }
                             )
+                        } else if (persistenceLoadError.hasError) {
+                            PersistenceRecoveryScreen(
+                                repository = repository,
+                                errorState = persistenceLoadError
+                            )
+                        } else {
+                            saveableStateHolder.SaveableStateProvider(key = "campus_main_content") {
+                                CampusNavigation(
+                                    repository = repository,
+                                    pendingIncomingGrade = if (isAppLockedState) null else pendingIncomingGrade,
+                                    incomingGradeError = if (isAppLockedState) null else incomingGradeError,
+                                    pendingTargetTab = if (isAppLockedState) null else pendingWidgetTargetTab,
+                                    pendingTargetTabNonce = pendingWidgetNavNonce,
+                                    pendingMapFocus = if (isAppLockedState) null else pendingMapFocusRequest,
+                                    pendingMapFocusNonce = pendingMapFocusNonce,
+                                    onConsumeTargetTab = { pendingWidgetTargetTab = null },
+                                    onConsumeMapFocus = { pendingMapFocusRequest = null },
+                                    onConsumeIncomingGrade = { pendingIncomingGrade = null },
+                                    onDismissIncomingGradeError = { incomingGradeError = null },
+                                    onAppSecurityChanged = {
+                                        CampusRepositoryHolder.flushIfCreated()
+                                        syncWindowSecureFlag()
+                                        if (!AppLockManager.isLockEnabled(applicationContext)) {
+                                            isAppLockedState = false
+                                        }
+                                    },
+                                    onExitApp = {
+                                        CampusRepositoryHolder.flushIfCreated()
+                                        finishAffinity()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -354,6 +399,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        CampusRepositoryHolder.flushIfCreated()
         if (!isChangingConfigurations && AppLockManager.isLockEnabled(applicationContext)) {
             lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
         }

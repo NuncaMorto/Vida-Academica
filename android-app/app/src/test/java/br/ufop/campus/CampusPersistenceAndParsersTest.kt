@@ -1089,8 +1089,8 @@ class CampusPersistenceAndParsersTest {
             onWidgetUpdate = { widgetUpdates += 1 }
         )
 
-        assertEquals(1, prefs.commitCount)
-        assertEquals(0, prefs.applyCount)
+        assertEquals(0, prefs.commitCount)
+        assertEquals(1, prefs.applyCount)
         assertEquals("PURPLE", prefs.getString(CampusRepositoryHolder.KEY_ACCENT_COLOR, null))
         assertEquals("PURPLE", repo1.getAccentColorPreference())
         assertEquals(1, widgetUpdates)
@@ -1171,7 +1171,7 @@ class CampusPersistenceAndParsersTest {
         bridge.setAccentColorPreference("INVALID_COLOR")
         assertEquals("RED", InMemoryCampusRepository(stateFile = stateFile).getAccentColorPreference())
 
-        // Dark theme save also uses synchronous commit() and notifies widget
+        // Dark theme save uses asynchronous apply() and notifies widget
         val darkPrefs = InMemorySharedPreferences()
         var darkWidgetUpdates = 0
         CampusRepositoryHolder.saveDarkThemeToPrefs(
@@ -1180,8 +1180,8 @@ class CampusPersistenceAndParsersTest {
             isDark = true,
             onWidgetUpdate = { darkWidgetUpdates += 1 }
         )
-        assertEquals(1, darkPrefs.commitCount)
-        assertEquals(0, darkPrefs.applyCount)
+        assertEquals(0, darkPrefs.commitCount)
+        assertEquals(1, darkPrefs.applyCount)
         assertEquals("DARK", darkPrefs.getString(CampusRepositoryHolder.KEY_DARK_THEME_MODE, null))
         assertEquals("DARK", bridge.getDarkThemePreference())
         assertEquals(1, darkWidgetUpdates)
@@ -1608,7 +1608,8 @@ class CampusPersistenceAndParsersTest {
             onWidgetUpdate = { a11yWidgetUpdates += 1 }
         )
         assertEquals(1, a11yWidgetUpdates)
-        assertEquals(1, prefs.commitCount)
+        assertEquals(1, prefs.applyCount)
+        assertEquals(0, prefs.commitCount)
 
         CampusRepositoryHolder.setGuidedTourCompletedToPrefs(prefs, repo1, true)
         CampusRepositoryHolder.setLastSeenReleaseVersionToPrefs(prefs, repo1, "1.8.0")

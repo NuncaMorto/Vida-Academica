@@ -22,7 +22,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +37,6 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
-import br.ufop.campus.ui.disciplines.DisciplinesViewModel
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
@@ -51,10 +49,6 @@ fun ActivitiesPlaceholderScreen(
     modifier: Modifier = Modifier,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
-    SideEffect {
-        DisciplinesViewModel.sharedRepository = repository
-    }
-
     val isDark = LocalCampusThemeController.current.isDark
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings

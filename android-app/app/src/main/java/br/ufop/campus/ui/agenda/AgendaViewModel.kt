@@ -16,12 +16,14 @@ import br.ufop.campus.core.ffi.TimelineItemKind
 import br.ufop.campus.core.ffi.UfopCampusInfo
 import br.ufop.campus.ui.components.formatIsoToBrDate
 import br.ufop.campus.ui.components.isEndTimeAfterStart
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -72,7 +74,9 @@ data class AgendaUiState(
 }
 
 class AgendaViewModel(
-    private val repository: CampusCoreRepository
+    private val repository: CampusCoreRepository,
+    observerDispatcher: CoroutineDispatcher? = null,
+    enableWeatherLoop: Boolean = true
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<AgendaUiState>
@@ -111,17 +115,26 @@ class AgendaViewModel(
             )
         )
 
-        viewModelScope.launch {
-            repository.mutationVersion.collectLatest {
-                refreshDayOverview()
-            }
+        val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
+            repository.mutationVersion
+                .drop(1)
+                .collectLatest {
+                    refreshDayOverview()
+                }
+        }
+        if (observerDispatcher != null) {
+            viewModelScope.launch(observerDispatcher, block = mutationCollectorBlock)
+        } else {
+            viewModelScope.launch(block = mutationCollectorBlock)
         }
 
         // Atualização leve automática do clima a cada 5 minutos enquanto a Agenda está ativa
-        viewModelScope.launch(Dispatchers.IO) {
-            while (isActive) {
-                runCatching { repository.refreshWeatherIfNeeded() }
-                delay(WEATHER_REFRESH_INTERVAL_MS)
+        if (enableWeatherLoop) {
+            viewModelScope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    runCatching { repository.refreshWeatherIfNeeded() }
+                    delay(WEATHER_REFRESH_INTERVAL_MS)
+                }
             }
         }
     }

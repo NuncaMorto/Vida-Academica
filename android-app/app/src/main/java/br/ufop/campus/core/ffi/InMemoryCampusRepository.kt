@@ -2,6 +2,8 @@ package br.ufop.campus.core.ffi
 
 import br.ufop.campus.core.curriculum.UfopRoomAllocationIndex
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +19,9 @@ import java.time.LocalDate
 class InMemoryCampusRepository(
     internal val stateFile: File? = null,
     internal val onMutation: (() -> Unit)? = null,
-    internal val onStatePersisted: (() -> Unit)? = null
+    internal val onStatePersisted: (() -> Unit)? = null,
+    internal val asyncPersistence: Boolean = false,
+    persistenceDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : CampusCoreRepository {
 
     internal val courses = defaultCourseSeeds()
@@ -27,6 +31,23 @@ class InMemoryCampusRepository(
     internal val lock = Any()
     internal val _mutationVersion = MutableStateFlow(0L)
     override val mutationVersion: StateFlow<Long> = _mutationVersion.asStateFlow()
+
+    internal var profileAvatarVersion: Long = 0L
+    internal val _themeAndPrefsState = MutableStateFlow(ThemeAndPrefsState())
+    override val themeAndPrefsState: StateFlow<ThemeAndPrefsState> = _themeAndPrefsState.asStateFlow()
+
+    internal val persistenceQueue = CoalescingPersistenceQueue(
+        dispatcher = persistenceDispatcher,
+        writer = { snapshot, encryptBackup ->
+            val target = stateFile ?: return@CoalescingPersistenceQueue true
+            writePersistedSnapshotToDisk(
+                targetFile = target,
+                snapshot = snapshot,
+                encryptExistingPlaintextBackup = encryptBackup,
+                onStatePersisted = onStatePersisted
+            )
+        }
+    )
 
     @Volatile
     internal var persistenceBlockedDueToLoadError: Boolean = false
@@ -130,7 +151,28 @@ class InMemoryCampusRepository(
         if (stateFile != null) {
             loadPersistedStateOrFallbackLocked(stateFile)
         }
+        syncThemeAndPrefsLocked()
     }
+
+    internal fun syncThemeAndPrefsLocked(bumpAvatarVersion: Boolean = false) {
+        if (bumpAvatarVersion) {
+            profileAvatarVersion += 1L
+        }
+        _themeAndPrefsState.value = ThemeAndPrefsState(
+            darkThemePreference = darkThemePreference,
+            accentColorPreference = accentColorPreference,
+            attendanceIndicatorStyle = attendanceIndicatorStyle,
+            accessibilitySettings = accessibilitySettings,
+            onboardingCompleted = studentProfile.onboardingCompleted,
+            studentFullName = studentProfile.fullName,
+            studentAvatarPath = studentProfile.avatarPath,
+            guidedTourCompleted = guidedTourCompleted,
+            lastSeenReleaseVersion = lastSeenReleaseVersion,
+            profileAvatarVersion = profileAvatarVersion
+        )
+    }
+
+    override fun flush() = flushImpl()
 
     /**
      * Estado virgem (primeira execução): sem cursos, horários, sessões, compromissos ou avaliações,

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.ui.theme.LocalCampusRepository
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,8 +56,9 @@ internal fun DetailScheduleSlotEditorFields(
     onDraftChange: (ScheduleSlotDraft) -> Unit,
     ufopBuildings: List<UfopBuildingOption>? = null
 ) {
-    val resolvedBuildings = remember(ufopBuildings) {
-        val base = (ufopBuildings ?: DisciplinesViewModel.sharedRepository?.listUfopBuildings())
+    val localRepository = LocalCampusRepository.current
+    val resolvedBuildings = remember(ufopBuildings, localRepository) {
+        val base = (ufopBuildings ?: localRepository?.listUfopBuildings())
             .orEmpty()
             .ifEmpty { DEFAULT_UFOP_BUILDINGS }
         if (base.any { isEadBuildingLabel(it.shortName) }) {

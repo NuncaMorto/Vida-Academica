@@ -52,6 +52,12 @@ object CampusRepositoryHolder {
     @Volatile
     private var roomAllocationAppliedForInstance: CampusCoreRepository? = null
 
+    fun getIfCreated(): CampusCoreRepository? = instance
+
+    fun flushIfCreated() {
+        runCatching { instance?.flush() }
+    }
+
     fun getOrCreate(context: Context): CampusCoreRepository {
         instance?.let { return it }
         return synchronized(this) {
@@ -67,7 +73,8 @@ object CampusRepositoryHolder {
                         runCatching {
                             CampusNotificationScheduler.onRepositoryStateChanged(appContext)
                         }
-                    }
+                    },
+                    asyncPersistence = true
                 )
                 instance = created
                 created
@@ -142,7 +149,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_DARK_THEME_MODE, mode)
-                ?.commit()
+                ?.apply()
         }
         repository.setDarkThemePreference(mode)
         runCatching { onWidgetUpdate() }
@@ -214,7 +221,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_ACCENT_COLOR, normalized)
-                ?.commit()
+                ?.apply()
         }
         repository.setAccentColorPreference(normalized)
         runCatching { onWidgetUpdate() }
@@ -279,7 +286,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_ATTENDANCE_INDICATOR_STYLE, normalized)
-                ?.commit()
+                ?.apply()
         }
         repository.setAttendanceIndicatorStyle(normalized)
         return normalized
@@ -396,7 +403,7 @@ object CampusRepositoryHolder {
                 ?.putBoolean(KEY_A11Y_REDUCE_MOTION, normalized.reduceMotion)
                 ?.putBoolean(KEY_A11Y_LARGE_TOUCH_TARGETS, normalized.largeTouchTargets)
                 ?.putBoolean(KEY_A11Y_BOLD_TEXT, normalized.boldTextBoost)
-                ?.commit()
+                ?.apply()
         }
         repository.setAccessibilitySettings(normalized)
         runCatching { onWidgetUpdate() }
@@ -457,7 +464,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putBoolean(KEY_GUIDED_TOUR_COMPLETED, completed)
-                ?.commit()
+                ?.apply()
         }
         repository.setGuidedTourCompleted(completed)
     }
@@ -511,7 +518,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_LAST_RELEASE_VERSION, cleanVersion)
-                ?.commit()
+                ?.apply()
         }
         repository.setLastSeenReleaseVersion(cleanVersion)
     }
@@ -565,7 +572,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_TIMETABLE_ORIENTATION, mode)
-                ?.commit()
+                ?.apply()
         }
         return isLandscape
     }
@@ -601,7 +608,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_DISCIPLINES_LAYOUT_MODE, normalized)
-                ?.commit()
+                ?.apply()
         }
         return normalized
     }
@@ -648,7 +655,7 @@ object CampusRepositoryHolder {
         runCatching {
             prefs?.edit()
                 ?.putString(KEY_DYNAMIC_GRID_ORIENTATION, mode)
-                ?.commit()
+                ?.apply()
         }
         return isHorizontal
     }
@@ -726,7 +733,7 @@ object CampusRepositoryHolder {
                 ?.putBoolean(KEY_NOTIF_DEADLINE_REMINDER, normalized.deadlineReminderEnabled)
                 ?.putBoolean(KEY_NOTIF_ABSENCE_ALERT, normalized.absenceAlertEnabled)
                 ?.putBoolean(KEY_NOTIF_MORNING_SUMMARY, normalized.morningSummaryEnabled)
-                ?.commit()
+                ?.apply()
         }
         repository.setNotificationPreferences(normalized)
         runCatching { onReschedule() }
@@ -779,7 +786,7 @@ object CampusRepositoryHolder {
                 ?.remove(KEY_NOTIF_ABSENCE_ALERT)
                 ?.remove(KEY_NOTIF_MORNING_SUMMARY)
                 ?.clear()
-                ?.commit()
+                ?.apply()
         }
     }
 
@@ -795,6 +802,7 @@ object CampusRepositoryHolder {
         repository: CampusCoreRepository
     ) {
         val appContext = context.applicationContext
+        runCatching { repository.flush() }
         clearAllLocalPreferences(appContext)
         runCatching { AppLockManager.clearAllLockData(appContext) }
         runCatching { repository.wipeAllUserDataForLogout() }

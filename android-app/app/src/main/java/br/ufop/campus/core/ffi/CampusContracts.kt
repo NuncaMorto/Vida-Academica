@@ -12,9 +12,30 @@ data class PersistenceLoadErrorState(
     val detectedAtEpochMs: Long = 0L
 )
 
+/**
+ * Snapshot dedicado de preferências visuais e metadados globais de navegação.
+ * Emite apenas quando tema, cor de destaque, acessibilidade, indicador de presença,
+ * onboarding, tour guiado, versão de release ou nome/avatar do estudante realmente mudam —
+ * evitando recompor a árvore inteira em mutações comuns de aulas/atividades.
+ */
+data class ThemeAndPrefsState(
+    val darkThemePreference: String = "SYSTEM",
+    val accentColorPreference: String = "RED",
+    val attendanceIndicatorStyle: String = "BADGE",
+    val accessibilitySettings: CampusAccessibilitySettings = CampusAccessibilitySettings(),
+    val onboardingCompleted: Boolean = false,
+    val studentFullName: String = "",
+    val studentAvatarPath: String? = null,
+    val guidedTourCompleted: Boolean = false,
+    val lastSeenReleaseVersion: String = "",
+    val profileAvatarVersion: Long = 0L
+)
+
 interface CampusCoreRepository {
     val mutationVersion: StateFlow<Long>
+    val themeAndPrefsState: StateFlow<ThemeAndPrefsState>
     val persistenceLoadError: StateFlow<PersistenceLoadErrorState>
+    fun flush() {}
     fun isPersistenceBlockedDueToLoadError(): Boolean
     fun retryLoadPersistedState(): Boolean
     fun resetStateAfterLoadErrorAndUnlockPersistence()

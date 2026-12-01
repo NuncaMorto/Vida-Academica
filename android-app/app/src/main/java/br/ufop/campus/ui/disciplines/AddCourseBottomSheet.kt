@@ -38,6 +38,7 @@ import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.LocalCampusRepository
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
@@ -64,9 +65,10 @@ fun AddCourseBottomSheet(
     val a11y = LocalCampusAccessibility.current.settings
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
 
-    val resolvedDepartments = remember(departments) {
+    val localRepository = LocalCampusRepository.current
+    val resolvedDepartments = remember(departments, localRepository) {
         departments
-            .ifEmpty { DisciplinesViewModel.sharedRepository?.listDepartments().orEmpty() }
+            .ifEmpty { localRepository?.listDepartments().orEmpty() }
             .ifEmpty { DEFAULT_48_UFOP_DEPARTMENTS }
     }
 
