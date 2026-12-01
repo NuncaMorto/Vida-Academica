@@ -108,10 +108,13 @@ private struct CampusRootCoordinatorView: View {
             CampusNotificationScheduler.shared.attach(store: store)
             CampusNotificationScheduler.shared.rescheduleAll(from: store)
         }
-        .task {
-            Task.detached(priority: .utility) {
+        .task(priority: .utility) {
+            await Task.detached(priority: .utility) {
                 _ = UfopCurriculumCatalog.allCourses
-            }
+                _ = UfopRoomAllocationCatalog.shared
+            }.value
+            _ = store.applyRoomAllocationCatalog()
+            store.syncSharedWidgetSnapshot()
         }
         .onOpenURL { url in
             handleIncomingUrl(url)
@@ -119,6 +122,7 @@ private struct CampusRootCoordinatorView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 store.persistEncryptedState()
+                store.flush()
                 appearance.reloadWidgetTimelines()
                 lockManager.lockNowIfEnabled()
             }

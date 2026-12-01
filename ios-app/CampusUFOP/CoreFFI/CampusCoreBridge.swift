@@ -67,6 +67,18 @@ public final class CampusStore {
 
     internal var hasCompletedInit: Bool = false
 
+    @ObservationIgnored
+    internal let persistenceQueue = DispatchQueue(
+        label: "io.github.nuncamorto.vidaacademica.persistence",
+        qos: .utility
+    )
+    @ObservationIgnored
+    internal let pendingPersistenceLock = NSLock()
+    @ObservationIgnored
+    internal var pendingPersistenceSnapshot: PersistedCampusState? = nil
+    @ObservationIgnored
+    internal var isPersistenceDrainScheduled: Bool = false
+
     public init() {
         let defaults = UserDefaults.standard
         self.disciplinesLayoutMode = defaults.string(forKey: "campus.ufop.disciplinesLayoutMode") ?? "grid"
@@ -98,10 +110,8 @@ public final class CampusStore {
         seedUFOP2026_2Data()
         loadPersistedEncryptedStateIfAvailable()
         ensureOfficialCalendarEventsLoaded()
-        _ = applyRoomAllocationCatalog()
         self.selectedDateIso = Self.todayIsoDateString()
         self.hasCompletedInit = true
-        syncSharedWidgetSnapshot()
     }
 
 

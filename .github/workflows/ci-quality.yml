@@ -299,11 +299,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/ios-ci-build/DerivedData
-          key: ${{ runner.os }}-ios-ci-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift') }}
+          key: ${{ runner.os }}-ios-ci-derived-${{ hashFiles('ios-app/project.yml', 'ios-app/CampusUFOP/**/*.swift', 'ios-app/CampusUFOPTests/**/*.swift') }}
           restore-keys: |
             ${{ runner.os }}-ios-ci-derived-
 
-      - name: Copy UFOP JSON assets, generate project & build for iOS Simulator
+      - name: Copy UFOP JSON assets, generate project, build & run iOS unit tests
         run: |
           set -euo pipefail
           mkdir -p ios-app/CampusUFOP/Resources/Data
@@ -318,15 +318,37 @@ jobs:
 
           xcodegen generate --spec ios-app/project.yml --project ios-app
 
+          SIM_UDID="$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True))
+          candidates = [
+              (runtime, dev["name"], dev["udid"])
+              for runtime, devices in data.get("devices", {}).items()
+              if "iOS" in runtime
+              for dev in devices
+              if dev.get("isAvailable") and "iPhone" in dev.get("name", "")
+          ]
+          if not candidates:
+              sys.exit(1)
+          candidates.sort(key=lambda item: (item[0], item[1]))
+          print(candidates[-1][2])
+          PY
+          )"
+          if [[ -z "${SIM_UDID}" ]]; then
+            echo "::error::Nenhum simulador iPhone disponível encontrado no runner macos-15."
+            exit 1
+          fi
+          echo "Selected iOS Simulator UDID: ${SIM_UDID}"
+
           xcodebuild \
             -project ios-app/VidaAcademica.xcodeproj \
             -scheme VidaAcademica \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "platform=iOS Simulator,id=${SIM_UDID}" \
             -derivedDataPath target/ios-ci-build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            test
 
   ci-gate:
     name: CI Quality Gate

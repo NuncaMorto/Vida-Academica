@@ -271,70 +271,69 @@ private struct CampusMapInteractiveCanvasView: View {
         )
         let batchItems = renderBatch?.items
 
-        context.drawLayer { layerCtx in
-            layerCtx.concatenate(matrix)
+        var layerCtx = context
+        layerCtx.concatenate(matrix)
 
-            if let ground = geometry.groundBatch {
-                drawStaticLayerBatch(ground, in: &layerCtx, visibleRect: visibleRect, zoom: zoom)
-            }
-            drawDynamicVectorItems(
-                geometry.groundOverflow,
-                in: &layerCtx,
-                batchItems: batchItems,
-                visibleRect: visibleRect,
-                zoom: zoom
-            )
+        if let ground = geometry.groundBatch {
+            drawStaticLayerBatch(ground, in: &layerCtx, visibleRect: visibleRect, zoom: zoom)
+        }
+        drawDynamicVectorItems(
+            geometry.groundOverflow,
+            in: &layerCtx,
+            batchItems: batchItems,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
 
-            drawDynamicVectorItems(
-                geometry.campusZones,
-                in: &layerCtx,
-                batchItems: batchItems,
-                visibleRect: visibleRect,
-                zoom: zoom
-            )
+        drawDynamicVectorItems(
+            geometry.campusZones,
+            in: &layerCtx,
+            batchItems: batchItems,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
 
-            for staticBatch in geometry.overlayStaticBatches {
-                drawStaticLayerBatch(staticBatch, in: &layerCtx, visibleRect: visibleRect, zoom: zoom)
-            }
-            drawDynamicVectorItems(
-                geometry.overlayStaticOverflow,
-                in: &layerCtx,
-                batchItems: batchItems,
-                visibleRect: visibleRect,
-                zoom: zoom
-            )
+        for staticBatch in geometry.overlayStaticBatches {
+            drawStaticLayerBatch(staticBatch, in: &layerCtx, visibleRect: visibleRect, zoom: zoom)
+        }
+        drawDynamicVectorItems(
+            geometry.overlayStaticOverflow,
+            in: &layerCtx,
+            batchItems: batchItems,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
 
-            if let wPath = geometry.walkwayPath,
-               let wBounds = geometry.walkwayBounds,
-               CampusMapTransformMath.rectsIntersect(wBounds, visibleRect) {
-                layerCtx.stroke(
-                    wPath,
-                    with: .color(palette.walkwayStroke),
-                    style: StrokeStyle(
-                        lineWidth: max(1.0 / zoom, 1.4),
-                        lineCap: .round,
-                        lineJoin: .round
-                    )
+        if let wPath = geometry.walkwayPath,
+           let wBounds = geometry.walkwayBounds,
+           CampusMapTransformMath.rectsIntersect(wBounds, visibleRect) {
+            layerCtx.stroke(
+                wPath,
+                with: .color(palette.walkwayStroke),
+                style: StrokeStyle(
+                    lineWidth: max(1.0 / zoom, 1.4),
+                    lineCap: .round,
+                    lineJoin: .round
                 )
-            }
-            drawDynamicVectorItems(
-                geometry.walkwayOverflow,
-                in: &layerCtx,
-                batchItems: batchItems,
-                visibleRect: visibleRect,
-                zoom: zoom
-            )
-
-            drawDynamicVectorItems(
-                geometry.foregroundItems,
-                in: &layerCtx,
-                batchItems: batchItems,
-                visibleRect: visibleRect,
-                zoom: zoom
             )
         }
+        drawDynamicVectorItems(
+            geometry.walkwayOverflow,
+            in: &layerCtx,
+            batchItems: batchItems,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
 
-        // POIs pontuais e rótulos em coordenadas de tela após o drawLayer vetorial.
+        drawDynamicVectorItems(
+            geometry.foregroundItems,
+            in: &layerCtx,
+            batchItems: batchItems,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
+
+        // POIs pontuais e rótulos em coordenadas de tela sobre o contexto original.
         drawVisiblePointItems(
             geometry.foregroundItems,
             in: context,
