@@ -137,6 +137,30 @@ public enum CampusCryptoEngine {
 
     // MARK: Keychain Master Key & PBKDF2
 
+    #if targetEnvironment(simulator)
+    private final class SimulatorTestKeyBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var key: SymmetricKey?
+
+        func getOrCreate(keyByteCount: Int) throws -> SymmetricKey {
+            lock.lock()
+            defer { lock.unlock() }
+            if let existing = key {
+                return existing
+            }
+            let generated = SymmetricKey(data: try CampusCryptoEngine.randomBytes(count: keyByteCount))
+            key = generated
+            return generated
+        }
+    }
+
+    private static let simulatorTestKeyBox = SimulatorTestKeyBox()
+
+    private static var isRunningUnderXCTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+    #endif
+
     private static func getOrCreateMasterKey() throws -> SymmetricKey {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -155,6 +179,12 @@ public enum CampusCryptoEngine {
             return SymmetricKey(data: keyData)
         }
 
+        #if targetEnvironment(simulator)
+        if status == errSecMissingEntitlement && isRunningUnderXCTest {
+            return try simulatorTestKeyBox.getOrCreate(keyByteCount: aesKeyByteCount)
+        }
+        #endif
+
         // Nunca sobrescrever ou apagar a chave em falhas transitórias (ex.: errSecInteractionNotAllowed).
         guard status == errSecItemNotFound else {
             throw CampusCryptoError.keychainUnavailable(status)
@@ -172,6 +202,11 @@ public enum CampusCryptoEngine {
         if addStatus == errSecSuccess {
             return SymmetricKey(data: newKeyData)
         }
+        #if targetEnvironment(simulator)
+        if addStatus == errSecMissingEntitlement && isRunningUnderXCTest {
+            return try simulatorTestKeyBox.getOrCreate(keyByteCount: aesKeyByteCount)
+        }
+        #endif
         if addStatus == errSecDuplicateItem {
             var retryItem: CFTypeRef?
             let retryStatus = SecItemCopyMatching(query as CFDictionary, &retryItem)

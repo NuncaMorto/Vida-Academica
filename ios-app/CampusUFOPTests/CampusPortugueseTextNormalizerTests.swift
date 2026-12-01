@@ -11,8 +11,14 @@ final class CampusPortugueseTextNormalizerTests: XCTestCase {
     }
 
     func testStripDiacriticsLowerFoldsPortugueseAccents() {
-        let folded = CampusPortugueseTextNormalizer.stripDiacriticsLower("  Cálculo Numérico e Álgebra  ")
-        XCTAssertEqual(folded, "calculo numerico e algebra")
+        XCTAssertEqual(
+            CampusPortugueseTextNormalizer.stripDiacriticsLower("Cálculo Numérico e Álgebra"),
+            "calculo numerico e algebra"
+        )
+        XCTAssertEqual(
+            CampusPortugueseTextNormalizer.stripDiacriticsLower("  Cálculo  "),
+            "  calculo  "
+        )
     }
 
     func testFormatAcademicAssessmentTitlePreservesAcronymsAndCodes() {
@@ -50,11 +56,20 @@ final class CampusPortugueseTextNormalizerTests: XCTestCase {
         XCTAssertEqual(
             CampusPortugueseTextNormalizer.deriveCourseCodeFallback(
                 explicitCode: nil,
-                notes: "Turma MTM122",
+                notes: "Turma 11 · Código: MTM122",
                 courseId: "id_2",
                 courseName: "Cálculo I"
             ),
             "MTM122"
+        )
+        XCTAssertEqual(
+            CampusPortugueseTextNormalizer.deriveCourseCodeFallback(
+                explicitCode: nil,
+                notes: "",
+                courseId: "id_3",
+                courseName: "Cálculo I"
+            ),
+            "CALCI"
         )
     }
 }

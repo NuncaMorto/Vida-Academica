@@ -137,14 +137,14 @@ final class CampusStoreTests: XCTestCase {
         )
         let slot = try store.addScheduleSlot(
             courseId: course.id,
-            dayOfWeek: 1,
-            startTime: "08:00",
-            endTime: "09:40",
+            dayOfWeek: 6,
+            startTime: "19:00",
+            endTime: "20:40",
             building: "ICEB",
             room: "Lab 1",
             shortLocation: "ICEB · Lab 1"
         )
-        let agendaItemId = "lecture-\(slot.slotId)@2026-11-16"
+        let agendaItemId = "lecture-\(slot.slotId)@2026-11-21"
 
         store.saveClassCheckIn(agendaItemId: agendaItemId, status: .absent, colorKey: .physicsAmber)
         let afterAbsent = store.disciplines.first(where: { $0.id == course.id })
