@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -115,6 +116,21 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        unitTests.all {
+            val nativeLibDirs = listOf(
+                rootProject.file("../target/release"),
+                rootProject.file("../target/debug"),
+                rootProject.file("../rust-core/target/release"),
+                rootProject.file("../rust-core/target/debug")
+            ).map { dir -> dir.canonicalPath }
+            it.systemProperty(
+                "jna.library.path",
+                nativeLibDirs.joinToString(File.pathSeparator)
+            )
+        }
+    }
 }
 
 dependencies {
@@ -143,6 +159,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
+    testImplementation("net.java.dev.jna:jna:5.14.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))

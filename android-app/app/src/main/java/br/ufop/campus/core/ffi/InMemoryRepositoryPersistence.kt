@@ -589,6 +589,7 @@ internal fun InMemoryCampusRepository.persistStateLocked(
     synchronous: Boolean = false
 ): Boolean {
     syncThemeAndPrefsLocked()
+    _mutationVersion.update { it + 1L }
     if (persistenceBlockedDueToLoadError) return false
     if (stateFile == null) return true
     val snapshot = capturePersistedStateSnapshotLocked()

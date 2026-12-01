@@ -1,7 +1,21 @@
 package br.ufop.campus.core.curriculum
 
-import java.text.Normalizer
-import kotlin.math.roundToInt
+import br.ufop.campus.core.uniffi.CurriculumCourseNode
+import br.ufop.campus.core.uniffi.CurriculumCourseStatus
+import br.ufop.campus.core.uniffi.CurriculumGridSummary
+import br.ufop.campus.core.uniffi.CurriculumMatrixSpec
+import br.ufop.campus.core.uniffi.CurriculumSemesterTerm
+import br.ufop.campus.core.uniffi.CurriculumToggleAction
+import br.ufop.campus.core.uniffi.CurriculumToggleResult
+import br.ufop.campus.core.uniffi.curriculumCourseStatus
+import br.ufop.campus.core.uniffi.curriculumEvaluateAllStatuses
+import br.ufop.campus.core.uniffi.curriculumParseSemesterTerm
+import br.ufop.campus.core.uniffi.curriculumResolveMatrixVersion
+import br.ufop.campus.core.uniffi.curriculumSanitizeCompleted
+import br.ufop.campus.core.uniffi.curriculumSearchMatrices
+import br.ufop.campus.core.uniffi.curriculumSummarizeProgress
+import br.ufop.campus.core.uniffi.curriculumToggleCourse
+import br.ufop.campus.core.uniffi.stripDiacriticsLower
 
 /**
  * Ano e semestre de ingresso / vigência curricular (ex.: 2024/1).
@@ -103,8 +117,6 @@ data class DynamicGridSummary(
  */
 object DynamicCurriculumCatalog {
 
-    private val DIACRITICS_REGEX = Regex("\\p{M}+")
-    private val SEMESTER_TERM_REGEX = Regex("""(?:^|\D)(\d{4}|\d{2})\s*[./-]\s*([12])(?:\D|$)""")
     private val PREREQ_CODE_REGEX = Regex("""\b([A-Z]{2,5}\d{3,4}[A-Z]?)\b""")
     private val MIN_HOURS_REGEX = Regex("""\b(\d{1,5})\s*(?:h|hs|hora|horas)\b""", RegexOption.IGNORE_CASE)
     private val CURRICULUM_PAREN_REGEX = Regex("""\(\s*curr[ií]culo\s+(\d+)\s*\)""", RegexOption.IGNORE_CASE)
@@ -112,11 +124,6 @@ object DynamicCurriculumCatalog {
     private val PAREN_SUFFIX_REGEX = Regex("""\s*\([^)]*\)""")
     private val NON_ALNUM_REGEX = Regex("""[^a-z0-9]+""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
-
-    private val MATRIX_VERSION_COMPARATOR: Comparator<DynamicCurriculumMatrix> =
-        compareBy<DynamicCurriculumMatrix> { it.effectiveFrom }
-            .thenBy { extractCurriculumNumber(it.curriculumLabel) ?: 0 }
-            .thenBy { it.curriculumLabel }
 
     private fun extractCurriculumNumber(raw: String): Int? =
         CURRICULUM_NUMBER_REGEX.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
@@ -663,36 +670,13 @@ object DynamicCurriculumCatalog {
         matrices: List<DynamicCurriculumMatrix>,
         query: String
     ): List<DynamicCurriculumMatrix> {
-        val normQuery = normalizeLookupText(query)
-        if (normQuery.isEmpty()) return matrices
-        val tokens = normQuery.split(' ').filter { it.isNotEmpty() }
-        return matrices.mapNotNull { matrix ->
-            val normCode = normalizeLookupText(matrix.courseCode)
-            val normName = normalizeLookupText(matrix.courseName)
-            val normCampus = normalizeLookupText(matrix.campus)
-            val normLabel = normalizeLookupText(matrix.curriculumLabel)
-            val normAliases = matrix.courseAliases.joinToString(" ") { normalizeLookupText(it) }
-            val haystack = "$normName $normCode $normCampus $normLabel $normAliases"
-
-            val score = when {
-                normCode == normQuery -> 1000
-                normName.startsWith(normQuery) -> 800
-                normCode.startsWith(normQuery) -> 750
-                normName.contains(normQuery) -> 600
-                normCampus.contains(normQuery) -> 450
-                tokens.isNotEmpty() && tokens.all { tok -> haystack.contains(tok) } -> 350
-                else -> 0
-            }
-            if (score > 0) matrix to score else null
-        }
-            .sortedWith(
-                compareByDescending<Pair<DynamicCurriculumMatrix, Int>> { it.second }
-                    .thenBy { normalizeLookupText(it.first.courseName) }
-                    .thenBy { it.first.effectiveFrom }
-                    .thenBy { extractCurriculumNumber(it.first.curriculumLabel) ?: Int.MAX_VALUE }
-                    .thenBy { it.first.curriculumLabel }
-            )
-            .map { it.first }
+        if (query.isBlank()) return matrices
+        val byId = matrices.associateBy { it.id }
+        val rankedIds = curriculumSearchMatrices(
+            matrices = matrices.map { it.toUniffi() },
+            query = query
+        )
+        return rankedIds.mapNotNull { byId[it] }
     }
 
     fun loadCompletedCodesWithLegacyFallback(
@@ -715,12 +699,6 @@ object DynamicCurriculumCatalog {
         catalogCourses: List<UfopCourseCurriculum> = emptyList(),
         campusHint: String? = null
     ): DynamicMatrixResolution {
-        val regPair = parseEnrollmentYearSemester(registrationNumber)
-        val txPair = parseSemesterTerm(earliestTranscriptSemester)
-        val entryPair = listOfNotNull(regPair, txPair)
-            .minWithOrNull(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
-        val entryTerm = entryPair?.let { (year, sem) -> DynamicSemesterTerm(year, sem) }
-
         val cleanCourse = courseName.trim()
         val matchedCatalog = if (catalogCourses.isNotEmpty() && cleanCourse.isNotEmpty()) {
             UfopCurriculumCatalog.findCourse(catalogCourses, cleanCourse, campusHint)
@@ -728,7 +706,7 @@ object DynamicCurriculumCatalog {
             null
         }
 
-        val courseMatrices: List<DynamicCurriculumMatrix> = if (matchedCatalog != null) {
+        val (candidateMatrices, lookupCourseName) = if (matchedCatalog != null) {
             val matchedCodeUpper = matchedCatalog.code.trim().uppercase()
             val curatedMatches = curatedByCode[matchedCodeUpper]
             val byCatalogCode = if (!curatedMatches.isNullOrEmpty()) {
@@ -752,105 +730,45 @@ object DynamicCurriculumCatalog {
                 expanded.values.toList()
             }
             if (byCatalogCode.isEmpty()) {
+                val fallbackMatch = curriculumResolveMatrixVersion(
+                    matrices = listOf(defaultMatrix.toUniffi()),
+                    courseName = "",
+                    registrationNumber = registrationNumber,
+                    earliestTranscriptSemester = earliestTranscriptSemester
+                )
                 return DynamicMatrixResolution(
                     matrix = defaultMatrix,
-                    studentEntryTerm = entryTerm,
+                    studentEntryTerm = fallbackMatch?.studentEntryTerm?.toDomain(),
                     isCourseMatched = false,
                     isExactVersionMatch = false,
                     note = "O detalhamento curricular de ${matchedCatalog.name} ainda está pendente no catálogo. Escolha outro curso no seletor acima para explorar."
                 )
             }
-            byCatalogCode
-        } else if (cleanCourse.isEmpty()) {
-            emptyList()
+            byCatalogCode to matchedCatalog.code
+        } else if (cleanCourse.isEmpty() || catalogCourses.isEmpty()) {
+            curatedMatrices to cleanCourse
         } else {
-            val curatedMatches = findMatricesForCourse(cleanCourse, curatedMatrices)
-            if (curatedMatches.isNotEmpty() || catalogCourses.isEmpty()) {
-                curatedMatches
-            } else {
-                findMatricesForCourse(cleanCourse, buildAllMatrices(catalogCourses))
-            }
+            buildAllMatrices(catalogCourses) to cleanCourse
         }
 
-        if (courseMatrices.isEmpty()) {
-            return DynamicMatrixResolution(
-                matrix = defaultMatrix,
-                studentEntryTerm = entryTerm,
-                isCourseMatched = false,
-                isExactVersionMatch = false,
-                note = if (cleanCourse.isNotEmpty()) {
-                    "Matriz de $cleanCourse ainda não cadastrada na Grade Dinâmica"
-                } else {
-                    null
-                }
-            )
-        }
-
-        if (entryTerm != null) {
-            val exactMatch = courseMatrices
-                .filter { m ->
-                    m.effectiveFrom <= entryTerm &&
-                        (m.effectiveUntil == null || entryTerm <= m.effectiveUntil)
-                }
-                .maxWithOrNull(MATRIX_VERSION_COMPARATOR)
-
-            if (exactMatch != null) {
-                return DynamicMatrixResolution(
-                    matrix = exactMatch,
-                    studentEntryTerm = entryTerm,
-                    isCourseMatched = true,
-                    isExactVersionMatch = true,
-                    note = "Ingresso ${entryTerm.formatLabel()} · Selecionada automaticamente"
-                )
-            }
-
-            val oldest = courseMatrices.minWithOrNull(MATRIX_VERSION_COMPARATOR)
-            if (oldest != null && entryTerm < oldest.effectiveFrom) {
-                return DynamicMatrixResolution(
-                    matrix = oldest,
-                    studentEntryTerm = entryTerm,
-                    isCourseMatched = true,
-                    isExactVersionMatch = false,
-                    note = "Ingresso ${entryTerm.formatLabel()} · Matriz antiga não cadastrada; exibindo ${oldest.curriculumLabel}"
-                )
-            }
-        }
-
-        val latest = courseMatrices
-            .filter { it.effectiveUntil == null }
-            .maxWithOrNull(MATRIX_VERSION_COMPARATOR)
-            ?: courseMatrices.maxWithOrNull(MATRIX_VERSION_COMPARATOR)
-            ?: defaultMatrix
-        return DynamicMatrixResolution(
-            matrix = latest,
-            studentEntryTerm = entryTerm,
-            isCourseMatched = true,
-            isExactVersionMatch = entryTerm != null,
-            note = entryTerm?.let { "Ingresso ${it.formatLabel()} · ${latest.curriculumLabel}" }
+        val match = curriculumResolveMatrixVersion(
+            matrices = candidateMatrices.map { it.toUniffi() },
+            courseName = lookupCourseName,
+            registrationNumber = registrationNumber,
+            earliestTranscriptSemester = earliestTranscriptSemester
         )
-    }
-
-    private fun findMatricesForCourse(
-        courseName: String,
-        matrices: List<DynamicCurriculumMatrix>
-    ): List<DynamicCurriculumMatrix> {
-        val normInput = normalizeLookupText(courseName)
-        if (normInput.isEmpty()) return emptyList()
-
-        return matrices.filter { matrix ->
-            val normCourse = normalizeLookupText(matrix.courseName)
-            val normCode = normalizeLookupText(matrix.courseCode)
-            val normAliases = matrix.courseAliases.map { normalizeLookupText(it) }
-            normInput == normCode ||
-                normInput == normCourse ||
-                normAliases.any { alias ->
-                    alias.isNotEmpty() && (
-                        normInput == alias ||
-                            normInput.contains(alias) ||
-                            (normInput.length >= 6 && alias.contains(normInput))
-                        )
-                }
+        val resolvedMatrix = if (match != null && match.isCourseMatched) {
+            candidateMatrices.firstOrNull { it.id == match.matrixId } ?: defaultMatrix
+        } else {
+            defaultMatrix
         }
+        return DynamicMatrixResolution(
+            matrix = resolvedMatrix,
+            studentEntryTerm = match?.studentEntryTerm?.toDomain(),
+            isCourseMatched = match?.isCourseMatched ?: false,
+            isExactVersionMatch = match?.isExactVersionMatch ?: false,
+            note = match?.note
+        )
     }
 
     private fun splitWorkloadIntoSlots(totalHours: Int): List<Int> {
@@ -916,49 +834,24 @@ object DynamicCurriculumCatalog {
 
     fun parseSemesterTerm(raw: String?): Pair<Int, Int>? {
         val clean = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val match = SEMESTER_TERM_REGEX.find(clean) ?: return null
-        val rawYear = match.groupValues[1]
-        val parsedYear = rawYear.toIntOrNull() ?: return null
-        val fullYear = when (rawYear.length) {
-            4 -> parsedYear
-            2 -> if (parsedYear >= 69) 1900 + parsedYear else 2000 + parsedYear
-            else -> return null
-        }.takeIf { it in 1969..2099 } ?: return null
-        val sem = match.groupValues[2].toIntOrNull()?.takeIf { it == 1 || it == 2 } ?: return null
-        return fullYear to sem
+        val term = curriculumParseSemesterTerm(clean) ?: return null
+        return term.year.toInt() to term.semester.toInt()
     }
 
-    private fun normalizeLookupText(raw: String): String {
-        val nfd = Normalizer.normalize(raw.trim().lowercase(), Normalizer.Form.NFD)
-        return DIACRITICS_REGEX.replace(nfd, "")
+    private fun normalizeLookupText(raw: String): String =
+        stripDiacriticsLower(raw.trim())
             .replace("eng.", "engenharia")
             .replace(NON_ALNUM_REGEX, " ")
             .trim()
-    }
 }
 
 /**
  * Motor determinístico de cálculo de pré-requisitos, desbloqueios, remoção em cascata e resumo
- * da Grade Dinâmica interativa.
+ * da Grade Dinâmica interativa (delegado ao Rust Core via UniFFI).
  */
 object DynamicGridEngine {
 
     private fun normalizeCode(raw: String): String = raw.trim().uppercase()
-
-    private fun normalizeCompletedSet(
-        matrix: DynamicCurriculumMatrix,
-        completedCodes: Set<String>
-    ): LinkedHashSet<String> {
-        val validCodes = matrix.courses.mapTo(HashSet()) { normalizeCode(it.code) }
-        val result = linkedSetOf<String>()
-        completedCodes.forEach { raw ->
-            val code = normalizeCode(raw)
-            if (code in validCodes) {
-                result.add(code)
-            }
-        }
-        return result
-    }
 
     fun completedHours(matrix: DynamicCurriculumMatrix, completedCodes: Set<String>): Int {
         val normalized = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
@@ -973,148 +866,111 @@ object DynamicGridEngine {
         completedCodes: Set<String>
     ): List<String> {
         val cleanCode = normalizeCode(courseCode)
-        val node = matrix.courses.firstOrNull { normalizeCode(it.code) == cleanCode } ?: return emptyList()
-        val normalizedCompleted = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
-        return node.prerequisites
-            .map { normalizeCode(it) }
-            .filter { it.isNotEmpty() && it !in normalizedCompleted }
+        val states = curriculumEvaluateAllStatuses(matrix.toUniffi(), completedCodes.toList())
+        return states.firstOrNull { normalizeCode(it.code) == cleanCode }?.missingPrerequisites ?: emptyList()
     }
 
     fun statusOf(
         matrix: DynamicCurriculumMatrix,
         courseCode: String,
         completedCodes: Set<String>
-    ): DynamicCourseStatus {
-        val cleanCode = normalizeCode(courseCode)
-        val node = matrix.courses.firstOrNull { normalizeCode(it.code) == cleanCode }
-            ?: return DynamicCourseStatus.LOCKED
-        val normalizedCompleted = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
-        if (cleanCode in normalizedCompleted) {
-            return DynamicCourseStatus.COMPLETED
-        }
-        val missingPrereqs = missingPrerequisites(matrix, cleanCode, normalizedCompleted)
-        val currentHours = completedHours(matrix, normalizedCompleted)
-        return if (missingPrereqs.isEmpty() && currentHours >= node.minHoursRequired) {
-            DynamicCourseStatus.AVAILABLE
-        } else {
-            DynamicCourseStatus.LOCKED
-        }
-    }
+    ): DynamicCourseStatus = curriculumCourseStatus(
+        matrix = matrix.toUniffi(),
+        courseCode = courseCode,
+        completedCodes = completedCodes.toList()
+    ).toDomain()
 
     fun sanitizeCompleted(
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>
-    ): Set<String> {
-        val byCode = matrix.courses.associateBy { normalizeCode(it.code) }
-        val working = normalizeCompletedSet(matrix, completedCodes)
-        var changed: Boolean
-        do {
-            changed = false
-            val iterator = working.iterator()
-            while (iterator.hasNext()) {
-                val code = iterator.next()
-                val node = byCode[code]
-                if (node == null) {
-                    iterator.remove()
-                    changed = true
-                    continue
-                }
-                val prereqsSatisfied = node.prerequisites.all { normalizeCode(it) in working }
-                val hoursExcludingSelf = if (node.minHoursRequired > 0) {
-                    working.sumOf { otherCode ->
-                        if (otherCode == code) 0 else (byCode[otherCode]?.workloadHours ?: 0)
-                    }
-                } else {
-                    0
-                }
-                val hoursSatisfied = hoursExcludingSelf >= node.minHoursRequired
-                if (!prereqsSatisfied || !hoursSatisfied) {
-                    iterator.remove()
-                    changed = true
-                }
-            }
-        } while (changed)
-
-        return matrix.courses
-            .map { normalizeCode(it.code) }
-            .filterTo(linkedSetOf()) { it in working }
-    }
+    ): Set<String> = curriculumSanitizeCompleted(
+        matrix = matrix.toUniffi(),
+        completedCodes = completedCodes.toList()
+    ).toCollection(LinkedHashSet())
 
     fun toggleCourse(
         matrix: DynamicCurriculumMatrix,
         courseCode: String,
         currentCompleted: Set<String>
-    ): DynamicGridToggleResult {
-        val cleanCode = normalizeCode(courseCode)
-        val sanitizedCurrent = sanitizeCompleted(matrix, currentCompleted)
-        val node = matrix.courses.firstOrNull { normalizeCode(it.code) == cleanCode }
-            ?: return DynamicGridToggleResult(
-                updatedCompletedCodes = sanitizedCurrent,
-                action = DynamicGridToggleAction.NO_CHANGE,
-                affectedCode = cleanCode
-            )
-
-        if (cleanCode in sanitizedCurrent) {
-            val withoutTarget = sanitizedCurrent.toMutableSet().apply { remove(cleanCode) }
-            val afterCascade = sanitizeCompleted(matrix, withoutTarget)
-            val cascadeRemoved = withoutTarget
-                .filter { it !in afterCascade }
-                .sorted()
-            return DynamicGridToggleResult(
-                updatedCompletedCodes = afterCascade,
-                action = DynamicGridToggleAction.UNMARKED_WITH_CASCADE,
-                affectedCode = cleanCode,
-                cascadeRemovedCodes = cascadeRemoved
-            )
-        }
-
-        val missingPrereqs = missingPrerequisites(matrix, cleanCode, sanitizedCurrent)
-        val currentHours = completedHours(matrix, sanitizedCurrent)
-        val missingHours = (node.minHoursRequired - currentHours).coerceAtLeast(0)
-        if (missingPrereqs.isNotEmpty() || missingHours > 0) {
-            return DynamicGridToggleResult(
-                updatedCompletedCodes = sanitizedCurrent,
-                action = DynamicGridToggleAction.BLOCKED_BY_PREREQUISITES,
-                affectedCode = cleanCode,
-                missingPrerequisites = missingPrereqs,
-                missingHours = missingHours
-            )
-        }
-
-        val updated = matrix.courses
-            .map { normalizeCode(it.code) }
-            .filterTo(linkedSetOf()) { it == cleanCode || it in sanitizedCurrent }
-        return DynamicGridToggleResult(
-            updatedCompletedCodes = updated,
-            action = DynamicGridToggleAction.MARKED_COMPLETED,
-            affectedCode = cleanCode
-        )
-    }
+    ): DynamicGridToggleResult = curriculumToggleCourse(
+        matrix = matrix.toUniffi(),
+        courseCode = courseCode,
+        completedCodes = currentCompleted.toList()
+    ).toDomain()
 
     fun summarize(
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>,
         alreadySanitized: Boolean = false
-    ): DynamicGridSummary {
-        val validCompleted = if (alreadySanitized) {
-            completedCodes
-        } else {
-            sanitizeCompleted(matrix, completedCodes)
-        }
-        val completedNodes = matrix.courses.filter { normalizeCode(it.code) in validCompleted }
-        val doneHours = completedNodes.sumOf { it.workloadHours }
-        val totalHours = matrix.totalGridHours
-        val percent = if (totalHours > 0) {
-            ((doneHours * 100.0) / totalHours.toDouble()).roundToInt().coerceIn(0, 100)
-        } else {
-            0
-        }
-        return DynamicGridSummary(
-            completedHours = doneHours,
-            totalGridHours = totalHours,
-            completionPercent = percent,
-            completedCount = completedNodes.size,
-            totalCount = matrix.courses.size
-        )
-    }
+    ): DynamicGridSummary = curriculumSummarizeProgress(
+        matrix = matrix.toUniffi(),
+        completedCodes = completedCodes.toList(),
+        alreadySanitized = alreadySanitized
+    ).toDomain()
 }
+
+private fun DynamicSemesterTerm.toUniffi(): CurriculumSemesterTerm = CurriculumSemesterTerm(
+    year = year.coerceAtLeast(0).toUInt(),
+    semester = semester.coerceAtLeast(0).toUInt()
+)
+
+private fun CurriculumSemesterTerm.toDomain(): DynamicSemesterTerm = DynamicSemesterTerm(
+    year = year.toInt(),
+    semester = semester.toInt()
+)
+
+private fun DynamicCourseNode.toUniffi(): CurriculumCourseNode = CurriculumCourseNode(
+    code = code,
+    name = name,
+    workloadHours = workloadHours.coerceAtLeast(0).toUInt(),
+    period = period.coerceAtLeast(0).toUInt(),
+    prerequisites = prerequisites,
+    minHoursRequired = minHoursRequired.coerceAtLeast(0).toUInt(),
+    isElective = isElective
+)
+
+private fun DynamicCurriculumMatrix.toUniffi(): CurriculumMatrixSpec = CurriculumMatrixSpec(
+    id = id,
+    courseName = courseName,
+    curriculumLabel = curriculumLabel,
+    totalPeriods = totalPeriods.coerceAtLeast(0).toUInt(),
+    requiredActivitiesHours = requiredActivitiesHours.coerceAtLeast(0).toUInt(),
+    totalCourseHours = totalCourseHours.coerceAtLeast(0).toUInt(),
+    courses = courses.map { it.toUniffi() },
+    courseCode = courseCode,
+    courseAliases = courseAliases,
+    effectiveFrom = effectiveFrom.toUniffi(),
+    effectiveUntil = effectiveUntil?.toUniffi(),
+    legacyIds = legacyIds,
+    campus = campus
+)
+
+private fun CurriculumCourseStatus.toDomain(): DynamicCourseStatus = when (this) {
+    CurriculumCourseStatus.COMPLETED -> DynamicCourseStatus.COMPLETED
+    CurriculumCourseStatus.AVAILABLE -> DynamicCourseStatus.AVAILABLE
+    CurriculumCourseStatus.LOCKED -> DynamicCourseStatus.LOCKED
+}
+
+private fun CurriculumToggleAction.toDomain(): DynamicGridToggleAction = when (this) {
+    CurriculumToggleAction.MARKED_COMPLETED -> DynamicGridToggleAction.MARKED_COMPLETED
+    CurriculumToggleAction.UNMARKED_WITH_CASCADE -> DynamicGridToggleAction.UNMARKED_WITH_CASCADE
+    CurriculumToggleAction.BLOCKED_BY_PREREQUISITES -> DynamicGridToggleAction.BLOCKED_BY_PREREQUISITES
+    CurriculumToggleAction.NO_CHANGE -> DynamicGridToggleAction.NO_CHANGE
+}
+
+private fun CurriculumToggleResult.toDomain(): DynamicGridToggleResult = DynamicGridToggleResult(
+    updatedCompletedCodes = updatedCompletedCodes.toCollection(LinkedHashSet()),
+    action = action.toDomain(),
+    affectedCode = affectedCode,
+    cascadeRemovedCodes = cascadeRemovedCodes,
+    missingPrerequisites = missingPrerequisites,
+    missingHours = missingHours.toInt()
+)
+
+private fun CurriculumGridSummary.toDomain(): DynamicGridSummary = DynamicGridSummary(
+    completedHours = completedHours.toInt(),
+    totalGridHours = totalGridHours.toInt(),
+    completionPercent = completionPercent.toInt(),
+    completedCount = completedCount.toInt(),
+    totalCount = totalCount.toInt()
+)

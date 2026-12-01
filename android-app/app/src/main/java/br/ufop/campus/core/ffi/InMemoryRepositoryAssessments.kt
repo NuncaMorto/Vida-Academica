@@ -603,46 +603,9 @@ internal fun InMemoryCampusRepository.getAcademicCreReportLocked(): AcademicCreR
         }
     }
 
-    val semesters = merged
-        .groupBy { it.semester }
-        .entries
-        .sortedByDescending { it.key }
-        .map { (sem, list) ->
-            val sortedCourses = list.sortedWith(
-                compareBy<TranscriptCourseEntry> { it.code }.thenBy { it.name }
-            )
-            val graded = sortedCourses.filter { it.grade != null && it.workloadHours > 0 }
-            val gradedWorkload = graded.sumOf { it.workloadHours }
-            val weightedSum = graded.sumOf { (it.grade ?: 0.0) * it.workloadHours }
-            val semCre = if (gradedWorkload > 0) roundCre2(weightedSum / gradedWorkload) else 0.0
-            SemesterCreSummary(
-                semester = sem,
-                cre = semCre,
-                totalWorkloadHours = sortedCourses.sumOf { it.workloadHours },
-                approvedCount = sortedCourses.count { it.status in APPROVED_STATUSES },
-                failedCount = sortedCourses.count { it.status in FAILED_STATUSES },
-                inProgressCount = sortedCourses.count { it.status == "CS" },
-                courses = sortedCourses
-            )
-        }
-
-    val allGraded = merged.filter { it.grade != null && it.workloadHours > 0 }
-    val allGradedWorkload = allGraded.sumOf { it.workloadHours }
-    val allWeightedSum = allGraded.sumOf { (it.grade ?: 0.0) * it.workloadHours }
-    val overallCre = if (allGradedWorkload > 0) roundCre2(allWeightedSum / allGradedWorkload) else 0.0
-
-    val computedCompleted = merged
-        .filter { it.status in APPROVED_STATUSES }
-        .sumOf { it.workloadHours }
-    val completedHours = if (computedCompleted > 0) computedCompleted else importedCompletedHours
-
-    return AcademicCreReport(
-        overallCre = overallCre,
+    return computeCreReportFromEntries(
+        entries = merged,
         totalRequiredHours = totalRequiredHours,
-        completedHours = completedHours,
-        totalApproved = merged.count { it.status in APPROVED_STATUSES },
-        totalFailedByGrade = merged.count { it.status == "RN" || it.status == "NF" },
-        totalFailedByAbsence = merged.count { it.status == "RF" || it.status == "NF" },
-        semesters = semesters
+        importedCompletedHours = importedCompletedHours
     )
 }

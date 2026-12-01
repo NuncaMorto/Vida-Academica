@@ -242,6 +242,15 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Cache Rust build & Cargo registry
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build host campus_core native library for JVM tests
+        run: cargo build --lib --release -p campus_core
+
       - name: Run unit tests, compile debug Kotlin & generate advisory Lint report
         env:
           FEEDBACK_RECIPIENT: ""
