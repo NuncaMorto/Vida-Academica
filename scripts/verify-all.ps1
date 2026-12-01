@@ -222,6 +222,29 @@ function Invoke-TrackedStep {
     return $ok
 }
 
+function Invoke-ChildPowerShellScript {
+    param(
+        [Parameter(Mandatory = $true)][string]$ScriptPath,
+        [string[]]$ScriptArgs = @(),
+        [string]$FailureLabel = ""
+    )
+    $psExe = if ($PSVersionTable.PSEdition -eq "Core") { "pwsh" } else { "powershell.exe" }
+    $callArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $ScriptPath) + $ScriptArgs
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $psExe @callArgs
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    $global:LASTEXITCODE = $code
+    if ($code -ne 0) {
+        $label = if ($FailureLabel) { $FailureLabel } else { Split-Path $ScriptPath -Leaf }
+        throw "$label falhou (código $code)."
+    }
+}
+
 function Invoke-GitQuiet {
     param(
         [string[]]$GitArgs,
@@ -688,17 +711,13 @@ try {
         Write-Host "[PASS] extract-release-notes.py --strict OK." -ForegroundColor Green
     })
 
-    # 4. Núcleo Rust
+    # 4. Núcleo Rust (processo filho PowerShell evita NativeCommandError de stderr do cargo no PS 5.1 e isola vcvars64)
     $RunRust = (-not $SkipRust) -and ($Full -or $Areas.Rust -or $Areas.FfiOrModels -or $Areas.MapAssets)
     $RustSkipMsg = if ($SkipRust) { "-SkipRust informado" } else { "sem alterações em Rust/FFI/Mapa" }
     [void](Invoke-TrackedStep -Name "Rust Core (fmt, clippy, test)" -ShouldRun $RunRust -SkipReason $RustSkipMsg -Action {
         $VerifyCore = Join-Path $PSScriptRoot "verify-core.ps1"
-        if ($Compact -or $Json) {
-            & $VerifyCore -Quiet
-        } else {
-            & $VerifyCore
-        }
-        if ($LASTEXITCODE -ne 0) { throw "verify-core.ps1 falhou." }
+        $coreArgs = if ($Compact -or $Json) { @("-Quiet") } else { @() }
+        Invoke-ChildPowerShellScript -ScriptPath $VerifyCore -ScriptArgs $coreArgs -FailureLabel "verify-core.ps1"
     })
 
     # 5. Assets do Mapa 2D & paridade estática UniFFI (privacidade já coberta com 11 domínios na etapa 1)
@@ -713,13 +732,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "check-map-assets.ps1 falhou." }
     })
 
-    # 6. Drift determinístico UniFFI (Kotlin + Swift byte a byte via uniffi-bindgen)
+    # 6. Drift determinístico UniFFI (processo filho PowerShell evita NativeCommandError de stderr do cargo sob *>&1 no PS 5.1)
     $RunUniffiSync = (-not $SkipRust) -and ($VerifyUniffiBindings -or $Full -or $Areas.FfiOrModels)
     $UniffiSkipMsg = if ($SkipRust) { "-SkipRust informado" } else { "sem alterações em FFI/models.rs (use -VerifyUniffiBindings para forçar)" }
     [void](Invoke-TrackedStep -Name "UniFFI Bindings Drift Check" -ShouldRun $RunUniffiSync -SkipReason $UniffiSkipMsg -Action {
         $SyncScript = Join-Path $PSScriptRoot "sync-uniffi-bindings.ps1"
-        & $SyncScript -CheckOnly
-        if ($LASTEXITCODE -ne 0) { throw "sync-uniffi-bindings.ps1 -CheckOnly falhou." }
+        Invoke-ChildPowerShellScript -ScriptPath $SyncScript -ScriptArgs @("-CheckOnly") -FailureLabel "sync-uniffi-bindings.ps1 -CheckOnly"
     })
 
     # 7. Testes JVM Android
@@ -789,12 +807,11 @@ try {
         }
     })
 
-    # 8. Higiene Swift iOS
+    # 8. Higiene Swift iOS (processo filho PowerShell evita NativeCommandError de stderr de python/swiftc no PS 5.1)
     $RunIos = $Full -or $Areas.Ios -or $Areas.FfiOrModels
     [void](Invoke-TrackedStep -Name "iOS Swift Hygiene" -ShouldRun $RunIos -SkipReason "sem alterações em ios-app/ ou FFI" -Action {
         $SwiftHygiene = Join-Path $PSScriptRoot "check-swift-hygiene.ps1"
-        & $SwiftHygiene
-        if ($LASTEXITCODE -ne 0) { throw "check-swift-hygiene.ps1 falhou." }
+        Invoke-ChildPowerShellScript -ScriptPath $SwiftHygiene -FailureLabel "check-swift-hygiene.ps1"
     })
 
     # 9. Download Page JS
