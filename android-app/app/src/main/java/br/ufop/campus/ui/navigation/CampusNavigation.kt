@@ -92,7 +92,7 @@ enum class CampusTab(
     );
 
     companion object {
-        val primaryTabs: List<CampusTab> = listOf(AGENDA, DISCIPLINES, ACTIVITIES, PROFILE)
+        val primaryTabs: List<CampusTab> = listOf(AGENDA, DISCIPLINES, ACTIVITIES, MAP, PROFILE)
     }
 }
 
@@ -309,8 +309,8 @@ fun CampusNavigation(
                             Key.One, Key.NumPad1 -> CampusTab.AGENDA
                             Key.Two, Key.NumPad2 -> CampusTab.DISCIPLINES
                             Key.Three, Key.NumPad3 -> CampusTab.ACTIVITIES
-                            Key.Four, Key.NumPad4 -> CampusTab.PROFILE
-                            Key.Five, Key.NumPad5 -> CampusTab.MAP
+                            Key.Four, Key.NumPad4 -> CampusTab.MAP
+                            Key.Five, Key.NumPad5 -> CampusTab.PROFILE
                             else -> null
                         }
                         if (targetTab != null) {
