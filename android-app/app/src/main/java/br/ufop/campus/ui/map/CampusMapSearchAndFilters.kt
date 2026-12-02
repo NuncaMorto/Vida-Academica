@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Restaurant
@@ -289,7 +290,9 @@ internal fun CampusMapFilterChipsRow(
     isDark: Boolean,
     onToggleFreeRooms: () -> Unit,
     onTogglePoiFilter: (PoiType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isBusScheduleOpen: Boolean = false,
+    onOpenBusSchedules: () -> Unit = {}
 ) {
     Row(
         modifier = modifier
@@ -304,6 +307,14 @@ internal fun CampusMapFilterChipsRow(
             isSelected = isFreeRoomsEnabled,
             isDark = isDark,
             onClick = onToggleFreeRooms
+        )
+
+        MapCompactPillChip(
+            label = "Ônibus",
+            icon = Icons.Outlined.DirectionsBus,
+            isSelected = isBusScheduleOpen,
+            isDark = isDark,
+            onClick = onOpenBusSchedules
         )
 
         MAP_POI_FILTER_CHIPS.forEach { spec ->

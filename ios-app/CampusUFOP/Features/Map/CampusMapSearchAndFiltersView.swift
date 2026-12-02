@@ -8,6 +8,7 @@ internal struct CampusMapSearchAndFiltersView: View {
     let minTouch: CGFloat
     let highContrast: Bool
     @Binding var isResultsExpanded: Bool
+    var onOpenBusSchedules: () -> Void = {}
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -190,6 +191,29 @@ internal struct CampusMapSearchAndFiltersView: View {
                     .buttonStyle(.plain)
                     .campusHoverLift()
                     .accessibilityLabel("Alternar modo salas livres no andar atual")
+
+                    Button {
+                        isSearchFieldFocused = false
+                        onOpenBusSchedules()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "bus.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("Ônibus")
+                                .font(CampusTheme.font(size: 12, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(
+                            CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .minimumTouchTarget(minTouch)
+                        .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: highContrast)
+                    }
+                    .buttonStyle(.plain)
+                    .campusHoverLift()
+                    .accessibilityLabel("Consultar horários de ônibus")
 
                     ForEach(CampusPoiType.quickFilterCases) { poiType in
                         let selected = bridge.activePoiFilter == poiType

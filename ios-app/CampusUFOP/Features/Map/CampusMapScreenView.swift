@@ -11,6 +11,7 @@ public struct CampusMapScreenView: View {
 
     @State private var isSearchResultsExpanded: Bool = false
     @State private var isCreditsAlertPresented: Bool = false
+    @State private var isBusSchedulesPresented: Bool = false
 
     public init(bridge: CampusMapBridge) {
         self.bridge = bridge
@@ -65,6 +66,11 @@ public struct CampusMapScreenView: View {
         .onDisappear {
             bridge.cancelPendingBackgroundWork()
         }
+        .sheet(isPresented: $isBusSchedulesPresented) {
+            CampusBusScheduleSheetView()
+                .presentationDetents([.large, .fraction(0.88)])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - HUD Superior (Busca, Campus, Filtros, Resultados & Aviso de Resolução)
@@ -76,7 +82,11 @@ public struct CampusMapScreenView: View {
                 accentColor: accentColor,
                 minTouch: minTouch,
                 highContrast: hc,
-                isResultsExpanded: $isSearchResultsExpanded
+                isResultsExpanded: $isSearchResultsExpanded,
+                onOpenBusSchedules: {
+                    isSearchResultsExpanded = false
+                    isBusSchedulesPresented = true
+                }
             )
 
             if let notice = bridge.resolutionNotice, !notice.isEmpty {

@@ -54,6 +54,7 @@ fun CampusMapScreen(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
+    var showBusSchedulesSheet by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         CampusMapCanvas(
@@ -69,6 +70,8 @@ fun CampusMapScreen(
             controller = controller,
             hudStartPadding = hudStartPadding,
             isDark = isDark,
+            isBusScheduleOpen = showBusSchedulesSheet,
+            onOpenBusSchedules = { showBusSchedulesSheet = true },
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -80,6 +83,12 @@ fun CampusMapScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
+
+    if (showBusSchedulesSheet) {
+        CampusBusScheduleSheet(
+            onDismiss = { showBusSchedulesSheet = false }
+        )
+    }
 }
 
 @Composable
@@ -87,6 +96,8 @@ private fun CampusMapTopHud(
     controller: CampusMapController,
     hudStartPadding: Dp,
     isDark: Boolean,
+    isBusScheduleOpen: Boolean,
+    onOpenBusSchedules: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val topState by controller.topHudState.collectAsState()
@@ -122,7 +133,9 @@ private fun CampusMapTopHud(
                 }
                 controller.toggleFreeRoomsMode()
             },
-            onTogglePoiFilter = controller::togglePoiFilter
+            onTogglePoiFilter = controller::togglePoiFilter,
+            isBusScheduleOpen = isBusScheduleOpen,
+            onOpenBusSchedules = onOpenBusSchedules
         )
 
         if (topState.searchResults.isNotEmpty() || topState.searchQuery.isNotBlank()) {
