@@ -7,7 +7,7 @@ public enum CampusTab: Hashable, CaseIterable, Sendable {
     case profile
     case map
 
-    public static let primaryTabs: [CampusTab] = [.agenda, .disciplines, .activities, .profile]
+    public static let primaryTabs: [CampusTab] = [.agenda, .disciplines, .activities, .map, .profile]
 
     public var title: String {
         switch self {
@@ -218,13 +218,13 @@ public struct MainTabView: View {
                 .keyboardShortcut("2", modifiers: .command)
             Button("") { activeTabBinding.wrappedValue = .activities }
                 .keyboardShortcut("3", modifiers: .command)
-            Button("") { activeTabBinding.wrappedValue = .profile }
-                .keyboardShortcut("4", modifiers: .command)
             Button("") {
                 _ = ensureMapBridge()
                 activeTabBinding.wrappedValue = .map
             }
-            .keyboardShortcut("5", modifiers: .command)
+            .keyboardShortcut("4", modifiers: .command)
+            Button("") { activeTabBinding.wrappedValue = .profile }
+                .keyboardShortcut("5", modifiers: .command)
         }
         .frame(width: 0, height: 0)
         .opacity(0)

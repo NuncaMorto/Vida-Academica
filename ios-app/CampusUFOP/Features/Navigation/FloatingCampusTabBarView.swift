@@ -1,6 +1,9 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
-// MARK: - Barra de Navegação Flutuante Tonal/Liquid Glass (4 Abas + Avatar/Iniciais + Mapa)
+// MARK: - Barra de Navegação Flutuante Tonal/Liquid Glass (5 Abas com Mapa Integrado + Scrub Contínuo)
 
 public struct FloatingCampusTabBarView: View {
     @Binding public var selectedTab: CampusTab
@@ -14,8 +17,16 @@ public struct FloatingCampusTabBarView: View {
     public let onBeforeSelectMap: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
-    @Namespace private var tabHighlightNamespace
+
+    @State private var isDragging = false
+    @State private var dragFractionIndex: CGFloat?
+    @State private var hoveredTab: CampusTab?
+    @State private var trackSize: CGSize = .zero
+
+    private let horizontalItemSpacing: CGFloat = 2
+    private let verticalItemSpacing: CGFloat = 4
 
     public init(
         selectedTab: Binding<CampusTab>,
@@ -43,83 +54,244 @@ public struct FloatingCampusTabBarView: View {
         appearance?.accentColor ?? .red
     }
 
+    private var tabs: [CampusTab] {
+        CampusTab.primaryTabs
+    }
+
+    private var displayedTab: CampusTab {
+        isDragging ? (hoveredTab ?? selectedTab) : selectedTab
+    }
+
+    private var selectedIndex: Int {
+        tabs.firstIndex(of: selectedTab) ?? 0
+    }
+
+    private var activeFractionalIndex: CGFloat {
+        if isDragging, let dragFractionIndex {
+            return dragFractionIndex
+        }
+        return CGFloat(selectedIndex)
+    }
+
     public var body: some View {
-        LiquidGlassGroup(spacing: 10) {
+        Group {
             if axis == .vertical {
-                VStack(spacing: 10) {
-                    verticalPrimaryTabsCapsule
-
-                    mapFloatingCircleButton
-                }
+                verticalPrimaryTabsCapsule
             } else {
-                HStack(spacing: 10) {
-                    primaryTabsCapsule
-
-                    mapFloatingCircleButton
-                }
+                primaryTabsCapsule
             }
         }
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: - Cápsula Principal (Agenda, Disciplinas, Atividades, Perfil)
+    // MARK: - Cápsula Principal (Agenda, Disciplinas, Atividades, Mapa, Perfil)
 
     private var primaryTabsCapsule: some View {
-        HStack(spacing: 2) {
-            ForEach(CampusTab.primaryTabs, id: \.self) { tab in
+        HStack(spacing: horizontalItemSpacing) {
+            ForEach(tabs, id: \.self) { tab in
                 tabItemButton(for: tab)
             }
         }
-        .padding(.horizontal, 6)
+        .background {
+            horizontalSelectionPill
+        }
+        .simultaneousGesture(scrubGesture)
+        .padding(.horizontal, 5)
         .padding(.vertical, 6)
-        .frame(height: 64)
+        .frame(height: max(64, minTouch + 12))
         .frame(maxWidth: .infinity)
         .modifier(FloatingBarGlassSurface(shape: Capsule(style: .continuous), highContrast: highContrast))
     }
 
     private var verticalPrimaryTabsCapsule: some View {
-        VStack(spacing: 4) {
-            ForEach(CampusTab.primaryTabs, id: \.self) { tab in
+        VStack(spacing: verticalItemSpacing) {
+            ForEach(tabs, id: \.self) { tab in
                 tabItemButton(for: tab)
-                    .frame(height: 58)
+                    .frame(height: max(56, minTouch))
             }
         }
+        .background {
+            verticalSelectionPill
+        }
+        .simultaneousGesture(scrubGesture)
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
         .frame(width: 72)
         .modifier(FloatingBarGlassSurface(shape: Capsule(style: .continuous), highContrast: highContrast))
     }
 
+    // MARK: - Pílula Contínua de Seleção
+
+    private var horizontalSelectionPill: some View {
+        GeometryReader { geo in
+            let count = max(tabs.count, 1)
+            let totalSpacing = horizontalItemSpacing * CGFloat(max(count - 1, 0))
+            let slotWidth = max(1, (geo.size.width - totalSpacing) / CGFloat(count))
+            let step = slotWidth + horizontalItemSpacing
+            let visualIndex = layoutDirection == .rightToLeft
+                ? (CGFloat(count - 1) - activeFractionalIndex)
+                : activeFractionalIndex
+            let centerX = slotWidth / 2 + visualIndex * step
+
+            Capsule(style: .continuous)
+                .fill(highlightFillColor)
+                .frame(width: slotWidth, height: geo.size.height)
+                .scaleEffect(isDragging && !reduceMotion ? 1.04 : 1.0)
+                .position(x: centerX, y: geo.size.height / 2)
+                .animation(
+                    isDragging || reduceMotion
+                        ? nil
+                        : .spring(response: 0.30, dampingFraction: 0.80),
+                    value: activeFractionalIndex
+                )
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78),
+                    value: isDragging
+                )
+                .onAppear {
+                    trackSize = geo.size
+                }
+                .onChange(of: geo.size) { _, newSize in
+                    trackSize = newSize
+                }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var verticalSelectionPill: some View {
+        GeometryReader { geo in
+            let count = max(tabs.count, 1)
+            let totalSpacing = verticalItemSpacing * CGFloat(max(count - 1, 0))
+            let slotHeight = max(1, (geo.size.height - totalSpacing) / CGFloat(count))
+            let step = slotHeight + verticalItemSpacing
+            let centerY = slotHeight / 2 + activeFractionalIndex * step
+
+            Capsule(style: .continuous)
+                .fill(highlightFillColor)
+                .frame(width: geo.size.width, height: slotHeight)
+                .scaleEffect(isDragging && !reduceMotion ? 1.04 : 1.0)
+                .position(x: geo.size.width / 2, y: centerY)
+                .animation(
+                    isDragging || reduceMotion
+                        ? nil
+                        : .spring(response: 0.30, dampingFraction: 0.80),
+                    value: activeFractionalIndex
+                )
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78),
+                    value: isDragging
+                )
+                .onAppear {
+                    trackSize = geo.size
+                }
+                .onChange(of: geo.size) { _, newSize in
+                    trackSize = newSize
+                }
+        }
+        .allowsHitTesting(false)
+    }
+
+    // MARK: - Gesto de Arraste Contínuo (Drag-to-Scrub)
+
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .local)
+            .onChanged { value in
+                guard let fraction = fractionalIndex(for: value.location) else { return }
+                let targetTab = tab(forFraction: fraction)
+
+                if !isDragging {
+                    isDragging = true
+                }
+                dragFractionIndex = fraction
+
+                if hoveredTab != targetTab {
+                    let shouldFireHaptic = hoveredTab != nil || targetTab != selectedTab
+                    hoveredTab = targetTab
+                    if shouldFireHaptic {
+                        triggerSelectionHaptic()
+                    }
+                }
+            }
+            .onEnded { value in
+                let targetTab: CampusTab
+                if let fraction = fractionalIndex(for: value.location) {
+                    targetTab = tab(forFraction: fraction)
+                } else {
+                    targetTab = hoveredTab ?? selectedTab
+                }
+
+                isDragging = false
+                dragFractionIndex = nil
+                hoveredTab = nil
+                selectTab(targetTab)
+            }
+    }
+
+    private func fractionalIndex(for location: CGPoint) -> CGFloat? {
+        let count = tabs.count
+        guard count > 0 else { return nil }
+        let maxIndex = CGFloat(count - 1)
+
+        if axis == .vertical {
+            let height = trackSize.height
+            guard height > 0 else { return nil }
+            let totalSpacing = verticalItemSpacing * maxIndex
+            let slotHeight = max(1, (height - totalSpacing) / CGFloat(count))
+            let step = slotHeight + verticalItemSpacing
+            let raw = (location.y - slotHeight / 2) / step
+            return min(max(raw, 0), maxIndex)
+        } else {
+            let width = trackSize.width
+            guard width > 0 else { return nil }
+            let totalSpacing = horizontalItemSpacing * maxIndex
+            let slotWidth = max(1, (width - totalSpacing) / CGFloat(count))
+            let step = slotWidth + horizontalItemSpacing
+            let rawFromLeft = (location.x - slotWidth / 2) / step
+            let clampedFromLeft = min(max(rawFromLeft, 0), maxIndex)
+            return layoutDirection == .rightToLeft
+                ? (maxIndex - clampedFromLeft)
+                : clampedFromLeft
+        }
+    }
+
+    private func tab(forFraction fraction: CGFloat) -> CampusTab {
+        let index = min(max(Int(fraction.rounded()), 0), max(tabs.count - 1, 0))
+        return tabs[index]
+    }
+
+    private func triggerSelectionHaptic() {
+        #if os(iOS)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+
+    // MARK: - Item de Aba
+
     private func tabItemButton(for tab: CampusTab) -> some View {
+        let isDisplayed = displayedTab == tab
         let isSelected = selectedTab == tab
         return Button {
             selectTab(tab)
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 if tab == .profile {
-                    profileAvatarBadge(isSelected: isSelected)
+                    profileAvatarBadge(isSelected: isDisplayed)
                 } else {
-                    Image(systemName: isSelected ? tab.selectedSystemImage : tab.systemImage)
-                        .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
-                        .scaleEffect(isSelected && !reduceMotion ? 1.08 : 1.0)
-                        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isSelected)
+                    Image(systemName: isDisplayed ? tab.selectedSystemImage : tab.systemImage)
+                        .font(.system(size: 17, weight: isDisplayed ? .semibold : .medium))
+                        .scaleEffect(isDisplayed && !reduceMotion ? 1.08 : 1.0)
+                        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isDisplayed)
                 }
 
                 Text(tab.title)
-                    .font(CampusTheme.font(size: 10, weight: isSelected ? .bold : .medium))
+                    .font(CampusTheme.font(size: 10, weight: isDisplayed ? .bold : .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.70)
                     .allowsTightening(true)
+                    .padding(.horizontal, 2)
             }
-            .foregroundStyle(foregroundColor(isSelected: isSelected))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                if isSelected {
-                    Capsule(style: .continuous)
-                        .fill(highlightFillColor)
-                        .matchedGeometryEffect(id: "floatingTabHighlight", in: tabHighlightNamespace)
-                }
-            }
+            .foregroundStyle(foregroundColor(isSelected: isDisplayed))
+            .frame(maxWidth: .infinity, minHeight: minTouch, maxHeight: .infinity)
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
@@ -134,7 +306,7 @@ public struct FloatingCampusTabBarView: View {
         let fg = foregroundColor(isSelected: isSelected)
         if initials.isEmpty {
             Image(systemName: isSelected ? "person.crop.circle.fill" : "person.crop.circle")
-                .font(.system(size: 19, weight: isSelected ? .semibold : .medium))
+                .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
         } else {
             ZStack {
                 Circle()
@@ -151,10 +323,10 @@ public struct FloatingCampusTabBarView: View {
                         lineWidth: isSelected ? 1.8 : 1.0
                     )
                 Text(initials)
-                    .font(CampusTheme.font(size: 10, weight: .bold))
+                    .font(CampusTheme.font(size: 9.5, weight: .bold))
                     .foregroundStyle(fg)
             }
-            .frame(width: 24, height: 24)
+            .frame(width: 22, height: 22)
         }
     }
 
@@ -170,39 +342,6 @@ public struct FloatingCampusTabBarView: View {
             return String(first.prefix(2)).uppercased()
         }
         return "\(f)\(l)".uppercased()
-    }
-
-    // MARK: - Botão Circular Flutuante Dedicado ao Mapa
-
-    private var mapFloatingCircleButton: some View {
-        let isMapSelected = selectedTab == .map
-
-        return Button {
-            onBeforeSelectMap?()
-            selectTab(.map)
-        } label: {
-            ZStack {
-                if isMapSelected {
-                    Circle()
-                        .fill(highlightFillColor)
-                        .padding(6)
-                        .matchedGeometryEffect(id: "floatingTabHighlight", in: tabHighlightNamespace)
-                }
-
-                Image(systemName: isMapSelected ? CampusTab.map.selectedSystemImage : CampusTab.map.systemImage)
-                    .font(.system(size: 21, weight: isMapSelected ? .bold : .semibold))
-                    .foregroundStyle(foregroundColor(isSelected: isMapSelected))
-                    .scaleEffect(isMapSelected && !reduceMotion ? 1.08 : 1.0)
-                    .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isMapSelected)
-            }
-            .frame(width: 64, height: 64)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .campusHoverLift()
-        .modifier(FloatingBarGlassSurface(shape: Circle(), highContrast: highContrast))
-        .accessibilityLabel("Mapa do campus")
-        .accessibilityAddTraits(isMapSelected ? [.isSelected] : [])
     }
 
     private var highlightFillColor: Color {
@@ -223,6 +362,9 @@ public struct FloatingCampusTabBarView: View {
     }
 
     private func selectTab(_ tab: CampusTab) {
+        if tab == .map {
+            onBeforeSelectMap?()
+        }
         if reduceMotion {
             selectedTab = tab
         } else {
