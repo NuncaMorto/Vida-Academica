@@ -10,6 +10,18 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.23 — Navegação com Arraste, QR Code Unificado & Grade Dinâmica Inteligente
+
+- **Android (`1.9.23` · Beta) & iOS (`1.9.23`):**
+  - **Mapa integrado na barra de abas & seletor arrastável (Android e iOS):** as 5 abas principais (*Agenda*, *Disciplinas*, *Atividades*, *Mapa*, *Perfil*) agora ficam unificadas em uma única cápsula flutuante (inclusive na ilha lateral em telas grandes), com atalhos `Ctrl+1..5` / `Cmd+1..5` alinhados e gesto contínuo de arrastar o dedo sobre a pílula seletora para trocar de aba com feedback háptico leve.
+  - **Modal único de QR Code no Android (`Meu QR Code` ↔ `Ler QR Code`):** unificação dos sheets de exibição e leitura em um único modal com seletor de 2 abas (paridade com o iOS), inicializando o CameraX apenas na aba de leitura e liberando a câmera imediatamente ao voltar ou fechar.
+  - **Concluir semestre inteiro na Grade Dinâmica:** cabeçalhos de período agora são clicáveis nas orientações horizontal e vertical para concluir em lote todas as disciplinas disponíveis do período (em ponto fixo, respeitando pré-requisitos e carga horária mínima), com diálogo de confirmação quando houver disciplinas desbloqueadas e aviso claro quando todo o período estiver bloqueado.
+  - **Correção no botão Limpar da Grade Dinâmica:** limpeza atômica também das chaves legadas da matriz ativa no repositório (Android e iOS), evitando a restauração indevida de progresso antigo ao zerar a grade.
+
+<!-- versionCode: 40 -->
+
+---
+
 ## v1.9.22 — Widgets Corrigidos & Notificações Locais Offline
 
 - **Android (`1.9.22` · Beta) & iOS (`1.9.22`):**

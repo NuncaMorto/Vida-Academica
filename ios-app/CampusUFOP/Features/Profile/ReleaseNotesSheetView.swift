@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.22"
+    public static let currentVersionString = "1.9.23"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.22",
-            title: "Widgets Corrigidos & Notificações Locais Offline",
+            version: "v1.9.23",
+            title: "Navegação com Arraste, QR Unificado & Grade Dinâmica",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Mapa integrado na cápsula única de 5 abas (Agenda, Disciplinas, Atividades, Mapa e Perfil) nas barras horizontal e vertical, com atalhos Cmd+1..5 alinhados e seletor arrastável contínuo com feedback háptico leve.",
+                "Grade Dinâmica com conclusão em lote por período: toque no cabeçalho do período para marcar todas as disciplinas disponíveis em ponto fixo (respeitando pré-requisitos e carga horária mínima) após confirmação.",
+                "Auditoria e limpeza case-insensitive de chaves legadas ao zerar ou atualizar a Grade Dinâmica, garantindo que o progresso não retorne após limpar a matriz."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.22",
+            title: "Widgets Corrigidos & Notificações Locais Offline",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Widgets 4×2 e 2×2 na Tela Inicial com extensão WidgetKit dedicada e leitura local compartilhada, garantindo atualização confiável e suporte às paletas do app.",
                 "Sistema completo de notificações 100% local e offline no iPhone/iPad (sem servidor, sem push externo e sem rastreamento), com preferências persistidas localmente e no backup .ufopbackup.",

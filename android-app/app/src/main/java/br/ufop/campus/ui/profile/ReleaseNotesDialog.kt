@@ -63,10 +63,22 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.22",
-            title = "Widgets Corrigidos & Notificações Locais Offline",
+            version = "v1.9.23",
+            title = "Navegação com Arraste, QR Unificado & Grade Dinâmica",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Mapa integrado na cápsula única de 5 abas (Agenda, Disciplinas, Atividades, Mapa e Perfil) nos modos horizontal e vertical, com atalhos Ctrl+1..5 alinhados e seletor arrastável contínuo com feedback háptico leve.",
+                "Modal único de QR Code na Grade Horária com seletor de 2 abas (Meu QR Code e Ler QR Code), ativando a câmera apenas na aba de leitura e encerrando o CameraX imediatamente ao alternar ou fechar.",
+                "Grade Dinâmica com conclusão em lote por período: toque no cabeçalho de qualquer período para concluir todas as disciplinas disponíveis (respeitando pré-requisitos e carga horária mínima) após confirmação.",
+                "Correção no Limpar da Grade Dinâmica removendo atomicamente também as chaves legadas da matriz ativa, impedindo restauração de progresso antigo ao zerar a grade."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.22",
+            title = "Widgets Corrigidos & Notificações Locais Offline",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Widgets 4×2 e 2×2 corrigidos na Tela Inicial: remoção de componentes incompatíveis que impediam o carregamento no Android, pré-visualização real no seletor do Android 12–15 e atualização mais resiliente.",
                 "Sistema completo de notificações 100% local e offline no aparelho (sem servidor, sem push externo e sem rastreamento), com preferências salvas localmente e em backups .ufopbackup.",
