@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.23",
-            title = "Navegação com Arraste, QR Unificado & Grade Dinâmica",
+            version = "v1.9.24",
+            title = "Horários de Ônibus no Mapa (Ouro Preto & Mariana)",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Consulta offline-first de horários de ônibus na aba Mapa: novo chip Ônibus logo após Salas livres reunindo 14 linhas oficiais — 12 linhas urbanas do Consórcio Rota Real em Ouro Preto e 2 linhas intermunicipais da Transcotta para Mariana, com destaque visual para linhas que entram no Campus UFOP.",
+                "Seletor \"Seu ponto\" com recálculo automático: escolha qualquer ponto intermediário da linha para recalcular em tempo real o próximo horário e toda a grade de partidas (~HH:MM), com aviso transparente quando o horário for estimado a partir do ponto inicial.",
+                "Atualização opcional, busca e favoritos (paridade Android e iOS): botão Atualizar para sincronização sob demanda com fallback 100% offline, busca sem acentos por número, nome da linha ou parada intermediária e linhas favoritas persistidas localmente no dispositivo."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.23",
+            title = "Navegação com Arraste, QR Unificado & Grade Dinâmica",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Mapa integrado na cápsula única de 5 abas (Agenda, Disciplinas, Atividades, Mapa e Perfil) nos modos horizontal e vertical, com atalhos Ctrl+1..5 alinhados e seletor arrastável contínuo com feedback háptico leve.",
                 "Modal único de QR Code na Grade Horária com seletor de 2 abas (Meu QR Code e Ler QR Code), ativando a câmera apenas na aba de leitura e encerrando o CameraX imediatamente ao alternar ou fechar.",

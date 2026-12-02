@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.24 — Horários de Ônibus no Mapa (Ouro Preto & Mariana)
+
+- **Android (`1.9.24` · Beta) & iOS (`1.9.24`):**
+  - **Consulta offline-first de horários de ônibus na aba Mapa:** novo chip `Ônibus` logo após `Salas livres` reunindo 14 linhas oficiais — 12 linhas urbanas do Consórcio Rota Real em Ouro Preto e 2 linhas intermunicipais da Transcotta para Mariana, com destaque visual para linhas que entram no Campus UFOP.
+  - **Seletor "Seu ponto" com recálculo automático:** escolha qualquer ponto intermediário da linha para recalcular em tempo real o próximo horário e toda a grade de partidas (`~HH:MM`), com aviso transparente quando o horário for estimado a partir do ponto inicial.
+  - **Atualização opcional, busca e favoritos (paridade Android e iOS):** botão **Atualizar** para sincronização sob demanda com fallback 100% offline, busca sem acentos por número, nome da linha ou parada intermediária e linhas favoritas persistidas localmente no dispositivo.
+
+<!-- versionCode: 41 -->
+
+---
+
 ## v1.9.23 — Navegação com Arraste, QR Code Unificado & Grade Dinâmica Inteligente
 
 - **Android (`1.9.23` · Beta) & iOS (`1.9.23`):**

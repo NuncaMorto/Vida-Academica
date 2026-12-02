@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.23"
+    public static let currentVersionString = "1.9.24"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.23",
-            title: "Navegação com Arraste, QR Unificado & Grade Dinâmica",
+            version: "v1.9.24",
+            title: "Horários de Ônibus no Mapa (Ouro Preto & Mariana)",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Consulta offline-first de horários de ônibus na aba Mapa: novo chip Ônibus logo após Salas livres reunindo 14 linhas oficiais — 12 linhas urbanas do Consórcio Rota Real em Ouro Preto e 2 linhas intermunicipais da Transcotta para Mariana, com destaque visual para linhas que entram no Campus UFOP.",
+                "Seletor \"Seu ponto\" com recálculo automático: escolha qualquer ponto intermediário da linha para recalcular em tempo real o próximo horário e toda a grade de partidas (~HH:MM), com aviso transparente quando o horário for estimado a partir do ponto inicial.",
+                "Atualização opcional, busca e favoritos (paridade Android e iOS): botão Atualizar para sincronização sob demanda com fallback 100% offline, busca sem acentos por número, nome da linha ou parada intermediária e linhas favoritas persistidas localmente no dispositivo."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.23",
+            title: "Navegação com Arraste, QR Unificado & Grade Dinâmica",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Mapa integrado na cápsula única de 5 abas (Agenda, Disciplinas, Atividades, Mapa e Perfil) nas barras horizontal e vertical, com atalhos Cmd+1..5 alinhados e seletor arrastável contínuo com feedback háptico leve.",
                 "Grade Dinâmica com conclusão em lote por período: toque no cabeçalho do período para marcar todas as disciplinas disponíveis em ponto fixo (respeitando pré-requisitos e carga horária mínima) após confirmação.",
