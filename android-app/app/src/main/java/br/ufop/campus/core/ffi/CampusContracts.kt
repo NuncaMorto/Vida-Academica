@@ -335,7 +335,11 @@ interface CampusCoreRepository {
 
     // v1.9.8: Grade Dinâmica Interativa
     fun getDynamicGridCompletedCodes(matrixId: String): Set<String>
-    fun saveDynamicGridCompletedCodes(matrixId: String, completedCodes: Set<String>)
+    fun saveDynamicGridCompletedCodes(
+        matrixId: String,
+        completedCodes: Set<String>,
+        legacyIdsToClear: Collection<String> = emptyList()
+    )
     fun getDynamicGridAllCompleted(): Map<String, Set<String>>
 
     // v1.9.21: Estilo de indicador de presença na Agenda & versão de currículo persistida por curso

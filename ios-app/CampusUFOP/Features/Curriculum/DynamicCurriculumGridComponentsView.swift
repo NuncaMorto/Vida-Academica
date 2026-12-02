@@ -4,6 +4,7 @@ internal struct DynamicGridFeedbackBanner: Equatable {
     enum Kind: Equatable {
         case blocked
         case cascade
+        case info
     }
 
     let kind: Kind
@@ -273,11 +274,24 @@ internal struct DynamicGridFeedbackBannerView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let tint = banner.kind == .blocked ? lockedBaseColor : Color(hex: colorScheme == .dark ? 0xFBBF24 : 0xB45309)
+        let tint: Color = {
+            switch banner.kind {
+            case .blocked: return lockedBaseColor
+            case .cascade: return Color(hex: colorScheme == .dark ? 0xFBBF24 : 0xB45309)
+            case .info: return Color(hex: colorScheme == .dark ? 0x34D399 : 0x15803D)
+            }
+        }()
+        let iconName: String = {
+            switch banner.kind {
+            case .blocked: return "lock.fill"
+            case .cascade: return "arrow.uturn.backward.circle.fill"
+            case .info: return "checkmark.circle.fill"
+            }
+        }()
         let accessibleTint = CampusTheme.accessibleTextColor(tint, scheme: colorScheme)
 
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: banner.kind == .blocked ? "lock.fill" : "arrow.uturn.backward.circle.fill")
+            Image(systemName: iconName)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(accessibleTint)
                 .padding(.top, 1)
@@ -328,11 +342,14 @@ internal struct DynamicGridContentView: View {
     let primaryAccent: Color
     let palette: DynamicGridSemanticPalette
     let highContrast: Bool
+    let minTouch: CGFloat
     let onTapCourse: (DynamicCourseNode) -> Void
+    let onTapPeriod: (Int) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let touchTarget = max(48, minTouch)
         if isVerticalOrientation {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(1...max(1, matrix.totalPeriods), id: \.self) { period in
@@ -345,18 +362,30 @@ internal struct DynamicGridContentView: View {
                         : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
-                            Text("\(period)º Período")
-                                .font(CampusTheme.font(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        Button {
+                            onTapPeriod(period)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("\(period)º Período")
+                                    .font(CampusTheme.font(size: 12, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
-                            Text("\(doneCount)/\(periodCourses.count) · \(periodHours)h")
-                                .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                                .foregroundStyle(counterColor)
+                                Text("\(doneCount)/\(periodCourses.count) · \(periodHours)h")
+                                    .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
+                                    .foregroundStyle(counterColor)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .liquidGlassCapsule(selected: false, accent: allDone ? palette.completed : primaryAccent, interactive: true, highContrast: highContrast)
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .liquidGlassCapsule(selected: false, accent: allDone ? palette.completed : primaryAccent, interactive: false, highContrast: highContrast)
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(touchTarget)
+                        .accessibilityLabel("\(period)º Período, \(doneCount) de \(periodCourses.count) disciplinas concluídas, \(periodHours) horas")
+                        .accessibilityHint(
+                            allDone
+                                ? "Todas as disciplinas deste período já estão concluídas."
+                                : "Toque para concluir as disciplinas disponíveis deste período."
+                        )
 
                         HStack(alignment: .top, spacing: gridSpacing) {
                             ForEach(periodCourses) { course in
@@ -386,18 +415,30 @@ internal struct DynamicGridContentView: View {
                         : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
 
                     VStack(alignment: .leading, spacing: gridSpacing) {
-                        HStack {
-                            Text("\(period)º Per.")
-                                .font(CampusTheme.font(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            Spacer(minLength: 4)
-                            Text("\(doneCount)/\(periodCourses.count)")
-                                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                                .foregroundStyle(counterColor)
+                        Button {
+                            onTapPeriod(period)
+                        } label: {
+                            HStack {
+                                Text("\(period)º Per.")
+                                    .font(CampusTheme.font(size: 12, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                Spacer(minLength: 4)
+                                Text("\(doneCount)/\(periodCourses.count)")
+                                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                                    .foregroundStyle(counterColor)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(width: cardWidth, height: 34)
+                            .liquidGlassCapsule(selected: false, accent: allDone ? palette.completed : primaryAccent, interactive: true, highContrast: highContrast)
                         }
-                        .padding(.horizontal, 12)
-                        .frame(width: cardWidth, height: 34)
-                        .liquidGlassCapsule(selected: false, accent: allDone ? palette.completed : primaryAccent, interactive: false, highContrast: highContrast)
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(touchTarget)
+                        .accessibilityLabel("\(period)º Período, \(doneCount) de \(periodCourses.count) disciplinas concluídas")
+                        .accessibilityHint(
+                            allDone
+                                ? "Todas as disciplinas deste período já estão concluídas."
+                                : "Toque para concluir as disciplinas disponíveis deste período."
+                        )
 
                         VStack(spacing: gridSpacing) {
                             ForEach(periodCourses) { course in

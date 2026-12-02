@@ -104,6 +104,14 @@ data class DynamicGridToggleResult(
     val missingHours: Int = 0
 )
 
+data class DynamicGridPeriodCompletionResult(
+    val period: Int,
+    val updatedCompletedCodes: Set<String>,
+    val newlyCompletedCodes: List<String> = emptyList(),
+    val alreadyCompletedCodes: List<String> = emptyList(),
+    val blockedCodes: List<String> = emptyList()
+)
+
 data class DynamicGridSummary(
     val completedHours: Int,
     val totalGridHours: Int,
@@ -897,6 +905,65 @@ object DynamicGridEngine {
         courseCode = courseCode,
         completedCodes = currentCompleted.toList()
     ).toDomain()
+
+    fun completePeriod(
+        matrix: DynamicCurriculumMatrix,
+        period: Int,
+        currentCompleted: Set<String>
+    ): DynamicGridPeriodCompletionResult {
+        val sanitizedInitial = sanitizeCompleted(matrix, currentCompleted)
+        val periodCourses = matrix.courses.filter { it.period == period }
+        if (periodCourses.isEmpty()) {
+            return DynamicGridPeriodCompletionResult(
+                period = period,
+                updatedCompletedCodes = sanitizedInitial,
+                newlyCompletedCodes = emptyList(),
+                alreadyCompletedCodes = emptyList(),
+                blockedCodes = emptyList()
+            )
+        }
+
+        val initialNormalized = sanitizedInitial.mapTo(HashSet()) { normalizeCode(it) }
+        val workingCompleted = LinkedHashSet<String>(sanitizedInitial)
+        val workingNormalized = HashSet<String>(initialNormalized)
+        val newlyCompletedNormalized = LinkedHashSet<String>()
+
+        var progressed = true
+        while (progressed) {
+            progressed = false
+            val currentHours = completedHours(matrix, workingCompleted)
+            for (course in periodCourses) {
+                val normalizedCode = normalizeCode(course.code)
+                if (normalizedCode in workingNormalized) continue
+                val prereqsSatisfied = course.prerequisites.all { normalizeCode(it) in workingNormalized }
+                val hoursSatisfied = currentHours >= course.minHoursRequired
+                if (prereqsSatisfied && hoursSatisfied) {
+                    workingCompleted.add(normalizedCode)
+                    workingNormalized.add(normalizedCode)
+                    newlyCompletedNormalized.add(normalizedCode)
+                    progressed = true
+                }
+            }
+        }
+
+        val alreadyCompletedCodes = periodCourses
+            .filter { normalizeCode(it.code) in initialNormalized }
+            .map { normalizeCode(it.code) }
+        val newlyCompletedCodes = periodCourses
+            .filter { normalizeCode(it.code) in newlyCompletedNormalized }
+            .map { normalizeCode(it.code) }
+        val blockedCodes = periodCourses
+            .filter { normalizeCode(it.code) !in workingNormalized }
+            .map { normalizeCode(it.code) }
+
+        return DynamicGridPeriodCompletionResult(
+            period = period,
+            updatedCompletedCodes = workingCompleted,
+            newlyCompletedCodes = newlyCompletedCodes,
+            alreadyCompletedCodes = alreadyCompletedCodes,
+            blockedCodes = blockedCodes
+        )
+    }
 
     fun summarize(
         matrix: DynamicCurriculumMatrix,

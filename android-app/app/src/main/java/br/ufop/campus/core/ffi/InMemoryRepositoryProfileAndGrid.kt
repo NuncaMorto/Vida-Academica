@@ -202,12 +202,18 @@ internal fun InMemoryCampusRepository.getDynamicGridCompletedCodesImpl(matrixId:
     synchronized(lock) {
         val cleanMatrixId = matrixId.trim()
         if (cleanMatrixId.isEmpty()) return@synchronized emptySet()
-        dynamicGridCompletedByMatrix[cleanMatrixId]?.toSet() ?: emptySet()
+        dynamicGridCompletedByMatrix[cleanMatrixId]?.toSet()
+            ?: dynamicGridCompletedByMatrix.entries
+                .firstOrNull { it.key.trim().equals(cleanMatrixId, ignoreCase = true) }
+                ?.value
+                ?.toSet()
+            ?: emptySet()
     }
 
 internal fun InMemoryCampusRepository.saveDynamicGridCompletedCodesImpl(
     matrixId: String,
-    completedCodes: Set<String>
+    completedCodes: Set<String>,
+    legacyIdsToClear: Collection<String> = emptyList()
 ) = synchronized(lock) {
     val cleanMatrixId = matrixId.trim()
     if (cleanMatrixId.isEmpty()) return@synchronized
@@ -218,19 +224,48 @@ internal fun InMemoryCampusRepository.saveDynamicGridCompletedCodesImpl(
             normalized.add(clean)
         }
     }
-    val previous = dynamicGridCompletedByMatrix[cleanMatrixId]
+
+    val cleanLegacyIdsLower = legacyIdsToClear
+        .map { it.trim().lowercase() }
+        .filter { it.isNotEmpty() }
+        .toHashSet()
+
+    var mutated = false
+
     if (normalized.isEmpty()) {
-        if (previous == null || previous.isEmpty()) {
-            dynamicGridCompletedByMatrix.remove(cleanMatrixId)
-            return@synchronized
+        val targetKeysLower = HashSet<String>(cleanLegacyIdsLower.size + 1)
+        targetKeysLower.add(cleanMatrixId.lowercase())
+        targetKeysLower.addAll(cleanLegacyIdsLower)
+
+        val keysToRemove = dynamicGridCompletedByMatrix.keys.filter { key ->
+            key.trim().lowercase() in targetKeysLower
         }
-        dynamicGridCompletedByMatrix.remove(cleanMatrixId)
+        keysToRemove.forEach { key ->
+            if (dynamicGridCompletedByMatrix.remove(key) != null) {
+                mutated = true
+            }
+        }
     } else {
-        if (previous != null && previous == normalized) {
-            return@synchronized
+        val previous = dynamicGridCompletedByMatrix[cleanMatrixId]
+        if (previous == null || previous != normalized) {
+            dynamicGridCompletedByMatrix[cleanMatrixId] = normalized
+            mutated = true
         }
-        dynamicGridCompletedByMatrix[cleanMatrixId] = normalized
+        val legacyTargetsLower = HashSet<String>(cleanLegacyIdsLower.size + 1)
+        legacyTargetsLower.addAll(cleanLegacyIdsLower)
+        legacyTargetsLower.add(cleanMatrixId.lowercase())
+
+        val keysToRemove = dynamicGridCompletedByMatrix.keys.filter { key ->
+            key != cleanMatrixId && key.trim().lowercase() in legacyTargetsLower
+        }
+        keysToRemove.forEach { key ->
+            if (dynamicGridCompletedByMatrix.remove(key) != null) {
+                mutated = true
+            }
+        }
     }
+
+    if (!mutated) return@synchronized
     persistStateLocked()
     _mutationVersion.value += 1L
     onMutation?.invoke()

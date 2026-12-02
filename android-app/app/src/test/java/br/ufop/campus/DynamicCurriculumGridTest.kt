@@ -740,6 +740,215 @@ class DynamicCurriculumGridTest {
         }
     }
 
+    @Test
+    fun clearDynamicGrid_atomicallyRemovesExactAndCaseInsensitiveLegacyKeysAndNotifiesMutations() {
+        val matrix = DynamicCurriculumCatalog.engControleAutomacao2024_1
+        assertEquals(listOf("eng_controle_automacao_2023"), matrix.legacyIds)
+
+        val stateFile = File(tempFolder.root, "legacy_clear_regression_state.json")
+        var mutationCallbackCount = 0
+        val repo = InMemoryCampusRepository(
+            stateFile = stateFile,
+            onMutation = { mutationCallbackCount += 1 }
+        )
+
+        // Simula dados gravados exclusivamente em chave legada com caixa divergente (sem chave canônica)
+        repo.saveDynamicGridCompletedCodes("ENG_CONTROLE_AUTOMACAO_2023", setOf("BCC701", "MTM122"))
+        assertTrue(repo.getDynamicGridCompletedCodes(matrix.id).isEmpty())
+        assertEquals(
+            setOf("BCC701", "MTM122"),
+            DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix) { id ->
+                repo.getDynamicGridCompletedCodes(id)
+            }
+        )
+
+        val versionBeforeClear = repo.mutationVersion.value
+        val callbacksBeforeClear = mutationCallbackCount
+
+        // Limpa usando o ID canônico + legacyIds: mesmo com previous == null na chave canônica,
+        // precisa remover a chave legada case-insensitively, persistir e incrementar mutationVersion.
+        repo.saveDynamicGridCompletedCodes(
+            matrixId = matrix.id,
+            completedCodes = emptySet(),
+            legacyIdsToClear = matrix.legacyIds
+        )
+
+        assertTrue(repo.mutationVersion.value > versionBeforeClear)
+        assertEquals(callbacksBeforeClear + 1, mutationCallbackCount)
+        assertTrue(repo.getDynamicGridCompletedCodes(matrix.id).isEmpty())
+        assertTrue(repo.getDynamicGridCompletedCodes("eng_controle_automacao_2023").isEmpty())
+        assertTrue(repo.getDynamicGridAllCompleted().isEmpty())
+        assertTrue(
+            DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix) { id ->
+                repo.getDynamicGridCompletedCodes(id)
+            }.isEmpty()
+        )
+
+        // Segunda limpeza sem dados é no-op (não dispara nova mutação nem callback)
+        val versionAfterClear = repo.mutationVersion.value
+        val callbacksAfterClear = mutationCallbackCount
+        repo.saveDynamicGridCompletedCodes(
+            matrixId = matrix.id,
+            completedCodes = emptySet(),
+            legacyIdsToClear = matrix.legacyIds
+        )
+        assertEquals(versionAfterClear, repo.mutationVersion.value)
+        assertEquals(callbacksAfterClear, mutationCallbackCount)
+
+        // Cold restart confirma persistência atômica da limpeza no disco
+        val reloaded = InMemoryCampusRepository(stateFile = stateFile)
+        assertTrue(reloaded.getDynamicGridAllCompleted().isEmpty())
+        assertTrue(
+            DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix) { id ->
+                reloaded.getDynamicGridCompletedCodes(id)
+            }.isEmpty()
+        )
+    }
+
+    @Test
+    fun saveDynamicGridNonEmpty_atomicallyCleansLegacyKeysEvenWhenPrimaryUnchanged() {
+        val matrix = DynamicCurriculumCatalog.engControleAutomacao2024_1
+        val stateFile = File(tempFolder.root, "legacy_save_cleanup_state.json")
+        var mutationCallbackCount = 0
+        val repo = InMemoryCampusRepository(
+            stateFile = stateFile,
+            onMutation = { mutationCallbackCount += 1 }
+        )
+
+        // Popula tanto a chave canônica quanto a legada (em caixa mista)
+        repo.saveDynamicGridCompletedCodes(matrix.id, setOf("BCC701"))
+        repo.saveDynamicGridCompletedCodes("Eng_Controle_Automacao_2023", setOf("MTM122"))
+        assertEquals(2, repo.getDynamicGridAllCompleted().size)
+
+        val versionBefore = repo.mutationVersion.value
+        val callbacksBefore = mutationCallbackCount
+
+        // Salvar o mesmo conjunto na chave canônica com legacyIdsToClear deve limpar a legada e notificar
+        repo.saveDynamicGridCompletedCodes(
+            matrixId = matrix.id,
+            completedCodes = setOf("BCC701"),
+            legacyIdsToClear = matrix.legacyIds
+        )
+
+        assertTrue(repo.mutationVersion.value > versionBefore)
+        assertEquals(callbacksBefore + 1, mutationCallbackCount)
+        assertEquals(mapOf(matrix.id to setOf("BCC701")), repo.getDynamicGridAllCompleted())
+
+        // Bridge repository delega legacyIdsToClear corretamente (com e sem argumento padrão)
+        val bridge = CampusEngineBridgeRepository(dbPath = null, stateFile = File(tempFolder.root, "bridge_legacy.json"))
+        bridge.saveDynamicGridCompletedCodes("ENG_CONTROLE_AUTOMACAO_2023", setOf("BCC701"))
+        bridge.saveDynamicGridCompletedCodes(matrix.id, emptySet(), legacyIdsToClear = matrix.legacyIds)
+        assertTrue(bridge.getDynamicGridAllCompleted().isEmpty())
+    }
+
+    @Test
+    fun completePeriod_completesFullFirstPeriodAndReportsAlreadyCompleted() {
+        val matrix = DynamicCurriculumCatalog.engControleAutomacao2024_1
+
+        // 1º período completo (todas as 5 disciplinas são disponíveis sem pré-requisitos)
+        val p1 = DynamicGridEngine.completePeriod(matrix, period = 1, currentCompleted = emptySet())
+        assertEquals(1, p1.period)
+        assertEquals(listOf("BCC701", "CSO117", "MTM122", "MTM730", "QUI701"), p1.newlyCompletedCodes)
+        assertTrue(p1.alreadyCompletedCodes.isEmpty())
+        assertTrue(p1.blockedCodes.isEmpty())
+        assertEquals(setOf("BCC701", "CSO117", "MTM122", "MTM730", "QUI701"), p1.updatedCompletedCodes)
+
+        // Segunda chamada no mesmo período já concluído: nenhuma nova, nenhuma bloqueada
+        val p1Again = DynamicGridEngine.completePeriod(matrix, period = 1, currentCompleted = p1.updatedCompletedCodes)
+        assertTrue(p1Again.newlyCompletedCodes.isEmpty())
+        assertTrue(p1Again.blockedCodes.isEmpty())
+        assertEquals(listOf("BCC701", "CSO117", "MTM122", "MTM730", "QUI701"), p1Again.alreadyCompletedCodes)
+        assertEquals(p1.updatedCompletedCodes, p1Again.updatedCompletedCodes)
+    }
+
+    @Test
+    fun completePeriod_partialPeriodMarksOnlyAvailableAndKeepsBlockedUntouched() {
+        val matrix = DynamicCurriculumCatalog.engControleAutomacao2024_1
+
+        // No 2º período sem o 1º concluído: ARQ205 e EST202 estão disponíveis; BCC702, FIS106 e MTM123 bloqueadas
+        val p2Partial = DynamicGridEngine.completePeriod(matrix, period = 2, currentCompleted = emptySet())
+        assertEquals(2, p2Partial.period)
+        assertEquals(listOf("ARQ205", "EST202"), p2Partial.newlyCompletedCodes)
+        assertTrue(p2Partial.alreadyCompletedCodes.isEmpty())
+        assertEquals(listOf("BCC702", "FIS106", "MTM123"), p2Partial.blockedCodes)
+        assertEquals(setOf("ARQ205", "EST202"), p2Partial.updatedCompletedCodes)
+
+        // Tentar concluir o 2º período novamente agora: 0 disponíveis, 3 bloqueadas, 2 já concluídas
+        val p2NoAvailable = DynamicGridEngine.completePeriod(matrix, period = 2, currentCompleted = p2Partial.updatedCompletedCodes)
+        assertTrue(p2NoAvailable.newlyCompletedCodes.isEmpty())
+        assertEquals(listOf("ARQ205", "EST202"), p2NoAvailable.alreadyCompletedCodes)
+        assertEquals(listOf("BCC702", "FIS106", "MTM123"), p2NoAvailable.blockedCodes)
+        assertEquals(p2Partial.updatedCompletedCodes, p2NoAvailable.updatedCompletedCodes)
+    }
+
+    @Test
+    fun completePeriod_zeroAvailableCoursesLeavesCompletedUnchanged() {
+        val customMatrix = DynamicCurriculumMatrix(
+            id = "zero_available_period_test",
+            courseName = "Teste Período Bloqueado",
+            curriculumLabel = "Teste",
+            totalPeriods = 2,
+            requiredActivitiesHours = 0,
+            totalCourseHours = 180,
+            courses = listOf(
+                DynamicCourseNode("P1A", "Base", 60, 1),
+                DynamicCourseNode("P2A", "Dependente Prereq", 60, 2, prerequisites = listOf("P1A")),
+                DynamicCourseNode("P2B", "Dependente Horas", 60, 2, minHoursRequired = 60)
+            )
+        )
+
+        val result = DynamicGridEngine.completePeriod(customMatrix, period = 2, currentCompleted = emptySet())
+        assertEquals(2, result.period)
+        assertTrue(result.newlyCompletedCodes.isEmpty())
+        assertTrue(result.alreadyCompletedCodes.isEmpty())
+        assertEquals(listOf("P2A", "P2B"), result.blockedCodes)
+        assertTrue(result.updatedCompletedCodes.isEmpty())
+    }
+
+    @Test
+    fun completePeriod_performsIntraPeriodFixedPointUnlockForPrereqsAndMinHours() {
+        // Coloca dependentes ANTES das bases na lista do mesmo período para garantir convergência de ponto fixo
+        val customMatrix = DynamicCurriculumMatrix(
+            id = "fixed_point_period_test",
+            courseName = "Teste Ponto Fixo",
+            curriculumLabel = "Teste",
+            totalPeriods = 2,
+            requiredActivitiesHours = 0,
+            totalCourseHours = 360,
+            courses = listOf(
+                DynamicCourseNode("EXT100", "Externa Bloqueadora", 60, 1),
+                // Período 2:
+                // - FP_FINAL depende de FP_MID (prereq) e 120h mínimas (satisfeitas após FP_BASE + FP_MID)
+                // - FP_MID depende de FP_BASE (prereq) e 60h mínimas (satisfeitas após FP_BASE)
+                // - FP_BASE disponível imediatamente (60h)
+                // - FP_LOCKED depende de EXT100 (permanece bloqueada)
+                // - FP_HIGH_HOURS exige 300h (permanece bloqueada pois o período só soma 180h)
+                DynamicCourseNode("FP_FINAL", "Etapa Final", 60, 2, prerequisites = listOf("FP_MID"), minHoursRequired = 120),
+                DynamicCourseNode("FP_MID", "Etapa Intermediária", 60, 2, prerequisites = listOf("FP_BASE"), minHoursRequired = 60),
+                DynamicCourseNode("FP_BASE", "Etapa Base", 60, 2),
+                DynamicCourseNode("FP_LOCKED", "Exige Período Anterior", 60, 2, prerequisites = listOf("EXT100")),
+                DynamicCourseNode("FP_HIGH_HOURS", "Exige 300h", 60, 2, minHoursRequired = 300)
+            )
+        )
+
+        // Inclui entrada suja ("FP_LOCKED") para verificar sanitização prévia
+        val result = DynamicGridEngine.completePeriod(
+            matrix = customMatrix,
+            period = 2,
+            currentCompleted = setOf("FP_LOCKED")
+        )
+
+        assertEquals(2, result.period)
+        assertTrue(result.alreadyCompletedCodes.isEmpty())
+        assertEquals(listOf("FP_FINAL", "FP_MID", "FP_BASE"), result.newlyCompletedCodes)
+        assertEquals(listOf("FP_LOCKED", "FP_HIGH_HOURS"), result.blockedCodes)
+        assertEquals(setOf("FP_BASE", "FP_MID", "FP_FINAL"), result.updatedCompletedCodes)
+        assertEquals(
+            result.updatedCompletedCodes,
+            DynamicGridEngine.sanitizeCompleted(customMatrix, result.updatedCompletedCodes)
+        )
+    }
+
     private class InMemorySharedPreferences : SharedPreferences {
         private val data = linkedMapOf<String, Any?>()
 

@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,10 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.curriculum.DynamicCourseNode
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
 import br.ufop.campus.core.curriculum.DynamicGridEngine
+import br.ufop.campus.core.curriculum.DynamicGridPeriodCompletionResult
 import br.ufop.campus.core.curriculum.DynamicGridToggleAction
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
@@ -131,6 +136,7 @@ fun DynamicCurriculumGridScreen(
     var isHeaderCollapsed by rememberSaveable { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showMatrixPickerDialog by remember { mutableStateOf(false) }
+    var pendingPeriodCompletion by remember { mutableStateOf<DynamicGridPeriodCompletionResult?>(null) }
     var feedbackState by remember { mutableStateOf<DynamicGridFeedbackState?>(null) }
 
     // Em smartphones compactos, Horizontal rotaciona para paisagem e Vertical restaura retrato;
@@ -190,11 +196,19 @@ fun DynamicCurriculumGridScreen(
         )
         when (result.action) {
             DynamicGridToggleAction.MARKED_COMPLETED -> {
-                repository.saveDynamicGridCompletedCodes(activeMatrix.id, result.updatedCompletedCodes)
+                repository.saveDynamicGridCompletedCodes(
+                    activeMatrix.id,
+                    result.updatedCompletedCodes,
+                    legacyIdsToClear = activeMatrix.legacyIds
+                )
                 feedbackState = null
             }
             DynamicGridToggleAction.UNMARKED_WITH_CASCADE -> {
-                repository.saveDynamicGridCompletedCodes(activeMatrix.id, result.updatedCompletedCodes)
+                repository.saveDynamicGridCompletedCodes(
+                    activeMatrix.id,
+                    result.updatedCompletedCodes,
+                    legacyIdsToClear = activeMatrix.legacyIds
+                )
                 feedbackState = if (result.cascadeRemovedCodes.isNotEmpty()) {
                     DynamicGridFeedbackState(
                         message = "Desmarcada com ${result.cascadeRemovedCodes.size} dependente(s): ${result.cascadeRemovedCodes.joinToString(", ")}",
@@ -222,6 +236,42 @@ fun DynamicCurriculumGridScreen(
         }
     }
 
+    val handlePeriodClick: (Int) -> Unit = { period ->
+        val preview = DynamicGridEngine.completePeriod(
+            matrix = activeMatrix,
+            period = period,
+            currentCompleted = completedCodes
+        )
+        when {
+            preview.newlyCompletedCodes.isNotEmpty() -> {
+                pendingPeriodCompletion = preview
+            }
+            preview.blockedCodes.isNotEmpty() -> {
+                pendingPeriodCompletion = null
+                val blockedCount = preview.blockedCodes.size
+                val blockedLabel = if (blockedCount == 1) "disciplina bloqueada" else "disciplinas bloqueadas"
+                feedbackState = DynamicGridFeedbackState(
+                    message = "${period}º Período sem disciplinas disponíveis · $blockedCount $blockedLabel por pré-requisitos ou carga horária mínima.",
+                    isBlockedWarning = true
+                )
+            }
+            preview.alreadyCompletedCodes.isEmpty() -> {
+                pendingPeriodCompletion = null
+                feedbackState = DynamicGridFeedbackState(
+                    message = "Nenhuma disciplina cadastrada no ${period}º Período.",
+                    isBlockedWarning = false
+                )
+            }
+            else -> {
+                pendingPeriodCompletion = null
+                feedbackState = DynamicGridFeedbackState(
+                    message = "Todas as disciplinas do ${period}º Período já estão concluídas.",
+                    isBlockedWarning = false
+                )
+            }
+        }
+    }
+
     val handleToggleOrientation: (Boolean) -> Unit = { horizontal ->
         if (isHorizontal != horizontal) {
             isHorizontal = horizontal
@@ -230,9 +280,38 @@ fun DynamicCurriculumGridScreen(
     }
 
     val handleConfirmClear: () -> Unit = {
-        repository.saveDynamicGridCompletedCodes(activeMatrix.id, emptySet())
+        repository.saveDynamicGridCompletedCodes(
+            activeMatrix.id,
+            emptySet(),
+            legacyIdsToClear = activeMatrix.legacyIds
+        )
+        pendingPeriodCompletion = null
         feedbackState = null
         showClearConfirmDialog = false
+    }
+
+    val handleConfirmCompletePeriod: (DynamicGridPeriodCompletionResult) -> Unit = { preview ->
+        repository.saveDynamicGridCompletedCodes(
+            activeMatrix.id,
+            preview.updatedCompletedCodes,
+            legacyIdsToClear = activeMatrix.legacyIds
+        )
+        pendingPeriodCompletion = null
+        val newlyCount = preview.newlyCompletedCodes.size
+        val newlyLabel = if (newlyCount == 1) "disciplina concluída" else "disciplinas concluídas"
+        val blockedCount = preview.blockedCodes.size
+        feedbackState = if (blockedCount > 0) {
+            val blockedLabel = if (blockedCount == 1) "permanece bloqueada" else "permanecem bloqueadas"
+            DynamicGridFeedbackState(
+                message = "${preview.period}º Período: $newlyCount $newlyLabel · $blockedCount $blockedLabel por pré-requisitos ou carga horária mínima.",
+                isBlockedWarning = false
+            )
+        } else {
+            DynamicGridFeedbackState(
+                message = "${preview.period}º Período concluído ($newlyCount $newlyLabel).",
+                isBlockedWarning = false
+            )
+        }
     }
 
     val controlHeight = if (a11y.largeTouchTargets) 48.dp else 40.dp
@@ -318,6 +397,7 @@ fun DynamicCurriculumGridScreen(
                 fontScaleMultiplier = a11y.fontScaleMultiplier,
                 bottomContentPadding = if (isHorizontal) 20.dp else 28.dp,
                 onCourseClick = handleCourseClick,
+                onPeriodClick = handlePeriodClick,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -336,6 +416,14 @@ fun DynamicCurriculumGridScreen(
         )
     }
 
+    pendingPeriodCompletion?.let { preview ->
+        DynamicGridCompletePeriodConfirmDialog(
+            result = preview,
+            onConfirm = { handleConfirmCompletePeriod(preview) },
+            onDismiss = { pendingPeriodCompletion = null }
+        )
+    }
+
     if (showMatrixPickerDialog) {
         DynamicMatrixPickerDialog(
             availableMatrices = availableMatrices,
@@ -346,8 +434,65 @@ fun DynamicCurriculumGridScreen(
             onSelectMatrix = { chosen ->
                 selectedMatrixId = chosen.id
                 showMatrixPickerDialog = false
+                pendingPeriodCompletion = null
                 feedbackState = null
             }
         )
     }
+}
+
+@Composable
+private fun DynamicGridCompletePeriodConfirmDialog(
+    result: DynamicGridPeriodCompletionResult,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val newlyCount = result.newlyCompletedCodes.size
+    val newlyLine = if (newlyCount == 1) {
+        "1 disciplina disponível será marcada como concluída."
+    } else {
+        "$newlyCount disciplinas disponíveis serão marcadas como concluídas."
+    }
+    val bodyMessage = if (result.blockedCodes.isNotEmpty()) {
+        val blockedCount = result.blockedCodes.size
+        val blockedLine = if (blockedCount == 1) {
+            "1 disciplina permanecerá bloqueada por pré-requisitos ou carga horária mínima."
+        } else {
+            "$blockedCount disciplinas permanecerão bloqueadas por pré-requisitos ou carga horária mínima."
+        }
+        "$newlyLine\n\n$blockedLine"
+    } else {
+        newlyLine
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Concluir o ${result.period}º Período?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = bodyMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = "Concluir",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }

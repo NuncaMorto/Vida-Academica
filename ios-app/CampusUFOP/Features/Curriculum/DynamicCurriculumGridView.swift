@@ -13,6 +13,7 @@ public struct DynamicCurriculumGridView: View {
     @State private var feedbackBanner: DynamicGridFeedbackBanner?
     @State private var showClearConfirmation: Bool = false
     @State private var showMatrixPicker: Bool = false
+    @State private var pendingPeriodCompletion: DynamicGridPeriodCompletionResult?
     @State private var isHeaderCollapsed: Bool = false
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
@@ -96,8 +97,12 @@ public struct DynamicCurriculumGridView: View {
                     primaryAccent: primaryAccent,
                     palette: palette,
                     highContrast: hc,
+                    minTouch: minTouch,
                     onTapCourse: { course in
                         handleCourseTap(course: course, matrix: matrix)
+                    },
+                    onTapPeriod: { period in
+                        handlePeriodTap(period: period, matrix: matrix, completedSet: completedSet)
                     }
                 )
                 .padding(.horizontal, 20)
@@ -143,6 +148,7 @@ public struct DynamicCurriculumGridView: View {
             ) { chosen in
                 applyGridChange {
                     selectedMatrixId = chosen.id
+                    pendingPeriodCompletion = nil
                     feedbackBanner = nil
                 }
                 showMatrixPicker = false
@@ -156,6 +162,7 @@ public struct DynamicCurriculumGridView: View {
             Button("Zerar todas as disciplinas", role: .destructive) {
                 applyGridChange {
                     store.clearDynamicGrid(matrixId: matrix.id)
+                    pendingPeriodCompletion = nil
                     feedbackBanner = nil
                 }
             }
@@ -163,9 +170,124 @@ public struct DynamicCurriculumGridView: View {
         } message: {
             Text("Todas as disciplinas marcadas em \(matrix.courseName) serão desmarcadas.")
         }
+        .alert(
+            pendingPeriodCompletion.map { "Concluir o \($0.period)º Período?" } ?? "",
+            isPresented: Binding(
+                get: { pendingPeriodCompletion != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        pendingPeriodCompletion = nil
+                    }
+                }
+            )
+        ) {
+            if let preview = pendingPeriodCompletion {
+                Button("Concluir") {
+                    confirmCompletePeriod(preview: preview, matrix: matrix)
+                }
+            }
+            Button("Cancelar", role: .cancel) {
+                pendingPeriodCompletion = nil
+            }
+        } message: {
+            if let preview = pendingPeriodCompletion {
+                Text(periodCompletionConfirmationMessage(for: preview))
+            }
+        }
     }
 
     // MARK: - Actions
+
+    private func handlePeriodTap(
+        period: Int,
+        matrix: DynamicCurriculumMatrix,
+        completedSet: Set<String>
+    ) {
+        let preview = DynamicGridEngine.completePeriod(
+            matrix: matrix,
+            period: period,
+            currentCompleted: completedSet
+        )
+        if !preview.newlyCompletedCodes.isEmpty {
+            pendingPeriodCompletion = preview
+        } else if !preview.blockedCodes.isEmpty {
+            let blockedCount = preview.blockedCodes.count
+            let blockedLabel = blockedCount == 1 ? "disciplina bloqueada" : "disciplinas bloqueadas"
+            applyGridChange {
+                pendingPeriodCompletion = nil
+                feedbackBanner = DynamicGridFeedbackBanner(
+                    kind: .blocked,
+                    title: "\(period)º Período sem disciplinas disponíveis",
+                    detail: "\(blockedCount) \(blockedLabel) por pré-requisitos ou carga horária mínima."
+                )
+            }
+        } else if preview.alreadyCompletedCodes.isEmpty {
+            applyGridChange {
+                pendingPeriodCompletion = nil
+                feedbackBanner = DynamicGridFeedbackBanner(
+                    kind: .info,
+                    title: "Nenhuma disciplina cadastrada no \(period)º Período.",
+                    detail: nil
+                )
+            }
+        } else {
+            applyGridChange {
+                pendingPeriodCompletion = nil
+                feedbackBanner = DynamicGridFeedbackBanner(
+                    kind: .info,
+                    title: "Todas as disciplinas do \(period)º Período já estão concluídas.",
+                    detail: nil
+                )
+            }
+        }
+    }
+
+    private func confirmCompletePeriod(
+        preview: DynamicGridPeriodCompletionResult,
+        matrix: DynamicCurriculumMatrix
+    ) {
+        applyGridChange {
+            let applied = store.completeDynamicGridPeriod(
+                matrixId: matrix.id,
+                period: preview.period
+            )
+            pendingPeriodCompletion = nil
+            let newlyCount = applied.newlyCompletedCodes.count
+            let newlyLabel = newlyCount == 1 ? "disciplina concluída" : "disciplinas concluídas"
+            let blockedCount = applied.blockedCodes.count
+            if blockedCount > 0 {
+                let blockedLabel = blockedCount == 1 ? "permanece bloqueada" : "permanecem bloqueadas"
+                feedbackBanner = DynamicGridFeedbackBanner(
+                    kind: .info,
+                    title: "\(applied.period)º Período: \(newlyCount) \(newlyLabel)",
+                    detail: "\(blockedCount) \(blockedLabel) por pré-requisitos ou carga horária mínima."
+                )
+            } else if newlyCount > 0 {
+                feedbackBanner = DynamicGridFeedbackBanner(
+                    kind: .info,
+                    title: "\(applied.period)º Período concluído (\(newlyCount) \(newlyLabel)).",
+                    detail: nil
+                )
+            }
+        }
+    }
+
+    private func periodCompletionConfirmationMessage(
+        for preview: DynamicGridPeriodCompletionResult
+    ) -> String {
+        let newlyCount = preview.newlyCompletedCodes.count
+        let newlyLine = newlyCount == 1
+            ? "1 disciplina disponível será marcada como concluída."
+            : "\(newlyCount) disciplinas disponíveis serão marcadas como concluídas."
+        if preview.blockedCodes.isEmpty {
+            return newlyLine
+        }
+        let blockedCount = preview.blockedCodes.count
+        let blockedLine = blockedCount == 1
+            ? "1 disciplina permanecerá bloqueada por pré-requisitos ou carga horária mínima."
+            : "\(blockedCount) disciplinas permanecerão bloqueadas por pré-requisitos ou carga horária mínima."
+        return "\(newlyLine) \(blockedLine)"
+    }
 
     private func handleCourseTap(course: DynamicCourseNode, matrix: DynamicCurriculumMatrix) {
         applyGridChange {

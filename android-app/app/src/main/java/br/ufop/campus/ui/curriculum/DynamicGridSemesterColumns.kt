@@ -1,6 +1,7 @@
 package br.ufop.campus.ui.curriculum
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -49,6 +57,7 @@ internal fun DynamicGridScrollableBoard(
     fontScaleMultiplier: Float,
     bottomContentPadding: Dp,
     onCourseClick: (DynamicCourseNode) -> Unit,
+    onPeriodClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val verticalScrollState = rememberScrollState()
@@ -81,6 +90,7 @@ internal fun DynamicGridScrollableBoard(
                                 completedCount = doneInPeriod,
                                 totalCount = periodCourses.size,
                                 isDark = isDark,
+                                onClick = { onPeriodClick(period) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                             periodCourses.forEach { course ->
@@ -119,7 +129,8 @@ internal fun DynamicGridScrollableBoard(
                                 completedCount = doneInPeriod,
                                 totalCount = periodCourses.size,
                                 totalHours = periodCourses.sumOf { it.workloadHours },
-                                isDark = isDark
+                                isDark = isDark,
+                                onClick = { onPeriodClick(period) }
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -157,6 +168,7 @@ private fun PeriodHeaderCard(
     completedCount: Int,
     totalCount: Int,
     isDark: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val allDone = totalCount > 0 && completedCount == totalCount
@@ -171,10 +183,32 @@ private fun PeriodHeaderCard(
         container
     )
     val counterColor = if (allDone) greenCounterColor else MaterialTheme.colorScheme.onSurface
+    val clickActionLabel = if (allDone) {
+        "Verificar ${period}º período concluído"
+    } else {
+        "Concluir disciplinas disponíveis do ${period}º período"
+    }
+    val a11yDescription = if (allDone) {
+        "${period}º Período, $completedCount de $totalCount disciplinas concluídas. Todas concluídas."
+    } else {
+        "${period}º Período, $completedCount de $totalCount disciplinas concluídas. Toque para concluir as disciplinas disponíveis deste período."
+    }
+    val shape = RoundedCornerShape(16.dp)
 
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .clickable(onClickLabel = clickActionLabel, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = a11yDescription
+                onClick(label = clickActionLabel) {
+                    onClick()
+                    true
+                }
+            },
+        shape = shape,
         color = container,
         border = if (allDone) {
             BorderStroke(1.dp, greenCounterColor.copy(alpha = 0.5f))
@@ -211,7 +245,8 @@ private fun PeriodRowBadgeCard(
     completedCount: Int,
     totalCount: Int,
     totalHours: Int,
-    isDark: Boolean
+    isDark: Boolean,
+    onClick: () -> Unit
 ) {
     val allDone = totalCount > 0 && completedCount == totalCount
     val container = if (allDone) {
@@ -225,12 +260,34 @@ private fun PeriodRowBadgeCard(
         container
     )
     val counterColor = if (allDone) greenCounterColor else MaterialTheme.colorScheme.onSurface
+    val clickActionLabel = if (allDone) {
+        "Verificar ${period}º período concluído"
+    } else {
+        "Concluir disciplinas disponíveis do ${period}º período"
+    }
+    val a11yDescription = if (allDone) {
+        "${period}º Período, $completedCount de $totalCount disciplinas concluídas, ${totalHours} horas. Todas concluídas."
+    } else {
+        "${period}º Período, $completedCount de $totalCount disciplinas concluídas, ${totalHours} horas. Toque para concluir as disciplinas disponíveis deste período."
+    }
+    val shape = RoundedCornerShape(18.dp)
 
     Surface(
         modifier = Modifier
             .width(92.dp)
-            .heightIn(min = 114.dp),
-        shape = RoundedCornerShape(18.dp),
+            .heightIn(min = 114.dp)
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .clickable(onClickLabel = clickActionLabel, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = a11yDescription
+                onClick(label = clickActionLabel) {
+                    onClick()
+                    true
+                }
+            },
+        shape = shape,
         color = container,
         border = if (allDone) {
             BorderStroke(1.dp, greenCounterColor.copy(alpha = 0.5f))

@@ -633,8 +633,11 @@ class InMemoryCampusRepository(
     override fun getDynamicGridCompletedCodes(matrixId: String): Set<String> =
         getDynamicGridCompletedCodesImpl(matrixId)
 
-    override fun saveDynamicGridCompletedCodes(matrixId: String, completedCodes: Set<String>) =
-        saveDynamicGridCompletedCodesImpl(matrixId, completedCodes)
+    override fun saveDynamicGridCompletedCodes(
+        matrixId: String,
+        completedCodes: Set<String>,
+        legacyIdsToClear: Collection<String>
+    ) = saveDynamicGridCompletedCodesImpl(matrixId, completedCodes, legacyIdsToClear)
 
     override fun getDynamicGridAllCompleted(): Map<String, Set<String>> =
         getDynamicGridAllCompletedImpl()

@@ -349,6 +349,30 @@ public extension DynamicCurriculumCatalog {
     }
 }
 
+// MARK: - Dynamic Grid Period Completion Result
+
+public struct DynamicGridPeriodCompletionResult: Equatable, Sendable {
+    public let period: Int
+    public let updatedCompletedCodes: Set<String>
+    public let newlyCompletedCodes: [String]
+    public let alreadyCompletedCodes: [String]
+    public let blockedCodes: [String]
+
+    public init(
+        period: Int,
+        updatedCompletedCodes: Set<String>,
+        newlyCompletedCodes: [String] = [],
+        alreadyCompletedCodes: [String] = [],
+        blockedCodes: [String] = []
+    ) {
+        self.period = period
+        self.updatedCompletedCodes = updatedCompletedCodes
+        self.newlyCompletedCodes = newlyCompletedCodes
+        self.alreadyCompletedCodes = alreadyCompletedCodes
+        self.blockedCodes = blockedCodes
+    }
+}
+
 // MARK: - Dynamic Grid Engine (Delegação UniFFI -> CampusCoreFFI)
 
 public enum DynamicGridEngine {
@@ -543,6 +567,67 @@ public enum DynamicGridEngine {
             missingHours: 0
         )
         #endif
+    }
+
+    public static func completePeriod(
+        matrix: DynamicCurriculumMatrix,
+        period: Int,
+        currentCompleted: Set<String>
+    ) -> DynamicGridPeriodCompletionResult {
+        let sanitizedInitial = sanitizeCompleted(matrix: matrix, completedCodes: currentCompleted)
+        let periodCourses = matrix.courses(inPeriod: period)
+        guard !periodCourses.isEmpty else {
+            return DynamicGridPeriodCompletionResult(
+                period: period,
+                updatedCompletedCodes: sanitizedInitial,
+                newlyCompletedCodes: [],
+                alreadyCompletedCodes: [],
+                blockedCodes: []
+            )
+        }
+
+        let initialNormalized = normalizedSet(sanitizedInitial)
+        var workingCompleted = sanitizedInitial
+        var workingNormalized = initialNormalized
+        var newlyCompletedNormalized: Set<String> = []
+
+        var progressed = true
+        while progressed {
+            progressed = false
+            let currentHours = completedHours(matrix: matrix, completedCodes: workingCompleted)
+            for course in periodCourses {
+                let normalizedCode = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if workingNormalized.contains(normalizedCode) { continue }
+                let prereqsSatisfied = course.prerequisites.allSatisfy {
+                    workingNormalized.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                }
+                let hoursSatisfied = currentHours >= course.minHoursRequired
+                if prereqsSatisfied && hoursSatisfied {
+                    workingCompleted.insert(course.code)
+                    workingNormalized.insert(normalizedCode)
+                    newlyCompletedNormalized.insert(normalizedCode)
+                    progressed = true
+                }
+            }
+        }
+
+        let alreadyCompletedCodes = periodCourses
+            .filter { initialNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+        let newlyCompletedCodes = periodCourses
+            .filter { newlyCompletedNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+        let blockedCodes = periodCourses
+            .filter { !workingNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+
+        return DynamicGridPeriodCompletionResult(
+            period: period,
+            updatedCompletedCodes: workingCompleted,
+            newlyCompletedCodes: newlyCompletedCodes,
+            alreadyCompletedCodes: alreadyCompletedCodes,
+            blockedCodes: blockedCodes
+        )
     }
 
     public static func summarize(

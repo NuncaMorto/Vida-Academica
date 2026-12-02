@@ -78,15 +78,92 @@ public extension CampusStore {
 
     // MARK: - Queries & Commands (Dynamic Interactive Curriculum Grid)
 
+    private func dynamicGridRawCodes(forKeyCaseInsensitive rawKey: String) -> [String] {
+        let clean = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return [] }
+        if let exact = dynamicGridCompletedByMatrix[clean] {
+            return exact
+        }
+        let lower = clean.lowercased()
+        if let matched = dynamicGridCompletedByMatrix.first(where: {
+            $0.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == lower
+        }) {
+            return matched.value
+        }
+        return []
+    }
+
+    @discardableResult
+    private func removeDynamicGridKeysCaseInsensitive(
+        _ rawKeys: [String],
+        excluding excludedKey: String? = nil
+    ) -> Bool {
+        let targets = Set(
+            rawKeys
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        )
+        guard !targets.isEmpty else { return false }
+        let excludedTrimmed = excludedKey?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keysToRemove = dynamicGridCompletedByMatrix.keys.filter { key in
+            if let excludedTrimmed, key == excludedTrimmed {
+                return false
+            }
+            return targets.contains(key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        }
+        var removedAny = false
+        for key in keysToRemove {
+            if dynamicGridCompletedByMatrix.removeValue(forKey: key) != nil {
+                removedAny = true
+            }
+        }
+        return removedAny
+    }
+
+    private func persistDynamicGridCompleted(
+        _ codes: Set<String>,
+        for matrix: DynamicCurriculumMatrix,
+        requestedMatrixId: String
+    ) {
+        let sorted = Array(
+            Set(
+                codes
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+                    .filter { !$0.isEmpty }
+            )
+        ).sorted()
+
+        var mutated = false
+        let cleanupCandidates = [matrix.id, requestedMatrixId] + matrix.legacyIds
+
+        if sorted.isEmpty {
+            if removeDynamicGridKeysCaseInsensitive(cleanupCandidates) {
+                mutated = true
+            }
+        } else {
+            if dynamicGridCompletedByMatrix[matrix.id] != sorted {
+                dynamicGridCompletedByMatrix[matrix.id] = sorted
+                mutated = true
+            }
+            if removeDynamicGridKeysCaseInsensitive(cleanupCandidates, excluding: matrix.id) {
+                mutated = true
+            }
+        }
+
+        if mutated {
+            persistEncryptedState()
+        }
+    }
+
     public func dynamicGridCompletedSet(for matrixId: String) -> Set<String> {
         if let matrix = DynamicCurriculumCatalog.find(byId: matrixId) {
             let raw = DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix: matrix) { id in
-                Set(dynamicGridCompletedByMatrix[id] ?? [])
+                Set(dynamicGridRawCodes(forKeyCaseInsensitive: id))
             }
             return DynamicGridEngine.sanitizeCompleted(matrix: matrix, completedCodes: raw)
         }
         return Set(
-            (dynamicGridCompletedByMatrix[matrixId] ?? [])
+            dynamicGridRawCodes(forKeyCaseInsensitive: matrixId)
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
                 .filter { !$0.isEmpty }
         )
@@ -114,31 +191,61 @@ public extension CampusStore {
         )
 
         if result.action == .markedCompleted || result.action == .unmarkedWithCascade {
-            let sorted = result.updatedCompletedCodes.sorted()
-            if sorted.isEmpty {
-                dynamicGridCompletedByMatrix.removeValue(forKey: matrix.id)
-            } else {
-                dynamicGridCompletedByMatrix[matrix.id] = sorted
-            }
-            for legacyId in matrix.legacyIds {
-                dynamicGridCompletedByMatrix.removeValue(forKey: legacyId)
-            }
-            persistEncryptedState()
+            persistDynamicGridCompleted(
+                result.updatedCompletedCodes,
+                for: matrix,
+                requestedMatrixId: matrixId
+            )
+        }
+
+        return result
+    }
+
+    @discardableResult
+    public func completeDynamicGridPeriod(
+        matrixId: String,
+        period: Int
+    ) -> DynamicGridPeriodCompletionResult {
+        guard let matrix = DynamicCurriculumCatalog.find(byId: matrixId) else {
+            let current = dynamicGridCompletedSet(for: matrixId)
+            return DynamicGridPeriodCompletionResult(
+                period: period,
+                updatedCompletedCodes: current,
+                newlyCompletedCodes: [],
+                alreadyCompletedCodes: [],
+                blockedCodes: []
+            )
+        }
+
+        let current = dynamicGridCompletedSet(for: matrix.id)
+        let result = DynamicGridEngine.completePeriod(
+            matrix: matrix,
+            period: period,
+            currentCompleted: current
+        )
+
+        if !result.newlyCompletedCodes.isEmpty {
+            persistDynamicGridCompleted(
+                result.updatedCompletedCodes,
+                for: matrix,
+                requestedMatrixId: matrixId
+            )
         }
 
         return result
     }
 
     public func clearDynamicGrid(matrixId: String) {
+        let candidates: [String]
         if let matrix = DynamicCurriculumCatalog.find(byId: matrixId) {
-            dynamicGridCompletedByMatrix.removeValue(forKey: matrix.id)
-            for legacyId in matrix.legacyIds {
-                dynamicGridCompletedByMatrix.removeValue(forKey: legacyId)
-            }
+            candidates = [matrix.id, matrixId] + matrix.legacyIds
         } else {
-            dynamicGridCompletedByMatrix.removeValue(forKey: matrixId)
+            candidates = [matrixId]
         }
-        persistEncryptedState()
+        let mutated = removeDynamicGridKeysCaseInsensitive(candidates)
+        if mutated {
+            persistEncryptedState()
+        }
     }
 
     // MARK: - Helpers de Departamento & Exportação / Importação (.ufopgrade / QR UFOPG1)
