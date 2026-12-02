@@ -155,8 +155,7 @@ fun TimetableModalScreen(
 
     var showImportFriendDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
-    var showMyQrSheet by remember { mutableStateOf(false) }
-    var showQrScannerSheet by remember { mutableStateOf(false) }
+    var activeQrSheetTab by remember { mutableStateOf<GradeQrTab?>(null) }
     var pendingIncomingPreview by remember { mutableStateOf<IncomingGradePreview?>(null) }
     var friendPendingRemoval by remember { mutableStateOf<FriendScheduleInfo?>(null) }
     var selectedCellDetail by remember { mutableStateOf<SelectedTimetableCellDetail?>(null) }
@@ -269,7 +268,7 @@ fun TimetableModalScreen(
                         )
                     },
                     onOpenImportTextDialog = { showImportFriendDialog = true },
-                    onOpenQrScanner = { showQrScannerSheet = true },
+                    onOpenQrScanner = { activeQrSheetTab = GradeQrTab.SCAN_QR },
                     onSelectSemester = { semesterOption ->
                         selectedSemester = semesterOption
                         selectedFriendId = null
@@ -295,31 +294,24 @@ fun TimetableModalScreen(
                         coroutineScope = coroutineScope,
                         onDismiss = { showShareDialog = false },
                         onFeedback = { message -> feedbackBannerMessage = message },
-                        onOpenMyQrCode = { showMyQrSheet = true }
+                        onOpenMyQrCode = { activeQrSheetTab = GradeQrTab.MY_QR }
                     )
                 }
 
-                if (showMyQrSheet) {
+                activeQrSheetTab?.let { initialTab ->
                     val bundleJsonForQr = remember(pendingExportJson, effectiveSemester, mutationVersion) {
                         pendingExportJson.ifBlank {
                             repository.exportMyGradeBundleJson(effectiveSemester)
                         }
                     }
-                    MyGradeQrSheet(
+                    GradeQrCodeSheet(
                         studentName = studentProfile.fullName,
                         semester = effectiveSemester,
                         bundleJson = bundleJsonForQr,
                         minTouchTarget = minTouchTarget,
-                        onDismiss = { showMyQrSheet = false },
-                        onCopiedFeedback = { message -> feedbackBannerMessage = message }
-                    )
-                }
-
-                if (showQrScannerSheet) {
-                    GradeQrScannerSheet(
-                        minTouchTarget = minTouchTarget,
+                        initialTab = initialTab,
                         onQrScanned = { rawQr ->
-                            showQrScannerSheet = false
+                            activeQrSheetTab = null
                             UfopGradeCodec.parseAndValidatePreview(
                                 rawText = rawQr,
                                 sourceLabel = "QR Code"
@@ -330,7 +322,8 @@ fun TimetableModalScreen(
                                     ?: "Não foi possível ler a grade do QR Code."
                             }
                         },
-                        onDismiss = { showQrScannerSheet = false }
+                        onCopiedFeedback = { message -> feedbackBannerMessage = message },
+                        onDismiss = { activeQrSheetTab = null }
                     )
                 }
 

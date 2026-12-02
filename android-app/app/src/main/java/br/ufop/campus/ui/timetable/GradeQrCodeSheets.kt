@@ -21,6 +21,8 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +74,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -104,6 +108,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal enum class GradeQrTab(val label: String) {
+    MY_QR("Meu QR Code"),
+    SCAN_QR("Ler QR Code")
+}
+
 private sealed interface QrGenerationState {
     data object Loading : QrGenerationState
     data class Ready(val qrPayload: String, val bitmap: ImageBitmap) : QrGenerationState
@@ -112,18 +121,63 @@ private sealed interface QrGenerationState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MyGradeQrSheet(
+internal fun GradeQrCodeSheet(
     studentName: String,
     semester: String,
     bundleJson: String,
     minTouchTarget: Dp,
-    onDismiss: () -> Unit,
-    onCopiedFeedback: (String) -> Unit
+    initialTab: GradeQrTab = GradeQrTab.MY_QR,
+    onQrScanned: (String) -> Unit,
+    onCopiedFeedback: (String) -> Unit,
+    onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val displayName = studentName.ifBlank { "Estudante UFOP" }
+
+    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
     var copiedInline by remember(bundleJson) { mutableStateOf(false) }
+    var cameraPermissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var invalidQrWarning by remember { mutableStateOf<String?>(null) }
+    var cameraInitError by remember { mutableStateOf<String?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        cameraPermissionGranted = granted
+    }
+
+    // Atualiza o estado da permissão se o usuário retornar das Configurações do sistema.
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                cameraPermissionGranted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(activeTab) {
+        invalidQrWarning = null
+        cameraInitError = null
+        if (activeTab == GradeQrTab.SCAN_QR && !cameraPermissionGranted) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     val qrState by produceState<QrGenerationState>(
         initialValue = QrGenerationState.Loading,
@@ -194,144 +248,90 @@ internal fun MyGradeQrSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.QrCode2,
+                    imageVector = if (activeTab == GradeQrTab.MY_QR) {
+                        Icons.Outlined.QrCode2
+                    } else {
+                        Icons.Outlined.QrCodeScanner
+                    },
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(26.dp)
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "QR Code da minha grade",
+                        text = if (activeTab == GradeQrTab.MY_QR) {
+                            "QR Code da minha grade"
+                        } else {
+                            "Ler QR Code de colega"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "$displayName · Semestre $semester",
+                        text = if (activeTab == GradeQrTab.MY_QR) {
+                            "$displayName · Semestre $semester"
+                        } else {
+                            "Aponte para o QR Code de um colega (Android ou iOS)"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            when (val state = qrState) {
-                is QrGenerationState.Loading -> {
-                    Surface(
-                        modifier = Modifier
-                            .size(240.dp),
-                        shape = RoundedCornerShape(CampusCardRadius),
-                        color = Color.White,
-                        border = campusCardBorder(),
-                        shadowElevation = campusCardElevation(2.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                }
-
-                is QrGenerationState.Ready -> {
-                    Surface(
-                        shape = RoundedCornerShape(CampusCardRadius),
-                        color = Color.White,
-                        border = campusCardBorder(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 2.dp
-                    ) {
-                        Image(
-                            bitmap = state.bitmap,
-                            contentDescription = "QR Code da grade de $displayName",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .padding(18.dp)
-                                .sizeIn(maxWidth = 240.dp, maxHeight = 240.dp)
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                        )
-                    }
-                }
-
-                is QrGenerationState.Error -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ErrorOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "100% offline · compatível com Android e iOS (sem foto para leitura rápida)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+            GradeQrTabSelector(
+                activeTab = activeTab,
+                minTouchTarget = minTouchTarget,
+                onSelectTab = { selectedTab -> activeTab = selectedTab }
             )
 
-            if (copiedInline) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "✓ Código QR copiado para a área de transferência",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            when (activeTab) {
+                GradeQrTab.MY_QR -> {
+                    MyGradeQrTabContent(
+                        displayName = displayName,
+                        qrState = qrState,
+                        copiedInline = copiedInline,
+                        minTouchTarget = minTouchTarget,
+                        onCopyPayload = { payload ->
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText("Código QR da Grade UFOP", payload)
+                            )
+                            copiedInline = true
+                            onCopiedFeedback("Código QR copiado para a área de transferência!")
+                        }
                     )
                 }
-            }
 
-            val readyState = qrState as? QrGenerationState.Ready
-            FilledTonalButton(
-                onClick = {
-                    val payload = readyState?.qrPayload ?: return@FilledTonalButton
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    clipboard?.setPrimaryClip(
-                        ClipData.newPlainText("Código QR da Grade UFOP", payload)
+                GradeQrTab.SCAN_QR -> {
+                    GradeQrScannerTabContent(
+                        cameraPermissionGranted = cameraPermissionGranted,
+                        cameraInitError = cameraInitError,
+                        invalidQrWarning = invalidQrWarning,
+                        minTouchTarget = minTouchTarget,
+                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        onOpenSettings = {
+                            runCatching {
+                                val settingsIntent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                                context.startActivity(settingsIntent)
+                            }
+                        },
+                        onQrScanned = onQrScanned,
+                        onInvalidQrFound = {
+                            invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
+                        },
+                        onCameraInitError = { errorMessage ->
+                            cameraInitError = errorMessage
+                        }
                     )
-                    copiedInline = true
-                    onCopiedFeedback("Código QR copiado para a área de transferência!")
-                },
-                enabled = readyState != null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Copiar código QR",
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                }
             }
 
             OutlinedButton(
@@ -353,333 +353,430 @@ internal fun MyGradeQrSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GradeQrScannerSheet(
+private fun GradeQrTabSelector(
+    activeTab: GradeQrTab,
     minTouchTarget: Dp,
+    onSelectTab: (GradeQrTab) -> Unit
+) {
+    val tabMinHeight = maxOf(48.dp, minTouchTarget)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = campusCardBorder()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GradeQrTab.entries.forEach { tab ->
+                val isSelected = tab == activeTab
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = tabMinHeight)
+                        .clip(RoundedCornerShape(12.dp))
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { onSelectTab(tab) }
+                        )
+                        .semantics { selected = isSelected },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color.Transparent
+                    },
+                    contentColor = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = tabMinHeight)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MyGradeQrTabContent(
+    displayName: String,
+    qrState: QrGenerationState,
+    copiedInline: Boolean,
+    minTouchTarget: Dp,
+    onCopyPayload: (String) -> Unit
+) {
+    when (qrState) {
+        is QrGenerationState.Loading -> {
+            Surface(
+                modifier = Modifier.size(240.dp),
+                shape = RoundedCornerShape(CampusCardRadius),
+                color = Color.White,
+                border = campusCardBorder(),
+                shadowElevation = campusCardElevation(2.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+
+        is QrGenerationState.Ready -> {
+            Surface(
+                shape = RoundedCornerShape(CampusCardRadius),
+                color = Color.White,
+                border = campusCardBorder(),
+                tonalElevation = 0.dp,
+                shadowElevation = 2.dp
+            ) {
+                Image(
+                    bitmap = qrState.bitmap,
+                    contentDescription = "QR Code da grade de $displayName",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .padding(18.dp)
+                        .sizeIn(maxWidth = 240.dp, maxHeight = 240.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                )
+            }
+        }
+
+        is QrGenerationState.Error -> {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = qrState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+    }
+
+    Text(
+        text = "100% offline · compatível com Android e iOS (sem foto para leitura rápida)",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+
+    if (copiedInline) {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Text(
+                text = "✓ Código QR copiado para a área de transferência",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+        }
+    }
+
+    val readyState = qrState as? QrGenerationState.Ready
+    FilledTonalButton(
+        onClick = {
+            val payload = readyState?.qrPayload ?: return@FilledTonalButton
+            onCopyPayload(payload)
+        },
+        enabled = readyState != null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = minTouchTarget),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.ContentCopy,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Copiar código QR",
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun GradeQrScannerTabContent(
+    cameraPermissionGranted: Boolean,
+    cameraInitError: String?,
+    invalidQrWarning: String?,
+    minTouchTarget: Dp,
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit,
     onQrScanned: (String) -> Unit,
-    onDismiss: () -> Unit
+    onInvalidQrFound: () -> Unit,
+    onCameraInitError: (String?) -> Unit
+) {
+    if (!cameraPermissionGranted) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(CampusCardRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = campusCardBorder()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Permissão de câmera necessária",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "A câmera é usada exclusivamente offline no seu aparelho para ler o QR Code da grade compartilhada.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Button(
+            onClick = onRequestPermission,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = minTouchTarget),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text(
+                text = "Permitir câmera",
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+
+        OutlinedButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = minTouchTarget),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text(
+                text = "Abrir configurações",
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    } else {
+        GradeQrCameraPreview(
+            onQrScanned = onQrScanned,
+            onInvalidQrFound = onInvalidQrFound,
+            onCameraInitError = onCameraInitError
+        )
+
+        if (cameraInitError != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer
+            ) {
+                Text(
+                    text = cameraInitError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        if (invalidQrWarning != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = invalidQrWarning,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GradeQrCameraPreview(
+    onQrScanned: (String) -> Unit,
+    onInvalidQrFound: () -> Unit,
+    onCameraInitError: (String?) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+    val hasHandledResult = remember { AtomicBoolean(false) }
 
-    var cameraPermissionGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
+    DisposableEffect(lifecycleOwner, previewView) {
+        val analysisExecutor = Executors.newSingleThreadExecutor()
+        val qrReader = QRCodeReader()
+        val decodeHints = mapOf(
+            DecodeHintType.TRY_HARDER to true,
+            DecodeHintType.CHARACTER_SET to "UTF-8"
         )
-    }
-    var invalidQrWarning by remember { mutableStateOf<String?>(null) }
-    var cameraInitError by remember { mutableStateOf<String?>(null) }
+        val mainExecutor = ContextCompat.getMainExecutor(context)
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        var boundProvider: ProcessCameraProvider? = null
+        var isDisposed = false
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        cameraPermissionGranted = granted
-    }
-
-    // Atualiza o estado da permissão se o usuário retornar das Configurações do sistema.
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                cameraPermissionGranted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.CAMERA
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!cameraPermissionGranted) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.QrCodeScanner,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Ler QR Code de colega",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Aponte para o QR Code de um colega (Android ou iOS)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        cameraProviderFuture.addListener(
+            {
+                if (isDisposed) {
+                    runCatching { cameraProviderFuture.get().unbindAll() }
+                    return@addListener
                 }
-            }
-
-            if (!cameraPermissionGranted) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(CampusCardRadius),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = campusCardBorder()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Permissão de câmera necessária",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "A câmera é usada exclusivamente offline no seu aparelho para ler o QR Code da grade compartilhada.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                runCatching {
+                    val cameraProvider = cameraProviderFuture.get()
+                    boundProvider = cameraProvider
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
                     }
-                }
-
-                Button(
-                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        text = "Permitir câmera",
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            val settingsIntent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null)
-                            )
-                            context.startActivity(settingsIntent)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        text = "Abrir configurações",
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            } else {
-                val previewView = remember(context) {
-                    PreviewView(context).apply {
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                    }
-                }
-                val hasHandledResult = remember { AtomicBoolean(false) }
-
-                DisposableEffect(lifecycleOwner, cameraPermissionGranted, previewView) {
-                    if (!cameraPermissionGranted) {
-                        return@DisposableEffect onDispose {}
-                    }
-                    val analysisExecutor = Executors.newSingleThreadExecutor()
-                    val qrReader = QRCodeReader()
-                    val decodeHints = mapOf(
-                        DecodeHintType.TRY_HARDER to true,
-                        DecodeHintType.CHARACTER_SET to "UTF-8"
-                    )
-                    val mainExecutor = ContextCompat.getMainExecutor(context)
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-                    var boundProvider: ProcessCameraProvider? = null
-                    var isDisposed = false
-
-                    cameraProviderFuture.addListener(
-                        {
-                            if (isDisposed) return@addListener
-                            runCatching {
-                                val cameraProvider = cameraProviderFuture.get()
-                                boundProvider = cameraProvider
-                                val preview = Preview.Builder().build().also {
-                                    it.surfaceProvider = previewView.surfaceProvider
-                                }
-                                val imageAnalysis = ImageAnalysis.Builder()
-                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                    .build()
-                                    .also { analysis ->
-                                        analysis.setAnalyzer(analysisExecutor) { imageProxy ->
-                                            analyzeQrFrame(
-                                                imageProxy = imageProxy,
-                                                qrReader = qrReader,
-                                                decodeHints = decodeHints,
-                                                hasHandledResult = hasHandledResult,
-                                                onValidQrFound = { rawText ->
-                                                    mainExecutor.execute {
-                                                        if (!isDisposed) {
-                                                            onQrScanned(rawText)
-                                                        }
-                                                    }
-                                                },
-                                                onInvalidQrFound = {
-                                                    mainExecutor.execute {
-                                                        if (!isDisposed) {
-                                                            invalidQrWarning =
-                                                                "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
-                                                        }
-                                                    }
-                                                }
-                                            )
+                    val imageAnalysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { analysis ->
+                            analysis.setAnalyzer(analysisExecutor) { imageProxy ->
+                                analyzeQrFrame(
+                                    imageProxy = imageProxy,
+                                    qrReader = qrReader,
+                                    decodeHints = decodeHints,
+                                    hasHandledResult = hasHandledResult,
+                                    onValidQrFound = { rawText ->
+                                        mainExecutor.execute {
+                                            if (!isDisposed) {
+                                                onQrScanned(rawText)
+                                            }
+                                        }
+                                    },
+                                    onInvalidQrFound = {
+                                        mainExecutor.execute {
+                                            if (!isDisposed) {
+                                                onInvalidQrFound()
+                                            }
                                         }
                                     }
-                                cameraProvider.unbindAll()
-                                cameraProvider.bindToLifecycle(
-                                    lifecycleOwner,
-                                    CameraSelector.DEFAULT_BACK_CAMERA,
-                                    preview,
-                                    imageAnalysis
                                 )
-                                cameraInitError = null
-                            }.onFailure { err ->
-                                cameraInitError = err.message
-                                    ?: "Não foi possível iniciar a câmera neste dispositivo."
                             }
-                        },
-                        mainExecutor
+                        }
+                    cameraProvider.unbindAll()
+                    cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        imageAnalysis
                     )
-
-                    onDispose {
-                        isDisposed = true
-                        runCatching { boundProvider?.unbindAll() }
-                        analysisExecutor.shutdown()
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 340.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .border(
-                            width = 1.5.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(22.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AndroidView(
-                        factory = { previewView },
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize(0.68f)
-                            .border(
-                                width = 2.dp,
-                                color = Color.White.copy(alpha = 0.85f),
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    )
-                }
-
-                if (cameraInitError != null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Text(
-                            text = cameraInitError.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(12.dp)
+                    onCameraInitError(null)
+                }.onFailure { err ->
+                    if (!isDisposed) {
+                        onCameraInitError(
+                            err.message ?: "Não foi possível iniciar a câmera neste dispositivo."
                         )
                     }
                 }
+            },
+            mainExecutor
+        )
 
-                if (invalidQrWarning != null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ErrorOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = invalidQrWarning.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            OutlinedButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    text = "Fechar",
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
+        onDispose {
+            isDisposed = true
+            runCatching { boundProvider?.unbindAll() }
+            analysisExecutor.shutdown()
         }
+    }
+
+    Box(
+        modifier = Modifier
+            .widthIn(max = 340.dp)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(22.dp))
+            .border(
+                width = 1.5.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(22.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.68f)
+                .border(
+                    width = 2.dp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(18.dp)
+                )
+        )
     }
 }
 
