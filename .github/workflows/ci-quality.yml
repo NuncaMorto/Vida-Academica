@@ -132,7 +132,78 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify site JavaScript syntax
-        run: node --check docs/app.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check docs/app.js
+          node --check docs/docs/markdown.js
+          node --check docs/docs/docs.js
+
+      - name: Validate docs manifest & markdown files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          docs_docs = Path("docs/docs").resolve()
+          manifest_path = docs_docs / "manifest.json"
+          if not manifest_path.is_file() or manifest_path.stat().st_size == 0:
+              print("::error::docs/docs/manifest.json ausente ou vazio.", file=sys.stderr)
+              sys.exit(1)
+
+          try:
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          except Exception as exc:
+              print(f"::error::Falha ao parsear docs/docs/manifest.json: {exc}", file=sys.stderr)
+              sys.exit(1)
+
+          sections = manifest.get("sections") if isinstance(manifest, dict) else None
+          if not isinstance(sections, list) or not sections:
+              print("::error::docs/docs/manifest.json sem 'sections' não vazio.", file=sys.stderr)
+              sys.exit(1)
+
+          seen_ids: set[str] = set()
+          md_count = 0
+          for sec in sections:
+              pages = sec.get("pages") if isinstance(sec, dict) else None
+              if not isinstance(pages, list) or not pages:
+                  print("::error::Seção sem 'pages' válido em manifest.json.", file=sys.stderr)
+                  sys.exit(1)
+              for page in pages:
+                  if not isinstance(page, dict):
+                      print("::error::Entrada de página inválida em manifest.json.", file=sys.stderr)
+                      sys.exit(1)
+                  pid = str(page.get("id") or "").strip()
+                  title = str(page.get("title") or "").strip()
+                  rel_file = str(page.get("file") or "").strip()
+                  if not pid or not title or not rel_file:
+                      print(f"::error::Página com id/title/file vazio em manifest.json: {page}", file=sys.stderr)
+                      sys.exit(1)
+                  if pid in seen_ids:
+                      print(f"::error::ID duplicado em manifest.json: {pid}", file=sys.stderr)
+                      sys.exit(1)
+                  seen_ids.add(pid)
+                  target = (docs_docs / rel_file).resolve()
+                  try:
+                      target.relative_to(docs_docs)
+                  except ValueError:
+                      print(f"::error::Arquivo fora de docs/docs/: {rel_file}", file=sys.stderr)
+                      sys.exit(1)
+                  if not target.is_file() or target.stat().st_size == 0:
+                      print(f"::error::Arquivo Markdown ausente ou vazio: docs/docs/{rel_file}", file=sys.stderr)
+                      sys.exit(1)
+                  md_count += 1
+
+          default_page = str(manifest.get("defaultPage") or "").strip()
+          if not default_page or default_page not in seen_ids:
+              print(f"::error::defaultPage inválido em manifest.json: {default_page!r}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Docs manifest OK ({len(sections)} seções, {md_count} páginas).")
+          PY
 
       - name: Verify all Python scripts syntax
         run: python3 -m py_compile scripts/*.py

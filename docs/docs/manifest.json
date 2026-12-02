@@ -1,0 +1,93 @@
+{
+  "title": "Documentação · Vida Acadêmica",
+  "repo": "NuncaMorto/Vida-Academica",
+  "editBranch": "develop",
+  "contentBasePath": "docs/docs/content",
+  "defaultPage": "introducao",
+  "sections": [
+    {
+      "id": "inicio",
+      "title": "Início",
+      "pages": [
+        {
+          "id": "introducao",
+          "title": "Visão Geral da Documentação",
+          "description": "Apresentação do aplicativo independente e 100% offline para estudantes da UFOP e mapa de navegação entre guias de uso e documentação técnica.",
+          "file": "content/introducao.md"
+        }
+      ]
+    },
+    {
+      "id": "usuario",
+      "title": "Guia do Usuário",
+      "pages": [
+        {
+          "id": "usuario/instalacao",
+          "title": "Instalação (Android e iOS)",
+          "description": "Download do APK oficial, verificação de integridade SHA-256, atualização interna preservando dados, sideloading via ADB e situação do app iOS.",
+          "file": "content/usuario/instalacao.md"
+        },
+        {
+          "id": "usuario/primeiros-passos",
+          "title": "Primeiros Passos e Importação de PDFs",
+          "description": "Escolha entre os 54 cursos da UFOP, configuração do semestre e importação automática de Atestado de Matrícula, Histórico Escolar e Planos de Ensino.",
+          "file": "content/usuario/primeiros-passos.md"
+        },
+        {
+          "id": "usuario/recursos",
+          "title": "Recursos do Aplicativo",
+          "description": "Agenda do dia, widgets 4×2 e 2×2, controle de faltas (limite de 25%), avaliações e CRE, matriz curricular, grade dinâmica, mapa 2D offline e ônibus UFOP.",
+          "file": "content/usuario/recursos.md"
+        },
+        {
+          "id": "usuario/privacidade-e-backup",
+          "title": "Privacidade, Dados Offline e Backup",
+          "description": "Banco local em Rust/SQLite sem login institucional nem telemetria, exportação de backups e compartilhamento de grade via QR Code ou arquivo .ufopgrade.",
+          "file": "content/usuario/privacidade-e-backup.md"
+        },
+        {
+          "id": "usuario/faq",
+          "title": "Perguntas Frequentes (FAQ)",
+          "description": "Dúvidas comuns sobre vínculo institucional, requisitos do sistema, atualizações, problemas ao importar PDFs, cálculo de faltas e contribuição.",
+          "file": "content/usuario/faq.md"
+        }
+      ]
+    },
+    {
+      "id": "dev",
+      "title": "Documentação Técnica",
+      "pages": [
+        {
+          "id": "dev/arquitetura",
+          "title": "Arquitetura Geral",
+          "description": "Estrutura do monorepo, núcleo compartilhado em Rust, camada FFI via UniFFI, aplicativos Android e iOS, e os quatro pilares funcionais do projeto.",
+          "file": "content/dev/arquitetura.md"
+        },
+        {
+          "id": "dev/rust-e-uniffi",
+          "title": "Núcleo Rust, SQLite e Contrato UniFFI",
+          "description": "Detalhes de rust-core, migrações SQLite, módulos de domínio, engines CampusEngine e MapEngine, sincronização de bindings UniFFI e verificações.",
+          "file": "content/dev/rust-e-uniffi.md"
+        },
+        {
+          "id": "dev/android-e-ios",
+          "title": "Apps Android (Compose) e iOS (SwiftUI)",
+          "description": "Ambiente de build Android e iOS, compilação FFI nativa, testes unitários, cuidados de Jetpack Compose e IHC, XcodeGen e paridade entre plataformas.",
+          "file": "content/dev/android-e-ios.md"
+        },
+        {
+          "id": "dev/mapa-e-dados",
+          "title": "Mapa 2D Offline, Matrizes e Ônibus",
+          "description": "Pipeline do mapa 2D indoor e manifesto de campi, geração do JSON das 54 matrizes curriculares, alocação de salas e atualização dos horários de ônibus.",
+          "file": "content/dev/mapa-e-dados.md"
+        },
+        {
+          "id": "dev/contribuindo",
+          "title": "Como Contribuir, Fluxo Git e Verificações",
+          "description": "Fluxo em duas branches (develop e main), versionamento sincronizado, notas de release, auditoria pré-commit e matriz de verificação do projeto.",
+          "file": "content/dev/contribuindo.md"
+        }
+      ]
+    }
+  ]
+}

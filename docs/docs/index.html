@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR" data-accent="RED">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Documentação · Vida Acadêmica · UFOP</title>
+  <meta name="description" content="Documentação oficial do Vida Acadêmica UFOP: guias de instalação, importação de PDFs, recursos offline, arquitetura em Rust/UniFFI, Android Compose, iOS SwiftUI e contribuição." />
+  <meta property="og:title" content="Documentação · Vida Acadêmica · UFOP" />
+  <meta property="og:description" content="Guia do usuário e documentação técnica do aplicativo acadêmico independente e 100% offline para estudantes da UFOP." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://nuncamorto.github.io/Vida-Academica/docs/" />
+  <meta property="og:image" content="https://nuncamorto.github.io/Vida-Academica/brand/social-preview.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#8c1d35" />
+  <link rel="icon" type="image/svg+xml" href="../brand/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./docs.css" />
+</head>
+<body class="docs-body">
+  <a class="skip-link" href="#doc-main">Pular para o conteúdo</a>
+
+  <header class="site-header docs-header">
+    <div class="docs-header-inner">
+      <div class="docs-header-left">
+        <button
+          class="docs-menu-btn"
+          id="drawer-toggle"
+          type="button"
+          aria-label="Abrir navegação da documentação"
+          aria-controls="docs-sidebar"
+          aria-expanded="false"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
+        </button>
+
+        <a class="brand-lockup" href="../index.html">
+          <img
+            class="brand-icon"
+            src="../apple-touch-icon.png"
+            alt=""
+            width="38"
+            height="38"
+            decoding="async"
+            aria-hidden="true"
+          />
+          <span class="brand-title">Vida Acadêmica</span>
+          <span class="badge-pill">Docs</span>
+        </a>
+      </div>
+
+      <div class="docs-header-right">
+        <button class="search-trigger" id="search-trigger" type="button" aria-label="Buscar na documentação (Ctrl+K)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16.2" y2="16.2" />
+          </svg>
+          <span class="search-trigger-text">Buscar na documentação…</span>
+          <kbd class="search-kbd" aria-hidden="true">Ctrl+K</kbd>
+        </button>
+
+        <div class="theme-bar" aria-label="Personalizar paleta e aparência">
+          <div class="palette-swatches" role="group" aria-label="Paletas tonais do aplicativo">
+            <button class="swatch-btn" type="button" data-accent="RED" style="--swatch:#8c1d35" title="Vinho (padrão)" aria-label="Paleta Vinho" aria-pressed="true"></button>
+            <button class="swatch-btn" type="button" data-accent="GREEN" style="--swatch:#216b4a" title="Mata" aria-label="Paleta Mata" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="ORANGE" style="--swatch:#b54717" title="Terracota" aria-label="Paleta Terracota" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="PURPLE" style="--swatch:#5f3dc4" title="Ametista" aria-label="Paleta Ametista" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="YELLOW" style="--swatch:#9a680e" title="Ouro Velho" aria-label="Paleta Ouro Velho" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="CYAN" style="--swatch:#126e7b" title="Mineral" aria-label="Paleta Mineral" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="BROWN" style="--swatch:#734a34" title="Cacau" aria-label="Paleta Cacau" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="PINK" style="--swatch:#a62660" title="Rubi" aria-label="Paleta Rubi" aria-pressed="false"></button>
+            <button class="swatch-btn" type="button" data-accent="BLUE" style="--swatch:#2557b8" title="Cobalto" aria-label="Paleta Cobalto" aria-pressed="false"></button>
+          </div>
+          <button class="mode-btn" type="button" id="theme-toggle" aria-pressed="false">
+            <span id="theme-toggle-label">Escuro</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-backdrop" id="docs-backdrop" hidden></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Navegação da documentação">
+      <div class="sidebar-drawer-head">
+        <span class="sidebar-drawer-title">Documentação</span>
+        <button class="sidebar-close-btn" id="drawer-close" type="button" aria-label="Fechar menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Seções da documentação">
+        <p class="sidebar-loading">Carregando índice…</p>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-ext-link" href="../index.html">
+          <span>← Página de Download</span>
+        </a>
+        <a class="sidebar-ext-link" href="https://github.com/NuncaMorto/Vida-Academica" target="_blank" rel="noopener noreferrer">
+          <span>Repositório no GitHub</span>
+        </a>
+      </div>
+    </aside>
+
+    <main class="docs-main" id="doc-main" tabindex="-1">
+      <nav class="docs-breadcrumb" id="doc-breadcrumb" aria-label="Trilha de navegação"></nav>
+
+      <details class="toc-mobile" id="toc-mobile" hidden>
+        <summary class="toc-mobile-summary">Nesta página</summary>
+        <nav class="toc-list" id="toc-mobile-list" aria-label="Índice da página"></nav>
+      </details>
+
+      <article class="md-prose" id="doc-article" aria-live="polite">
+        <div class="doc-loading" role="status">Carregando documentação…</div>
+      </article>
+
+      <footer class="doc-footer" id="doc-footer">
+        <div class="doc-meta-bar">
+          <a
+            class="doc-edit-link"
+            id="doc-edit-link"
+            href="https://github.com/NuncaMorto/Vida-Academica/tree/develop/docs/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <span>Editar esta página no GitHub</span>
+          </a>
+
+          <button class="doc-top-btn" id="doc-top-btn" type="button">
+            <span>Voltar ao topo</span>
+          </button>
+        </div>
+
+        <nav class="doc-pager" id="doc-pager" aria-label="Navegação entre páginas"></nav>
+      </footer>
+    </main>
+
+    <aside class="docs-toc" id="docs-toc" aria-label="Índice desta página">
+      <div class="toc-sticky">
+        <p class="toc-heading">Nesta página</p>
+        <nav class="toc-list" id="toc-desktop-list" aria-label="Seções do artigo"></nav>
+      </div>
+    </aside>
+  </div>
+
+  <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-dialog-title">
+    <div class="search-modal-box">
+      <div class="search-input-row">
+        <h2 id="search-dialog-title" class="visually-hidden">Buscar na documentação</h2>
+        <svg class="search-modal-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <input
+          class="search-input"
+          id="search-input"
+          type="search"
+          placeholder="Buscar por título, comando, recurso ou termo…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-autocomplete="list"
+          aria-controls="search-results"
+        />
+        <button class="search-close-btn" id="search-close" type="button" aria-label="Fechar busca">Esc</button>
+      </div>
+
+      <div class="search-status" id="search-status" aria-live="polite"></div>
+
+      <ul class="search-results" id="search-results" role="listbox" aria-label="Resultados da busca"></ul>
+
+      <div class="search-hints" aria-hidden="true">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span>
+        <span><kbd>Enter</kbd> abrir</span>
+        <span><kbd>Esc</kbd> fechar</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./markdown.js"></script>
+  <script src="./docs.js"></script>
+</body>
+</html>

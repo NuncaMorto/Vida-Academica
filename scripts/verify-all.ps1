@@ -814,14 +814,86 @@ try {
         Invoke-ChildPowerShellScript -ScriptPath $SwiftHygiene -FailureLabel "check-swift-hygiene.ps1"
     })
 
-    # 9. Download Page JS
+    # 9. Download Page & Docs Portal
     $RunDocs = $Full -or $Areas.Docs
     [void](Invoke-TrackedStep -Name "Docs JavaScript Check" -ShouldRun $RunDocs -SkipReason "sem alterações em docs/" -Action {
         $NodeCmd = Get-Command "node" -ErrorAction SilentlyContinue
         if ($null -eq $NodeCmd) { throw "'node' não encontrado no PATH." }
-        & $NodeCmd.Source --check (Join-Path (Join-Path $RepoRoot "docs") "app.js")
-        if ($LASTEXITCODE -ne 0) { throw "node --check docs/app.js falhou." }
-        Write-Host "[PASS] docs/app.js válido." -ForegroundColor Green
+
+        $DocsDir = Join-Path $RepoRoot "docs"
+        $DocsPortalDir = Join-Path $DocsDir "docs"
+
+        $jsTargets = @(
+            @{ Label = "docs/app.js"; Path = (Join-Path $DocsDir "app.js") },
+            @{ Label = "docs/docs/markdown.js"; Path = (Join-Path $DocsPortalDir "markdown.js") },
+            @{ Label = "docs/docs/docs.js"; Path = (Join-Path $DocsPortalDir "docs.js") }
+        )
+        foreach ($jt in $jsTargets) {
+            if (-not (Test-Path -LiteralPath $jt.Path -PathType Leaf)) {
+                throw "Arquivo JS não encontrado: $($jt.Label)"
+            }
+            & $NodeCmd.Source --check $jt.Path
+            if ($LASTEXITCODE -ne 0) { throw "node --check $($jt.Label) falhou." }
+            Write-Host "[PASS] $($jt.Label) válido." -ForegroundColor Green
+        }
+
+        $docsIndex = Join-Path $DocsPortalDir "index.html"
+        if (-not (Test-Path -LiteralPath $docsIndex -PathType Leaf) -or ((Get-Item -LiteralPath $docsIndex).Length -le 0)) {
+            throw "docs/docs/index.html ausente ou vazio."
+        }
+
+        $manifestPath = Join-Path $DocsPortalDir "manifest.json"
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or ((Get-Item -LiteralPath $manifestPath).Length -le 0)) {
+            throw "docs/docs/manifest.json ausente ou vazio."
+        }
+
+        $manifest = ([System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json
+        $sections = @($manifest.sections)
+        if ($null -eq $manifest.sections -or $sections.Count -eq 0) {
+            throw "docs/docs/manifest.json sem 'sections' não vazio."
+        }
+
+        $docsPortalFull = [System.IO.Path]::GetFullPath($DocsPortalDir)
+        if (-not $docsPortalFull.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+            $docsPortalFull += [System.IO.Path]::DirectorySeparatorChar
+        }
+
+        $seenIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $pageCount = 0
+        foreach ($sec in $sections) {
+            $pages = @($sec.pages)
+            if ($null -eq $sec.pages -or $pages.Count -eq 0) {
+                throw "Seção '$($sec.id)' sem 'pages' não vazio em docs/docs/manifest.json."
+            }
+            foreach ($page in $pages) {
+                $pageId = [string]$page.id
+                $pageTitle = [string]$page.title
+                $pageFile = [string]$page.file
+                if ([string]::IsNullOrWhiteSpace($pageId) -or [string]::IsNullOrWhiteSpace($pageTitle) -or [string]::IsNullOrWhiteSpace($pageFile)) {
+                    throw "Página com id/title/file vazio em docs/docs/manifest.json."
+                }
+                if (-not $seenIds.Add($pageId)) {
+                    throw "ID de página duplicado em docs/docs/manifest.json: $pageId"
+                }
+
+                $relWin = $pageFile.Trim() -replace '/', [string][System.IO.Path]::DirectorySeparatorChar
+                $targetFull = [System.IO.Path]::GetFullPath((Join-Path $DocsPortalDir $relWin))
+                if (-not $targetFull.StartsWith($docsPortalFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    throw "Arquivo '$pageFile' em manifest.json escapa de docs/docs/."
+                }
+                if (-not (Test-Path -LiteralPath $targetFull -PathType Leaf) -or ((Get-Item -LiteralPath $targetFull).Length -le 0)) {
+                    throw "Arquivo Markdown ausente ou vazio: docs/docs/$pageFile"
+                }
+                $pageCount++
+            }
+        }
+
+        $defaultPage = [string]$manifest.defaultPage
+        if ([string]::IsNullOrWhiteSpace($defaultPage) -or (-not $seenIds.Contains($defaultPage))) {
+            throw "defaultPage '$defaultPage' não encontrado nos IDs de docs/docs/manifest.json."
+        }
+
+        Write-Host "[PASS] Portal docs/docs validado ($($sections.Count) seções, $pageCount páginas)." -ForegroundColor Green
     })
 
     # 10. Shell scripts iOS (.sh)
