@@ -87,7 +87,7 @@ data class CampusMapCanvasState(
     val errorMessage: String? = null
 )
 
-/** Slice exclusivo para o HUD superior (busca, campi, chips e resultados). */
+/** Slice exclusivo para o HUD superior (busca, campi, chips, resultados e salas livres). */
 data class CampusMapTopHudState(
     val campuses: List<CampusMapSummary> = emptyList(),
     val activeCampusId: String = "OP_MC",
@@ -97,19 +97,18 @@ data class CampusMapTopHudState(
     val activePoiFilter: PoiType? = null,
     val searchResults: List<SearchResult> = emptyList(),
     val isFreeRoomsModeEnabled: Boolean = false,
+    val freeRoomsOnActiveFloor: List<RenderFeature> = emptyList(),
+    val floorOccupancySummary: FloorOccupancySummary = FloorOccupancySummary(0, 0, 0, 0),
     val resolutionNotice: String? = null
 )
 
-/** Slice exclusivo para o HUD inferior (andares, detalhes da sala/prédio e resumo de salas livres). */
+/** Slice exclusivo para o HUD inferior (andares e detalhes da sala/prédio). */
 data class CampusMapBottomHudState(
     val activeFloor: Int = 0,
     val availableFloors: List<FloorLabel> = emptyList(),
     val selectedFeature: FeatureInfo? = null,
     val selectedOccupancy: OccupancyStatus? = null,
     val selectedBuildingOccupancy: List<RoomOccupancyItem> = emptyList(),
-    val isFreeRoomsModeEnabled: Boolean = false,
-    val freeRoomsOnActiveFloor: List<RenderFeature> = emptyList(),
-    val floorOccupancySummary: FloorOccupancySummary = FloorOccupancySummary(0, 0, 0, 0),
     val isNativeAvailable: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
@@ -194,6 +193,8 @@ internal fun CampusMapUiState.toTopHudState(): CampusMapTopHudState = CampusMapT
     activePoiFilter = activePoiFilter,
     searchResults = searchResults,
     isFreeRoomsModeEnabled = isFreeRoomsModeEnabled,
+    freeRoomsOnActiveFloor = freeRoomsOnActiveFloor,
+    floorOccupancySummary = floorOccupancySummary,
     resolutionNotice = resolutionNotice
 )
 
@@ -206,9 +207,6 @@ internal fun CampusMapUiState.toBottomHudState(): CampusMapBottomHudState {
         selectedFeature = selectedFeature,
         selectedOccupancy = selectedOccupancy,
         selectedBuildingOccupancy = selectedBuildingOccupancy,
-        isFreeRoomsModeEnabled = isFreeRoomsModeEnabled,
-        freeRoomsOnActiveFloor = freeRoomsOnActiveFloor,
-        floorOccupancySummary = floorOccupancySummary,
         isNativeAvailable = isNativeAvailable,
         isLoading = isLoading,
         errorMessage = errorMessage,

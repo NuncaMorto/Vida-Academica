@@ -89,6 +89,19 @@ public struct CampusMapScreenView: View {
                 }
             )
 
+            if bridge.isFreeRoomsModeEnabled && bridge.isNativeAvailable && !isSearchResultsExpanded {
+                CampusMapFreeRoomsSummaryView(
+                    floorLabel: activeFloorDisplayLabel,
+                    summary: bridge.floorOccupancySummary,
+                    freeRooms: bridge.freeRoomsOnActiveFloor,
+                    accentColor: accentColor,
+                    minTouch: minTouch,
+                    highContrast: hc,
+                    onSelectRoom: { bridge.focusFeature($0) },
+                    onDismiss: { bridge.setFreeRoomsMode(false) }
+                )
+            }
+
             if let notice = bridge.resolutionNotice, !notice.isEmpty {
                 resolutionNoticeBanner(notice)
             }
@@ -144,17 +157,6 @@ public struct CampusMapScreenView: View {
                     onFocusRoom: { bridge.focusFeature($0) },
                     onSelectFloor: { bridge.selectFloor($0) },
                     onDismiss: { bridge.clearSelection() }
-                )
-            } else if bridge.isFreeRoomsModeEnabled && bridge.isNativeAvailable {
-                CampusMapFreeRoomsSummaryView(
-                    floorLabel: activeFloorDisplayLabel,
-                    summary: bridge.floorOccupancySummary,
-                    freeRooms: bridge.freeRoomsOnActiveFloor,
-                    accentColor: accentColor,
-                    minTouch: minTouch,
-                    highContrast: hc,
-                    onSelectRoom: { bridge.focusFeature($0) },
-                    onDismiss: { bridge.setFreeRoomsMode(false) }
                 )
             } else if !bridge.isNativeAvailable && !bridge.isLoading {
                 MapUnavailablePlaceholderCard(

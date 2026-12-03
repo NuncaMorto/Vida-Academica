@@ -34,14 +34,16 @@ public enum CampusPoiType: String, Sendable, Equatable, CaseIterable, Identifiab
     case library
     case parking
     case academic
+    case busStop
 
     public var id: String { rawValue }
 
     public static let quickFilterCases: [CampusPoiType] = [
         .toilet,
+        .dining,
+        .busStop,
         .facultyOffice,
         .entrance,
-        .dining,
         .library
     ]
 
@@ -54,6 +56,7 @@ public enum CampusPoiType: String, Sendable, Equatable, CaseIterable, Identifiab
         case .library: return "Biblioteca"
         case .parking: return "Estacionamento"
         case .academic: return "Acadêmico"
+        case .busStop: return "Pontos de ônibus"
         }
     }
 
@@ -66,6 +69,7 @@ public enum CampusPoiType: String, Sendable, Equatable, CaseIterable, Identifiab
         case .library: return "books.vertical.fill"
         case .parking: return "parkingsign.circle.fill"
         case .academic: return "building.columns.fill"
+        case .busStop: return "bus.fill"
         }
     }
 }
@@ -583,6 +587,7 @@ public enum CampusMapPresentationHelpers {
         case "administrative": return "Administrativo"
         case "auditorium": return "Auditório"
         case "entrance": return "Acesso"
+        case "bus_stop": return "Ponto de ônibus"
         case "parking", "parking_aisle": return "Estacionamento"
         case "academic": return "Bloco acadêmico"
         case "academic_zone": return "Setor acadêmico"

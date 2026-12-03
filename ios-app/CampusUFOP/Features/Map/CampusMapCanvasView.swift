@@ -30,6 +30,7 @@ public struct CampusMapCanvasView: View {
     private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
     private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
     private var accentColor: Color { (appearance?.accentColor ?? .red).primary(for: colorScheme) }
+    private var onAccentColor: Color { (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) }
 
     public var body: some View {
         let palette = MapCanvasPalette.resolve(for: colorScheme, highContrast: hc)
@@ -44,6 +45,8 @@ public struct CampusMapCanvasView: View {
                 pendingFocus: bridge.pendingFocus,
                 palette: palette,
                 accentColor: accentColor,
+                onAccentColor: onAccentColor,
+                highContrast: hc,
                 isDark: colorScheme == .dark,
                 reduceMotion: reduceMotion,
                 topHudInsetPt: topHudInsetPt,
@@ -85,6 +88,8 @@ private struct CampusMapInteractiveCanvasView: View {
     let pendingFocus: CampusCameraFocus?
     let palette: MapCanvasPalette
     let accentColor: Color
+    let onAccentColor: Color
+    let highContrast: Bool
     let isDark: Bool
     let reduceMotion: Bool
     let topHudInsetPt: CGFloat
@@ -108,6 +113,21 @@ private struct CampusMapInteractiveCanvasView: View {
         GeometryReader { geo in
             Canvas { context, size in
                 drawBatch(in: context, size: size)
+            } symbols: {
+                ForEach(CampusPoiType.allCases) { poiType in
+                    Image(systemName: poiType.systemImage)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.poiIconTint)
+                        .tag("poi_n_\(poiType.rawValue)")
+                    Image(systemName: poiType.systemImage)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(onAccentColor)
+                        .tag("poi_h_\(poiType.rawValue)")
+                    Image(systemName: poiType.systemImage)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(palette.poiIconTint.opacity(0.40))
+                        .tag("poi_d_\(poiType.rawValue)")
+                }
             }
             .background(palette.background)
             .contentShape(Rectangle())
@@ -455,7 +475,7 @@ private struct CampusMapInteractiveCanvasView: View {
         visibleRect: CampusMapRect2D,
         zoom: CGFloat
     ) {
-        let pointMarginM = Float(18.0 / zoom)
+        let pointMarginM = Float(20.0 / zoom)
         for entry in items where entry.geomKind == .point {
             guard Float(zoom) >= entry.minZoom else { continue }
             guard CampusMapTransformMath.pointInRect(
@@ -469,14 +489,19 @@ private struct CampusMapInteractiveCanvasView: View {
 
             let isSelected = selectedFeatureId == entry.id
             let matchesPoi = activePoiFilter.map { matchesPoiFilter(entry, filter: $0) } ?? false
+            let dimmedPoi = activePoiFilter != nil && entry.layer == .poi && !matchesPoi
+            let isHighlighted = isSelected || matchesPoi
+
             let pt = CampusMapTransformMath.mapToScreen(
                 mapX: CGFloat(entry.pointX),
                 mapY: CGFloat(entry.pointY),
                 transform: transform
             )
 
-            if matchesPoi {
-                let haloRadius: CGFloat = isSelected ? 14 : 11.5
+            let badgeRadius: CGFloat = isSelected ? 13.0 : (matchesPoi ? 12.5 : (dimmedPoi ? 9.0 : 11.0))
+
+            if isHighlighted {
+                let haloRadius = badgeRadius * 1.55
                 let halo = Path(ellipseIn: CGRect(
                     x: pt.x - haloRadius,
                     y: pt.y - haloRadius,
@@ -486,17 +511,38 @@ private struct CampusMapInteractiveCanvasView: View {
                 context.fill(halo, with: .color(accentColor.opacity(0.28)))
             }
 
-            let radius: CGFloat = isSelected ? 8.0 : (matchesPoi ? 7.0 : 5.5)
-            let dot = Path(ellipseIn: CGRect(
-                x: pt.x - radius,
-                y: pt.y - radius,
-                width: radius * 2,
-                height: radius * 2
+            let badge = Path(ellipseIn: CGRect(
+                x: pt.x - badgeRadius,
+                y: pt.y - badgeRadius,
+                width: badgeRadius * 2,
+                height: badgeRadius * 2
             ))
-            let dotFill = matchesPoi ? accentColor : palette.poiFill
-            let dotStroke: Color = isSelected ? palette.selectedStroke : .white
-            context.fill(dot, with: .color(dotFill))
-            context.stroke(dot, with: .color(dotStroke), lineWidth: isSelected ? 2.5 : 1.5)
+            let badgeFill: Color = isHighlighted
+                ? accentColor
+                : (dimmedPoi ? palette.poiBadgeBackground.opacity(0.45) : palette.poiBadgeBackground)
+            let badgeStroke: Color = isSelected
+                ? palette.selectedStroke
+                : (matchesPoi ? .white : (dimmedPoi ? palette.poiBadgeBorder.opacity(0.35) : palette.poiBadgeBorder))
+            let strokeWidth: CGFloat = isHighlighted ? 2.0 : (highContrast ? 1.8 : 1.4)
+
+            context.fill(badge, with: .color(badgeFill))
+            context.stroke(badge, with: .color(badgeStroke), lineWidth: strokeWidth)
+
+            if let poiType = entry.poiType {
+                let prefix = isHighlighted ? "poi_h_" : (dimmedPoi ? "poi_d_" : "poi_n_")
+                if let resolvedSymbol = context.resolveSymbol(id: "\(prefix)\(poiType.rawValue)") {
+                    context.draw(resolvedSymbol, at: pt, anchor: .center)
+                }
+            } else {
+                let innerRadius = badgeRadius * 0.32
+                let innerDot = Path(ellipseIn: CGRect(
+                    x: pt.x - innerRadius,
+                    y: pt.y - innerRadius,
+                    width: innerRadius * 2,
+                    height: innerRadius * 2
+                ))
+                context.fill(innerDot, with: .color(dimmedPoi ? palette.poiIconTint.opacity(0.35) : palette.poiIconTint))
+            }
         }
     }
 
@@ -561,9 +607,13 @@ private struct CampusMapInteractiveCanvasView: View {
             mapY: CGFloat(entry.labelY),
             transform: transform
         )
+        let labelTopY: CGFloat = entry.layer == .poi
+            ? pt.y + 14.0
+            : pt.y - entry.primarySize.height * 0.5
+        let labelCenter = CGPoint(x: pt.x, y: labelTopY + entry.primarySize.height * 0.5)
         let primaryRect = CGRect(
             x: pt.x - entry.primarySize.width * 0.5,
-            y: pt.y - entry.primarySize.height * 0.5,
+            y: labelTopY,
             width: entry.primarySize.width,
             height: entry.primarySize.height
         )
@@ -576,7 +626,7 @@ private struct CampusMapInteractiveCanvasView: View {
         guard collisionChecker.tryPlace(primaryRect, padding: 8) else { return }
 
         let resolvedPrimary = context.resolve(entry.primaryText)
-        context.draw(resolvedPrimary, at: pt, anchor: .center)
+        context.draw(resolvedPrimary, at: labelCenter, anchor: .center)
 
         if entry.layer == .building,
            let secText = entry.secondaryText,
@@ -618,6 +668,8 @@ private struct CampusMapInteractiveCanvasView: View {
                     || item.categoryLower == "academic_zone"
                     || item.categoryLower == "classroom"
                     || item.categoryLower == "lab")
+        case .busStop:
+            return item.categoryLower == "bus_stop"
         case .toilet, .entrance:
             return false
         }

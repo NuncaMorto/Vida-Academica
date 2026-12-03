@@ -22,6 +22,9 @@ internal struct MapCanvasPalette {
     let roomStroke: Color
     let selectedStroke: Color
     let poiFill: Color
+    let poiBadgeBackground: Color
+    let poiBadgeBorder: Color
+    let poiIconTint: Color
     let labelColor: Color
     let secondaryLabelColor: Color
 
@@ -47,6 +50,9 @@ internal struct MapCanvasPalette {
                 roomStroke: highContrast ? Color.white : Color(hex: 0x94A3B8),
                 selectedStroke: Color(hex: 0x60A5FA),
                 poiFill: Color(hex: 0xF59E0B),
+                poiBadgeBackground: highContrast ? Color(hex: 0x0F172A) : Color(hex: 0x1E2633),
+                poiBadgeBorder: highContrast ? .white : Color(hex: 0x64748B),
+                poiIconTint: highContrast ? .white : Color(hex: 0xF1F5F9),
                 labelColor: highContrast ? .white : Color(hex: 0xF1F5F9),
                 secondaryLabelColor: highContrast ? Color(hex: 0xE2E8F0) : Color(hex: 0xCBD5E1)
             )
@@ -71,6 +77,9 @@ internal struct MapCanvasPalette {
             roomStroke: highContrast ? .black : Color(hex: 0x475569),
             selectedStroke: Color(hex: 0x1D4ED8),
             poiFill: Color(hex: 0xD97706),
+            poiBadgeBackground: .white,
+            poiBadgeBorder: highContrast ? .black : Color(hex: 0x475569),
+            poiIconTint: highContrast ? .black : Color(hex: 0x0F172A),
             labelColor: highContrast ? .black : Color(hex: 0x0F172A),
             secondaryLabelColor: highContrast ? Color(hex: 0x1F2937) : Color(hex: 0x475569)
         )

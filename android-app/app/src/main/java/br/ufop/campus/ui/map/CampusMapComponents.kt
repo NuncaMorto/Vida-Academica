@@ -71,6 +71,9 @@ internal data class MapCanvasPalette(
     val roomStroke: Color,
     val selectedStroke: Color,
     val poiFill: Color,
+    val poiBadgeBackground: Color,
+    val poiBadgeBorder: Color,
+    val poiIconTint: Color,
     val labelColor: Color,
     val secondaryLabelColor: Color
 ) {
@@ -97,6 +100,9 @@ internal data class MapCanvasPalette(
                     roomStroke = if (highContrast) Color.White else Color(0xFF94A3B8),
                     selectedStroke = Color(0xFF60A5FA),
                     poiFill = Color(0xFFF59E0B),
+                    poiBadgeBackground = if (highContrast) Color(0xFF0F172A) else Color(0xFF1E2633),
+                    poiBadgeBorder = if (highContrast) Color.White else Color(0xFF64748B),
+                    poiIconTint = if (highContrast) Color.White else Color(0xFFF1F5F9),
                     labelColor = if (highContrast) Color.White else Color(0xFFF1F5F9),
                     secondaryLabelColor = if (highContrast) Color(0xFFE2E8F0) else Color(0xFFCBD5E1)
                 )
@@ -121,6 +127,9 @@ internal data class MapCanvasPalette(
                     roomStroke = if (highContrast) Color.Black else Color(0xFF475569),
                     selectedStroke = Color(0xFF1D4ED8),
                     poiFill = Color(0xFFD97706),
+                    poiBadgeBackground = Color.White,
+                    poiBadgeBorder = if (highContrast) Color.Black else Color(0xFF475569),
+                    poiIconTint = if (highContrast) Color.Black else Color(0xFF0F172A),
                     labelColor = if (highContrast) Color.Black else Color(0xFF0F172A),
                     secondaryLabelColor = if (highContrast) Color(0xFF1F2937) else Color(0xFF475569)
                 )

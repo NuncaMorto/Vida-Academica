@@ -2471,3 +2471,58 @@ fn resolver_deterministic_layer_priority_and_building_fallback_conflicts() {
         None
     );
 }
+
+#[test]
+fn bus_stop_poi_type_parses_and_filters_in_search() {
+    assert_eq!(
+        PoiType::from_geojson_str("bus_stop"),
+        Some(PoiType::BusStop)
+    );
+    assert_eq!(
+        PoiType::from_geojson_str("  BUS_STOP "),
+        Some(PoiType::BusStop)
+    );
+
+    let geojson = r#"{
+        "type": "FeatureCollection",
+        "metadata": {
+            "schema_version": "2.0.0",
+            "campus_id": "TEST_BUS",
+            "name": "Campus Teste",
+            "city": "Ouro Preto - MG",
+            "origin_lat": -20.396,
+            "origin_lon": -43.509,
+            "available_floors": [0],
+            "default_floor": 0,
+            "attribution": "Teste"
+        },
+        "features": [
+            {
+                "type": "Feature",
+                "id": "POI_BUS_ICEB",
+                "properties": {
+                    "id": "POI_BUS_ICEB",
+                    "layer": "poi",
+                    "name": "Ponto de Ônibus — ICEB",
+                    "poi_type": "bus_stop",
+                    "category": "bus_stop",
+                    "floor": 0,
+                    "min_zoom": 0.6
+                },
+                "geometry": { "type": "Point", "coordinates": [-43.5095, -20.3960] }
+            }
+        ]
+    }"#;
+
+    let loaded = super::overlay::load_campus_with_overlays(geojson, &[]).expect("load campus");
+    assert_eq!(loaded.features.len(), 1);
+    assert_eq!(loaded.features[0].info.poi_type, Some(PoiType::BusStop));
+
+    let by_filter = super::search::search_features(&loaded.features, "", Some(PoiType::BusStop), 0);
+    assert_eq!(by_filter.len(), 1);
+    assert_eq!(by_filter[0].feature.id, "POI_BUS_ICEB");
+
+    let by_alias = super::search::search_features(&loaded.features, "parada", None, 0);
+    assert_eq!(by_alias.len(), 1);
+    assert_eq!(by_alias[0].feature.id, "POI_BUS_ICEB");
+}

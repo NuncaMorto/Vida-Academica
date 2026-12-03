@@ -42,6 +42,7 @@ internal extension CampusCoreFFI.PoiType {
         case .library: return .library
         case .parking: return .parking
         case .academic: return .academic
+        case .busStop: return .busStop
         }
     }
 }
@@ -56,6 +57,7 @@ internal extension CampusPoiType {
         case .library: return .library
         case .parking: return .parking
         case .academic: return .academic
+        case .busStop: return .busStop
         }
     }
 }

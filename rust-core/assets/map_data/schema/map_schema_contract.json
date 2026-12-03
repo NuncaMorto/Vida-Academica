@@ -92,7 +92,8 @@
     "dining",
     "library",
     "parking",
-    "academic"
+    "academic",
+    "bus_stop"
   ],
   "occupancy_rules": {
     "timezone": "America/Sao_Paulo",

@@ -66,7 +66,8 @@ internal class CampusMapGeometryCache(
     val walkwayPath: Path?,
     val walkwayBounds: MapRect2D?,
     val walkwayOverflow: List<CachedDynamicGeometry>,
-    val foregroundItems: List<CachedDynamicGeometry>
+    val foregroundItems: List<CachedDynamicGeometry>,
+    val pointItems: List<CachedDynamicGeometry>
 ) {
     companion object {
         fun build(batch: RenderBatch): CampusMapGeometryCache {
@@ -79,6 +80,7 @@ internal class CampusMapGeometryCache(
             var walkwayBounds: FloatArray? = null
             val walkwayOverflow = ArrayList<CachedDynamicGeometry>()
             val foregroundItems = ArrayList<CachedDynamicGeometry>()
+            val pointItems = ArrayList<CachedDynamicGeometry>()
 
             batch.items.forEachIndexed { index, item ->
                 when (item.layer) {
@@ -148,7 +150,12 @@ internal class CampusMapGeometryCache(
                     MapLayer.BUILDING,
                     MapLayer.ROOM,
                     MapLayer.POI -> {
-                        foregroundItems.add(toDynamicGeometry(index, item, batch))
+                        val entry = toDynamicGeometry(index, item, batch)
+                        if (entry.geomKind == RenderGeomKind.POINT) {
+                            pointItems.add(entry)
+                        } else {
+                            foregroundItems.add(entry)
+                        }
                     }
                 }
             }
@@ -189,7 +196,8 @@ internal class CampusMapGeometryCache(
                 walkwayPath = walkwayPath,
                 walkwayBounds = finalWalkwayBounds,
                 walkwayOverflow = walkwayOverflow,
-                foregroundItems = foregroundItems
+                foregroundItems = foregroundItems,
+                pointItems = pointItems
             )
         }
 
@@ -498,6 +506,7 @@ internal fun matchesRenderPoiFilter(
                 categoryLower == "academic_zone" ||
                 categoryLower == "classroom" ||
                 categoryLower == "lab")
+        PoiType.BUS_STOP -> categoryLower == "bus_stop"
         PoiType.TOILET, PoiType.ENTRANCE -> false
     }
 }

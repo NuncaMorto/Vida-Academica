@@ -79,6 +79,7 @@ pub enum PoiType {
     Library,
     Parking,
     Academic,
+    BusStop,
 }
 
 impl PoiType {
@@ -91,6 +92,7 @@ impl PoiType {
             "library" => Some(Self::Library),
             "parking" => Some(Self::Parking),
             "academic" => Some(Self::Academic),
+            "bus_stop" => Some(Self::BusStop),
             _ => None,
         }
     }

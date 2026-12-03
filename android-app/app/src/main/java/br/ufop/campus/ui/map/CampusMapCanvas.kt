@@ -26,10 +26,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.VectorPainter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +80,9 @@ fun CampusMapCanvas(
     val drawColors = remember(palette, isDark) {
         CampusMapDrawColors.resolve(palette = palette, isDark = isDark)
     }
+    val accentColor = MaterialTheme.colorScheme.primary
+    val onAccentColor = MaterialTheme.colorScheme.onPrimary
+    val poiPainters = rememberPoiVectorPainters()
 
     val densityConfig = LocalDensity.current
     val density = densityConfig.density
@@ -323,6 +332,23 @@ fun CampusMapCanvas(
                 )
             }
 
+            // POIs pontuais desenhados em coordenadas de tela com os ícones dos seletores.
+            drawVisiblePointItems(
+                items = geo.pointItems,
+                visibleRect = visibleRect,
+                transform = transform,
+                zoomDpPerM = zoomDpPerM,
+                pxPerMeter = pxPerMeter,
+                density = density,
+                selectedId = selectedId,
+                activePoiFilter = activePoiFilter,
+                palette = palette,
+                accentColor = accentColor,
+                onAccentColor = onAccentColor,
+                highContrast = a11y.highContrastMode,
+                poiPainters = poiPainters
+            )
+
             // Rótulos pré-medidos fora do loop com culling de viewport e evitação simples de colisão (AARB).
             if (labelCache != null) {
                 drawCachedLabels(
@@ -429,43 +455,7 @@ private fun DrawScope.drawDynamicList(
     for (entry in items) {
         if (zoomDpPerM < entry.minZoom) continue
 
-        if (entry.geomKind == RenderGeomKind.POINT) {
-            val pointMarginM = (16f * density) / pxPerMeter.coerceAtLeast(0.05f)
-            if (!CampusMapMath.pointInRect(entry.pointX, entry.pointY, visibleRect, pointMarginM)) {
-                continue
-            }
-            val isSelected = entry.id == selectedId
-            val matchesPoi = activePoiFilter != null &&
-                matchesRenderPoiFilter(entry.layer, entry.poiType, entry.categoryLower, activePoiFilter)
-            val dimmedPoi = activePoiFilter != null && entry.layer == MapLayer.POI && !matchesPoi
-            val baseRadius = when {
-                isSelected -> 7.5f
-                matchesPoi -> 7.0f
-                dimmedPoi -> 4.5f
-                else -> 5.5f
-            }
-            val radiusM = baseRadius * density / pxPerMeter
-            val center = Offset(entry.pointX, entry.pointY)
-            if (matchesPoi) {
-                drawCircle(
-                    color = colors.poiHaloColor,
-                    radius = radiusM * 1.75f,
-                    center = center
-                )
-            }
-            drawCircle(
-                color = if (dimmedPoi) colors.dimmedPoiFill else palette.poiFill,
-                radius = radiusM,
-                center = center
-            )
-            drawCircle(
-                color = if (dimmedPoi) colors.dimmedPoiStroke else Color.White,
-                radius = radiusM,
-                center = center,
-                style = if (matchesPoi) strokes.poiHighlightStroke else strokes.poiNormalStroke
-            )
-            continue
-        }
+        if (entry.geomKind == RenderGeomKind.POINT) continue
 
         if (!CampusMapMath.bboxIntersects(
                 minX = entry.bboxMinX,
@@ -605,7 +595,11 @@ private fun DrawScope.tryDrawCachedLabel(
         density = density
     )
     val left = screenPt.x - primaryW * 0.5f
-    val top = screenPt.y - primaryH * 0.5f
+    val top = if (entry.layer == MapLayer.POI) {
+        screenPt.y + (POI_BADGE_BASE_RADIUS_DP + 3f) * density
+    } else {
+        screenPt.y - primaryH * 0.5f
+    }
     val right = left + primaryW
     val bottom = top + primaryH
 
@@ -645,6 +639,140 @@ private fun DrawScope.tryDrawCachedLabel(
             drawText(
                 textLayoutResult = secLayout,
                 topLeft = Offset(x = secLeft, y = secTop)
+            )
+        }
+    }
+}
+
+private const val POI_BADGE_BASE_RADIUS_DP = 11f
+
+@Composable
+private fun rememberPoiVectorPainters(): Map<PoiType, VectorPainter> {
+    val toilet = rememberVectorPainter(poiIconFor(PoiType.TOILET))
+    val faculty = rememberVectorPainter(poiIconFor(PoiType.FACULTY_OFFICE))
+    val entrance = rememberVectorPainter(poiIconFor(PoiType.ENTRANCE))
+    val dining = rememberVectorPainter(poiIconFor(PoiType.DINING))
+    val library = rememberVectorPainter(poiIconFor(PoiType.LIBRARY))
+    val busStop = rememberVectorPainter(poiIconFor(PoiType.BUS_STOP))
+    val parking = rememberVectorPainter(poiIconFor(PoiType.PARKING))
+    val academic = rememberVectorPainter(poiIconFor(PoiType.ACADEMIC))
+    return remember(toilet, faculty, entrance, dining, library, busStop, parking, academic) {
+        mapOf(
+            PoiType.TOILET to toilet,
+            PoiType.FACULTY_OFFICE to faculty,
+            PoiType.ENTRANCE to entrance,
+            PoiType.DINING to dining,
+            PoiType.LIBRARY to library,
+            PoiType.BUS_STOP to busStop,
+            PoiType.PARKING to parking,
+            PoiType.ACADEMIC to academic
+        )
+    }
+}
+
+private fun DrawScope.drawVisiblePointItems(
+    items: List<CachedDynamicGeometry>,
+    visibleRect: MapRect2D,
+    transform: MapViewportTransform,
+    zoomDpPerM: Float,
+    pxPerMeter: Float,
+    density: Float,
+    selectedId: String?,
+    activePoiFilter: PoiType?,
+    palette: MapCanvasPalette,
+    accentColor: Color,
+    onAccentColor: Color,
+    highContrast: Boolean,
+    poiPainters: Map<PoiType, VectorPainter>
+) {
+    if (items.isEmpty()) return
+    val pointMarginM = (20f * density) / pxPerMeter.coerceAtLeast(0.05f)
+    val normalBorderStroke = Stroke(width = (if (highContrast) 1.8f else 1.4f) * density)
+    val highlightBorderStroke = Stroke(width = 2.0f * density)
+
+    for (entry in items) {
+        if (zoomDpPerM < entry.minZoom) continue
+        if (!CampusMapMath.pointInRect(entry.pointX, entry.pointY, visibleRect, pointMarginM)) {
+            continue
+        }
+
+        val isSelected = entry.id == selectedId
+        val matchesPoi = activePoiFilter != null &&
+            matchesRenderPoiFilter(entry.layer, entry.poiType, entry.categoryLower, activePoiFilter)
+        val dimmedPoi = activePoiFilter != null && entry.layer == MapLayer.POI && !matchesPoi
+        val isHighlighted = isSelected || matchesPoi
+
+        val screenPt = CampusMapMath.mapToScreen(
+            mapX = entry.pointX,
+            mapY = entry.pointY,
+            transform = transform,
+            density = density
+        )
+        val badgeRadiusDp = when {
+            isSelected -> 13f
+            matchesPoi -> 12.5f
+            dimmedPoi -> 9f
+            else -> POI_BADGE_BASE_RADIUS_DP
+        }
+        val badgeRadiusPx = badgeRadiusDp * density
+        val center = Offset(screenPt.x, screenPt.y)
+
+        if (isHighlighted) {
+            drawCircle(
+                color = accentColor.copy(alpha = 0.28f),
+                radius = badgeRadiusPx * 1.55f,
+                center = center
+            )
+        }
+
+        val fillColor = when {
+            isHighlighted -> accentColor
+            dimmedPoi -> palette.poiBadgeBackground.copy(alpha = 0.45f)
+            else -> palette.poiBadgeBackground
+        }
+        val borderColor = when {
+            isSelected -> palette.selectedStroke
+            matchesPoi -> Color.White
+            dimmedPoi -> palette.poiBadgeBorder.copy(alpha = 0.35f)
+            else -> palette.poiBadgeBorder
+        }
+
+        drawCircle(
+            color = fillColor,
+            radius = badgeRadiusPx,
+            center = center
+        )
+        drawCircle(
+            color = borderColor,
+            radius = badgeRadiusPx,
+            center = center,
+            style = if (isHighlighted) highlightBorderStroke else normalBorderStroke
+        )
+
+        val painter = entry.poiType?.let { poiPainters[it] }
+        if (painter != null) {
+            val iconSizePx = badgeRadiusPx * 1.25f
+            val iconTint = when {
+                isHighlighted -> onAccentColor
+                dimmedPoi -> palette.poiIconTint.copy(alpha = 0.40f)
+                else -> palette.poiIconTint
+            }
+            translate(
+                left = screenPt.x - iconSizePx * 0.5f,
+                top = screenPt.y - iconSizePx * 0.5f
+            ) {
+                with(painter) {
+                    draw(
+                        size = Size(iconSizePx, iconSizePx),
+                        colorFilter = ColorFilter.tint(iconTint)
+                    )
+                }
+            }
+        } else {
+            drawCircle(
+                color = if (dimmedPoi) palette.poiIconTint.copy(alpha = 0.35f) else palette.poiIconTint,
+                radius = badgeRadiusPx * 0.32f,
+                center = center
             )
         }
     }

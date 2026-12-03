@@ -17,6 +17,7 @@ fun localizeCampusMapCategory(raw: String?): String? {
         "administrative" -> "Administrativo"
         "auditorium" -> "Auditório"
         "entrance" -> "Acesso"
+        "bus_stop" -> "Ponto de ônibus"
         "parking", "parking_aisle" -> "Estacionamento"
         "academic" -> "Bloco acadêmico"
         "academic_zone" -> "Setor acadêmico"

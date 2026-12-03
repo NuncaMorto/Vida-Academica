@@ -31,9 +31,11 @@ import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.LocalLibrary
+import androidx.compose.material.icons.outlined.LocalParking
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Search
@@ -83,12 +85,24 @@ private data class MapPoiFilterChipSpec(
     val icon: ImageVector
 )
 
+internal fun poiIconFor(poiType: PoiType): ImageVector = when (poiType) {
+    PoiType.TOILET -> Icons.Outlined.Wc
+    PoiType.FACULTY_OFFICE -> Icons.Outlined.Badge
+    PoiType.ENTRANCE -> Icons.AutoMirrored.Outlined.Login
+    PoiType.DINING -> Icons.Outlined.Restaurant
+    PoiType.LIBRARY -> Icons.Outlined.LocalLibrary
+    PoiType.BUS_STOP -> Icons.Outlined.DirectionsBus
+    PoiType.PARKING -> Icons.Outlined.LocalParking
+    PoiType.ACADEMIC -> Icons.Outlined.AccountBalance
+}
+
 private val MAP_POI_FILTER_CHIPS = listOf(
-    MapPoiFilterChipSpec(PoiType.TOILET, "Banheiros", Icons.Outlined.Wc),
-    MapPoiFilterChipSpec(PoiType.FACULTY_OFFICE, "Professores/Secretarias", Icons.Outlined.Badge),
-    MapPoiFilterChipSpec(PoiType.ENTRANCE, "Acessos", Icons.AutoMirrored.Outlined.Login),
-    MapPoiFilterChipSpec(PoiType.DINING, "Alimentação", Icons.Outlined.Restaurant),
-    MapPoiFilterChipSpec(PoiType.LIBRARY, "Biblioteca", Icons.Outlined.LocalLibrary)
+    MapPoiFilterChipSpec(PoiType.TOILET, "Banheiros", poiIconFor(PoiType.TOILET)),
+    MapPoiFilterChipSpec(PoiType.DINING, "Alimentação", poiIconFor(PoiType.DINING)),
+    MapPoiFilterChipSpec(PoiType.BUS_STOP, "Pontos de ônibus", poiIconFor(PoiType.BUS_STOP)),
+    MapPoiFilterChipSpec(PoiType.FACULTY_OFFICE, "Professores/Secretarias", poiIconFor(PoiType.FACULTY_OFFICE)),
+    MapPoiFilterChipSpec(PoiType.ENTRANCE, "Acessos", poiIconFor(PoiType.ENTRANCE)),
+    MapPoiFilterChipSpec(PoiType.LIBRARY, "Biblioteca", poiIconFor(PoiType.LIBRARY))
 )
 
 @Composable

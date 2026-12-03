@@ -40,6 +40,7 @@ fn category_pt_aliases(raw_cat: &str) -> &'static [&'static str] {
         "toilet" | "wc" => &["BANHEIRO", "SANITARIO", "WC"],
         "auditorium" => &["AUDITORIO", "ANFITEATRO"],
         "entrance" => &["ENTRADA", "ACESSO", "PORTARIA"],
+        "bus_stop" => &["ONIBUS", "PONTO DE ONIBUS", "PARADA", "CIRCULAR", "PONTO"],
         "park" | "grass" => &["PRACA", "PARQUE", "GRAMADO", "AREA VERDE"],
         _ => &[],
     }
@@ -66,6 +67,7 @@ fn matches_poi_filter(feat: &LoadedFeature, filter: PoiType) -> bool {
                 MapLayer::Building | MapLayer::CampusZone | MapLayer::Room
             ) && (cat == "academic" || cat == "academic_zone" || cat == "classroom" || cat == "lab")
         }
+        PoiType::BusStop => cat == "bus_stop",
         PoiType::Toilet | PoiType::Entrance => false,
     }
 }

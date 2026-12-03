@@ -101,6 +101,9 @@ private fun CampusMapTopHud(
     modifier: Modifier = Modifier
 ) {
     val topState by controller.topHudState.collectAsState()
+    val activeFloorLabel = remember(topState.activeFloor, topState.availableFloors) {
+        resolveFloorDisplayLabel(topState.activeFloor, topState.availableFloors)
+    }
 
     Column(
         modifier = modifier
@@ -113,7 +116,12 @@ private fun CampusMapTopHud(
             query = topState.searchQuery,
             hasActiveFilters = topState.activePoiFilter != null || topState.isFreeRoomsModeEnabled,
             isDark = isDark,
-            onQueryChange = controller::updateSearchQuery,
+            onQueryChange = { newQuery ->
+                if (newQuery.isNotBlank() && topState.isFreeRoomsModeEnabled) {
+                    controller.setFreeRoomsMode(false)
+                }
+                controller.updateSearchQuery(newQuery)
+            },
             onClearAll = {
                 controller.clearSearchAndFilters()
                 controller.setFreeRoomsMode(false)
@@ -129,11 +137,17 @@ private fun CampusMapTopHud(
             isDark = isDark,
             onToggleFreeRooms = {
                 if (!topState.isFreeRoomsModeEnabled) {
+                    controller.clearSearchAndFilters()
                     controller.clearSelection()
                 }
                 controller.toggleFreeRoomsMode()
             },
-            onTogglePoiFilter = controller::togglePoiFilter,
+            onTogglePoiFilter = { poiType ->
+                if (topState.activePoiFilter != poiType && topState.isFreeRoomsModeEnabled) {
+                    controller.setFreeRoomsMode(false)
+                }
+                controller.togglePoiFilter(poiType)
+            },
             isBusScheduleOpen = isBusScheduleOpen,
             onOpenBusSchedules = onOpenBusSchedules
         )
@@ -146,6 +160,15 @@ private fun CampusMapTopHud(
                 floorLabels = topState.availableFloors,
                 isDark = isDark,
                 onSelectResult = controller::selectSearchResult
+            )
+        } else if (topState.isFreeRoomsModeEnabled) {
+            FreeRoomsSummaryCard(
+                freeRooms = topState.freeRoomsOnActiveFloor,
+                summary = topState.floorOccupancySummary,
+                activeFloorLabel = activeFloorLabel,
+                isDark = isDark,
+                onSelectRoomId = controller::focusFeature,
+                onCloseMode = { controller.setFreeRoomsMode(false) }
             )
         }
 
@@ -169,9 +192,6 @@ private fun CampusMapBottomHud(
 ) {
     val bottomState by controller.bottomHudState.collectAsState()
     var showCreditsDialog by remember { mutableStateOf(false) }
-    val activeFloorLabel = remember(bottomState.activeFloor, bottomState.availableFloors) {
-        resolveFloorDisplayLabel(bottomState.activeFloor, bottomState.availableFloors)
-    }
 
     Column(
         modifier = modifier
@@ -208,16 +228,6 @@ private fun CampusMapBottomHud(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            bottomState.isFreeRoomsModeEnabled -> {
-                FreeRoomsSummaryCard(
-                    freeRooms = bottomState.freeRoomsOnActiveFloor,
-                    summary = bottomState.floorOccupancySummary,
-                    activeFloorLabel = activeFloorLabel,
-                    isDark = isDark,
-                    onSelectRoomId = controller::focusFeature,
-                    onCloseMode = { controller.setFreeRoomsMode(false) }
-                )
             }
         }
 

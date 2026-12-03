@@ -87,8 +87,11 @@ internal struct CampusMapSearchAndFiltersView: View {
                     get: { bridge.searchQuery },
                     set: { newText in
                         bridge.updateSearchQuery(newText)
-                        isResultsExpanded = !newText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            || bridge.activePoiFilter != nil
+                        let hasText = !newText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        if hasText && bridge.isFreeRoomsModeEnabled {
+                            bridge.setFreeRoomsMode(false)
+                        }
+                        isResultsExpanded = hasText || bridge.activePoiFilter != nil
                     }
                 )
             )
@@ -168,6 +171,12 @@ internal struct CampusMapSearchAndFiltersView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button {
+                        if !bridge.isFreeRoomsModeEnabled {
+                            bridge.clearSearchAndFilters()
+                            bridge.clearSelection()
+                            isResultsExpanded = false
+                            isSearchFieldFocused = false
+                        }
                         bridge.toggleFreeRoomsMode()
                     } label: {
                         let selected = bridge.isFreeRoomsModeEnabled
@@ -219,6 +228,9 @@ internal struct CampusMapSearchAndFiltersView: View {
                         let selected = bridge.activePoiFilter == poiType
                         Button {
                             let willActivate = bridge.activePoiFilter != poiType
+                            if willActivate && bridge.isFreeRoomsModeEnabled {
+                                bridge.setFreeRoomsMode(false)
+                            }
                             bridge.togglePoiFilter(poiType)
                             isSearchFieldFocused = false
                             isResultsExpanded = willActivate || !bridge.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

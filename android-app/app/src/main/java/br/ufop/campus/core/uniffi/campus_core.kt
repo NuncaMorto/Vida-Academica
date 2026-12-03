@@ -4219,7 +4219,8 @@ enum class PoiType {
     DINING,
     LIBRARY,
     PARKING,
-    ACADEMIC;
+    ACADEMIC,
+    BUS_STOP;
     companion object
 }
 

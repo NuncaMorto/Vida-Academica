@@ -5309,6 +5309,7 @@ public enum PoiType {
     case library
     case parking
     case academic
+    case busStop
 }
 
 
@@ -5335,6 +5336,8 @@ public struct FfiConverterTypePoiType: FfiConverterRustBuffer {
         case 6: return .parking
         
         case 7: return .academic
+        
+        case 8: return .busStop
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -5370,6 +5373,10 @@ public struct FfiConverterTypePoiType: FfiConverterRustBuffer {
         
         case .academic:
             writeInt(&buf, Int32(7))
+        
+        
+        case .busStop:
+            writeInt(&buf, Int32(8))
         
         }
     }
