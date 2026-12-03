@@ -317,6 +317,42 @@ class CampusBusScheduleCatalogTest {
         assertEquals(setOf("rr-01-bauxita-rodoviaria"), afterRemove)
     }
 
+    @Test
+    fun isTrustedRemoteUrl_allowsOnlyHttpsGitHubPagesHost() {
+        assertTrue(UfopBusScheduleCatalog.isTrustedRemoteUrl(UfopBusScheduleCatalog.REMOTE_SCHEDULE_URL))
+        assertTrue(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "https://NUNCAMORTO.GITHUB.IO:443/Vida-Academica/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "http://nuncamorto.github.io/Vida-Academica/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "https://evil.example/Vida-Academica/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "https://nuncamorto.github.io.evil.example/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "https://user@nuncamorto.github.io/Vida-Academica/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(
+            UfopBusScheduleCatalog.isTrustedRemoteUrl(
+                "https://nuncamorto.github.io:8443/Vida-Academica/data/ufop_bus_schedules.json"
+            )
+        )
+        assertFalse(UfopBusScheduleCatalog.isTrustedRemoteUrl(""))
+    }
+
     private class InMemorySharedPreferences : SharedPreferences {
         private val data = linkedMapOf<String, Any?>()
 

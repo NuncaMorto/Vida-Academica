@@ -275,6 +275,52 @@ public enum UfopBusScheduleCatalog {
     public static let favoritesDefaultsKey = "campus.ufop.bus.favoriteLineIds"
     public static let maxRemotePayloadBytes = 512 * 1024
     public static let requestTimeoutSeconds: TimeInterval = 8.0
+    private static let maxHttpsRedirects = 3
+    private static let trustedRemoteHosts: Set<String> = ["nuncamorto.github.io"]
+
+    public static func isTrustedRemoteURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" else {
+            return false
+        }
+        guard url.user == nil, url.password == nil else {
+            return false
+        }
+        if let port = url.port, port != 443 {
+            return false
+        }
+        guard let host = url.host?.lowercased() else {
+            return false
+        }
+        return trustedRemoteHosts.contains(host)
+    }
+
+    private final class TrustedBusRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        private let lock = NSLock()
+        private var redirectCount = 0
+
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping (URLRequest?) -> Void
+        ) {
+            lock.lock()
+            let allowedCount = redirectCount < maxHttpsRedirects
+            if allowedCount {
+                redirectCount += 1
+            }
+            lock.unlock()
+
+            guard allowedCount,
+                  let nextURL = request.url,
+                  UfopBusScheduleCatalog.isTrustedRemoteURL(nextURL) else {
+                completionHandler(nil)
+                return
+            }
+            completionHandler(request)
+        }
+    }
 
     private static let isoFormatterWithFractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -371,7 +417,8 @@ public enum UfopBusScheduleCatalog {
         bundle: Bundle = .main,
         fileManager: FileManager = .default
     ) async -> BusRefreshResult {
-        guard let url = URL(string: remoteCatalogURLString) else {
+        guard let url = URL(string: remoteCatalogURLString),
+              isTrustedRemoteURL(url) else {
             return .failed(message: "Endereço de atualização inválido.")
         }
 
@@ -379,7 +426,9 @@ public enum UfopBusScheduleCatalog {
         config.timeoutIntervalForRequest = requestTimeoutSeconds
         config.timeoutIntervalForResource = requestTimeoutSeconds
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: config)
+        let redirectDelegate = TrustedBusRedirectDelegate()
+        let session = URLSession(configuration: config, delegate: redirectDelegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
 
         var request = URLRequest(url: url)
         request.timeoutInterval = requestTimeoutSeconds
@@ -389,6 +438,8 @@ public enum UfopBusScheduleCatalog {
         do {
             let (data, response) = try await session.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse,
+                  let finalURL = httpResponse.url,
+                  isTrustedRemoteURL(finalURL),
                   (200...299).contains(httpResponse.statusCode) else {
                 return .failed(message: "Não foi possível consultar novos horários agora. Mantendo dados salvos.")
             }

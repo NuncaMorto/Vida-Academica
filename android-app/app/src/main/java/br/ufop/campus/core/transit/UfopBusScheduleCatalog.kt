@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.text.Normalizer
 import java.time.DayOfWeek
@@ -150,6 +151,7 @@ object UfopBusScheduleCatalog {
     const val READ_TIMEOUT_MS = 8_000
     private const val MAX_HTTPS_REDIRECTS = 3
     private const val MINUTES_PER_DAY = 24 * 60
+    private val TRUSTED_REMOTE_HOSTS = setOf("nuncamorto.github.io")
 
     private val loadLock = Any()
 
@@ -466,14 +468,29 @@ object UfopBusScheduleCatalog {
         )
     }
 
+    internal fun isTrustedRemoteUrl(rawUrl: String): Boolean {
+        val clean = rawUrl.trim()
+        if (clean.isEmpty()) return false
+        val uri = try {
+            URI(clean)
+        } catch (_: Exception) {
+            return false
+        }
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.userInfo != null) return false
+        if (uri.port != -1 && uri.port != 443) return false
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+        return host in TRUSTED_REMOTE_HOSTS
+    }
+
     private fun downloadRemoteJson(initialUrl: String): Result<String> = runCatching {
         var currentUrl = initialUrl
         var redirects = 0
         while (true) {
-            val parsedUrl = URL(currentUrl)
-            if (!parsedUrl.protocol.equals("https", ignoreCase = true)) {
-                throw IllegalArgumentException("Conexão insegura recusada.")
+            if (!isTrustedRemoteUrl(currentUrl)) {
+                throw SecurityException("Endereço de atualização não confiável recusado.")
             }
+            val parsedUrl = URL(currentUrl)
             val connection = (parsedUrl.openConnection() as? HttpsURLConnection)
                 ?: throw IllegalStateException("Conexão HTTPS indisponível.")
             try {
@@ -495,11 +512,11 @@ object UfopBusScheduleCatalog {
                     if (location.isEmpty() || redirects >= MAX_HTTPS_REDIRECTS) {
                         throw IllegalStateException("Redirecionamento inválido ao atualizar horários.")
                     }
-                    val nextUrl = URL(parsedUrl, location)
-                    if (!nextUrl.protocol.equals("https", ignoreCase = true)) {
-                        throw IllegalStateException("Redirecionamento fora de HTTPS recusado.")
+                    val nextUrl = URL(parsedUrl, location).toString()
+                    if (!isTrustedRemoteUrl(nextUrl)) {
+                        throw SecurityException("Redirecionamento para endereço não confiável recusado.")
                     }
-                    currentUrl = nextUrl.toString()
+                    currentUrl = nextUrl
                     redirects += 1
                     continue
                 }
