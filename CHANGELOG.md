@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.25 — Mapa com Ícones de POIs, Pontos & Trajetos de Ônibus
+
+- **Android (`1.9.25` · Beta) & iOS (`1.9.25`):**
+  - **Ícones de POIs no mapa & `Salas livres` em destaque:** pontos de interesse do campus agora exibem ícones por categoria diretamente no mapa 2D (incluindo paradas de ônibus), com o filtro `Salas livres` posicionado no topo para acesso mais rápido.
+  - **Pontos e trajetos de ônibus integrados ao mapa offline:** importação de pontos de ônibus e percursos nos campi a partir do OpenStreetMap, com camada dedicada para visualizar trajetos, busca por paradas e atalho direto no detalhe do ponto para abrir os horários de ônibus.
+  - **Mais segurança na atualização de horários:** validação estrita de endereços confiáveis durante a sincronização opcional dos horários de ônibus, mantendo o funcionamento 100% offline como padrão.
+
+<!-- versionCode: 42 -->
+
+---
+
 ## v1.9.24 — Horários de Ônibus no Mapa (Ouro Preto & Mariana)
 
 - **Android (`1.9.24` · Beta) & iOS (`1.9.24`):**

@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.24",
-            title = "Horários de Ônibus no Mapa (Ouro Preto & Mariana)",
+            version = "v1.9.25",
+            title = "Mapa com Ícones de POIs, Pontos & Trajetos de Ônibus",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Ícones de POIs no mapa & Salas livres em destaque: pontos de interesse do campus agora exibem ícones por categoria diretamente no mapa 2D (incluindo paradas de ônibus), com o filtro Salas livres posicionado no topo para acesso mais rápido.",
+                "Pontos e trajetos de ônibus integrados ao mapa offline: importação de paradas e percursos nos campi a partir do OpenStreetMap, com visualização dos trajetos no mapa, busca por pontos e atalho direto no detalhe da parada para abrir os horários de ônibus.",
+                "Mais segurança na atualização de horários: validação estrita de endereços confiáveis durante a sincronização opcional dos horários de ônibus, mantendo o funcionamento 100% offline como padrão."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.24",
+            title = "Horários de Ônibus no Mapa (Ouro Preto & Mariana)",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Consulta offline-first de horários de ônibus na aba Mapa: novo chip Ônibus logo após Salas livres reunindo 14 linhas oficiais — 12 linhas urbanas do Consórcio Rota Real em Ouro Preto e 2 linhas intermunicipais da Transcotta para Mariana, com destaque visual para linhas que entram no Campus UFOP.",
                 "Seletor \"Seu ponto\" com recálculo automático: escolha qualquer ponto intermediário da linha para recalcular em tempo real o próximo horário e toda a grade de partidas (~HH:MM), com aviso transparente quando o horário for estimado a partir do ponto inicial.",
