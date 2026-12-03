@@ -41,6 +41,7 @@ internal struct CampusMapGeometryCache {
     let walkwayPath: Path?
     let walkwayBounds: CampusMapRect2D?
     let walkwayOverflow: [CampusCachedDynamicItem]
+    let busRoutes: [CampusCachedDynamicItem]
     let foregroundItems: [CampusCachedDynamicItem]
 
     static func build(from batch: CampusRenderBatch) -> CampusMapGeometryCache {
@@ -52,6 +53,7 @@ internal struct CampusMapGeometryCache {
         var walkwayPath: Path? = nil
         var walkwayBounds: CampusMapRect2D? = nil
         var walkwayOverflow: [CampusCachedDynamicItem] = []
+        var busRoutes: [CampusCachedDynamicItem] = []
         var foregroundItems: [CampusCachedDynamicItem] = []
 
         for (index, item) in batch.items.enumerated() {
@@ -116,6 +118,9 @@ internal struct CampusMapGeometryCache {
                     walkwayOverflow.append(makeDynamicItem(index: index, item: item, batch: batch))
                 }
 
+            case .busRoute:
+                busRoutes.append(makeDynamicItem(index: index, item: item, batch: batch))
+
             case .building, .room, .poi:
                 foregroundItems.append(makeDynamicItem(index: index, item: item, batch: batch))
             }
@@ -146,6 +151,7 @@ internal struct CampusMapGeometryCache {
             walkwayPath: walkwayPath,
             walkwayBounds: walkwayBounds,
             walkwayOverflow: walkwayOverflow,
+            busRoutes: busRoutes,
             foregroundItems: foregroundItems
         )
     }

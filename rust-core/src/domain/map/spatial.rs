@@ -32,7 +32,11 @@ impl CampusSpatialIndex {
             .filter(|(_, feat)| {
                 matches!(
                     feat.info.layer,
-                    MapLayer::Poi | MapLayer::Room | MapLayer::Building | MapLayer::CampusZone
+                    MapLayer::Poi
+                        | MapLayer::Room
+                        | MapLayer::Building
+                        | MapLayer::CampusZone
+                        | MapLayer::BusRoute
                 )
             })
             .map(|(idx, feat)| {
@@ -51,7 +55,7 @@ impl CampusSpatialIndex {
         }
     }
 
-    /// Executa `hit_test` com prioridade estrita `Poi -> Room -> Building -> CampusZone`.
+    /// Executa `hit_test` com prioridade estrita `Poi -> Room -> Building -> CampusZone -> BusRoute`.
     pub fn hit_test(
         &self,
         features: &[LoadedFeature],
@@ -65,15 +69,18 @@ impl CampusSpatialIndex {
         let safe_zoom = zoom.max(0.5);
         // Raio de toque enxuto em metros para POIs pontuais (evita cobrir salas vizinhas).
         let poi_radius_m = f64::from((10.0 / safe_zoom).clamp(1.5, 2.5));
+        let bus_route_radius_m = f64::from((10.0 / safe_zoom).clamp(2.0, 4.5));
+        let search_radius_m = poi_radius_m.max(bus_route_radius_m);
         let search_box = AABB::from_corners(
-            [x - poi_radius_m, y - poi_radius_m],
-            [x + poi_radius_m, y + poi_radius_m],
+            [x - search_radius_m, y - search_radius_m],
+            [x + search_radius_m, y + search_radius_m],
         );
 
         let mut best_poi: Option<(usize, f64)> = None;
         let mut best_room: Option<(usize, f64)> = None;
         let mut best_building: Option<(usize, f64)> = None;
         let mut best_zone: Option<(usize, f64)> = None;
+        let mut best_bus_route: Option<(usize, f64)> = None;
 
         for entry in self.tree.locate_in_envelope_intersecting(search_box) {
             let feat = &features[entry.feature_idx];
@@ -136,6 +143,29 @@ impl CampusSpatialIndex {
                 {
                     best_zone = Some((entry.feature_idx, feat.area_m2));
                 }
+                MapLayer::BusRoute => {
+                    if let super::projection::ProjectedGeometry::Polyline(lines) = &feat.geometry {
+                        let mut min_dist_sq = f64::INFINITY;
+                        for line in lines {
+                            for seg in line.0.windows(2) {
+                                let d_sq = super::projection::point_to_segment_distance_sq(
+                                    x, y, seg[0].x, seg[0].y, seg[1].x, seg[1].y,
+                                );
+                                if d_sq < min_dist_sq {
+                                    min_dist_sq = d_sq;
+                                }
+                            }
+                        }
+                        let dist = min_dist_sq.sqrt();
+                        if dist <= bus_route_radius_m
+                            && best_bus_route
+                                .as_ref()
+                                .is_none_or(|(_, best_d)| dist < *best_d)
+                        {
+                            best_bus_route = Some((entry.feature_idx, dist));
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -162,6 +192,12 @@ impl CampusSpatialIndex {
             return Some(MapHit {
                 feature: features[idx].info.clone(),
                 distance_m: 0.0,
+            });
+        }
+        if let Some((idx, dist)) = best_bus_route {
+            return Some(MapHit {
+                feature: features[idx].info.clone(),
+                distance_m: dist as f32,
             });
         }
 

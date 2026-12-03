@@ -1,5 +1,8 @@
 package br.ufop.campus.core.map
 
+import br.ufop.campus.core.uniffi.FeatureInfo
+import br.ufop.campus.core.uniffi.MapLayer
+import br.ufop.campus.core.uniffi.PoiType
 import java.util.Locale
 
 /**
@@ -18,6 +21,7 @@ fun localizeCampusMapCategory(raw: String?): String? {
         "auditorium" -> "Auditório"
         "entrance" -> "Acesso"
         "bus_stop" -> "Ponto de ônibus"
+        "bus_route" -> "Trajeto de ônibus"
         "parking", "parking_aisle" -> "Estacionamento"
         "academic" -> "Bloco acadêmico"
         "academic_zone" -> "Setor acadêmico"
@@ -38,6 +42,41 @@ fun localizeCampusMapCategory(raw: String?): String? {
         }
     }
 }
+
+/**
+ * Traduz a camada geométrica [MapLayer] para um rótulo descritivo em PT-BR.
+ */
+fun localizeMapLayer(layer: MapLayer): String = when (layer) {
+    MapLayer.CAMPUS_GROUND -> "Campus"
+    MapLayer.CAMPUS_ZONE -> "Setor do campus"
+    MapLayer.GREEN_AREA -> "Área verde"
+    MapLayer.PARKING -> "Estacionamento"
+    MapLayer.SPORTS -> "Esportes"
+    MapLayer.WALKWAY -> "Via interna"
+    MapLayer.BUS_ROUTE -> "Trajeto de ônibus"
+    MapLayer.BUILDING -> "Prédio"
+    MapLayer.ROOM -> "Sala"
+    MapLayer.POI -> "Ponto de interesse"
+}
+
+/**
+ * Resolve o rótulo de categoria exibido no detalhe de uma feição, com fallback para camada/tipo de transporte.
+ */
+fun resolveCampusFeatureCategoryLabel(feature: FeatureInfo): String? =
+    localizeCampusMapCategory(feature.category) ?: when {
+        feature.layer == MapLayer.BUS_ROUTE -> localizeMapLayer(MapLayer.BUS_ROUTE)
+        feature.poiType == PoiType.BUS_STOP -> "Ponto de ônibus"
+        else -> null
+    }
+
+/**
+ * Indica se a feição selecionada representa um ponto de ônibus ou trajeto de linha de ônibus.
+ */
+fun isCampusTransitFeature(feature: FeatureInfo): Boolean =
+    feature.layer == MapLayer.BUS_ROUTE ||
+        feature.poiType == PoiType.BUS_STOP ||
+        feature.category.equals("bus_stop", ignoreCase = true) ||
+        feature.category.equals("bus_route", ignoreCase = true)
 
 /**
  * Remove metadados técnicos internos (como `is_mock=true`) do texto exibido nos créditos do mapa.

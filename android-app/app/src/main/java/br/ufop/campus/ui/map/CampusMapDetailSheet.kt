@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.map.FloorOccupancySummary
-import br.ufop.campus.core.map.localizeCampusMapCategory
+import br.ufop.campus.core.map.isCampusTransitFeature
+import br.ufop.campus.core.map.resolveCampusFeatureCategoryLabel
 import br.ufop.campus.core.uniffi.FeatureInfo
 import br.ufop.campus.core.uniffi.FloorLabel
 import br.ufop.campus.core.uniffi.IndoorStatus
@@ -62,14 +66,16 @@ internal fun CampusMapDetailSheet(
     floorLabels: List<FloorLabel>,
     isDark: Boolean,
     onSelectRoomId: (String) -> Unit,
+    onOpenBusSchedules: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val freeAccent = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen
+    val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
     val floorText = feature.floor?.let { resolveFloorDisplayLabel(it, floorLabels) }
     val metaSubtitle = buildList {
         feature.code?.takeIf { it.isNotBlank() }?.let { add(it) }
-        localizeCampusMapCategory(feature.category)?.let { add(it) }
+        resolveCampusFeatureCategoryLabel(feature)?.let { add(it) }
         floorText?.let { add("Andar: $it") }
     }.joinToString(" · ")
 
@@ -203,6 +209,35 @@ internal fun CampusMapDetailSheet(
                     isDark = isDark,
                     onSelectRoomId = onSelectRoomId
                 )
+            }
+
+            if (isCampusTransitFeature(feature)) {
+                FilledTonalButton(
+                    onClick = onOpenBusSchedules,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize(),
+                    border = if (highContrast) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                    } else {
+                        null
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DirectionsBus,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ver horários de ônibus",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

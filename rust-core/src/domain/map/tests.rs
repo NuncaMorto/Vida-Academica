@@ -1580,6 +1580,7 @@ fn simplify_layer_filtering_preserves_non_external_layers_and_points() {
         MapLayer::CampusGround,
         MapLayer::GreenArea,
         MapLayer::Walkway,
+        MapLayer::BusRoute,
     ] {
         let pt = ProjectedGeometry::Point(Point::new(42.0, -17.5));
         match simplify_geometry_for_layer(simplified_layer, pt) {
@@ -2525,4 +2526,334 @@ fn bus_stop_poi_type_parses_and_filters_in_search() {
     let by_alias = super::search::search_features(&loaded.features, "parada", None, 0);
     assert_eq!(by_alias.len(), 1);
     assert_eq!(by_alias[0].feature.id, "POI_BUS_ICEB");
+}
+
+#[test]
+fn bus_route_layer_parsing_z_order_and_render_batch_placement() {
+    assert_eq!(
+        MapLayer::from_geojson_str("bus_route"),
+        Some(MapLayer::BusRoute)
+    );
+    assert_eq!(
+        MapLayer::from_geojson_str("  BUS_ROUTE "),
+        Some(MapLayer::BusRoute)
+    );
+    assert_eq!(MapLayer::Walkway.z_order(), 5);
+    assert_eq!(MapLayer::BusRoute.z_order(), 6);
+    assert_eq!(MapLayer::Building.z_order(), 7);
+    assert_eq!(MapLayer::Room.z_order(), 8);
+    assert_eq!(MapLayer::Poi.z_order(), 9);
+    assert!(MapLayer::Walkway.z_order() < MapLayer::BusRoute.z_order());
+    assert!(MapLayer::BusRoute.z_order() < MapLayer::Building.z_order());
+
+    let geojson = r#"{
+        "type": "FeatureCollection",
+        "metadata": {
+            "schema_version": "2.0.0",
+            "campus_id": "TEST_BUS_RENDER",
+            "name": "Campus Teste",
+            "city": "Ouro Preto - MG",
+            "origin_lat": -20.396,
+            "origin_lon": -43.509,
+            "available_floors": [0],
+            "default_floor": 0,
+            "attribution": "Teste"
+        },
+        "features": [
+            {
+                "type": "Feature",
+                "id": "BLDG_A",
+                "properties": { "id": "BLDG_A", "layer": "building", "name": "Prédio A" },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [-43.5091, -20.3961],
+                        [-43.5089, -20.3961],
+                        [-43.5089, -20.3959],
+                        [-43.5091, -20.3959],
+                        [-43.5091, -20.3961]
+                    ]]
+                }
+            },
+            {
+                "type": "Feature",
+                "id": "ROUTE_01",
+                "properties": {
+                    "id": "ROUTE_01",
+                    "layer": "bus_route",
+                    "category": "bus_route",
+                    "name": "Linha Circular Campus"
+                },
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-43.5095, -20.3960], [-43.5085, -20.3960]]
+                }
+            },
+            {
+                "type": "Feature",
+                "id": "WALK_01",
+                "properties": { "id": "WALK_01", "layer": "walkway", "name": "Passeio" },
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-43.5094, -20.3962], [-43.5086, -20.3962]]
+                }
+            }
+        ]
+    }"#;
+
+    let loaded = super::overlay::load_campus_with_overlays(geojson, &[]).expect("load campus");
+    let empty_occ = super::occupancy::OccupancyIndex::from_json(
+        r#"{"term":"2026/2","term_start":"2026-08-24","term_end":"2026-12-23","slots":[]}"#,
+    )
+    .unwrap();
+    let batch = super::render::build_render_batch(&loaded, &empty_occ, 0, None).expect("batch");
+    let layers: Vec<MapLayer> = batch.items.iter().map(|i| i.layer).collect();
+    assert_eq!(
+        layers,
+        vec![MapLayer::Walkway, MapLayer::BusRoute, MapLayer::Building]
+    );
+}
+
+#[test]
+fn bus_route_simplify_reduces_redundant_polyline_points() {
+    use geo::{Coord, LineString};
+
+    use super::projection::ProjectedGeometry;
+    use super::simplify::simplify_geometry_for_layer;
+
+    let route_pts = vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 15.0, y: 0.05 },
+        Coord { x: 30.0, y: 0.0 },
+        Coord { x: 50.0, y: 12.0 },
+    ];
+    let geom = ProjectedGeometry::Polyline(vec![LineString::new(route_pts.clone())]);
+    match simplify_geometry_for_layer(MapLayer::BusRoute, geom) {
+        ProjectedGeometry::Polyline(lines) => {
+            assert_eq!(lines.len(), 1);
+            assert!(
+                lines[0].0.len() < route_pts.len(),
+                "expected bus_route vertices to be reduced, got {}",
+                lines[0].0.len()
+            );
+            assert_eq!(
+                lines[0].0,
+                vec![
+                    Coord { x: 0.0, y: 0.0 },
+                    Coord { x: 30.0, y: 0.0 },
+                    Coord { x: 50.0, y: 12.0 },
+                ]
+            );
+        }
+        other => panic!("expected Polyline, got {other:?}"),
+    }
+}
+
+#[test]
+fn bus_route_search_supports_bus_stop_filter_ranking_and_pt_aliases() {
+    let geojson = r#"{
+        "type": "FeatureCollection",
+        "metadata": {
+            "schema_version": "2.0.0",
+            "campus_id": "TEST_BUS_SEARCH",
+            "name": "Campus Teste",
+            "city": "Ouro Preto - MG",
+            "origin_lat": -20.396,
+            "origin_lon": -43.509,
+            "available_floors": [0],
+            "default_floor": 0,
+            "attribution": "Teste"
+        },
+        "features": [
+            {
+                "type": "Feature",
+                "id": "OSM_BUS_ROUTE_OP_MC_1",
+                "properties": {
+                    "id": "OSM_BUS_ROUTE_OP_MC_1",
+                    "layer": "bus_route",
+                    "category": "bus_route",
+                    "code": "401",
+                    "name": "Linha 401 — Bauxita / Centro",
+                    "min_zoom": 0.0
+                },
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-43.5095, -20.3960], [-43.5085, -20.3960]]
+                }
+            },
+            {
+                "type": "Feature",
+                "id": "POI_BUS_STOP_1",
+                "properties": {
+                    "id": "POI_BUS_STOP_1",
+                    "layer": "poi",
+                    "poi_type": "bus_stop",
+                    "category": "bus_stop",
+                    "name": "Ponto de Ônibus — Portaria",
+                    "floor": null,
+                    "min_zoom": 0.6
+                },
+                "geometry": { "type": "Point", "coordinates": [-43.5092, -20.3961] }
+            }
+        ]
+    }"#;
+
+    let loaded = super::overlay::load_campus_with_overlays(geojson, &[]).expect("load campus");
+
+    // Filtro PoiType::BusStop com busca vazia retorna POI antes de BusRoute.
+    let by_filter = super::search::search_features(&loaded.features, "", Some(PoiType::BusStop), 0);
+    assert_eq!(by_filter.len(), 2);
+    assert_eq!(by_filter[0].feature.id, "POI_BUS_STOP_1");
+    assert_eq!(by_filter[1].feature.id, "OSM_BUS_ROUTE_OP_MC_1");
+    assert!(by_filter[0].score > by_filter[1].score);
+
+    // Consultas em PT-BR para rotas de ônibus encontram a feição BusRoute.
+    for query in [
+        "linha",
+        "trajeto",
+        "rota de onibus",
+        "circular",
+        "transporte",
+    ] {
+        let hits = super::search::search_features(&loaded.features, query, None, 0);
+        assert!(
+            hits.iter().any(|r| r.feature.id == "OSM_BUS_ROUTE_OP_MC_1"),
+            "query '{query}' should match BusRoute"
+        );
+    }
+
+    // Busca por código da linha.
+    let by_code = super::search::search_features(&loaded.features, "401", None, 0);
+    assert_eq!(by_code.len(), 1);
+    assert_eq!(by_code[0].feature.id, "OSM_BUS_ROUTE_OP_MC_1");
+}
+
+#[test]
+fn bus_route_spatial_hit_test_and_layer_priority() {
+    use geo::{Coord, LineString, MultiPolygon, Point, Polygon};
+
+    use super::overlay::LoadedFeature;
+    use super::projection::ProjectedGeometry;
+    use super::spatial::CampusSpatialIndex;
+    use super::types::{FeatureInfo, Rect2D};
+
+    let make_info = |id: &str, layer: MapLayer, bounds: Rect2D, floor: Option<i32>| FeatureInfo {
+        id: id.to_string(),
+        campus_id: "TEST".to_string(),
+        layer,
+        code: None,
+        name: id.to_string(),
+        category: None,
+        building_id: None,
+        parent_id: None,
+        floor,
+        available_floors: vec![0],
+        floor_labels: vec![],
+        default_floor: Some(0),
+        poi_type: None,
+        indoor_status: IndoorStatus::ExteriorOnly,
+        is_mock: false,
+        aliases: vec![],
+        departments: vec![],
+        notes: None,
+        min_zoom: 0.0,
+        bounds,
+        label_x: (bounds.min_x + bounds.max_x) * 0.5,
+        label_y: (bounds.min_y + bounds.max_y) * 0.5,
+    };
+
+    let poly_feat =
+        |id: &str, layer: MapLayer, x0: f64, y0: f64, x1: f64, y1: f64, floor: Option<i32>| {
+            let geom = ProjectedGeometry::Polygon(MultiPolygon::new(vec![Polygon::new(
+                LineString::new(vec![
+                    Coord { x: x0, y: y0 },
+                    Coord { x: x1, y: y0 },
+                    Coord { x: x1, y: y1 },
+                    Coord { x: x0, y: y1 },
+                    Coord { x: x0, y: y0 },
+                ]),
+                vec![],
+            )]));
+            let bounds = geom.bounds();
+            let area_m2 = geom.unsigned_area();
+            LoadedFeature {
+                info: make_info(id, layer, bounds, floor),
+                geometry: geom,
+                area_m2,
+            }
+        };
+
+    // Rota horizontal de x=0..100 em y=0.
+    let route_geom = ProjectedGeometry::Polyline(vec![LineString::new(vec![
+        Coord { x: 0.0, y: 0.0 },
+        Coord { x: 100.0, y: 0.0 },
+    ])]);
+    let route_bounds = route_geom.bounds();
+    let route_feat = LoadedFeature {
+        info: make_info("ROUTE_MAIN", MapLayer::BusRoute, route_bounds, None),
+        geometry: route_geom,
+        area_m2: 0.0,
+    };
+
+    // Zona cobre x=15..35, y=-10..10.
+    let zone_feat = poly_feat(
+        "ZONE_1",
+        MapLayer::CampusZone,
+        15.0,
+        -10.0,
+        35.0,
+        10.0,
+        None,
+    );
+    // Prédio cobre x=40..60, y=-10..10.
+    let building_feat = poly_feat("BLDG_1", MapLayer::Building, 40.0, -10.0, 60.0, 10.0, None);
+    // Sala dentro do prédio x=45..55, y=-5..5 (andar 0).
+    let room_feat = poly_feat("ROOM_1", MapLayer::Room, 45.0, -5.0, 55.0, 5.0, Some(0));
+    // POI exatamente sobre a rota e dentro da sala em (50, 0).
+    let poi_geom = ProjectedGeometry::Point(Point::new(50.0, 0.0));
+    let poi_feat = LoadedFeature {
+        info: make_info("POI_1", MapLayer::Poi, poi_geom.bounds(), Some(0)),
+        geometry: poi_geom,
+        area_m2: 0.0,
+    };
+
+    let features = vec![route_feat, zone_feat, building_feat, room_feat, poi_feat];
+    let index = CampusSpatialIndex::build(&features);
+
+    // 1. Área aberta a 3.5m da rota em zoom=1.0 (limiar = clamp(10/1, 2.0, 4.5) = 4.5m) -> BusRoute.
+    let open_hit = index
+        .hit_test(&features, 5.0, 3.5, 0, 1.0)
+        .expect("hit BusRoute in open area");
+    assert_eq!(open_hit.feature.id, "ROUTE_MAIN");
+    assert_eq!(open_hit.feature.layer, MapLayer::BusRoute);
+    assert!((open_hit.distance_m - 3.5).abs() < 1e-4);
+
+    // 2. Além do limiar (5.0m > 4.5m) -> None.
+    assert!(index.hit_test(&features, 5.0, 5.0, 0, 1.0).is_none());
+
+    // 3. Prioridade estrita Poi > Room > Building > CampusZone > BusRoute sobre a mesma linha y=0.
+    // Em (50, 0): POI está a 0m -> ganha Poi.
+    let hit_poi = index
+        .hit_test(&features, 50.0, 0.0, 0, 2.0)
+        .expect("hit Poi");
+    assert_eq!(hit_poi.feature.layer, MapLayer::Poi);
+
+    // Em (46, 0): fora do raio do POI (4m > 2.5m), dentro de Room, Building e na BusRoute -> ganha Room.
+    let hit_room = index
+        .hit_test(&features, 46.0, 0.0, 0, 2.0)
+        .expect("hit Room");
+    assert_eq!(hit_room.feature.layer, MapLayer::Room);
+
+    // Em (42, 0): dentro de Building e na BusRoute -> ganha Building.
+    let hit_building = index
+        .hit_test(&features, 42.0, 0.0, 0, 2.0)
+        .expect("hit Building");
+    assert_eq!(hit_building.feature.layer, MapLayer::Building);
+
+    // Em (25, 0): dentro de CampusZone e na BusRoute -> ganha CampusZone.
+    let hit_zone = index
+        .hit_test(&features, 25.0, 0.0, 0, 2.0)
+        .expect("hit CampusZone");
+    assert_eq!(hit_zone.feature.layer, MapLayer::CampusZone);
 }

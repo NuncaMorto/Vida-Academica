@@ -12,6 +12,8 @@ internal struct MapCanvasPalette {
     let parkingFill: Color
     let sportsFill: Color
     let walkwayStroke: Color
+    let busRouteStroke: Color
+    let busRouteHighlightStroke: Color
     let buildingFill: Color
     let buildingStroke: Color
     let roomOccupiedFill: Color
@@ -40,6 +42,8 @@ internal struct MapCanvasPalette {
                 parkingFill: Color(hex: 0x242A35),
                 sportsFill: Color(hex: 0x1A2E38),
                 walkwayStroke: Color(hex: 0x3A4352),
+                busRouteStroke: highContrast ? Color(hex: 0x38BDF8, alpha: 0.85) : Color(hex: 0x38BDF8, alpha: 0.50),
+                busRouteHighlightStroke: highContrast ? Color(hex: 0x7DD3FC) : Color(hex: 0x38BDF8),
                 buildingFill: highContrast ? Color(hex: 0x202630) : Color(hex: 0x252C37),
                 buildingStroke: highContrast ? Color.white.opacity(0.85) : Color(hex: 0x526075),
                 roomOccupiedFill: Color(hex: 0x7A2727, alpha: 0.72),
@@ -67,6 +71,8 @@ internal struct MapCanvasPalette {
             parkingFill: Color(hex: 0xDCDFE4),
             sportsFill: Color(hex: 0xCEE3EB),
             walkwayStroke: Color(hex: 0xB8B5AA),
+            busRouteStroke: highContrast ? Color(hex: 0x0369A1, alpha: 0.85) : Color(hex: 0x0284C7, alpha: 0.52),
+            busRouteHighlightStroke: highContrast ? Color(hex: 0x075985) : Color(hex: 0x0284C7),
             buildingFill: highContrast ? Color(hex: 0xEFEFEF) : Color(hex: 0xFFFFFF),
             buildingStroke: highContrast ? .black : Color(hex: 0x64748B),
             roomOccupiedFill: Color(hex: 0xFAD2CF),

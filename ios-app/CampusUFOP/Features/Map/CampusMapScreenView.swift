@@ -156,6 +156,10 @@ public struct CampusMapScreenView: View {
                     highContrast: hc,
                     onFocusRoom: { bridge.focusFeature($0) },
                     onSelectFloor: { bridge.selectFloor($0) },
+                    onOpenBusSchedules: {
+                        isSearchResultsExpanded = false
+                        isBusSchedulesPresented = true
+                    },
                     onDismiss: { bridge.clearSelection() }
                 )
             } else if !bridge.isNativeAvailable && !bridge.isLoading {

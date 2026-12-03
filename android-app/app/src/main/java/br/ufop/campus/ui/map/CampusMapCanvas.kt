@@ -316,6 +316,16 @@ fun CampusMapCanvas(
                     strokes = strokeCache
                 )
 
+                drawBusRoutes(
+                    items = geo.busRouteItems,
+                    visibleRect = visibleRect,
+                    zoomDpPerM = zoomDpPerM,
+                    selectedId = selectedId,
+                    activePoiFilter = activePoiFilter,
+                    palette = palette,
+                    strokes = strokeCache
+                )
+
                 drawDynamicList(
                     items = geo.foregroundItems,
                     renderBatch = batch,
@@ -435,6 +445,43 @@ private fun DrawScope.drawStaticBatch(
         color = strokeColor,
         style = if (isHighlightedParking) strokes.highlightStroke else strokes.normalStroke
     )
+}
+
+private fun DrawScope.drawBusRoutes(
+    items: List<CachedDynamicGeometry>,
+    visibleRect: MapRect2D,
+    zoomDpPerM: Float,
+    selectedId: String?,
+    activePoiFilter: PoiType?,
+    palette: MapCanvasPalette,
+    strokes: CampusMapStrokeCache
+) {
+    if (items.isEmpty()) return
+    for (entry in items) {
+        if (zoomDpPerM < entry.minZoom) continue
+        if (entry.geomKind != RenderGeomKind.POLYLINE) continue
+        if (!CampusMapMath.bboxIntersects(
+                minX = entry.bboxMinX,
+                minY = entry.bboxMinY,
+                maxX = entry.bboxMaxX,
+                maxY = entry.bboxMaxY,
+                viewport = visibleRect
+            )
+        ) {
+            continue
+        }
+        val path = entry.path ?: continue
+        val isHighlighted = isBusRouteHighlighted(
+            entryId = entry.id,
+            selectedFeatureId = selectedId,
+            activePoiFilter = activePoiFilter
+        )
+        drawPath(
+            path = path,
+            color = if (isHighlighted) palette.busRouteHighlightStroke else palette.busRouteStroke,
+            style = if (isHighlighted) strokes.busRouteHighlightStroke else strokes.busRouteStroke
+        )
+    }
 }
 
 private fun DrawScope.drawDynamicList(

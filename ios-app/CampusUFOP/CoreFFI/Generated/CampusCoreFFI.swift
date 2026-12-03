@@ -5108,6 +5108,7 @@ public enum MapLayer {
     case parking
     case sports
     case walkway
+    case busRoute
     case building
     case room
     case poi
@@ -5136,11 +5137,13 @@ public struct FfiConverterTypeMapLayer: FfiConverterRustBuffer {
         
         case 6: return .walkway
         
-        case 7: return .building
+        case 7: return .busRoute
         
-        case 8: return .room
+        case 8: return .building
         
-        case 9: return .poi
+        case 9: return .room
+        
+        case 10: return .poi
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -5174,16 +5177,20 @@ public struct FfiConverterTypeMapLayer: FfiConverterRustBuffer {
             writeInt(&buf, Int32(6))
         
         
-        case .building:
+        case .busRoute:
             writeInt(&buf, Int32(7))
         
         
-        case .room:
+        case .building:
             writeInt(&buf, Int32(8))
         
         
-        case .poi:
+        case .room:
             writeInt(&buf, Int32(9))
+        
+        
+        case .poi:
+            writeInt(&buf, Int32(10))
         
         }
     }

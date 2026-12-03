@@ -4084,6 +4084,7 @@ enum class MapLayer {
     PARKING,
     SPORTS,
     WALKWAY,
+    BUS_ROUTE,
     BUILDING,
     ROOM,
     POI;

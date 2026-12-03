@@ -52,10 +52,61 @@ internal data class CachedDynamicGeometry(
     val categoryLower: String
 )
 
+internal enum class RenderCacheBucket {
+    GROUND_STATIC,
+    GROUND_OVERFLOW,
+    CAMPUS_ZONE,
+    OVERLAY_STATIC,
+    OVERLAY_OVERFLOW,
+    WALKWAY_STATIC,
+    WALKWAY_OVERFLOW,
+    BUS_ROUTE,
+    FOREGROUND,
+    POINT
+}
+
+internal fun resolveRenderCacheBucket(item: RenderFeature): RenderCacheBucket = when (item.layer) {
+    MapLayer.CAMPUS_GROUND -> {
+        if (item.geomKind == RenderGeomKind.POLYGON && item.ringCount == 1u && item.minZoom <= 0f) {
+            RenderCacheBucket.GROUND_STATIC
+        } else {
+            RenderCacheBucket.GROUND_OVERFLOW
+        }
+    }
+    MapLayer.GREEN_AREA,
+    MapLayer.PARKING,
+    MapLayer.SPORTS -> {
+        if (item.geomKind == RenderGeomKind.POLYGON && item.ringCount == 1u && item.minZoom <= 0f) {
+            RenderCacheBucket.OVERLAY_STATIC
+        } else {
+            RenderCacheBucket.OVERLAY_OVERFLOW
+        }
+    }
+    MapLayer.CAMPUS_ZONE -> RenderCacheBucket.CAMPUS_ZONE
+    MapLayer.WALKWAY -> {
+        if (item.geomKind == RenderGeomKind.POLYLINE && item.minZoom <= 0f) {
+            RenderCacheBucket.WALKWAY_STATIC
+        } else {
+            RenderCacheBucket.WALKWAY_OVERFLOW
+        }
+    }
+    MapLayer.BUS_ROUTE -> RenderCacheBucket.BUS_ROUTE
+    MapLayer.BUILDING,
+    MapLayer.ROOM,
+    MapLayer.POI -> {
+        if (item.geomKind == RenderGeomKind.POINT) {
+            RenderCacheBucket.POINT
+        } else {
+            RenderCacheBucket.FOREGROUND
+        }
+    }
+}
+
 /**
  * Cache geométrico imutável de um [RenderBatch], desacoplado de ocupação/seleção/filtros.
- * Preserva estritamente o z-order oficial das camadas (`0..8`) agrupando polígonos estáticos
- * single-ring e todas as vias (`WALKWAY`) em paths compostos por camada.
+ * Preserva estritamente o z-order oficial das camadas (`0..9`) agrupando polígonos estáticos
+ * single-ring e todas as vias (`WALKWAY`) em paths compostos por camada, mantendo trajetos
+ * de ônibus (`BUS_ROUTE`) com seus IDs preservados para destaque individual ou por filtro.
  */
 internal class CampusMapGeometryCache(
     val groundBatch: StaticPolygonLayerBatch?,
@@ -66,6 +117,7 @@ internal class CampusMapGeometryCache(
     val walkwayPath: Path?,
     val walkwayBounds: MapRect2D?,
     val walkwayOverflow: List<CachedDynamicGeometry>,
+    val busRouteItems: List<CachedDynamicGeometry>,
     val foregroundItems: List<CachedDynamicGeometry>,
     val pointItems: List<CachedDynamicGeometry>
 ) {
@@ -79,83 +131,79 @@ internal class CampusMapGeometryCache(
             var walkwayPath: Path? = null
             var walkwayBounds: FloatArray? = null
             val walkwayOverflow = ArrayList<CachedDynamicGeometry>()
+            val busRouteItems = ArrayList<CachedDynamicGeometry>()
             val foregroundItems = ArrayList<CachedDynamicGeometry>()
             val pointItems = ArrayList<CachedDynamicGeometry>()
 
             batch.items.forEachIndexed { index, item ->
-                when (item.layer) {
-                    MapLayer.CAMPUS_GROUND,
-                    MapLayer.GREEN_AREA,
-                    MapLayer.PARKING,
-                    MapLayer.SPORTS -> {
-                        if (item.geomKind == RenderGeomKind.POLYGON &&
-                            item.ringCount == 1u &&
-                            item.minZoom <= 0f
-                        ) {
-                            val layerPath = staticPaths.getOrPut(item.layer) {
-                                Path().apply { fillType = PathFillType.NonZero }
-                            }
-                            appendItemToPath(layerPath, item, batch)
-                            val acc = staticBounds[item.layer]
-                            if (acc == null) {
-                                staticBounds[item.layer] = floatArrayOf(
-                                    item.bboxMinX,
-                                    item.bboxMinY,
-                                    item.bboxMaxX,
-                                    item.bboxMaxY
-                                )
-                            } else {
-                                acc[0] = min(acc[0], item.bboxMinX)
-                                acc[1] = min(acc[1], item.bboxMinY)
-                                acc[2] = max(acc[2], item.bboxMaxX)
-                                acc[3] = max(acc[3], item.bboxMaxY)
-                            }
+                when (resolveRenderCacheBucket(item)) {
+                    RenderCacheBucket.GROUND_STATIC,
+                    RenderCacheBucket.OVERLAY_STATIC -> {
+                        val layerPath = staticPaths.getOrPut(item.layer) {
+                            Path().apply { fillType = PathFillType.NonZero }
+                        }
+                        appendItemToPath(layerPath, item, batch)
+                        val acc = staticBounds[item.layer]
+                        if (acc == null) {
+                            staticBounds[item.layer] = floatArrayOf(
+                                item.bboxMinX,
+                                item.bboxMinY,
+                                item.bboxMaxX,
+                                item.bboxMaxY
+                            )
                         } else {
-                            val dynamicEntry = toDynamicGeometry(index, item, batch)
-                            if (item.layer == MapLayer.CAMPUS_GROUND) {
-                                groundOverflow.add(dynamicEntry)
-                            } else {
-                                overlayStaticOverflow.add(dynamicEntry)
-                            }
+                            acc[0] = min(acc[0], item.bboxMinX)
+                            acc[1] = min(acc[1], item.bboxMinY)
+                            acc[2] = max(acc[2], item.bboxMaxX)
+                            acc[3] = max(acc[3], item.bboxMaxY)
                         }
                     }
 
-                    MapLayer.CAMPUS_ZONE -> {
+                    RenderCacheBucket.GROUND_OVERFLOW -> {
+                        groundOverflow.add(toDynamicGeometry(index, item, batch))
+                    }
+
+                    RenderCacheBucket.OVERLAY_OVERFLOW -> {
+                        overlayStaticOverflow.add(toDynamicGeometry(index, item, batch))
+                    }
+
+                    RenderCacheBucket.CAMPUS_ZONE -> {
                         campusZones.add(toDynamicGeometry(index, item, batch))
                     }
 
-                    MapLayer.WALKWAY -> {
-                        if (item.geomKind == RenderGeomKind.POLYLINE && item.minZoom <= 0f) {
-                            val path = walkwayPath ?: Path().also { walkwayPath = it }
-                            appendItemToPath(path, item, batch)
-                            val acc = walkwayBounds
-                            if (acc == null) {
-                                walkwayBounds = floatArrayOf(
-                                    item.bboxMinX,
-                                    item.bboxMinY,
-                                    item.bboxMaxX,
-                                    item.bboxMaxY
-                                )
-                            } else {
-                                acc[0] = min(acc[0], item.bboxMinX)
-                                acc[1] = min(acc[1], item.bboxMinY)
-                                acc[2] = max(acc[2], item.bboxMaxX)
-                                acc[3] = max(acc[3], item.bboxMaxY)
-                            }
+                    RenderCacheBucket.WALKWAY_STATIC -> {
+                        val path = walkwayPath ?: Path().also { walkwayPath = it }
+                        appendItemToPath(path, item, batch)
+                        val acc = walkwayBounds
+                        if (acc == null) {
+                            walkwayBounds = floatArrayOf(
+                                item.bboxMinX,
+                                item.bboxMinY,
+                                item.bboxMaxX,
+                                item.bboxMaxY
+                            )
                         } else {
-                            walkwayOverflow.add(toDynamicGeometry(index, item, batch))
+                            acc[0] = min(acc[0], item.bboxMinX)
+                            acc[1] = min(acc[1], item.bboxMinY)
+                            acc[2] = max(acc[2], item.bboxMaxX)
+                            acc[3] = max(acc[3], item.bboxMaxY)
                         }
                     }
 
-                    MapLayer.BUILDING,
-                    MapLayer.ROOM,
-                    MapLayer.POI -> {
-                        val entry = toDynamicGeometry(index, item, batch)
-                        if (entry.geomKind == RenderGeomKind.POINT) {
-                            pointItems.add(entry)
-                        } else {
-                            foregroundItems.add(entry)
-                        }
+                    RenderCacheBucket.WALKWAY_OVERFLOW -> {
+                        walkwayOverflow.add(toDynamicGeometry(index, item, batch))
+                    }
+
+                    RenderCacheBucket.BUS_ROUTE -> {
+                        busRouteItems.add(toDynamicGeometry(index, item, batch))
+                    }
+
+                    RenderCacheBucket.POINT -> {
+                        pointItems.add(toDynamicGeometry(index, item, batch))
+                    }
+
+                    RenderCacheBucket.FOREGROUND -> {
+                        foregroundItems.add(toDynamicGeometry(index, item, batch))
                     }
                 }
             }
@@ -196,6 +244,7 @@ internal class CampusMapGeometryCache(
                 walkwayPath = walkwayPath,
                 walkwayBounds = finalWalkwayBounds,
                 walkwayOverflow = walkwayOverflow,
+                busRouteItems = busRouteItems,
                 foregroundItems = foregroundItems,
                 pointItems = pointItems
             )
@@ -382,6 +431,7 @@ internal class CampusMapStrokeCache(private val density: Float) {
     private var lastPxPerMeter: Float = -1f
     private var lastDashBucket: Int = Int.MIN_VALUE
     private var dashEffect: PathEffect? = null
+    private var busDashEffect: PathEffect? = null
 
     var normalStroke = Stroke(width = 1f)
         private set
@@ -396,6 +446,10 @@ internal class CampusMapStrokeCache(private val density: Float) {
     var mockHighlightStroke = Stroke(width = 1f)
         private set
     var walkwayStroke = Stroke(width = 1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        private set
+    var busRouteStroke = Stroke(width = 1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        private set
+    var busRouteHighlightStroke = Stroke(width = 1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         private set
     var poiNormalStroke = Stroke(width = 1f)
         private set
@@ -415,6 +469,9 @@ internal class CampusMapStrokeCache(private val density: Float) {
             val onM = (5f * density) / safePx
             val offM = (3.5f * density) / safePx
             dashEffect = PathEffect.dashPathEffect(floatArrayOf(onM, offM), 0f)
+            val busOnM = (7f * density) / safePx
+            val busOffM = (6f * density) / safePx
+            busDashEffect = PathEffect.dashPathEffect(floatArrayOf(busOnM, busOffM), 0f)
         }
 
         lastPxPerMeter = safePx
@@ -432,6 +489,18 @@ internal class CampusMapStrokeCache(private val density: Float) {
             width = maxOf(1.4f, density / safePx),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
+        )
+        busRouteStroke = Stroke(
+            width = (1.8f * density) / safePx,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = busDashEffect
+        )
+        busRouteHighlightStroke = Stroke(
+            width = (3.4f * density) / safePx,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = busDashEffect
         )
         poiNormalStroke = Stroke(width = (1.5f * density) / safePx)
         poiHighlightStroke = Stroke(width = (2.0f * density) / safePx)
@@ -453,7 +522,7 @@ internal fun fillColorFor(
         MapLayer.GREEN_AREA -> palette.greenAreaFill
         MapLayer.PARKING -> palette.parkingFill
         MapLayer.SPORTS -> palette.sportsFill
-        MapLayer.WALKWAY -> Color.Transparent
+        MapLayer.WALKWAY, MapLayer.BUS_ROUTE -> Color.Transparent
         MapLayer.BUILDING -> palette.buildingFill
         MapLayer.ROOM -> when (occupancy) {
             RenderOccupancyKind.OCCUPIED -> palette.roomOccupiedFill
@@ -484,6 +553,7 @@ internal fun strokeColorFor(
 ): Color = when (layer) {
     MapLayer.CAMPUS_GROUND -> palette.campusGroundStroke
     MapLayer.CAMPUS_ZONE -> palette.campusZoneStroke
+    MapLayer.BUS_ROUTE -> palette.busRouteStroke
     MapLayer.BUILDING -> palette.buildingStroke
     MapLayer.ROOM -> palette.roomStroke
     else -> colors.defaultOtherStroke
@@ -506,7 +576,15 @@ internal fun matchesRenderPoiFilter(
                 categoryLower == "academic_zone" ||
                 categoryLower == "classroom" ||
                 categoryLower == "lab")
-        PoiType.BUS_STOP -> categoryLower == "bus_stop"
+        PoiType.BUS_STOP -> layer == MapLayer.BUS_ROUTE ||
+            categoryLower == "bus_stop" ||
+            categoryLower == "bus_route"
         PoiType.TOILET, PoiType.ENTRANCE -> false
     }
 }
+
+internal fun isBusRouteHighlighted(
+    entryId: String,
+    selectedFeatureId: String?,
+    activePoiFilter: PoiType?
+): Boolean = activePoiFilter == PoiType.BUS_STOP || entryId == selectedFeatureId

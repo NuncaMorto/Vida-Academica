@@ -10,12 +10,28 @@ public enum CampusMapLayer: Int, Sendable, Equatable, CaseIterable, Comparable {
     case parking = 3
     case sports = 4
     case walkway = 5
-    case building = 6
-    case room = 7
-    case poi = 8
+    case busRoute = 6
+    case building = 7
+    case room = 8
+    case poi = 9
 
     public static func < (lhs: CampusMapLayer, rhs: CampusMapLayer) -> Bool {
         lhs.rawValue < rhs.rawValue
+    }
+
+    public var displayName: String {
+        switch self {
+        case .campusGround: return "Campus"
+        case .campusZone: return "Setor do Campus"
+        case .greenArea: return "Área Verde"
+        case .parking: return "Estacionamento"
+        case .sports: return "Esportes"
+        case .walkway: return "Passarela / Via"
+        case .busRoute: return "Trajeto de ônibus"
+        case .building: return "Prédio"
+        case .room: return "Sala"
+        case .poi: return "Ponto de Interesse"
+        }
     }
 }
 
@@ -588,6 +604,7 @@ public enum CampusMapPresentationHelpers {
         case "auditorium": return "Auditório"
         case "entrance": return "Acesso"
         case "bus_stop": return "Ponto de ônibus"
+        case "bus_route": return "Trajeto de ônibus"
         case "parking", "parking_aisle": return "Estacionamento"
         case "academic": return "Bloco acadêmico"
         case "academic_zone": return "Setor acadêmico"

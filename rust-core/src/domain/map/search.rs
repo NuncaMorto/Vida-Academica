@@ -41,6 +41,15 @@ fn category_pt_aliases(raw_cat: &str) -> &'static [&'static str] {
         "auditorium" => &["AUDITORIO", "ANFITEATRO"],
         "entrance" => &["ENTRADA", "ACESSO", "PORTARIA"],
         "bus_stop" => &["ONIBUS", "PONTO DE ONIBUS", "PARADA", "CIRCULAR", "PONTO"],
+        "bus_route" => &[
+            "ONIBUS",
+            "LINHA",
+            "TRAJETO",
+            "ROTA",
+            "ROTA DE ONIBUS",
+            "CIRCULAR",
+            "TRANSPORTE",
+        ],
         "park" | "grass" => &["PRACA", "PARQUE", "GRAMADO", "AREA VERDE"],
         _ => &[],
     }
@@ -67,7 +76,9 @@ fn matches_poi_filter(feat: &LoadedFeature, filter: PoiType) -> bool {
                 MapLayer::Building | MapLayer::CampusZone | MapLayer::Room
             ) && (cat == "academic" || cat == "academic_zone" || cat == "classroom" || cat == "lab")
         }
-        PoiType::BusStop => cat == "bus_stop",
+        PoiType::BusStop => {
+            cat == "bus_stop" || feat.info.layer == MapLayer::BusRoute || cat == "bus_route"
+        }
         PoiType::Toilet | PoiType::Entrance => false,
     }
 }
@@ -87,7 +98,11 @@ pub fn search_features(
     for feat in features {
         if !matches!(
             feat.info.layer,
-            MapLayer::Poi | MapLayer::Room | MapLayer::Building | MapLayer::CampusZone
+            MapLayer::Poi
+                | MapLayer::Room
+                | MapLayer::Building
+                | MapLayer::CampusZone
+                | MapLayer::BusRoute
         ) && poi_type_filter != Some(PoiType::Parking)
         {
             continue;
@@ -104,9 +119,14 @@ pub fn search_features(
                 None => 20,
                 Some(_) => 0,
             };
+            let base_score = if feat.info.layer == MapLayer::BusRoute {
+                20
+            } else {
+                50
+            };
             results.push(SearchResult {
                 feature: feat.info.clone(),
-                score: 50 + floor_bonus,
+                score: base_score + floor_bonus,
                 matched_field: "poi_type".to_string(),
             });
             continue;

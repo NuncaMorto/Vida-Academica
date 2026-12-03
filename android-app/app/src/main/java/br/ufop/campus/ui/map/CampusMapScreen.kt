@@ -80,6 +80,7 @@ fun CampusMapScreen(
             hudStartPadding = hudStartPadding,
             bottomBarClearanceDp = bottomBarClearanceDp,
             isDark = isDark,
+            onOpenBusSchedules = { showBusSchedulesSheet = true },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -188,6 +189,7 @@ private fun CampusMapBottomHud(
     hudStartPadding: Dp,
     bottomBarClearanceDp: Dp,
     isDark: Boolean,
+    onOpenBusSchedules: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val bottomState by controller.bottomHudState.collectAsState()
@@ -210,6 +212,7 @@ private fun CampusMapBottomHud(
                     floorLabels = bottomState.availableFloors,
                     isDark = isDark,
                     onSelectRoomId = controller::focusFeature,
+                    onOpenBusSchedules = onOpenBusSchedules,
                     onDismiss = controller::clearSelection
                 )
             }

@@ -345,6 +345,13 @@ private struct CampusMapInteractiveCanvasView: View {
             zoom: zoom
         )
 
+        drawBusRoutes(
+            geometry.busRoutes,
+            in: &layerCtx,
+            visibleRect: visibleRect,
+            zoom: zoom
+        )
+
         drawDynamicVectorItems(
             geometry.foregroundItems,
             in: &layerCtx,
@@ -388,6 +395,47 @@ private struct CampusMapInteractiveCanvasView: View {
         let stroke: Color = isHighlightedParking ? accentColor : strokeColor(for: staticBatch.layer)
         let lineWidth: CGFloat = (isHighlightedParking ? 2.2 : 1.3) / zoom
         layerCtx.stroke(staticBatch.path, with: .color(stroke), lineWidth: lineWidth)
+    }
+
+    private func drawBusRoutes(
+        _ items: [CampusCachedDynamicItem],
+        in layerCtx: inout GraphicsContext,
+        visibleRect: CampusMapRect2D,
+        zoom: CGFloat
+    ) {
+        for entry in items {
+            guard Float(zoom) >= entry.minZoom else { continue }
+            guard entry.geomKind != .point else { continue }
+            guard CampusMapTransformMath.bboxIntersects(
+                minX: entry.bboxMinX,
+                minY: entry.bboxMinY,
+                maxX: entry.bboxMaxX,
+                maxY: entry.bboxMaxY,
+                viewport: visibleRect
+            ) else {
+                continue
+            }
+            guard let path = entry.path else { continue }
+
+            let isSelected = selectedFeatureId == entry.id
+            let isHighlighted = activePoiFilter == .busStop || isSelected
+            let strokeColor = isHighlighted ? palette.busRouteHighlightStroke : palette.busRouteStroke
+            let lineWidth = max((isHighlighted ? 3.2 : 1.8) / zoom, isHighlighted ? 2.2 : 1.2)
+            let dashPattern: [CGFloat] = isHighlighted
+                ? [9.0 / zoom, 5.0 / zoom]
+                : [7.0 / zoom, 5.0 / zoom]
+
+            layerCtx.stroke(
+                path,
+                with: .color(strokeColor),
+                style: StrokeStyle(
+                    lineWidth: lineWidth,
+                    lineCap: .round,
+                    lineJoin: .round,
+                    dash: dashPattern
+                )
+            )
+        }
     }
 
     private func drawDynamicVectorItems(
@@ -709,6 +757,7 @@ private struct CampusMapInteractiveCanvasView: View {
         case .parking: return palette.parkingFill
         case .sports: return palette.sportsFill
         case .walkway: return .clear
+        case .busRoute: return .clear
         case .building: return palette.buildingFill
         case .room:
             switch occupancy {
@@ -743,6 +792,8 @@ private struct CampusMapInteractiveCanvasView: View {
         switch layer {
         case .campusGround: return palette.campusGroundStroke
         case .campusZone: return palette.campusZoneStroke
+        case .walkway: return palette.walkwayStroke
+        case .busRoute: return palette.busRouteStroke
         case .building: return palette.buildingStroke
         case .room: return palette.roomStroke
         default: return palette.buildingStroke.opacity(0.45)

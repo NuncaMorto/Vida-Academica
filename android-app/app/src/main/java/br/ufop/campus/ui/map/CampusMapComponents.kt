@@ -61,6 +61,8 @@ internal data class MapCanvasPalette(
     val parkingFill: Color,
     val sportsFill: Color,
     val walkwayStroke: Color,
+    val busRouteStroke: Color,
+    val busRouteHighlightStroke: Color,
     val buildingFill: Color,
     val buildingStroke: Color,
     val roomOccupiedFill: Color,
@@ -90,6 +92,12 @@ internal data class MapCanvasPalette(
                     parkingFill = Color(0xFF242A35),
                     sportsFill = Color(0xFF1A2E38),
                     walkwayStroke = Color(0xFF3A4352),
+                    busRouteStroke = if (highContrast) {
+                        Color(0xFF7DD3FC).copy(alpha = 0.78f)
+                    } else {
+                        Color(0xFF38BDF8).copy(alpha = 0.42f)
+                    },
+                    busRouteHighlightStroke = if (highContrast) Color(0xFFBAE6FD) else Color(0xFF38BDF8),
                     buildingFill = if (highContrast) Color(0xFF202630) else Color(0xFF252C37),
                     buildingStroke = if (highContrast) Color.White.copy(alpha = 0.85f) else Color(0xFF526075),
                     roomOccupiedFill = Color(0xB87A2727),
@@ -117,6 +125,12 @@ internal data class MapCanvasPalette(
                     parkingFill = Color(0xFFDCDFE4),
                     sportsFill = Color(0xFFCEE3EB),
                     walkwayStroke = Color(0xFFB8B5AA),
+                    busRouteStroke = if (highContrast) {
+                        Color(0xFF075985).copy(alpha = 0.80f)
+                    } else {
+                        Color(0xFF0284C7).copy(alpha = 0.38f)
+                    },
+                    busRouteHighlightStroke = if (highContrast) Color(0xFF0C4A6E) else Color(0xFF0284C7),
                     buildingFill = if (highContrast) Color(0xFFEFEFEF) else Color.White,
                     buildingStroke = if (highContrast) Color.Black else Color(0xFF64748B),
                     roomOccupiedFill = Color(0xFFFAD2CF),

@@ -14,6 +14,24 @@ internal extension CampusCoreFFI.MapLayer {
         case .parking: return .parking
         case .sports: return .sports
         case .walkway: return .walkway
+        case .busRoute: return .busRoute
+        case .building: return .building
+        case .room: return .room
+        case .poi: return .poi
+        }
+    }
+}
+
+internal extension CampusMapLayer {
+    func toFfi() -> CampusCoreFFI.MapLayer {
+        switch self {
+        case .campusGround: return .campusGround
+        case .campusZone: return .campusZone
+        case .greenArea: return .greenArea
+        case .parking: return .parking
+        case .sports: return .sports
+        case .walkway: return .walkway
+        case .busRoute: return .busRoute
         case .building: return .building
         case .room: return .room
         case .poi: return .poi

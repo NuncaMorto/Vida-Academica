@@ -8,14 +8,14 @@ pub const MAX_SIMPLIFY_TOLERANCE_M: f64 = 0.30;
 const DEDUP_EPSILON_SQ: f64 = 1e-6;
 
 /// Simplifica de forma conservadora apenas camadas externas extensas (`CampusGround`, `GreenArea`,
-/// `Walkway`), preservando integralmente contornos de prédios (`Building`), salas (`Room`) e POIs.
+/// `Walkway`, `BusRoute`), preservando integralmente contornos de prédios (`Building`), salas (`Room`) e POIs.
 pub fn simplify_geometry_for_layer(
     layer: MapLayer,
     geometry: ProjectedGeometry,
 ) -> ProjectedGeometry {
     if !matches!(
         layer,
-        MapLayer::CampusGround | MapLayer::GreenArea | MapLayer::Walkway
+        MapLayer::CampusGround | MapLayer::GreenArea | MapLayer::Walkway | MapLayer::BusRoute
     ) {
         return geometry;
     }

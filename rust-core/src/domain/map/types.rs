@@ -11,13 +11,14 @@ pub enum MapLayer {
     Parking,
     Sports,
     Walkway,
+    BusRoute,
     Building,
     Room,
     Poi,
 }
 
 impl MapLayer {
-    /// Ordem fixa de renderização (`0` = fundo do campus, `8` = POIs no topo).
+    /// Ordem fixa de renderização (`0` = fundo do campus, `9` = POIs no topo).
     pub const fn z_order(self) -> u8 {
         match self {
             Self::CampusGround => 0,
@@ -26,9 +27,10 @@ impl MapLayer {
             Self::Parking => 3,
             Self::Sports => 4,
             Self::Walkway => 5,
-            Self::Building => 6,
-            Self::Room => 7,
-            Self::Poi => 8,
+            Self::BusRoute => 6,
+            Self::Building => 7,
+            Self::Room => 8,
+            Self::Poi => 9,
         }
     }
 
@@ -40,6 +42,7 @@ impl MapLayer {
             "parking" => Some(Self::Parking),
             "sports" => Some(Self::Sports),
             "walkway" => Some(Self::Walkway),
+            "bus_route" => Some(Self::BusRoute),
             "building" => Some(Self::Building),
             "room" => Some(Self::Room),
             "poi" => Some(Self::Poi),

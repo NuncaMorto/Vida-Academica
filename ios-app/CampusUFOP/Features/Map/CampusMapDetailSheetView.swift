@@ -12,6 +12,7 @@ internal struct CampusMapDetailSheetView: View {
     let highContrast: Bool
     let onFocusRoom: (String) -> Void
     let onSelectFloor: (Int32) -> Void
+    let onOpenBusSchedules: () -> Void
     let onDismiss: () -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
@@ -40,6 +41,7 @@ internal struct CampusMapDetailSheetView: View {
     private var layerTitle: String {
         if let poi = feature.poiType { return poi.title }
         switch feature.layer {
+        case .busRoute: return "Trajeto de ônibus"
         case .room: return "Sala"
         case .building: return "Prédio"
         case .campusZone: return "Setor do Campus"
@@ -49,6 +51,12 @@ internal struct CampusMapDetailSheetView: View {
         case .poi: return "Ponto de Interesse"
         default: return "Local do Campus"
         }
+    }
+
+    private var isBusTransitFeature: Bool {
+        feature.poiType == .busStop
+            || feature.category?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "bus_stop"
+            || feature.layer == .busRoute
     }
 
     var body: some View {
@@ -74,6 +82,32 @@ internal struct CampusMapDetailSheetView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if isBusTransitFeature {
+                Button {
+                    onOpenBusSchedules()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "bus.fill")
+                            .font(.system(size: 13, weight: .bold))
+                        Text("Ver horários de ônibus")
+                            .font(CampusTheme.font(size: 13, weight: .bold))
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(onPrimaryColor)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch), alignment: .leading)
+                    .liquidGlassCapsule(selected: true, accent: accentColor, interactive: true, highContrast: highContrast)
+                }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(max(48, minTouch))
+                .campusHoverLift()
+                .accessibilityLabel("Ver horários de ônibus")
+                .accessibilityHint("Abre a consulta de linhas, horários e pontos de ônibus")
             }
         }
         .padding(14)

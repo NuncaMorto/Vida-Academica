@@ -326,6 +326,7 @@ internal struct CampusMapSearchAndFiltersView: View {
             case .building: return "building.2.fill"
             case .campusZone: return "map.fill"
             case .parking: return "parkingsign.circle.fill"
+            case .busRoute: return "bus.fill"
             default: return "mappin.circle.fill"
             }
         }()
