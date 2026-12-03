@@ -98,16 +98,79 @@ html {
   outline-offset: 2px;
 }
 
+.docs-header .badge-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--highlight);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.docs-header .theme-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-1);
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+}
+
+.docs-header .palette-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.docs-header .swatch-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--swatch, #8c1d35);
+  position: relative;
+  transition: transform 0.16s ease;
+}
+
+.docs-header .swatch-btn:hover {
+  transform: scale(1.12);
+}
+
+.docs-header .swatch-btn[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--ink);
+  transform: scale(1.08);
+}
+
+.docs-header .mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 /* Larger touch target without visually inflating compact 24px swatches */
 .docs-header .swatch-btn::after {
   content: "";
   position: absolute;
   inset: -10px;
-}
-
-.docs-header .mode-btn {
-  min-height: 44px;
-  padding: 0 14px;
 }
 
 /* Header */

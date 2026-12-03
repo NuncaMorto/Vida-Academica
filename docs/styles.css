@@ -2394,7 +2394,7 @@ summary:focus-visible {
   }
 
   .palette-trigger-label,
-  #theme-toggle-label {
+  .header-control-btn #theme-toggle-label {
     position: absolute;
     width: 1px;
     height: 1px;
