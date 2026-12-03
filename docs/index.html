@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Vida Acadêmica · UFOP — Baixe o App (Android e iOS)</title>
-  <meta name="description" content="Organizador acadêmico independente e 100% offline para estudantes da UFOP: agenda do dia, controle de faltas, notas, matriz de 54 cursos, grade semanal, mapa 2D indoor e widgets." />
+  <meta name="description" content="Organizador acadêmico independente e 100% offline para estudantes da UFOP: agenda do dia, controle de faltas, prazos, matriz de 54 cursos, grade semanal, mapa 2D com horários de ônibus e widgets." />
   <meta property="og:title" content="Vida Acadêmica · UFOP" />
   <meta property="og:description" content="Baixe o APK oficial Android e acompanhe atualizações e notas de versão do Vida Acadêmica para estudantes da UFOP." />
   <meta property="og:type" content="website" />
@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -29,16 +29,16 @@
           class="brand-icon"
           src="apple-touch-icon.png"
           alt=""
-          width="38"
-          height="38"
+          width="34"
+          height="34"
           decoding="async"
           aria-hidden="true"
         />
         <span class="brand-title">Vida Acadêmica</span>
-        <span class="badge-pill" id="ver-badge">v1.9.24 · Beta</span>
+        <span class="version-tag" id="ver-badge">v1.9.24 · Beta</span>
       </a>
 
-      <div class="header-controls">
+      <div class="header-right">
         <nav class="nav-links" aria-label="Seções da página">
           <a href="#recursos">Recursos</a>
           <a href="#instalar">Instalar</a>
@@ -46,19 +46,85 @@
           <a href="docs/index.html">Documentação</a>
         </nav>
 
-        <div class="theme-bar" aria-label="Personalizar paleta e aparência da prévia">
-          <div class="palette-swatches" role="group" aria-label="Paletas tonais do aplicativo">
-            <button class="swatch-btn" type="button" data-accent="RED" style="--swatch:#8c1d35" title="Vinho (padrão)" aria-label="Paleta Vinho" aria-pressed="true"></button>
-            <button class="swatch-btn" type="button" data-accent="GREEN" style="--swatch:#216b4a" title="Mata" aria-label="Paleta Mata" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="ORANGE" style="--swatch:#b54717" title="Terracota" aria-label="Paleta Terracota" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="PURPLE" style="--swatch:#5f3dc4" title="Ametista" aria-label="Paleta Ametista" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="YELLOW" style="--swatch:#9a680e" title="Ouro Velho" aria-label="Paleta Ouro Velho" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="CYAN" style="--swatch:#126e7b" title="Mineral" aria-label="Paleta Mineral" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="BROWN" style="--swatch:#734a34" title="Cacau" aria-label="Paleta Cacau" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="PINK" style="--swatch:#a62660" title="Rubi" aria-label="Paleta Rubi" aria-pressed="false"></button>
-            <button class="swatch-btn" type="button" data-accent="BLUE" style="--swatch:#2557b8" title="Cobalto" aria-label="Paleta Cobalto" aria-pressed="false"></button>
+        <div class="appearance-controls" aria-label="Aparência do site e da prévia">
+          <div class="palette-picker" id="palette-picker">
+            <button
+              class="header-control-btn"
+              type="button"
+              id="palette-trigger"
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-controls="palette-popover"
+              aria-label="Paleta de cores: Vinho"
+            >
+              <span class="palette-dot" id="palette-trigger-dot" style="--swatch:#8c1d35" aria-hidden="true"></span>
+              <span class="palette-trigger-label" id="palette-trigger-label">Vinho</span>
+              <svg class="trigger-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+
+            <div class="palette-popover" id="palette-popover" role="group" aria-label="Paletas tonais do aplicativo" hidden>
+              <div class="palette-popover-head">
+                <span class="palette-popover-title">Paleta tonal</span>
+                <span class="palette-popover-count tabular">9 temas</span>
+              </div>
+              <div class="palette-grid">
+                <button class="palette-option" type="button" data-accent="RED" aria-pressed="true">
+                  <span class="palette-dot" style="--swatch:#8c1d35" aria-hidden="true"></span>
+                  <span>Vinho</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="GREEN" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#216b4a" aria-hidden="true"></span>
+                  <span>Mata</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="ORANGE" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#b54717" aria-hidden="true"></span>
+                  <span>Terracota</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="PURPLE" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#5f3dc4" aria-hidden="true"></span>
+                  <span>Ametista</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="YELLOW" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#9a680e" aria-hidden="true"></span>
+                  <span>Ouro Velho</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="CYAN" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#126e7b" aria-hidden="true"></span>
+                  <span>Mineral</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="BROWN" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#734a34" aria-hidden="true"></span>
+                  <span>Cacau</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="PINK" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#a62660" aria-hidden="true"></span>
+                  <span>Rubi</span>
+                </button>
+                <button class="palette-option" type="button" data-accent="BLUE" aria-pressed="false">
+                  <span class="palette-dot" style="--swatch:#2557b8" aria-hidden="true"></span>
+                  <span>Cobalto</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <button class="mode-btn" type="button" id="theme-toggle" aria-pressed="false">
+
+          <button class="header-control-btn" type="button" id="theme-toggle" aria-pressed="false" aria-label="Alternar para tema escuro">
+            <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg class="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
             <span id="theme-toggle-label">Escuro</span>
           </button>
         </div>
@@ -70,10 +136,10 @@
     <section class="hero">
       <div class="shell hero-grid">
         <div class="hero-copy">
-          <span class="kicker">UFOP · Ouro Preto, Mariana e João Monlevade · 100% Offline</span>
-          <h1>Sua graduação na UFOP organizada no ritmo do campus.</h1>
+          <p class="hero-eyebrow">Ouro Preto · Mariana · João Monlevade · 100% Offline</p>
+          <h1>Sua rotina na UFOP, sem depender do sinal no campus.</h1>
           <p class="hero-lead">
-            Acompanhe horários, salas, limite de faltas de 25%, avaliações, matriz curricular dos 54 cursos da UFOP e mapa 2D com plantas internas sem depender de internet nem login institucional.
+            Horários, salas, limite de 25% de faltas, prazos, matriz dos 54 cursos e mapa 2D com horários de ônibus de Ouro Preto e Mariana — tudo salvo localmente no aparelho, sem conta nem login do Minha UFOP.
           </p>
 
           <div class="cta-stack">
@@ -84,7 +150,7 @@
                 href="https://github.com/NuncaMorto/Vida-Academica/releases/tag/v1.9.24"
                 rel="noopener"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3v12" />
                   <path d="m7 10 5 5 5-5" />
                   <path d="M5 20h14" />
@@ -93,7 +159,7 @@
               </a>
 
               <a
-                class="btn-tonal"
+                class="btn-secondary"
                 id="btn-ipa"
                 href="https://github.com/NuncaMorto/Vida-Academica/releases/tag/v1.9.24"
                 hidden
@@ -103,7 +169,7 @@
               </a>
 
               <a
-                class="btn-tonal"
+                class="btn-secondary"
                 id="btn-gh"
                 href="https://github.com/NuncaMorto/Vida-Academica/releases/tag/v1.9.24"
                 target="_blank"
@@ -119,7 +185,7 @@
 
             <p class="status-line" id="dl-status" role="status" aria-live="polite"></p>
 
-            <details class="sha-details" id="sha-details">
+            <details class="sha-disclosure" id="sha-details">
               <summary class="sha-summary">Verificar integridade SHA-256</summary>
               <div class="sha-body">
                 <code class="sha-code" id="sha-value">Consultando SHA256SUMS.txt do lançamento no GitHub...</code>
@@ -132,123 +198,622 @@
           </div>
         </div>
 
-        <aside class="phone-stage" aria-label="Prévia interativa das telas do aplicativo">
+        <aside class="phone-stage" aria-label="Prévia das telas do aplicativo">
           <div class="phone-tabs" role="tablist" aria-label="Alternar tela na prévia">
-            <button class="phone-tab" type="button" role="tab" aria-selected="true" data-preview="agenda">Agenda</button>
-            <button class="phone-tab" type="button" role="tab" aria-selected="false" data-preview="disciplinas">Disciplinas</button>
-            <button class="phone-tab" type="button" role="tab" aria-selected="false" data-preview="mapa">Mapa</button>
+            <button class="phone-tab" type="button" role="tab" aria-selected="true" aria-controls="preview-agenda" data-preview="agenda">Agenda</button>
+            <button class="phone-tab" type="button" role="tab" aria-selected="false" aria-controls="preview-disciplinas" data-preview="disciplinas" tabindex="-1">Disciplinas</button>
+            <button class="phone-tab" type="button" role="tab" aria-selected="false" aria-controls="preview-atividades" data-preview="atividades" tabindex="-1">Atividades</button>
+            <button class="phone-tab" type="button" role="tab" aria-selected="false" aria-controls="preview-mapa" data-preview="mapa" tabindex="-1">Mapa</button>
           </div>
 
           <div class="phone-frame">
             <div class="phone-screen">
-              <div class="phone-statusbar tabular">
+              <div class="phone-statusbar tabular" aria-hidden="true">
                 <span>12:48</span>
-                <span>Offline · UFOP</span>
+                <span class="phone-status-icons">Offline · UFOP</span>
               </div>
 
-              <!-- Preview: Agenda & Widget -->
-              <div class="mock-panel" id="preview-agenda">
-                <div class="mock-header-line">
-                  <span class="mock-day-pill tabular">QUA 25</span>
-                  <span style="font-size:0.86rem;font-weight:800;">2 aulas hoje</span>
-                  <span class="mock-countdown-pill tabular">em 42m</span>
+              <!-- Tab 1: Agenda -->
+              <div class="mock-panel" id="preview-agenda" role="tabpanel">
+                <div class="mock-top-row">
+                  <div>
+                    <p class="mock-screen-title">Seu dia no campus</p>
+                    <p class="mock-screen-sub">Um dia de cada vez. Tudo por aqui.</p>
+                  </div>
+                  <span class="mock-weather-pill tabular">
+                    <svg class="mock-weather-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                    <span>19 °C</span>
+                  </span>
                 </div>
 
-                <div class="mock-card">
-                  <div class="mock-card-top">
-                    <span class="mock-time tabular">13:30–15:10</span>
-                    <span class="mock-room">ICEB · S. 14</span>
-                  </div>
-                  <p class="mock-title">Introdução às Equações Dif.</p>
-                  <p class="mock-sub">Check-in de presença e faltas em 1 toque</p>
-                </div>
-
-                <div class="mock-open-row">
-                  <span><strong class="mock-time tabular">15:20</strong> · Cálculo Diferencial III</span>
-                  <span style="color:var(--muted);">ICEB 10</span>
-                </div>
-
-                <div class="mock-footer-pill">
-                  <span>Próximo prazo: Avaliação Circuitos</span>
-                  <span class="mock-time tabular">29 nov</span>
-                </div>
-              </div>
-
-              <!-- Preview: Disciplinas -->
-              <div class="mock-panel" id="preview-disciplinas" hidden>
-                <div class="mock-header-line">
-                  <span style="font-size:0.95rem;font-weight:800;">Disciplinas · 2026.2</span>
-                  <span class="mock-room tabular">60h–90h</span>
-                </div>
-                <div class="mock-disc-grid">
-                  <div class="mock-disc-card">
-                    <span class="mock-room tabular" style="align-self:flex-start;">60h</span>
-                    <span class="mock-disc-name">Introdução às Equações Dif.</span>
-                    <div class="mock-progress-track"><div class="mock-progress-fill" style="width:22%"></div></div>
-                    <span class="mock-sub tabular">4/18 faltas · 22%</span>
-                  </div>
-                  <div class="mock-disc-card">
-                    <span class="mock-room tabular" style="align-self:flex-start;">90h</span>
-                    <span class="mock-disc-name">Organização de Computadores</span>
-                    <div class="mock-progress-track"><div class="mock-progress-fill" style="width:11%"></div></div>
-                    <span class="mock-sub tabular">3/27 faltas · 11%</span>
-                  </div>
-                  <div class="mock-disc-card">
-                    <span class="mock-room tabular" style="align-self:flex-start;">60h</span>
-                    <span class="mock-disc-name">Estrutura de Dados I</span>
-                    <div class="mock-progress-track"><div class="mock-progress-fill" style="width:33%"></div></div>
-                    <span class="mock-sub tabular">6/18 faltas · 33%</span>
-                  </div>
-                  <div class="mock-disc-card">
-                    <span class="mock-room tabular" style="align-self:flex-start;">60h</span>
-                    <span class="mock-disc-name">Circuitos Digitais</span>
-                    <div class="mock-progress-track"><div class="mock-progress-fill" style="width:0%"></div></div>
-                    <span class="mock-sub tabular">0/18 faltas · 0%</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Preview: Mapa 2D -->
-              <div class="mock-panel" id="preview-mapa" hidden>
-                <div class="mock-map-canvas">
-                  <div class="mock-map-search">
-                    <span>Buscar sala ou prédio...</span>
-                    <span class="mock-map-campus">Morro do Cruzeiro</span>
-                  </div>
-                  <svg viewBox="0 0 280 132" width="100%" aria-hidden="true">
-                    <rect x="10" y="12" width="110" height="50" rx="14" fill="var(--surface-1)" />
-                    <text x="24" y="42" fill="var(--ink)" font-size="13" font-weight="800" font-family="Onest, sans-serif">ICEB</text>
-                    <rect x="134" y="12" width="136" height="44" rx="14" fill="var(--surface-1)" />
-                    <text x="148" y="38" fill="var(--ink)" font-size="12" font-weight="800" font-family="Onest, sans-serif">Bloco de Salas</text>
-                    <rect x="20" y="76" width="95" height="44" rx="14" fill="var(--primary)" />
-                    <text x="34" y="103" fill="var(--on-primary)" font-size="12" font-weight="800" font-family="Onest, sans-serif">Sala 14</text>
-                    <rect x="128" y="68" width="142" height="52" rx="14" fill="var(--surface-1)" />
-                    <text x="144" y="98" fill="var(--muted)" font-size="12" font-weight="700" font-family="Onest, sans-serif">Escola de Minas</text>
+                <div class="mock-month-row">
+                  <span>Outubro 2026</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
                   </svg>
-                  <div class="mock-map-hud">
-                    <div class="mock-floors">
-                      <span class="mock-floor is-active">T</span>
-                      <span class="mock-floor">1</span>
-                      <span class="mock-floor">2</span>
-                    </div>
-                    <span class="mock-osm">© OSM · UFOP</span>
+                </div>
+
+                <div class="mock-week-strip tabular" aria-hidden="true">
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">DOM</span>
+                    <span class="mock-day-num">11</span>
+                    <span class="mock-day-dot"></span>
+                  </div>
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">SEG</span>
+                    <span class="mock-day-num">12</span>
+                    <span class="mock-day-dot has-class"></span>
+                  </div>
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">TER</span>
+                    <span class="mock-day-num">13</span>
+                    <span class="mock-day-dot has-class"></span>
+                  </div>
+                  <div class="mock-day-cell is-active">
+                    <span class="mock-day-wd">QUA</span>
+                    <span class="mock-day-num">14</span>
+                    <span class="mock-day-dot"></span>
+                  </div>
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">QUI</span>
+                    <span class="mock-day-num">15</span>
+                    <span class="mock-day-dot has-class"></span>
+                  </div>
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">SEX</span>
+                    <span class="mock-day-num">16</span>
+                    <span class="mock-day-dot has-class"></span>
+                  </div>
+                  <div class="mock-day-cell">
+                    <span class="mock-day-wd">SÁB</span>
+                    <span class="mock-day-num">17</span>
+                    <span class="mock-day-dot"></span>
                   </div>
                 </div>
-                <div class="mock-footer-pill">
-                  <span>ICEB · Sala 14 (1º andar)</span>
-                  <span style="color:var(--live-fg);background:var(--live-bg);padding:2px 8px;border-radius:999px;">Livre</span>
+
+                <div class="mock-day-summary">
+                  <div>
+                    <p class="mock-day-heading">Quarta-feira, 14 de outubro</p>
+                    <p class="mock-day-meta tabular">2 aulas · 0 compromissos</p>
+                  </div>
+                  <span class="mock-action-pill">+ Compromisso</span>
+                </div>
+
+                <div class="mock-next-card">
+                  <div>
+                    <div class="mock-next-label">
+                      <span class="mock-dot-sm" aria-hidden="true"></span>
+                      <span>Próxima aula · Qui, 15 out</span>
+                    </div>
+                    <p class="mock-next-title">Álgebra Linear</p>
+                    <p class="mock-next-sub tabular">13:30–15:10 · ICEB · Sala 105</p>
+                  </div>
+                  <svg class="mock-next-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </div>
+
+                <div class="mock-class-list">
+                  <div class="mock-class-card" style="--dept-color: var(--dept-cat);">
+                    <span class="mock-class-bar" aria-hidden="true"></span>
+                    <div class="mock-class-body">
+                      <p class="mock-class-title">Sistemas de Controle I</p>
+                      <div class="mock-class-time-row tabular">
+                        <span>13:30–15:10</span>
+                      </div>
+                      <p class="mock-class-loc">Escola de Minas · Sala 204</p>
+                      <p class="mock-class-prof">Prof. Ricardo Mendonça</p>
+                    </div>
+                  </div>
+
+                  <div class="mock-class-card" style="--dept-color: var(--dept-fis);">
+                    <span class="mock-class-bar" aria-hidden="true"></span>
+                    <div class="mock-class-body">
+                      <p class="mock-class-title">Mecânica Clássica</p>
+                      <div class="mock-class-time-row tabular">
+                        <span>15:20–17:00</span>
+                        <span class="mock-status-pill mock-status-pill--red">Vou faltar</span>
+                      </div>
+                      <p class="mock-class-loc">ICEB · Sala 112</p>
+                      <p class="mock-class-prof">Prof. Gustavo Alencar</p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="mock-navbar" aria-hidden="true">
-                <span class="is-on">Agenda</span>
-                <span>Disciplinas</span>
-                <span>Atividades</span>
-                <span>Mapa</span>
+              <!-- Tab 2: Disciplinas -->
+              <div class="mock-panel" id="preview-disciplinas" role="tabpanel" hidden>
+                <div class="mock-top-row">
+                  <div>
+                    <p class="mock-eyebrow tabular">SEMESTRE 2026.2</p>
+                    <p class="mock-screen-title">Disciplinas</p>
+                    <p class="mock-screen-sub">Seu acompanhamento de faltas</p>
+                  </div>
+                  <span class="mock-icon-circle" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
+                </div>
+
+                <div class="mock-quick-grid">
+                  <div class="mock-quick-card">
+                    <span class="mock-quick-icon" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 1 2 17.5zM22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5a2.5 2.5 0 0 0 2.5-2.5z" />
+                      </svg>
+                    </span>
+                    <div>
+                      <span class="mock-quick-title">Matriz</span>
+                      <span class="mock-quick-sub">Cursos &amp; PPCs</span>
+                    </div>
+                  </div>
+                  <div class="mock-quick-card">
+                    <span class="mock-quick-icon" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="17" rx="3" />
+                        <path d="M8 2v4M16 2v4M3 10h18M9 10v11M15 10v11" />
+                      </svg>
+                    </span>
+                    <div>
+                      <span class="mock-quick-title">Grade</span>
+                      <span class="mock-quick-sub">Horários semanais</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mock-filter-row">
+                  <span class="mock-filter-pill mock-filter-pill--grow">Todos os departa… ▾</span>
+                  <span class="mock-filter-pill tabular">2026.2 ▾</span>
+                  <span class="mock-view-toggle" aria-hidden="true">
+                    <span class="mock-view-btn">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                      </svg>
+                    </span>
+                    <span class="mock-view-btn is-active">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                      </svg>
+                    </span>
+                  </span>
+                </div>
+
+                <div class="mock-search-bar">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <span>Buscar disciplina ou professor...</span>
+                </div>
+
+                <div class="mock-disc-list">
+                  <div class="mock-disc-item" style="--dept-color: var(--dept-cat); --dept-text: var(--dept-cat-txt); --bar-color: var(--st-green);">
+                    <span class="mock-disc-stripe" aria-hidden="true"></span>
+                    <div class="mock-disc-body">
+                      <div class="mock-disc-top">
+                        <div class="mock-disc-info">
+                          <span class="mock-code-chip tabular">CAT180</span>
+                          <p class="mock-disc-title">Sistemas de Controle I</p>
+                          <span class="mock-disc-sched tabular">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            <span>Seg/Qua 13:30 · EM · S. 204</span>
+                          </span>
+                        </div>
+                        <div class="mock-disc-right tabular">
+                          <span class="mock-disc-ratio">2<span>/18</span></span>
+                          <span class="mock-disc-slack">restam 16 aulas</span>
+                        </div>
+                      </div>
+                      <div class="mock-disc-track">
+                        <div class="mock-disc-fill" style="width: 11%;"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mock-disc-item is-warn" style="--dept-color: var(--dept-ele); --dept-text: var(--dept-ele-txt); --bar-color: var(--st-amber);">
+                    <span class="mock-disc-stripe" aria-hidden="true"></span>
+                    <div class="mock-disc-body">
+                      <div class="mock-disc-top">
+                        <div class="mock-disc-info">
+                          <span class="mock-code-chip tabular">CAT142</span>
+                          <p class="mock-disc-title">Eletrônica Analógica</p>
+                          <span class="mock-disc-sched tabular">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            <span>Ter/Qui 15:20 · EM · Lab. 03</span>
+                          </span>
+                        </div>
+                        <div class="mock-disc-right tabular">
+                          <span class="mock-disc-ratio">12<span>/18</span></span>
+                          <span class="mock-disc-slack">restam 6 aulas</span>
+                          <span class="mock-warn-pill">
+                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="m12 3 9 16H3z" />
+                              <path d="M12 9v4M12 16h.01" />
+                            </svg>
+                            <span>Atenção</span>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="mock-disc-track">
+                        <div class="mock-disc-fill" style="width: 67%;"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mock-disc-item" style="--dept-color: var(--dept-fis); --dept-text: var(--dept-fis-txt); --bar-color: var(--st-green);">
+                    <span class="mock-disc-stripe" aria-hidden="true"></span>
+                    <div class="mock-disc-body">
+                      <div class="mock-disc-top">
+                        <div class="mock-disc-info">
+                          <span class="mock-code-chip tabular">FIS204</span>
+                          <p class="mock-disc-title">Mecânica Clássica</p>
+                          <span class="mock-disc-sched tabular">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            <span>Seg/Qua 15:20 · ICEB · S. 112</span>
+                          </span>
+                        </div>
+                        <div class="mock-disc-right tabular">
+                          <span class="mock-disc-ratio">4<span>/18</span></span>
+                          <span class="mock-disc-slack">restam 14 aulas</span>
+                        </div>
+                      </div>
+                      <div class="mock-disc-track">
+                        <div class="mock-disc-fill" style="width: 22%;"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mock-disc-item" style="--dept-color: var(--dept-cat); --dept-text: var(--dept-cat-txt); --bar-color: var(--st-green);">
+                    <span class="mock-disc-stripe" aria-hidden="true"></span>
+                    <div class="mock-disc-body">
+                      <div class="mock-disc-top">
+                        <div class="mock-disc-info">
+                          <span class="mock-code-chip tabular">CAT215</span>
+                          <p class="mock-disc-title">Automação Industrial e CLP</p>
+                          <span class="mock-disc-sched tabular">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            <span>Qui/Sex 19:00 · Bloco · S. 108</span>
+                          </span>
+                        </div>
+                        <div class="mock-disc-right tabular">
+                          <span class="mock-disc-ratio">0<span>/18</span></span>
+                          <span class="mock-disc-slack">restam 18 aulas</span>
+                        </div>
+                      </div>
+                      <div class="mock-disc-track">
+                        <div class="mock-disc-fill" style="width: 0%;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
+
+              <!-- Tab 3: Atividades -->
+              <div class="mock-panel" id="preview-atividades" role="tabpanel" hidden>
+                <div class="mock-top-row">
+                  <div>
+                    <p class="mock-eyebrow tabular">SEMESTRE 2026.2</p>
+                    <p class="mock-screen-title">Atividades</p>
+                    <p class="mock-screen-sub tabular">6 pendentes · 5 concluídas</p>
+                  </div>
+                  <span class="mock-action-pill">+ Novo prazo</span>
+                </div>
+
+                <div class="mock-filter-row">
+                  <span class="mock-filter-pill">Todos os tipos ▾</span>
+                  <span class="mock-filter-pill mock-filter-pill--grow">Todas as disciplinas ▾</span>
+                </div>
+
+                <div class="mock-horizon">
+                  <span class="mock-horizon-dot mock-horizon-dot--red" aria-hidden="true"></span>
+                  <span class="mock-horizon-label mock-horizon-label--red">Em atraso</span>
+                  <span class="mock-horizon-count mock-horizon-count--red tabular">1</span>
+                </div>
+
+                <div class="mock-act-list">
+                  <div class="mock-act-card mock-act-card--overdue" style="--dept-color: var(--dept-ele); --dept-text: var(--dept-ele-txt);">
+                    <span class="mock-check-circle" aria-hidden="true"></span>
+                    <div class="mock-date-box mock-date-box--red tabular">
+                      <span class="mock-date-day">12</span>
+                      <span class="mock-date-mon">OUT</span>
+                    </div>
+                    <div class="mock-act-body">
+                      <div class="mock-act-top">
+                        <span class="mock-act-course">CAT142 · Eletrônica Ana…</span>
+                        <span class="mock-late-pill tabular">Há 2d</span>
+                      </div>
+                      <p class="mock-act-title">Relatório Lab. Op-Amps</p>
+                      <span class="mock-act-meta tabular">Entrega · 23:59</span>
+                    </div>
+                    <svg class="mock-act-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="mock-horizon">
+                  <span class="mock-horizon-dot" aria-hidden="true"></span>
+                  <span class="mock-horizon-label">Esta semana</span>
+                  <span class="mock-horizon-count tabular">3</span>
+                </div>
+
+                <div class="mock-act-list">
+                  <div class="mock-act-card" style="--dept-color: var(--dept-cat); --dept-text: var(--dept-cat-txt);">
+                    <span class="mock-check-circle" aria-hidden="true"></span>
+                    <div class="mock-date-box tabular">
+                      <span class="mock-date-day">16</span>
+                      <span class="mock-date-mon">OUT</span>
+                    </div>
+                    <div class="mock-act-body">
+                      <div class="mock-act-top">
+                        <span class="mock-act-course">CAT180 · Sistemas de Controle I</span>
+                      </div>
+                      <p class="mock-act-title">Prova 1 — Lugar das Raízes</p>
+                      <span class="mock-act-meta tabular">Prova · 13:30</span>
+                    </div>
+                    <svg class="mock-act-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </div>
+
+                  <div class="mock-act-card" style="--dept-color: var(--dept-fis); --dept-text: var(--dept-fis-txt);">
+                    <span class="mock-check-circle" aria-hidden="true"></span>
+                    <div class="mock-date-box tabular">
+                      <span class="mock-date-day">18</span>
+                      <span class="mock-date-mon">OUT</span>
+                    </div>
+                    <div class="mock-act-body">
+                      <div class="mock-act-top">
+                        <span class="mock-act-course">FIS204 · Mecânica Clássica</span>
+                      </div>
+                      <p class="mock-act-title">Lista 3 — Dinâmica Lagrangiana</p>
+                      <span class="mock-act-meta tabular">Lista · 18:00</span>
+                    </div>
+                    <svg class="mock-act-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </div>
+
+                  <div class="mock-act-card" style="--dept-color: var(--dept-cat); --dept-text: var(--dept-cat-txt);">
+                    <span class="mock-check-circle" aria-hidden="true"></span>
+                    <div class="mock-date-box tabular">
+                      <span class="mock-date-day">20</span>
+                      <span class="mock-date-mon">OUT</span>
+                    </div>
+                    <div class="mock-act-body">
+                      <div class="mock-act-top">
+                        <span class="mock-act-course">CAT215 · Automação Industrial</span>
+                      </div>
+                      <p class="mock-act-title">Projeto Ladder em CLP</p>
+                      <span class="mock-act-meta tabular">Trabalho · 19:00</span>
+                    </div>
+                    <svg class="mock-act-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="mock-horizon">
+                  <span class="mock-horizon-dot mock-horizon-dot--muted" aria-hidden="true"></span>
+                  <span class="mock-horizon-label">Próximos prazos</span>
+                  <span class="mock-horizon-count tabular">2</span>
+                </div>
+              </div>
+
+              <!-- Tab 4: Mapa 2D + Ônibus -->
+              <div class="mock-panel mock-panel--map" id="preview-mapa" role="tabpanel" hidden>
+                <svg class="mock-map-svg" viewBox="0 16 340 540" preserveAspectRatio="xMidYMid slice" aria-label="Mapa 2D ilustrativo do Campus Morro do Cruzeiro da UFOP">
+                  <!-- Campus ground boundary -->
+                  <polygon points="26,118 112,98 228,104 316,134 324,258 302,386 242,448 118,456 36,412 18,266" fill="var(--map-ground)" stroke="var(--map-ground-stroke)" stroke-width="1.5" stroke-linejoin="round" />
+
+                  <!-- Green CC park and campus green belts -->
+                  <polygon points="142,208 214,202 222,256 154,264" fill="var(--map-green)" />
+                  <ellipse cx="64" cy="144" rx="28" ry="18" fill="var(--map-green)" />
+                  <polygon points="244,312 304,318 292,382 238,370" fill="var(--map-green)" />
+
+                  <!-- Ring road and internal walkways -->
+                  <path d="M 42,174 Q 168,164 294,188 Q 306,276 266,386 Q 168,424 62,384 Q 34,278 42,174" fill="none" stroke="var(--map-road)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 116,120 L 136,276 L 146,412 M 78,268 L 282,276 M 218,176 L 222,356" fill="none" stroke="var(--map-road)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+                  <!-- Bus route dashed hint + bus stops -->
+                  <path d="M 28,386 Q 94,402 170,394 Q 252,386 312,348" fill="none" stroke="var(--primary)" stroke-width="1.8" stroke-dasharray="4 4" opacity="0.72" />
+                  <circle cx="116" cy="396" r="4.5" fill="var(--primary)" stroke="var(--surface-1)" stroke-width="1.6" />
+                  <circle cx="244" cy="384" r="4.5" fill="var(--primary)" stroke="var(--surface-1)" stroke-width="1.6" />
+
+                  <!-- 12 Named Building Footprints -->
+                  <g fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.2" stroke-linejoin="round">
+                    <rect x="46" y="128" width="44" height="24" rx="3" />
+                    <rect x="108" y="120" width="48" height="22" rx="3" />
+                    <rect x="176" y="124" width="52" height="22" rx="3" />
+                    <polygon points="50,188 124,184 126,232 94,234 94,218 52,220" stroke="var(--primary)" stroke-width="1.8" />
+                    <rect x="242" y="144" width="48" height="26" rx="3" />
+                    <rect x="234" y="198" width="54" height="26" rx="3" />
+                    <rect x="156" y="216" width="44" height="28" rx="4" />
+                    <rect x="52" y="250" width="44" height="24" rx="3" />
+                    <rect x="234" y="250" width="54" height="28" rx="3" />
+                    <rect x="154" y="286" width="54" height="26" rx="3" />
+                    <polygon points="56,304 134,304 134,358 106,358 106,332 56,332" />
+                    <rect x="164" y="340" width="48" height="24" rx="3" />
+                  </g>
+
+                  <!-- Building Labels -->
+                  <g font-family="Onest, sans-serif" font-size="8.5" font-weight="800" fill="var(--map-label)" text-anchor="middle">
+                    <text x="68" y="143">CCA</text>
+                    <text x="132" y="134">CEAD</text>
+                    <text x="202" y="138">ALMOX</text>
+                    <text x="86" y="208" fill="var(--highlight)">ICEB</text>
+                    <text x="266" y="160">IFAC</text>
+                    <text x="261" y="214">DEGEO</text>
+                    <text x="178" y="233">CC</text>
+                    <text x="74" y="265">CMM</text>
+                    <text x="261" y="267">EEF</text>
+                    <text x="181" y="302">BSA</text>
+                    <text x="96" y="323">EM</text>
+                    <text x="188" y="355">DCI</text>
+                  </g>
+                </svg>
+
+                <!-- Floating Top Search + Filter Chips -->
+                <div class="mock-map-top-hud" aria-hidden="true">
+                  <div class="mock-map-searchbar">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <span class="mock-map-placeholder">Buscar local ou sala...</span>
+                    <span class="mock-map-campus-pill">Ouro Preto ▾</span>
+                  </div>
+
+                  <div class="mock-map-chips">
+                    <span class="mock-map-chip">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18M14 12h.01" />
+                      </svg>
+                      <span>Salas livres</span>
+                    </span>
+                    <span class="mock-map-chip is-active">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="13" rx="2" />
+                        <path d="M4 11h16M7 20v-3M17 20v-3M8 14h.01M16 14h.01" />
+                      </svg>
+                      <span>Ônibus</span>
+                    </span>
+                    <span class="mock-map-chip">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="5" r="2" />
+                        <path d="M9 21v-6l-1.5-3a2 2 0 0 1 1.8-3h5.4a2 2 0 0 1 1.8 3L15 15v6" />
+                      </svg>
+                      <span>Banheiros</span>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Floating Bottom Bus Peek + Floor Selector + OSM -->
+                <div class="mock-map-bottom-hud" aria-hidden="true">
+                  <div class="mock-bus-card">
+                    <div class="mock-bus-left">
+                      <span class="mock-bus-badge">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="4" y="4" width="16" height="13" rx="2" />
+                          <path d="M4 11h16M7 20v-3M17 20v-3M8 14h.01M16 14h.01" />
+                        </svg>
+                      </span>
+                      <div>
+                        <p class="mock-bus-line">Linha 200 · Campus / Centro</p>
+                        <p class="mock-bus-stop">Próxima saída · Ponto ICEB</p>
+                      </div>
+                    </div>
+                    <div class="mock-bus-right tabular">
+                      <span class="mock-bus-time">13:05</span>
+                      <span class="mock-bus-eta">em 6m</span>
+                    </div>
+                  </div>
+
+                  <div class="mock-map-floor-row">
+                    <div class="mock-map-floors">
+                      <span class="mock-floor-pill is-active">Térreo / 1° Pav</span>
+                      <span class="mock-floor-pill">2° Pav</span>
+                    </div>
+                    <span class="mock-osm-pill">
+                      <span>© OSM · UFOP</span>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 11v5M12 8h.01" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Floating Capsule Bottom Navigation Bar (5 slots) -->
+              <nav class="mock-navbar" aria-label="Barra inferior da prévia do aplicativo">
+                <button class="mock-nav-btn is-on" type="button" data-preview="agenda" aria-pressed="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="17" rx="3" />
+                    <path d="M8 2v4M16 2v4M3 10h18" />
+                  </svg>
+                  <span>Agenda</span>
+                </button>
+
+                <button class="mock-nav-btn" type="button" data-preview="disciplinas" aria-pressed="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 1 2 17.5zM22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5a2.5 2.5 0 0 0 2.5-2.5z" />
+                  </svg>
+                  <span>Disciplinas</span>
+                </button>
+
+                <button class="mock-nav-btn" type="button" data-preview="atividades" aria-pressed="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m8.5 12.2 2.3 2.3 4.7-4.8" />
+                  </svg>
+                  <span>Atividades</span>
+                </button>
+
+                <button class="mock-nav-btn" type="button" data-preview="mapa" aria-pressed="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20" />
+                  </svg>
+                  <span>Mapa</span>
+                </button>
+
+                <span class="mock-nav-static" aria-hidden="true">
+                  <span class="mock-profile-ring">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="8.5" r="3.5" />
+                      <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
+                    </svg>
+                  </span>
+                  <span>Perfil</span>
+                </span>
+              </nav>
             </div>
           </div>
+
+          <p class="phone-caption">Prévia fiel ao app · acompanha a paleta e o tema do topo</p>
         </aside>
+      </div>
+    </section>
+
+    <section class="spec-strip" aria-label="Especificações principais">
+      <div class="shell">
+        <dl class="spec-grid">
+          <div class="spec-item">
+            <dt class="spec-value tabular">54 cursos</dt>
+            <dd class="spec-label">Matrizes curriculares da UFOP prontas para consulta</dd>
+          </div>
+          <div class="spec-item">
+            <dt class="spec-value">100% offline</dt>
+            <dd class="spec-label">Núcleo compartilhado em Rust + SQLite no aparelho</dd>
+          </div>
+          <div class="spec-item">
+            <dt class="spec-value">Zero conta</dt>
+            <dd class="spec-label">Sem senha do Minha UFOP, servidor externo ou telemetria</dd>
+          </div>
+          <div class="spec-item">
+            <dt class="spec-value">Android &amp; iOS</dt>
+            <dd class="spec-label">Código aberto sob licença GNU GPLv3</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
@@ -256,29 +821,59 @@
       <div class="shell">
         <div class="section-head">
           <div>
-            <h2>Feito para resolver a rotina real na UFOP</h2>
-            <p class="section-sub">Paridade total entre Android e iOS com dados privados e criptografados no aparelho.</p>
+            <p class="section-eyebrow">Recursos</p>
+            <h2>Feito para a rotina real entre aulas e corredores</h2>
+            <p class="section-sub">Paridade entre Android e iOS com dados privados armazenados exclusivamente no seu dispositivo.</p>
           </div>
         </div>
 
-        <div class="bento-grid">
-          <article class="bento-card">
-            <span class="bento-badge">Corredor em 1s</span>
-            <h3>Widgets 4×2 e 2×2 + Controle de Faltas</h3>
-            <p>Veja sala, contagem regressiva e próximo prazo direto na tela inicial nas 9 paletas do aplicativo. Registre presença ou aula cancelada sem perder a conta do limite de 25%.</p>
+        <div class="features-editorial">
+          <article class="feature-lead">
+            <span class="feature-lead-index tabular">01</span>
+            <h3>Widgets 4×2 e 2×2 + controle do limite de 25% de faltas</h3>
+            <p>
+              Confira a próxima sala, contagem regressiva e prazo pendente direto na tela inicial nas 9 paletas do app. Registre presença, falta ou aula cancelada em um toque e saiba exatamente quantas aulas ainda restam antes de reprovar por frequência.
+            </p>
+            <div class="absence-demo" aria-hidden="true">
+              <div class="absence-demo-head">
+                <span class="absence-demo-title">CAT142 · Eletrônica Analógica</span>
+                <span class="absence-demo-ratio tabular">12/18 faltas</span>
+              </div>
+              <div class="absence-demo-track">
+                <div class="absence-demo-fill"></div>
+              </div>
+              <div class="absence-demo-foot tabular">
+                <span>67% do limite de 25%</span>
+                <strong>Restam 6 aulas</strong>
+              </div>
+            </div>
           </article>
 
-          <article class="bento-card">
-            <span class="bento-badge">Planejamento</span>
-            <h3>Matriz de 54 cursos, Grade Dinâmica e CRE</h3>
-            <p>Importe Atestado de Matrícula, Histórico Escolar e Planos de Ensino em PDF com detecção automática de disciplina. Compare grades por QR Code ou arquivo .ufopgrade.</p>
-          </article>
+          <div class="feature-matrix">
+            <article class="feature-cell">
+              <span class="feature-cell-num tabular">02</span>
+              <h3>Matriz de 54 cursos, Grade Dinâmica e CRE</h3>
+              <p>Importe Atestado de Matrícula, Histórico Escolar e Planos de Ensino em PDF com detecção automática da disciplina e simulação direta de CRE.</p>
+            </article>
 
-          <article class="bento-card">
-            <span class="bento-badge">Sem sinal</span>
-            <h3>Mapa 2D Indoor + Núcleo em Rust</h3>
-            <p>Localize prédios e salas em Ouro Preto, Mariana e João Monlevade mesmo sem internet, com troca de andares, filtros e consulta de ocupação por horário.</p>
-          </article>
+            <article class="feature-cell">
+              <span class="feature-cell-num tabular">03</span>
+              <h3>Mapa 2D indoor e horários de ônibus</h3>
+              <p>Encontre prédios e salas em Ouro Preto, Mariana e João Monlevade sem sinal, troque de andar, veja salas livres e consulte 14 linhas de ônibus com recálculo por ponto.</p>
+            </article>
+
+            <article class="feature-cell">
+              <span class="feature-cell-num tabular">04</span>
+              <h3>Lembretes locais e cartões ao vivo</h3>
+              <p>Avisos antes da aula, provas e entregas gerados localmente no aparelho — sem servidor de push — com restauração completa via backups <code>.ufopbackup</code>.</p>
+            </article>
+
+            <article class="feature-cell">
+              <span class="feature-cell-num tabular">05</span>
+              <h3>Grade compartilhável por QR Code</h3>
+              <p>Compare horários com colegas escaneando um QR Code ou enviando um arquivo <code>.ufopgrade</code>, mantendo a grade semanal legível em retrato ou paisagem.</p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
@@ -287,28 +882,40 @@
       <div class="shell">
         <div class="section-head">
           <div>
-            <h2>Instalação simples em 3 passos</h2>
-            <p class="section-sub">Nenhuma conta obrigatória e zero telemetria em segundo plano.</p>
+            <p class="section-eyebrow">Instalação</p>
+            <h2>Comece em três passos simples</h2>
+            <p class="section-sub">Distribuição direta pelos Releases do GitHub, sem cadastro nem permissões invasivas.</p>
           </div>
         </div>
 
-        <div class="install-grid">
-          <article class="step-card">
-            <span class="step-num tabular">01</span>
+        <ol class="install-rail">
+          <li class="install-step">
+            <div class="install-step-head">
+              <span class="install-num tabular">01</span>
+              <span class="install-line" aria-hidden="true"></span>
+            </div>
             <h3>Baixe o APK oficial</h3>
-            <p>Toque em <strong>Baixar APK Android</strong> para pegar a compilação mais recente publicada nos Releases do GitHub e confira o SHA-256 acima se quiser validar.</p>
-          </article>
-          <article class="step-card">
-            <span class="step-num tabular">02</span>
+            <p>Toque em <strong>Baixar APK Android</strong> no topo para obter a compilação mais recente publicada nos Releases do GitHub e confira o SHA-256 se quiser validar o arquivo.</p>
+          </li>
+
+          <li class="install-step">
+            <div class="install-step-head">
+              <span class="install-num tabular">02</span>
+              <span class="install-line" aria-hidden="true"></span>
+            </div>
             <h3>Autorize o instalador</h3>
-            <p>Ao abrir o arquivo no Android, confirme a permissão temporária de <em>“Instalar apps desconhecidos”</em> para o navegador ou gerenciador de arquivos.</p>
-          </article>
-          <article class="step-card">
-            <span class="step-num tabular">03</span>
+            <p>Ao abrir o APK no Android, confirme a permissão temporária de <em>“Instalar apps desconhecidos”</em> para o navegador ou gerenciador de arquivos utilizado.</p>
+          </li>
+
+          <li class="install-step">
+            <div class="install-step-head">
+              <span class="install-num tabular">03</span>
+              <span class="install-line" aria-hidden="true"></span>
+            </div>
             <h3>Importe seus PDFs</h3>
-            <p>No primeiro acesso, escolha seu curso da UFOP ou importe o Atestado de Matrícula e os Planos de Ensino do Minha UFOP / Moodle em PDF.</p>
-          </article>
-        </div>
+            <p>No primeiro acesso, selecione seu curso da UFOP ou importe o Atestado de Matrícula e os Planos de Ensino em PDF vindos do Minha UFOP e do Moodle.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
@@ -316,8 +923,9 @@
       <div class="shell">
         <div class="section-head">
           <div>
-            <h2>Notas de versão &amp; Histórico</h2>
-            <p class="section-sub">Acompanhe as melhorias contínuas entre Android e iOS.</p>
+            <p class="section-eyebrow">Changelog</p>
+            <h2>Notas de versão &amp; histórico</h2>
+            <p class="section-sub">Acompanhe as melhorias contínuas sincronizadas entre Android e iOS.</p>
           </div>
         </div>
 
@@ -325,7 +933,7 @@
           <div class="release-top">
             <div class="release-title-group">
               <h3 class="release-title" id="latest-release-title">Carregando lançamento...</h3>
-              <span class="badge-pill" id="latest-release-tag">v1.9.24</span>
+              <span class="version-tag" id="latest-release-tag">v1.9.24</span>
             </div>
             <span class="release-date tabular" id="latest-release-date"></span>
           </div>
@@ -343,14 +951,14 @@
   </main>
 
   <footer class="site-footer">
-    <div class="shell">
-      <div class="footer-card">
-        <span>Vida Acadêmica · Projeto independente e de código aberto para estudantes da UFOP.</span>
-        <div class="footer-links">
-          <a href="docs/index.html">Documentação</a>
-          <a href="https://github.com/NuncaMorto/Vida-Academica" target="_blank" rel="noopener">Repositório GitHub</a>
-          <a href="https://github.com/NuncaMorto/Vida-Academica/releases" target="_blank" rel="noopener">Todos os Releases</a>
-        </div>
+    <div class="shell footer-row">
+      <p class="footer-note">
+        Vida Acadêmica · Projeto independente e de código aberto (GNU GPLv3) para estudantes da UFOP, sem vínculo oficial com a universidade.
+      </p>
+      <div class="footer-links">
+        <a href="docs/index.html">Documentação</a>
+        <a href="https://github.com/NuncaMorto/Vida-Academica" target="_blank" rel="noopener">Repositório GitHub</a>
+        <a href="https://github.com/NuncaMorto/Vida-Academica/releases" target="_blank" rel="noopener">Todos os Releases</a>
       </div>
     </div>
   </footer>

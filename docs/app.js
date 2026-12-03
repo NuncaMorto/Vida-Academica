@@ -5,22 +5,62 @@ const FALLBACK_URL = "https://github.com/NuncaMorto/Vida-Academica/releases/tag/
 
 const ACCENT_STORAGE_KEY = "vida_academica_site_accent";
 const THEME_STORAGE_KEY = "vida_academica_site_theme";
-const VALID_ACCENTS = new Set(["RED", "GREEN", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE"]);
+
+const PALETTES = {
+  RED: { name: "Vinho", swatch: "#8c1d35", darkSwatch: "#a82e42" },
+  GREEN: { name: "Mata", swatch: "#216b4a", darkSwatch: "#267a54" },
+  ORANGE: { name: "Terracota", swatch: "#b54717", darkSwatch: "#bd501e" },
+  PURPLE: { name: "Ametista", swatch: "#5f3dc4", darkSwatch: "#7554d1" },
+  YELLOW: { name: "Ouro Velho", swatch: "#9a680e", darkSwatch: "#e0ae43" },
+  CYAN: { name: "Mineral", swatch: "#126e7b", darkSwatch: "#177c8a" },
+  BROWN: { name: "Cacau", swatch: "#734a34", darkSwatch: "#8f6249" },
+  PINK: { name: "Rubi", swatch: "#a62660", darkSwatch: "#c43e78" },
+  BLUE: { name: "Cobalto", swatch: "#2557b8", darkSwatch: "#356ad1" },
+};
+
+const VALID_ACCENTS = new Set(Object.keys(PALETTES));
+const PREVIEW_KEYS = ["agenda", "disciplinas", "atividades", "mapa"];
 
 const $ = (id) => document.getElementById(id);
 
+function updateThemeColorMeta() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const accent = document.documentElement.getAttribute("data-accent") || "RED";
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const info = PALETTES[accent] || PALETTES.RED;
+  meta.setAttribute("content", isDark ? info.darkSwatch : info.swatch);
+}
+
 function applyAccent(accentKey) {
   const key = VALID_ACCENTS.has(accentKey) ? accentKey : "RED";
+  const info = PALETTES[key];
   document.documentElement.setAttribute("data-accent", key);
   try {
     localStorage.setItem(ACCENT_STORAGE_KEY, key);
   } catch {
     // Ignore storage restrictions
   }
-  document.querySelectorAll(".swatch-btn").forEach((btn) => {
+
+  document.querySelectorAll(".palette-option").forEach((btn) => {
     const active = btn.getAttribute("data-accent") === key;
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
+
+  const triggerDot = $("palette-trigger-dot");
+  if (triggerDot) {
+    triggerDot.style.setProperty("--swatch", info.swatch);
+  }
+  const triggerLabel = $("palette-trigger-label");
+  if (triggerLabel) {
+    triggerLabel.textContent = info.name;
+  }
+  const triggerBtn = $("palette-trigger");
+  if (triggerBtn) {
+    triggerBtn.setAttribute("aria-label", `Paleta de cores: ${info.name}`);
+  }
+
+  updateThemeColorMeta();
 }
 
 function applyTheme(mode) {
@@ -35,13 +75,57 @@ function applyTheme(mode) {
   const toggleLabel = $("theme-toggle-label");
   if (toggleBtn && toggleLabel) {
     toggleBtn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    toggleBtn.setAttribute(
+      "aria-label",
+      theme === "dark" ? "Alternar para tema claro" : "Alternar para tema escuro"
+    );
     toggleLabel.textContent = theme === "dark" ? "Claro" : "Escuro";
   }
+
+  updateThemeColorMeta();
+}
+
+function setPalettePopoverOpen(open, restoreFocus = false) {
+  const trigger = $("palette-trigger");
+  const popover = $("palette-popover");
+  if (!trigger || !popover) return;
+  const shouldOpen = Boolean(open);
+  popover.hidden = !shouldOpen;
+  trigger.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+  if (!shouldOpen && restoreFocus) {
+    trigger.focus();
+  }
+}
+
+function selectPreviewTab(key) {
+  const safeKey = PREVIEW_KEYS.includes(key) ? key : "agenda";
+
+  document.querySelectorAll(".phone-tab").forEach((tab) => {
+    const active = tab.getAttribute("data-preview") === safeKey;
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.setAttribute("tabindex", active ? "0" : "-1");
+  });
+
+  PREVIEW_KEYS.forEach((panelKey) => {
+    const panel = $(`preview-${panelKey}`);
+    if (panel) {
+      panel.hidden = panelKey !== safeKey;
+    }
+  });
+
+  document.querySelectorAll(".mock-nav-btn[data-preview]").forEach((btn) => {
+    const active = btn.getAttribute("data-preview") === safeKey;
+    btn.classList.toggle("is-on", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
 }
 
 function initThemeAndPreviewControls() {
   let savedAccent = "RED";
-  let savedTheme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  let savedTheme =
+    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
   try {
     savedAccent = localStorage.getItem(ACCENT_STORAGE_KEY) || savedAccent;
     savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || savedTheme;
@@ -52,38 +136,71 @@ function initThemeAndPreviewControls() {
   applyAccent(savedAccent);
   applyTheme(savedTheme);
 
-  document.querySelectorAll(".swatch-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyAccent(btn.getAttribute("data-accent") || "RED");
+  const picker = $("palette-picker");
+  const trigger = $("palette-trigger");
+  const popover = $("palette-popover");
+
+  if (trigger && popover) {
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      setPalettePopoverOpen(popover.hidden);
     });
-  });
+
+    popover.querySelectorAll(".palette-option").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyAccent(btn.getAttribute("data-accent") || "RED");
+        setPalettePopoverOpen(false, true);
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (popover.hidden) return;
+      if (picker && !picker.contains(event.target)) {
+        setPalettePopoverOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !popover.hidden) {
+        event.preventDefault();
+        setPalettePopoverOpen(false, true);
+      }
+    });
+  }
 
   const themeBtn = $("theme-toggle");
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      const current =
+        document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       applyTheme(current === "dark" ? "light" : "dark");
     });
   }
 
-  const phoneTabs = document.querySelectorAll(".phone-tab");
-  const panels = {
-    agenda: $("preview-agenda"),
-    disciplinas: $("preview-disciplinas"),
-    mapa: $("preview-mapa"),
-  };
-
-  phoneTabs.forEach((tab) => {
+  const phoneTabs = Array.from(document.querySelectorAll(".phone-tab"));
+  phoneTabs.forEach((tab, index) => {
     tab.addEventListener("click", () => {
-      const key = tab.getAttribute("data-preview") || "agenda";
-      phoneTabs.forEach((item) => {
-        item.setAttribute("aria-selected", item === tab ? "true" : "false");
-      });
-      Object.entries(panels).forEach(([panelKey, el]) => {
-        if (el) el.hidden = panelKey !== key;
-      });
+      selectPreviewTab(tab.getAttribute("data-preview") || "agenda");
+    });
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const delta = event.key === "ArrowRight" ? 1 : -1;
+      const nextTab = phoneTabs[(index + delta + phoneTabs.length) % phoneTabs.length];
+      if (nextTab) {
+        selectPreviewTab(nextTab.getAttribute("data-preview") || "agenda");
+        nextTab.focus();
+      }
     });
   });
+
+  document.querySelectorAll(".mock-nav-btn[data-preview]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectPreviewTab(btn.getAttribute("data-preview") || "agenda");
+    });
+  });
+
+  selectPreviewTab("agenda");
 }
 
 function formatBytes(bytes) {
@@ -103,15 +220,11 @@ function setStatus(text) {
   if (el) el.textContent = text || "";
 }
 
-function appendInlineMarkdown(parent, text) {
-  const parts = String(text || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+function appendInlineCodeOnly(parent, text) {
+  const parts = String(text || "").split(/(`[^`]+`)/g);
   parts.forEach((part) => {
     if (!part) return;
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      const strong = document.createElement("strong");
-      strong.textContent = part.slice(2, -2);
-      parent.appendChild(strong);
-    } else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       const code = document.createElement("code");
       code.textContent = part.slice(1, -1);
       parent.appendChild(code);
@@ -119,6 +232,42 @@ function appendInlineMarkdown(parent, text) {
       parent.appendChild(document.createTextNode(part));
     }
   });
+}
+
+function appendInlineMarkdown(parent, text, allowBold = true) {
+  const source = String(text || "");
+  const pattern = allowBold
+    ? /(`[^`]+`|\*\*(?:(?!\*\*).)+\*\*|\*[^*\s](?:[^*]*[^*\s])?\*)/g
+    : /(`[^`]+`|\*[^*\s](?:[^*]*[^*\s])?\*)/g;
+
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    if (match.index > lastIndex) {
+      parent.appendChild(document.createTextNode(source.slice(lastIndex, match.index)));
+    }
+    const token = match[0];
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      const code = document.createElement("code");
+      code.textContent = token.slice(1, -1);
+      parent.appendChild(code);
+    } else if (allowBold && token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      const strong = document.createElement("strong");
+      appendInlineMarkdown(strong, token.slice(2, -2), false);
+      parent.appendChild(strong);
+    } else if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      const em = document.createElement("em");
+      appendInlineCodeOnly(em, token.slice(1, -1));
+      parent.appendChild(em);
+    } else {
+      parent.appendChild(document.createTextNode(token));
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < source.length) {
+    parent.appendChild(document.createTextNode(source.slice(lastIndex)));
+  }
 }
 
 function renderReleaseNotesSafely(container, markdownBody) {
@@ -162,7 +311,7 @@ function renderReleaseNotesSafely(container, markdownBody) {
     }
     flushList();
     const p = document.createElement("p");
-    p.style.margin = "6px 0";
+    p.className = "release-paragraph";
     appendInlineMarkdown(p, line);
     container.appendChild(p);
   });
@@ -170,7 +319,8 @@ function renderReleaseNotesSafely(container, markdownBody) {
 
   if (!container.childNodes.length) {
     const p = document.createElement("p");
-    p.textContent = "Consulte os detalhes completos desta compilação na página do lançamento no GitHub.";
+    p.textContent =
+      "Consulte os detalhes completos desta compilação na página do lançamento no GitHub.";
     container.appendChild(p);
   }
 }
@@ -183,7 +333,8 @@ async function resolveSha256(assets, apkName) {
 
   const sumsAsset = (assets || []).find((a) => /sha256/i.test(a.name));
   if (!sumsAsset || !sumsAsset.browser_download_url) {
-    shaEl.textContent = "Arquivo SHA256SUMS.txt indisponível neste lançamento — verifique na página do GitHub.";
+    shaEl.textContent =
+      "Arquivo SHA256SUMS.txt indisponível neste lançamento — verifique na página do GitHub.";
     return;
   }
 
@@ -191,8 +342,14 @@ async function resolveSha256(assets, apkName) {
     const res = await fetch(sumsAsset.browser_download_url, { cache: "no-store" });
     if (!res.ok) throw new Error("fetch");
     const text = await res.text();
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const matchedLine = (apkName ? lines.find((l) => l.includes(apkName)) : null) || lines.find((l) => /\.apk/i.test(l)) || lines[0];
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const matchedLine =
+      (apkName ? lines.find((l) => l.includes(apkName)) : null) ||
+      lines.find((l) => /\.apk/i.test(l)) ||
+      lines[0];
     if (!matchedLine) throw new Error("empty");
     const hashToken = matchedLine.split(/\s+/)[0];
     shaEl.textContent = hashToken;
@@ -213,7 +370,8 @@ async function resolveSha256(assets, apkName) {
       });
     }
   } catch {
-    shaEl.textContent = "Confira o arquivo SHA256SUMS.txt diretamente na página do lançamento no GitHub.";
+    shaEl.textContent =
+      "Confira o arquivo SHA256SUMS.txt diretamente na página do lançamento no GitHub.";
   }
 }
 
@@ -239,12 +397,18 @@ async function hydrateReleases() {
   $("ver-badge").textContent = "v1.9.24 · Beta";
 
   try {
-    const res = await fetch(API_RELEASES, { headers: { Accept: "application/vnd.github+json" } });
+    const res = await fetch(API_RELEASES, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
     if (!res.ok) throw new Error("GitHub API");
     const releases = await res.json();
-    if (!Array.isArray(releases) || releases.length === 0) throw new Error("Empty releases");
+    if (!Array.isArray(releases) || releases.length === 0) {
+      throw new Error("Empty releases");
+    }
 
-    const latest = releases.find((r) => (r.assets || []).some((a) => /\.apk$/i.test(a.name))) || releases[0];
+    const latest =
+      releases.find((r) => (r.assets || []).some((a) => /\.apk$/i.test(a.name))) ||
+      releases[0];
     const tag = latest.tag_name || FALLBACK_TAG;
     const isPre = Boolean(latest.prerelease);
     $("ver-badge").textContent = `${tag}${isPre ? " · Beta" : ""}`;
@@ -253,8 +417,9 @@ async function hydrateReleases() {
     if (ghBtn) ghBtn.href = releaseUrl;
 
     const assets = latest.assets || [];
-    const apk = assets.find((a) => /\.apk$/i.test(a.name) && !/debug/i.test(a.name))
-      || assets.find((a) => /\.apk$/i.test(a.name));
+    const apk =
+      assets.find((a) => /\.apk$/i.test(a.name) && !/debug/i.test(a.name)) ||
+      assets.find((a) => /\.apk$/i.test(a.name));
     const ipa = assets.find((a) => /\.ipa$/i.test(a.name));
 
     if (ipa && ipa.browser_download_url && ipaBtn) {
@@ -268,7 +433,12 @@ async function hydrateReleases() {
       btn.setAttribute("download", apk.name);
       if (dlLabel) dlLabel.textContent = `Baixar APK (${tag})`;
 
-      const metaParts = [apk.name, formatBytes(apk.size), published, "Android 8.0+"].filter(Boolean);
+      const metaParts = [
+        apk.name,
+        formatBytes(apk.size),
+        published,
+        "Android 8.0+",
+      ].filter(Boolean);
       if (metaEl) metaEl.textContent = metaParts.join(" · ");
 
       btn.addEventListener("click", () => {
@@ -290,7 +460,7 @@ async function hydrateReleases() {
     if (older.length > 0 && historyDetails && historyList) {
       historyList.textContent = "";
       older.forEach((rel) => {
-        const card = document.createElement("div");
+        const card = document.createElement("article");
         card.className = "history-item";
 
         const head = document.createElement("div");
@@ -320,11 +490,13 @@ async function hydrateReleases() {
     if (latestTitle) latestTitle.textContent = `Vida Acadêmica ${FALLBACK_TAG}`;
     if (latestTag) latestTag.textContent = FALLBACK_TAG;
     if (latestNotes) {
-      latestNotes.textContent = "Não foi possível carregar as notas automaticamente agora. Abrindo a página da versão v1.9.24 no GitHub para consulta completa.";
+      latestNotes.textContent =
+        "Não foi possível carregar as notas automaticamente agora. Abrindo a página da versão v1.9.24 no GitHub para consulta completa.";
     }
     const shaEl = $("sha-value");
     if (shaEl) {
-      shaEl.textContent = "Confira o arquivo SHA256SUMS.txt na página oficial do lançamento no GitHub.";
+      shaEl.textContent =
+        "Confira o arquivo SHA256SUMS.txt na página oficial do lançamento no GitHub.";
     }
     if (btn) {
       btn.addEventListener("click", (e) => {
