@@ -127,9 +127,11 @@ final class DynamicCurriculumGridEngineTests: XCTestCase {
         // Progresso gravado exclusivamente sob chave legada com caixa divergente e persistido em disco
         store.dynamicGridCompletedByMatrix["ENG_CONTROLE_AUTOMACAO_2023"] = ["BCC701", "MTM122"]
         store.persistEncryptedState()
+        store.flush()
         XCTAssertEqual(store.dynamicGridCompletedSet(for: matrix.id), ["BCC701", "MTM122"])
 
         store.clearDynamicGrid(matrixId: matrix.id)
+        store.flush()
         XCTAssertTrue(store.dynamicGridCompletedSet(for: matrix.id).isEmpty)
         XCTAssertTrue(store.dynamicGridCompletedByMatrix.isEmpty)
 
