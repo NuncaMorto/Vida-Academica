@@ -333,6 +333,16 @@ impl OccupancyIndex {
         })
     }
 
+    pub fn is_schedulable_room(&self, room_id: &str, category: Option<&str>) -> bool {
+        if self.known_rooms.contains(room_id.trim()) {
+            return true;
+        }
+        category.is_some_and(|cat| {
+            let clean = cat.trim();
+            clean.eq_ignore_ascii_case("classroom") || clean.eq_ignore_ascii_case("auditorium")
+        })
+    }
+
     pub fn campus_for_building(&self, building_id: &str) -> Option<&str> {
         let upper = building_id.trim().to_ascii_uppercase();
         if upper.is_empty() {

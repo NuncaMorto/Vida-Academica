@@ -77,21 +77,27 @@ pub fn build_render_batch(
 
         let (occ_kind, occ_label) = match (feat.info.layer, parsed_ts) {
             (MapLayer::Room, Some((date, weekday, minute_of_day))) => {
-                let status = occupancy.get_room_occupancy_at(
-                    &feat.info.id,
-                    feat.info.building_id.as_deref(),
-                    true,
-                    date,
-                    weekday,
-                    minute_of_day,
-                );
-                match status {
-                    OccupancyStatus::Occupied { slot } => {
-                        (RenderOccupancyKind::Occupied, Some(slot.label))
+                if !occupancy.is_schedulable_room(&feat.info.id, feat.info.category.as_deref()) {
+                    (RenderOccupancyKind::NoData, None)
+                } else {
+                    let status = occupancy.get_room_occupancy_at(
+                        &feat.info.id,
+                        feat.info.building_id.as_deref(),
+                        true,
+                        date,
+                        weekday,
+                        minute_of_day,
+                    );
+                    match status {
+                        OccupancyStatus::Occupied { slot } => {
+                            (RenderOccupancyKind::Occupied, Some(slot.label))
+                        }
+                        OccupancyStatus::NoRegularClass => {
+                            (RenderOccupancyKind::NoRegularClass, None)
+                        }
+                        OccupancyStatus::NoData => (RenderOccupancyKind::NoData, None),
+                        OccupancyStatus::OutOfTerm => (RenderOccupancyKind::OutOfTerm, None),
                     }
-                    OccupancyStatus::NoRegularClass => (RenderOccupancyKind::NoRegularClass, None),
-                    OccupancyStatus::NoData => (RenderOccupancyKind::NoData, None),
-                    OccupancyStatus::OutOfTerm => (RenderOccupancyKind::OutOfTerm, None),
                 }
             }
             _ => (RenderOccupancyKind::None, None),

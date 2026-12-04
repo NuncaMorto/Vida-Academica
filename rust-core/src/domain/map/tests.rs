@@ -2857,3 +2857,154 @@ fn bus_route_spatial_hit_test_and_layer_priority() {
         .expect("hit CampusZone");
     assert_eq!(hit_zone.feature.layer, MapLayer::CampusZone);
 }
+
+#[test]
+fn em_complete_overlay_passes_validation_and_exposes_key_spaces() {
+    let report = validate_overlay(
+        MORRO_DO_CRUZEIRO_GEOJSON.to_string(),
+        OVERLAY_EM_GEOJSON.to_string(),
+    )
+    .expect("complete EM overlay must pass validate_overlay");
+    assert_eq!(report.building_id, "EM");
+    assert!(
+        report.checked_features >= 200,
+        "expected >= 200 EM overlay features, got {}",
+        report.checked_features
+    );
+
+    let engine = CampusMapEngine::new_bundled().expect("bundled engine");
+    assert!(
+        engine.get_feature("EM_GABINETES_N".to_string()).is_none(),
+        "EM_GABINETES_N should be removed from base map"
+    );
+    assert!(
+        engine.get_feature("EM_GABINETES_S".to_string()).is_none(),
+        "EM_GABINETES_S should be removed from base map"
+    );
+
+    for (id, expected_floor) in [
+        ("EM_BIBEM_T", 0),
+        ("EM_BIBEM", 1),
+        ("EM_LANCHONETE", 0),
+        ("EM_CAS", 0),
+        ("EM_EMPRESAS_JR", 0),
+        ("EM_RAMPA_CENTRAL_0", 0),
+        ("EM_ESCADA_CENTRAL_0", 0),
+        ("EM_RAMPA_CENTRAL_1", 1),
+        ("EM_ESCADA_CENTRAL_1", 1),
+        ("EM_RECEPCAO_POS", 1),
+        ("EM_COZINHA_2PAV", 1),
+        ("EM_DECIV", 1),
+        ("EM_DEMEC", 1),
+        ("EM_DEPRO", 1),
+        ("POI_EM_0_ENTRADA_OESTE", 0),
+        ("POI_EM_0_LANCHONETE", 0),
+        ("POI_EM_0_BIBEM", 0),
+        ("POI_EM_0_JARDIM_OESTE", 0),
+    ] {
+        let feat = engine
+            .get_feature(id.to_string())
+            .unwrap_or_else(|| panic!("expected feature {id}"));
+        assert_eq!(
+            feat.floor,
+            Some(expected_floor),
+            "unexpected floor for {id}"
+        );
+    }
+}
+
+#[test]
+fn em_search_finds_faculty_sectors_dining_ramp_bibem_and_junior_enterprises() {
+    let engine = CampusMapEngine::new_bundled().expect("bundled engine");
+
+    let cases: &[(&str, i32, &str)] = &[
+        ("Flora Lopes", 0, "EM_SE0_S_02"),
+        ("Thaysa", 0, "EM_LESTE_0_THAYSA"),
+        ("REMIN", 0, "EM_SE0_S_16"),
+        ("Secretaria dos Colegiados", 0, "EM_LESTE_0_SEC_COLEGIADOS"),
+        ("lanchonete", 0, "EM_LANCHONETE"),
+        ("rampa", 0, "EM_RAMPA_CENTRAL_0"),
+        ("metal jr", 0, "EM_EMPRESAS_JR"),
+        ("empresas juniores", 0, "EM_EMPRESAS_JR"),
+        ("bibem", 0, "EM_BIBEM_T"),
+        ("Geraldo", 1, "EM_SE1_S_02"),
+        ("PROPEM", 1, "EM_SE1_S_14"),
+        ("copa", 1, "EM_COZINHA_2PAV"),
+        ("escada", 1, "EM_ESCADA_CENTRAL_1"),
+    ];
+
+    for &(query, floor, expected_id) in cases {
+        let results = engine.search(query.to_string(), None, floor);
+        assert!(
+            results.iter().any(|r| r.feature.id == expected_id),
+            "search('{query}', floor={floor}) did not return '{expected_id}'; got: {:?}",
+            results
+                .iter()
+                .take(5)
+                .map(|r| r.feature.id.as_str())
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn em_occupancy_and_render_batch_restrict_free_status_to_schedulable_rooms() {
+    let engine = CampusMapEngine::new_bundled().expect("bundled engine");
+    let ts = "2026-11-17T21:15:00-03:00";
+
+    let occ = engine
+        .list_building_occupancy("EM".to_string(), ts.to_string())
+        .expect("list_building_occupancy EM");
+    assert!(
+        occ.iter().any(|r| r.room_id == "EM_11"),
+        "EM_11 must be in EM occupancy list"
+    );
+    assert!(
+        occ.iter().any(|r| r.room_id == "EM_04"),
+        "EM_04 must be in EM occupancy list"
+    );
+
+    let non_schedulable = [
+        "EM_BIBEM",
+        "EM_BIBEM_T",
+        "EM_LANCHONETE",
+        "EM_CAS",
+        "EM_EMPRESAS_JR",
+        "EM_DEMEC",
+        "EM_DECAT",
+        "EM_SE0_S_02",
+        "EM_RAMPA_CENTRAL_0",
+        "EM_ESCADA_CENTRAL_1",
+        "EM_COZINHA_2PAV",
+    ];
+    for id in non_schedulable {
+        assert!(
+            !occ.iter().any(|r| r.room_id == id),
+            "non-schedulable room '{id}' must not appear in list_building_occupancy"
+        );
+    }
+
+    for (floor, id) in [
+        (0, "EM_LANCHONETE"),
+        (0, "EM_BIBEM_T"),
+        (0, "EM_EMPRESAS_JR"),
+        (0, "EM_SE0_S_02"),
+        (1, "EM_BIBEM"),
+        (1, "EM_DECAT"),
+        (1, "EM_COZINHA_2PAV"),
+    ] {
+        let batch = engine
+            .get_render_batch(floor, Some(ts.to_string()))
+            .expect("render batch");
+        let item = batch
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .unwrap_or_else(|| panic!("{id} missing from floor {floor} batch"));
+        assert_eq!(
+            item.occupancy,
+            RenderOccupancyKind::NoData,
+            "non-schedulable room '{id}' must render with Occupancy=NoData"
+        );
+    }
+}

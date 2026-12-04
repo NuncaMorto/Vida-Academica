@@ -512,7 +512,15 @@ impl CampusMapEngine {
         }
 
         let (mapped_building, exists) = match found_feat {
-            Some(f) if f.info.layer == MapLayer::Room => (f.info.building_id.as_deref(), true),
+            Some(f) if f.info.layer == MapLayer::Room => {
+                if !self
+                    .occupancy
+                    .is_schedulable_room(&f.info.id, f.info.category.as_deref())
+                {
+                    return Ok(OccupancyStatus::NoData);
+                }
+                (f.info.building_id.as_deref(), true)
+            }
             Some(f) if matches!(f.info.layer, MapLayer::Building | MapLayer::CampusZone) => {
                 (Some(f.info.id.as_str()), false)
             }
@@ -535,6 +543,9 @@ impl CampusMapEngine {
                 .iter()
                 .filter(|f| {
                     f.info.layer == MapLayer::Room
+                        && self
+                            .occupancy
+                            .is_schedulable_room(&f.info.id, f.info.category.as_deref())
                         && (f
                             .info
                             .building_id
