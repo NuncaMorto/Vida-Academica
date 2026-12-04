@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.25",
-            title = "Mapa com Ícones de POIs, Pontos & Trajetos de Ônibus",
+            version = "v1.9.26",
+            title = "Mapeamento Completo da Escola de Minas (EM)",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Planta completa dos 1º e 2º pavimentos da Escola de Minas (EM): gabinetes docentes, secretarias de departamentos, laboratórios, Empresas Juniores, Salão Principal, Lanchonete/Cantina, Centros Acadêmicos (CAs), BIBEM em 2 pavimentos, escada e rampa central, jardins internos com passarela coberta e banheiros/escadas nos quatro cantos.",
+                "Busca aprimorada no Mapa 2D Offline: encontre rapidamente professores, departamentos, laboratórios, rampa, escadas, empresas juniores, copa/cozinha, CAs e serviços da Escola de Minas.",
+                "Salas livres mais precisas: o indicador de ocupação e o filtro Salas livres agora consideram apenas salas de aula, auditórios e espaços agendáveis, sem marcar gabinetes, secretarias, lanchonete ou biblioteca como salas livres."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.25",
+            title = "Mapa com Ícones de POIs, Pontos & Trajetos de Ônibus",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Ícones de POIs no mapa & Salas livres em destaque: pontos de interesse do campus agora exibem ícones por categoria diretamente no mapa 2D (incluindo paradas de ônibus), com o filtro Salas livres posicionado no topo para acesso mais rápido.",
                 "Pontos e trajetos de ônibus integrados ao mapa offline: importação de paradas e percursos nos campi a partir do OpenStreetMap, com visualização dos trajetos no mapa, busca por pontos e atalho direto no detalhe da parada para abrir os horários de ônibus.",

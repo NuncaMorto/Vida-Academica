@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.26 — Mapeamento Completo da Escola de Minas (EM)
+
+- **Android (`1.9.26` · Beta) & iOS (`1.9.26`):**
+  - **Planta completa dos 1º e 2º pavimentos da Escola de Minas (EM):** adição de todos os gabinetes docentes, secretarias de departamentos, laboratórios, Empresas Juniores (Projet Consultoria, Metal Jr, Civil Jr), Salão Principal, Lanchonete/Cantina, Centros Acadêmicos (CAs), BIBEM nos dois pavimentos, estrutura central de escada e rampa acessível, jardins internos com passarela coberta e torres de banheiros/escadas nos quatro cantos.
+  - **Busca aprimorada no Mapa 2D Offline:** pesquise diretamente por nomes de professores, departamentos, laboratórios, rampa, escadas, empresas juniores, copa/cozinha, CAs e serviços da Escola de Minas.
+  - **Salas livres mais precisas:** o indicador de ocupação e o filtro `Salas livres` agora consideram apenas salas de aula, auditórios e espaços agendáveis, evitando que gabinetes docentes, secretarias, lanchonete, escadas e biblioteca apareçam marcados como salas livres.
+
+<!-- versionCode: 43 -->
+
+---
+
 ## v1.9.25 — Mapa com Ícones de POIs, Pontos & Trajetos de Ônibus
 
 - **Android (`1.9.25` · Beta) & iOS (`1.9.25`):**
