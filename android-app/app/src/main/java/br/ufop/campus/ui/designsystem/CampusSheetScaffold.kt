@@ -1,0 +1,183 @@
+package br.ufop.campus.ui.designsystem
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+
+/**
+ * Estrutura padronizada de BottomSheet (`CampusRadius.SheetTopShape`), com alça de arraste,
+ * cabeçalho com botão de fechar `>= 48.dp` ("Fechar"), área de conteúdo e ação primária opcional no rodapé.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CampusSheetScaffold(
+    title: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    showDragHandle: Boolean = true,
+    primaryActionLabel: String? = null,
+    primaryActionEnabled: Boolean = true,
+    onPrimaryAction: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        modifier = modifier,
+        shape = CampusRadius.SheetTopShape,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = if (showDragHandle) {
+            { BottomSheetDefaults.DragHandle() }
+        } else {
+            null
+        }
+    ) {
+        CampusSheetScaffoldContent(
+            title = title,
+            subtitle = subtitle,
+            onDismiss = onDismiss,
+            primaryActionLabel = primaryActionLabel,
+            primaryActionEnabled = primaryActionEnabled,
+            onPrimaryAction = onPrimaryAction,
+            content = content
+        )
+    }
+}
+
+/**
+ * Conteúdo interno reutilizável para folhas que já gerenciam o container `ModalBottomSheet` externamente.
+ */
+@Composable
+fun CampusSheetScaffoldContent(
+    title: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    primaryActionLabel: String? = null,
+    primaryActionEnabled: Boolean = true,
+    onPrimaryAction: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val touchTarget = campusTouchTargetSize()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = CampusSpacing.Xl,
+                    top = CampusSpacing.Xs,
+                    end = CampusSpacing.Sm,
+                    bottom = CampusSpacing.Md
+                ),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(CampusSpacing.Xs))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(
+                    minWidth = touchTarget,
+                    minHeight = touchTarget
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Fechar",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Lg),
+            content = content
+        )
+
+        if (!primaryActionLabel.isNullOrBlank() && onPrimaryAction != null) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            Button(
+                onClick = onPrimaryAction,
+                enabled = primaryActionEnabled,
+                shape = CampusRadius.ControlShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Md)
+                    .heightIn(min = touchTarget)
+            ) {
+                Text(
+                    text = primaryActionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,167 @@
+package br.ufop.campus.ui.designsystem
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.CampusGroupedRadius
+import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.theme.CampusSheetRadius
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CampusDesignSystemTest {
+
+    @Test
+    fun spacingRadiusAndLimits_matchSsotTokenContract() {
+        assertEquals(4.dp, CampusSpacing.Xs)
+        assertEquals(8.dp, CampusSpacing.Sm)
+        assertEquals(12.dp, CampusSpacing.Md)
+        assertEquals(16.dp, CampusSpacing.Lg)
+        assertEquals(20.dp, CampusSpacing.Xl)
+        assertEquals(24.dp, CampusSpacing.Xxl)
+        assertEquals(28.dp, CampusSpacing.Section)
+
+        assertEquals(999.dp, CampusRadius.Chip)
+        assertEquals(16.dp, CampusRadius.Control)
+        assertEquals(24.dp, CampusRadius.Card)
+        assertEquals(26.dp, CampusRadius.Grouped)
+        assertEquals(30.dp, CampusRadius.Sheet)
+
+        assertEquals(CampusPillRadius, CampusRadius.Chip)
+        assertEquals(CampusCardRadius, CampusRadius.Card)
+        assertEquals(CampusGroupedRadius, CampusRadius.Grouped)
+        assertEquals(CampusSheetRadius, CampusRadius.Sheet)
+
+        assertEquals(RoundedCornerShape(999.dp), CampusRadius.ChipShape)
+        assertEquals(RoundedCornerShape(16.dp), CampusRadius.ControlShape)
+        assertEquals(RoundedCornerShape(24.dp), CampusRadius.CardShape)
+        assertEquals(RoundedCornerShape(26.dp), CampusRadius.GroupedShape)
+        assertEquals(RoundedCornerShape(30.dp), CampusRadius.SheetShape)
+        assertEquals(
+            RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+            CampusRadius.SheetTopShape
+        )
+
+        assertEquals(1, CampusLimits.MaxSimultaneousBanners)
+        assertEquals(3, CampusLimits.MaxVisibleToolbarActions)
+        assertEquals(48.dp, CampusLimits.MinTouchTarget)
+        assertEquals(56.dp, CampusLimits.LargeTouchTarget)
+        assertEquals(36.dp, CampusLimits.CompactControlHeight)
+        assertEquals(1, CampusLimits.MaxPageHeaderTrailingActions)
+    }
+
+    @Test
+    fun selectActiveCampusBanner_returnsNullWhenEmptyAndSingleItemWhenSingleton() {
+        assertNull(selectActiveCampusBanner(emptyList()))
+
+        val info = CampusBannerItem(
+            id = "info-1",
+            priority = CampusBannerPriority.INFO,
+            title = "Calendário atualizado"
+        )
+        assertEquals(info, selectActiveCampusBanner(listOf(info)))
+    }
+
+    @Test
+    fun selectActiveCampusBanner_prioritizesErrorOverWarningOverInfoRegardlessOfOrder() {
+        assertTrue(CampusBannerPriority.ERROR.rank > CampusBannerPriority.WARNING.rank)
+        assertTrue(CampusBannerPriority.WARNING.rank > CampusBannerPriority.INFO.rank)
+
+        val info = CampusBannerItem(
+            id = "info",
+            priority = CampusBannerPriority.INFO,
+            title = "Informação"
+        )
+        val warning = CampusBannerItem(
+            id = "warning",
+            priority = CampusBannerPriority.WARNING,
+            title = "Aviso"
+        )
+        val error = CampusBannerItem(
+            id = "error",
+            priority = CampusBannerPriority.ERROR,
+            title = "Erro"
+        )
+
+        assertEquals(error, selectActiveCampusBanner(listOf(info, warning, error)))
+        assertEquals(error, selectActiveCampusBanner(listOf(warning, error, info)))
+        assertEquals(warning, selectActiveCampusBanner(listOf(info, warning)))
+    }
+
+    @Test
+    fun selectActiveCampusBanner_breaksTiesByFirstSeenAndPromotesNextOnRemoval() {
+        val infoFirst = CampusBannerItem(
+            id = "info-1",
+            priority = CampusBannerPriority.INFO,
+            title = "Primeiro aviso informativo"
+        )
+        val warningFirst = CampusBannerItem(
+            id = "warn-1",
+            priority = CampusBannerPriority.WARNING,
+            title = "Primeiro alerta"
+        )
+        val warningSecond = CampusBannerItem(
+            id = "warn-2",
+            priority = CampusBannerPriority.WARNING,
+            title = "Segundo alerta"
+        )
+        val errorFirst = CampusBannerItem(
+            id = "err-1",
+            priority = CampusBannerPriority.ERROR,
+            title = "Erro crítico"
+        )
+
+        val queue = mutableListOf(infoFirst, warningFirst, warningSecond, errorFirst)
+
+        // Erro vence primeiro
+        val active1 = selectActiveCampusBanner(queue)
+        assertEquals("err-1", active1?.id)
+
+        // Ao remover erro, o primeiro WARNING vence o empate
+        queue.removeAll { it.id == active1?.id }
+        val active2 = selectActiveCampusBanner(queue)
+        assertEquals("warn-1", active2?.id)
+
+        // Ao remover o primeiro WARNING, o segundo WARNING assume
+        queue.removeAll { it.id == active2?.id }
+        val active3 = selectActiveCampusBanner(queue)
+        assertEquals("warn-2", active3?.id)
+
+        // Ao remover o segundo WARNING, o INFO restante assume
+        queue.removeAll { it.id == active3?.id }
+        val active4 = selectActiveCampusBanner(queue)
+        assertEquals("info-1", active4?.id)
+
+        // Ao remover o último item, nenhum banner fica ativo
+        queue.removeAll { it.id == active4?.id }
+        assertNull(selectActiveCampusBanner(queue))
+    }
+
+    @Test
+    fun partitionToolbarActions_keepsAtMostMaxVisibleAndMovesRemainderToOverflow() {
+        val empty = partitionToolbarActions(emptyList<String>())
+        assertEquals(emptyList<String>(), empty.first)
+        assertEquals(emptyList<String>(), empty.second)
+
+        val two = listOf("Compartilhar", "Exportar")
+        val withinLimit = partitionToolbarActions(two)
+        assertEquals(listOf("Compartilhar", "Exportar"), withinLimit.first)
+        assertEquals(emptyList<String>(), withinLimit.second)
+
+        val three = listOf("Compartilhar", "Exportar", "QR Code")
+        val exactLimit = partitionToolbarActions(three)
+        assertEquals(listOf("Compartilhar", "Exportar", "QR Code"), exactLimit.first)
+        assertEquals(emptyList<String>(), exactLimit.second)
+
+        val five = listOf("Compartilhar", "Exportar", "QR Code", "Densidade", "Orientação")
+        val overLimit = partitionToolbarActions(five)
+        assertEquals(listOf("Compartilhar", "Exportar", "QR Code"), overLimit.first)
+        assertEquals(listOf("Densidade", "Orientação"), overLimit.second)
+
+        val zeroLimit = partitionToolbarActions(five, maxVisible = 0)
+        assertEquals(emptyList<String>(), zeroLimit.first)
+        assertEquals(five, zeroLimit.second)
+    }
+}
