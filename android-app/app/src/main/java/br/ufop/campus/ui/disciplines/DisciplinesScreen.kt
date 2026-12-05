@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,16 +20,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CalendarViewMonth
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,23 +42,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.map.MapMeetingFocusRequest
-import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.designsystem.CampusFilterBar
+import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
-import br.ufop.campus.ui.theme.campusCardElevation
 
 @Composable
 fun DisciplinesScreen(
@@ -76,14 +75,18 @@ fun DisciplinesScreen(
     val isDark = LocalCampusThemeController.current.isDark
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
-    val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
-    val actionButtonVisualHeight = if (a11y.largeTouchTargets) minTouchTarget else 37.dp
-    val filterChipVisualHeight = if (a11y.largeTouchTargets) minTouchTarget else 35.dp
+    val minTouchTarget = campusTouchTargetSize()
 
     var layoutMode by rememberSaveable {
         mutableStateOf(CampusRepositoryHolder.loadDisciplinesLayoutMode(context))
     }
     var showCurriculumMatrix by remember { mutableStateOf(false) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    val activeFilterCount = countActiveDisciplineFilters(
+        selectedDepartmentId = uiState.selectedDepartmentId,
+        selectedSemester = uiState.selectedSemester,
+        defaultSemester = uiState.availableSemesters.firstOrNull()
+    )
     val activeDetail = uiState.activeDetail
     val showSideDetail = adaptive.useTwoPaneLayout && activeDetail != null
     val columns = adaptive.disciplineGridColumns(hasSideDetailOpen = showSideDetail)
@@ -109,50 +112,27 @@ fun DisciplinesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) 12.dp else 10.dp)
             ) {
-                // Header da Aba Disciplinas
+                // 1. Header compacto: Título + Semestre + único botão "+" (>= 48.dp)
                 item(key = "disciplines_header") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "SEMESTRE ${uiState.selectedSemester}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Disciplinas",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Seu acompanhamento de faltas",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
+                    CampusPageHeader(
+                        title = "Disciplinas",
+                        subtitle = "Semestre ${uiState.selectedSemester}",
+                        trailingAction = {
                             Surface(
                                 onClick = { viewModel.openAddCourseSheet() },
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(if (a11y.largeTouchTargets) minTouchTarget else 44.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+                                    .clip(CircleShape)
                                     .semantics { role = Role.Button },
-                                shape = androidx.compose.foundation.shape.CircleShape,
+                                shape = CircleShape,
                                 color = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 border = campusCardBorder()
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier.size(minTouchTarget),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = "Adicionar disciplina",
@@ -161,150 +141,76 @@ fun DisciplinesScreen(
                                 }
                             }
                         }
+                    )
+                }
 
-                        Spacer(modifier = Modifier.height(if (a11y.largeTouchTargets) 14.dp else 10.dp))
-
+                // 2. Busca compacta + chip "Filtros" / "Filtros (N)" + acesso discreto a Matriz/Grade
+                item(key = "disciplines_search_and_filters") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                onClick = { showCurriculumMatrix = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = if (a11y.largeTouchTargets) minTouchTarget else 58.dp)
-                                    .semantics { role = Role.Button },
-                                shape = RoundedCornerShape(CampusCardRadius),
-                                color = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                border = campusCardBorder(),
-                                shadowElevation = campusCardElevation()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(34.dp),
-                                        shape = androidx.compose.foundation.shape.CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                                                contentDescription = "Abrir Matriz Curricular",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Matriz",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Cursos & PPCs",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
+                            CompactDisciplinesSearchField(
+                                query = uiState.searchQuery,
+                                onQueryChange = { viewModel.onSearchQueryChange(it) },
+                                height = minTouchTarget,
+                                minTouchTarget = minTouchTarget,
+                                modifier = Modifier.weight(1f)
+                            )
 
-                            Surface(
-                                onClick = onOpenTimetable,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = if (a11y.largeTouchTargets) minTouchTarget else 58.dp)
-                                    .semantics { role = Role.Button },
-                                shape = RoundedCornerShape(CampusCardRadius),
-                                color = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                border = campusCardBorder(),
-                                shadowElevation = campusCardElevation()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(34.dp),
-                                        shape = androidx.compose.foundation.shape.CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.CalendarViewMonth,
-                                                contentDescription = "Abrir Grade de horários",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Grade",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Horários semanais",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                            CampusFilterChip(
+                                label = formatDisciplineFiltersChipLabel(activeFilterCount),
+                                selected = activeFilterCount > 0,
+                                onClick = { showFilterSheet = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                contentDescription = if (activeFilterCount > 0) {
+                                    "Abrir filtros ($activeFilterCount ativos)"
+                                } else {
+                                    "Abrir filtros e visualização"
                                 }
-                            }
+                            )
+                        }
+
+                        CampusFilterBar {
+                            CampusFilterChip(
+                                label = "Matriz",
+                                selected = false,
+                                onClick = { showCurriculumMatrix = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                contentDescription = "Abrir matriz curricular"
+                            )
+                            CampusFilterChip(
+                                label = "Grade",
+                                selected = false,
+                                onClick = onOpenTimetable,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CalendarViewMonth,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                contentDescription = "Abrir grade de horários"
+                            )
                         }
                     }
-                }
-
-                // Linha de Filtros Material 3 Expressive (Departamentos ▾ + 2026.2 ▾ + Alternador Grade/Barras)
-                item(key = "disciplines_filters") {
-                    DisciplinesFiltersRow(
-                        selectedDepartmentId = uiState.selectedDepartmentId,
-                        selectedDepartmentLabel = uiState.selectedDepartmentLabel,
-                        departments = uiState.departments,
-                        selectedSemester = uiState.selectedSemester,
-                        availableSemesters = uiState.availableSemesters,
-                        layoutMode = layoutMode,
-                        filterChipVisualHeight = filterChipVisualHeight,
-                        largeTouchTargets = a11y.largeTouchTargets,
-                        minTouchTarget = minTouchTarget,
-                        onSelectDepartment = { viewModel.selectDepartment(it) },
-                        onSelectSemester = { viewModel.selectSemester(it) },
-                        onSelectLayoutMode = { mode ->
-                            layoutMode = mode
-                            CampusRepositoryHolder.saveDisciplinesLayoutMode(context, mode)
-                        }
-                    )
-                }
-
-                // Barra de busca rápida de disciplinas ou professores (compacta 46.dp no modo normal)
-                item(key = "disciplines_search") {
-                    CompactDisciplinesSearchField(
-                        query = uiState.searchQuery,
-                        onQueryChange = { viewModel.onSearchQueryChange(it) },
-                        height = if (a11y.largeTouchTargets) 56.dp else 46.dp,
-                        minTouchTarget = minTouchTarget
-                    )
                 }
 
                 // Lista ou Grade de 2 Colunas de Cards de Disciplinas
@@ -423,5 +329,22 @@ fun DisciplinesScreen(
             viewModel = viewModel,
             onOpenLocationInMap = onOpenLocationInMap
         )
+
+        if (showFilterSheet) {
+            DisciplinesFilterBottomSheet(
+                selectedDepartmentId = uiState.selectedDepartmentId,
+                departments = uiState.departments,
+                selectedSemester = uiState.selectedSemester,
+                availableSemesters = uiState.availableSemesters,
+                layoutMode = layoutMode,
+                onSelectDepartment = { viewModel.selectDepartment(it) },
+                onSelectSemester = { viewModel.selectSemester(it) },
+                onSelectLayoutMode = { mode ->
+                    layoutMode = mode
+                    CampusRepositoryHolder.saveDisciplinesLayoutMode(context, mode)
+                },
+                onDismiss = { showFilterSheet = false }
+            )
+        }
     }
 }

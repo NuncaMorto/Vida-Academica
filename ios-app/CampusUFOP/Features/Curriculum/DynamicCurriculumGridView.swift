@@ -51,7 +51,6 @@ public struct DynamicCurriculumGridView: View {
                 isCollapsed: isHeaderCollapsed,
                 isVerticalOrientation: isVerticalOrientation,
                 primaryAccent: primaryAccent,
-                onPrimaryAccent: onPrimaryAccent,
                 palette: palette,
                 highContrast: hc,
                 reduceMotion: reduceMotion,
@@ -71,19 +70,15 @@ public struct DynamicCurriculumGridView: View {
             )
             .padding(.horizontal, 20)
 
-            if let feedbackBanner {
-                DynamicGridFeedbackBannerView(
-                    banner: feedbackBanner,
-                    lockedBaseColor: palette.locked,
-                    highContrast: hc,
-                    onDismiss: {
-                        applyGridChange {
-                            self.feedbackBanner = nil
-                        }
+            CampusBannerHost(
+                items: bannerItems(for: feedbackBanner),
+                onDismiss: { _ in
+                    applyGridChange {
+                        self.feedbackBanner = nil
                     }
-                )
-                .padding(.horizontal, 20)
-            }
+                }
+            )
+            .padding(.horizontal, CampusSpacing.xl)
 
             ScrollView([.horizontal, .vertical], showsIndicators: true) {
                 DynamicGridContentView(
@@ -324,6 +319,33 @@ public struct DynamicCurriculumGridView: View {
                 feedbackBanner = nil
             }
         }
+    }
+
+    private func bannerItems(for banner: DynamicGridFeedbackBanner?) -> [CampusBannerItem] {
+        guard let banner else { return [] }
+        let priority: CampusBannerPriority
+        let iconName: String
+        switch banner.kind {
+        case .blocked:
+            priority = .error
+            iconName = "lock.fill"
+        case .cascade:
+            priority = .warning
+            iconName = "arrow.uturn.backward.circle.fill"
+        case .info:
+            priority = .info
+            iconName = "checkmark.circle.fill"
+        }
+        return [
+            CampusBannerItem(
+                id: "dynamic-grid-\(banner.title)",
+                priority: priority,
+                title: banner.title,
+                message: banner.detail,
+                systemImage: iconName,
+                dismissible: true
+            )
+        ]
     }
 
     private func applyGridChange(_ updates: () -> Void) {

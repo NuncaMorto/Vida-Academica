@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -26,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -39,9 +42,11 @@ import androidx.compose.material.icons.outlined.LocalParking
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wc
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +80,10 @@ import br.ufop.campus.core.uniffi.CampusMapSummary
 import br.ufop.campus.core.uniffi.FloorLabel
 import br.ufop.campus.core.uniffi.PoiType
 import br.ufop.campus.core.uniffi.SearchResult
+import br.ufop.campus.ui.designsystem.CampusFilterBar
+import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusSheetScaffold
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusCardBorder
@@ -83,6 +93,11 @@ private data class MapPoiFilterChipSpec(
     val poiType: PoiType,
     val label: String,
     val icon: ImageVector
+)
+
+private data class MapPoiFilterGroup(
+    val title: String,
+    val items: List<MapPoiFilterChipSpec>
 )
 
 internal fun poiIconFor(poiType: PoiType): ImageVector = when (poiType) {
@@ -96,14 +111,32 @@ internal fun poiIconFor(poiType: PoiType): ImageVector = when (poiType) {
     PoiType.ACADEMIC -> Icons.Outlined.AccountBalance
 }
 
-private val MAP_POI_FILTER_CHIPS = listOf(
-    MapPoiFilterChipSpec(PoiType.TOILET, "Banheiros", poiIconFor(PoiType.TOILET)),
-    MapPoiFilterChipSpec(PoiType.DINING, "Alimentação", poiIconFor(PoiType.DINING)),
-    MapPoiFilterChipSpec(PoiType.BUS_STOP, "Pontos de ônibus", poiIconFor(PoiType.BUS_STOP)),
-    MapPoiFilterChipSpec(PoiType.FACULTY_OFFICE, "Professores/Secretarias", poiIconFor(PoiType.FACULTY_OFFICE)),
-    MapPoiFilterChipSpec(PoiType.ENTRANCE, "Acessos", poiIconFor(PoiType.ENTRANCE)),
-    MapPoiFilterChipSpec(PoiType.LIBRARY, "Biblioteca", poiIconFor(PoiType.LIBRARY))
+private val MAP_POI_FILTER_GROUPS = listOf(
+    MapPoiFilterGroup(
+        title = "Serviços e espaços",
+        items = listOf(
+            MapPoiFilterChipSpec(PoiType.TOILET, "Banheiros", poiIconFor(PoiType.TOILET)),
+            MapPoiFilterChipSpec(PoiType.DINING, "Alimentação", poiIconFor(PoiType.DINING)),
+            MapPoiFilterChipSpec(PoiType.LIBRARY, "Biblioteca", poiIconFor(PoiType.LIBRARY))
+        )
+    ),
+    MapPoiFilterGroup(
+        title = "Circulação e atendimento",
+        items = listOf(
+            MapPoiFilterChipSpec(PoiType.BUS_STOP, "Pontos de ônibus", poiIconFor(PoiType.BUS_STOP)),
+            MapPoiFilterChipSpec(PoiType.ENTRANCE, "Acessos", poiIconFor(PoiType.ENTRANCE)),
+            MapPoiFilterChipSpec(PoiType.FACULTY_OFFICE, "Professores/Secretarias", poiIconFor(PoiType.FACULTY_OFFICE))
+        )
+    )
 )
+
+internal fun countActiveMapPoiFilters(activePoiFilter: PoiType?): Int =
+    if (activePoiFilter != null) 1 else 0
+
+internal fun formatMapFiltersChipLabel(activePoiFilter: PoiType?): String {
+    val activeCount = countActiveMapPoiFilters(activePoiFilter)
+    return if (activeCount > 0) "Filtros ($activeCount) ▾" else "Filtros ▾"
+}
 
 @Composable
 internal fun CampusMapSearchBar(
@@ -308,38 +341,121 @@ internal fun CampusMapFilterChipsRow(
     isBusScheduleOpen: Boolean = false,
     onOpenBusSchedules: () -> Unit = {}
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MapCompactPillChip(
+    var showPoiFilterSheet by rememberSaveable { mutableStateOf(false) }
+
+    CampusFilterBar(modifier = modifier) {
+        CampusFilterChip(
             label = "Salas livres",
-            icon = Icons.Outlined.MeetingRoom,
-            isSelected = isFreeRoomsEnabled,
-            isDark = isDark,
-            onClick = onToggleFreeRooms
+            selected = isFreeRoomsEnabled,
+            onClick = onToggleFreeRooms,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.MeetingRoom,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         )
 
-        MapCompactPillChip(
+        CampusFilterChip(
             label = "Ônibus",
-            icon = Icons.Outlined.DirectionsBus,
-            isSelected = isBusScheduleOpen,
-            isDark = isDark,
-            onClick = onOpenBusSchedules
+            selected = isBusScheduleOpen,
+            onClick = onOpenBusSchedules,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.DirectionsBus,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         )
 
-        MAP_POI_FILTER_CHIPS.forEach { spec ->
-            val isSelected = activePoiFilter == spec.poiType
-            MapCompactPillChip(
-                label = spec.label,
-                icon = spec.icon,
-                isSelected = isSelected,
-                isDark = isDark,
-                onClick = { onTogglePoiFilter(spec.poiType) }
-            )
+        CampusFilterChip(
+            label = formatMapFiltersChipLabel(activePoiFilter),
+            selected = activePoiFilter != null,
+            onClick = { showPoiFilterSheet = true },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            },
+            contentDescription = if (activePoiFilter != null) {
+                "Filtros do mapa (1 categoria ativa)"
+            } else {
+                "Abrir filtros de categorias do mapa"
+            }
+        )
+    }
+
+    if (showPoiFilterSheet) {
+        CampusMapPoiFiltersSheet(
+            activePoiFilter = activePoiFilter,
+            onSelectPoiFilter = { poiType ->
+                onTogglePoiFilter(poiType)
+                showPoiFilterSheet = false
+            },
+            onClearPoiFilter = {
+                activePoiFilter?.let(onTogglePoiFilter)
+                showPoiFilterSheet = false
+            },
+            onDismiss = { showPoiFilterSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun CampusMapPoiFiltersSheet(
+    activePoiFilter: PoiType?,
+    onSelectPoiFilter: (PoiType) -> Unit,
+    onClearPoiFilter: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    CampusSheetScaffold(
+        title = "Filtros do mapa",
+        subtitle = "Destaque uma categoria de ponto de interesse",
+        onDismiss = onDismiss,
+        primaryActionLabel = if (activePoiFilter != null) "Limpar filtro" else "Fechar",
+        onPrimaryAction = if (activePoiFilter != null) onClearPoiFilter else onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Lg)
+        ) {
+            MAP_POI_FILTER_GROUPS.forEach { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                    Text(
+                        text = group.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                    ) {
+                        group.items.forEach { spec ->
+                            CampusFilterChip(
+                                label = spec.label,
+                                selected = activePoiFilter == spec.poiType,
+                                onClick = { onSelectPoiFilter(spec.poiType) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = spec.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

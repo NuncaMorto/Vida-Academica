@@ -10,7 +10,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,9 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,13 +47,64 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.designsystem.CampusBannerItem
+import br.ufop.campus.ui.designsystem.CampusBannerPriority
+import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
 import java.time.LocalDate
+
+internal const val AGENDA_BANNER_ERROR_ID = "agenda_action_error"
+internal const val AGENDA_BANNER_SEMESTER_ID = "agenda_semester_range"
+internal const val AGENDA_BANNER_STATUS_ID = "agenda_status_info"
+
+/**
+ * Mapeia os estados de aviso da Agenda para itens ordenados por prioridade no `CampusBannerHost`,
+ * garantindo exibição de no máximo 1 banner simultâneo (`ERROR > WARNING > INFO`).
+ */
+internal fun buildAgendaBannerItems(
+    actionErrorMessage: String?,
+    semesterRangeNotice: String?,
+    statusBannerMessage: String?
+): List<CampusBannerItem> = buildList {
+    actionErrorMessage?.takeIf { it.isNotBlank() }?.let { message ->
+        add(
+            CampusBannerItem(
+                id = AGENDA_BANNER_ERROR_ID,
+                priority = CampusBannerPriority.ERROR,
+                title = "Não foi possível concluir",
+                message = message,
+                dismissible = true
+            )
+        )
+    }
+    semesterRangeNotice?.takeIf { it.isNotBlank() }?.let { notice ->
+        add(
+            CampusBannerItem(
+                id = AGENDA_BANNER_SEMESTER_ID,
+                priority = CampusBannerPriority.WARNING,
+                title = "Fora do período letivo",
+                message = notice,
+                dismissible = true
+            )
+        )
+    }
+    statusBannerMessage?.takeIf { it.isNotBlank() }?.let { status ->
+        add(
+            CampusBannerItem(
+                id = AGENDA_BANNER_STATUS_ID,
+                priority = CampusBannerPriority.INFO,
+                title = "Atualização",
+                message = status,
+                dismissible = true
+            )
+        )
+    }
+}
 
 @Composable
 internal fun AgendaHeaderSection(
@@ -65,131 +112,55 @@ internal fun AgendaHeaderSection(
     weatherTempC: Int,
     isDark: Boolean
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Seu dia no campus",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Um dia de cada vez. Tudo por aqui.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    CampusPageHeader(
+        title = "Agenda",
+        trailingAction = {
+            WeatherPillBadge(
+                tempC = weatherTempC,
+                isDark = isDark,
+                campusCity = campusCity,
+                modifier = Modifier
+                    .padding(top = CampusSpacing.Xs)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Clima em $campusCity: $weatherTempC graus Celsius"
+                    }
             )
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        WeatherPillBadge(
-            tempC = weatherTempC,
-            isDark = isDark,
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "Clima em $campusCity: $weatherTempC graus Celsius"
-                }
-        )
-    }
+    )
 }
 
 @Composable
 internal fun WeatherPillBadge(
     tempC: Int,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    campusCity: String? = null
 ) {
-    val bgColor = MaterialTheme.colorScheme.primaryContainer
-    val textColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val label = if (!campusCity.isNullOrBlank()) {
+        "$campusCity · $tempC °C"
+    } else {
+        "☀ $tempC °C"
+    }
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = bgColor,
+        shape = CampusRadius.ChipShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.85f),
         border = campusCardBorder()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = CampusSpacing.Md, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "☀ $tempC °C",
+                text = label,
                 style = MaterialTheme.typography.labelMedium.tabularNums(),
-                color = textColor,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-internal fun AgendaBannerCard(
-    message: String,
-    isError: Boolean,
-    isDark: Boolean,
-    largeTouchTargets: Boolean,
-    dismissLabel: String,
-    onDismiss: () -> Unit
-) {
-    val containerColor = if (isError) {
-        StatusAbsentRed.copy(alpha = if (isDark) 0.20f else 0.12f)
-    } else {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-    }
-    val borderColor = if (isError) {
-        StatusAbsentRed.copy(alpha = 0.45f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-    }
-    val textColor = if (isError) {
-        accessibleTextColor(StatusAbsentRed, isDark)
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
-    val minTouch = if (largeTouchTargets) 56.dp else 48.dp
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        border = if (isError) BorderStroke(1.dp, borderColor) else campusCardBorder()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = textColor,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 8.dp)
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(minTouch)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = dismissLabel,
-                    tint = textColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
     }
 }
@@ -225,7 +196,7 @@ internal fun AcademicEventsAccordionCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation()

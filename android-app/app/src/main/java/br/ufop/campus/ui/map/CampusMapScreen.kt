@@ -1,6 +1,12 @@
 package br.ufop.campus.ui.map
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,9 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.ufop.campus.core.map.CampusMapBottomHudState
 import br.ufop.campus.core.map.CampusMapController
 import br.ufop.campus.core.map.sanitizeMapAttributionText
+import br.ufop.campus.ui.designsystem.CampusBannerHost
+import br.ufop.campus.ui.designsystem.CampusBannerItem
+import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -53,6 +62,9 @@ fun CampusMapScreen(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalCampusThemeController.current.isDark
+    val a11y = LocalCampusAccessibility.current.settings
+    val bottomState by controller.bottomHudState.collectAsState()
+    val isPlaceDetailOpen = bottomState.selectedFeature != null
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
     var showBusSchedulesSheet by remember { mutableStateOf(false) }
 
@@ -60,23 +72,30 @@ fun CampusMapScreen(
         CampusMapCanvas(
             controller = controller,
             showBuiltInHud = false,
-            topHudInsetDp = 112.dp,
+            topHudInsetDp = if (isPlaceDetailOpen) 16.dp else 112.dp,
             bottomHudInsetDp = bottomBarClearanceDp + 52.dp,
             startHudInsetDp = startBarClearanceDp,
             modifier = Modifier.fillMaxSize()
         )
 
-        CampusMapTopHud(
-            controller = controller,
-            hudStartPadding = hudStartPadding,
-            isDark = isDark,
-            isBusScheduleOpen = showBusSchedulesSheet,
-            onOpenBusSchedules = { showBusSchedulesSheet = true },
+        AnimatedVisibility(
+            visible = !isPlaceDetailOpen,
+            enter = if (a11y.reduceMotion) EnterTransition.None else slideInVertically { -it / 2 } + fadeIn(),
+            exit = if (a11y.reduceMotion) ExitTransition.None else slideOutVertically { -it / 2 } + fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter)
-        )
+        ) {
+            CampusMapTopHud(
+                controller = controller,
+                hudStartPadding = hudStartPadding,
+                isDark = isDark,
+                isBusScheduleOpen = showBusSchedulesSheet,
+                onOpenBusSchedules = { showBusSchedulesSheet = true }
+            )
+        }
 
         CampusMapBottomHud(
             controller = controller,
+            bottomState = bottomState,
             hudStartPadding = hudStartPadding,
             bottomBarClearanceDp = bottomBarClearanceDp,
             isDark = isDark,
@@ -174,10 +193,17 @@ private fun CampusMapTopHud(
         }
 
         topState.resolutionNotice?.let { notice ->
-            MapResolutionNoticeBanner(
-                message = notice,
-                isDark = isDark,
-                onDismiss = controller::clearResolutionNotice
+            CampusBannerHost(
+                banners = listOf(
+                    CampusBannerItem(
+                        id = "map_resolution_notice",
+                        priority = CampusBannerPriority.INFO,
+                        title = "Aviso do mapa",
+                        message = notice,
+                        dismissible = true
+                    )
+                ),
+                onDismiss = { controller.clearResolutionNotice() }
             )
         }
     }
@@ -186,13 +212,13 @@ private fun CampusMapTopHud(
 @Composable
 private fun CampusMapBottomHud(
     controller: CampusMapController,
+    bottomState: CampusMapBottomHudState,
     hudStartPadding: Dp,
     bottomBarClearanceDp: Dp,
     isDark: Boolean,
     onOpenBusSchedules: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bottomState by controller.bottomHudState.collectAsState()
     var showCreditsDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -310,53 +336,5 @@ private fun CampusMapBottomHud(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun MapResolutionNoticeBanner(
-    message: String,
-    isDark: Boolean,
-    onDismiss: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.95f else 0.97f),
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Dispensar aviso",
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
     }
 }

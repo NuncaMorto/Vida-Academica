@@ -12,8 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -180,6 +178,7 @@ internal fun DynamicGridLandscapeToolbar(
                     }
                 }
 
+                // Barra horizontal compacta: Voltar + no máximo 3 ações visíveis (seletor, recolher, menu overflow)
                 Box(modifier = Modifier.weight(1f)) {
                     MatrixSelectorDropdownChip(
                         height = controlHeight,
@@ -188,22 +187,17 @@ internal fun DynamicGridLandscapeToolbar(
                     )
                 }
 
-                DynamicGridOrientationSegmentedPill(
-                    isHorizontal = isHorizontal,
-                    controlHeight = controlHeight,
-                    onSelectOrientation = onSelectOrientation
-                )
-
-                DynamicGridClearPillButton(
-                    enabled = summary.completedCount > 0,
-                    controlHeight = controlHeight,
-                    onClick = onRequestClear
-                )
-
                 CollapseArrowIconButton(
                     isCollapsed = isCollapsed,
                     size = controlHeight,
                     onClick = onToggleCollapsed
+                )
+
+                DynamicGridOverflowMenu(
+                    isHorizontal = isHorizontal,
+                    completedCount = summary.completedCount,
+                    onSelectOrientation = onSelectOrientation,
+                    onRequestClear = onRequestClear
                 )
             }
 
@@ -266,7 +260,6 @@ internal fun DynamicGridLandscapeToolbar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DynamicGridSummaryCard(
     matrix: DynamicCurriculumMatrix,
@@ -286,6 +279,8 @@ internal fun DynamicGridSummaryCard(
     reduceMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
+    @Suppress("UNUSED_VARIABLE")
+    val unusedControlHeight = controlHeight
     val surfaceColor = MaterialTheme.colorScheme.surface
     val arrowButtonSize = if (largeTouchTargets) 44.dp else 36.dp
     val progressRatio = if (summary.totalGridHours > 0) {
@@ -349,6 +344,13 @@ internal fun DynamicGridSummaryCard(
                         size = arrowButtonSize,
                         onClick = onToggleCollapsed
                     )
+
+                    DynamicGridOverflowMenu(
+                        isHorizontal = isHorizontal,
+                        completedCount = summary.completedCount,
+                        onSelectOrientation = onSelectOrientation,
+                        onRequestClear = onRequestClear
+                    )
                 }
             } else {
                 Row(
@@ -368,6 +370,13 @@ internal fun DynamicGridSummaryCard(
                         isCollapsed = false,
                         size = arrowButtonSize,
                         onClick = onToggleCollapsed
+                    )
+
+                    DynamicGridOverflowMenu(
+                        isHorizontal = isHorizontal,
+                        completedCount = summary.completedCount,
+                        onSelectOrientation = onSelectOrientation,
+                        onRequestClear = onRequestClear
                     )
                 }
             }
@@ -412,24 +421,6 @@ internal fun DynamicGridSummaryCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DynamicGridOrientationSegmentedPill(
-                            isHorizontal = isHorizontal,
-                            controlHeight = controlHeight,
-                            onSelectOrientation = onSelectOrientation
-                        )
-
-                        DynamicGridClearPillButton(
-                            enabled = summary.completedCount > 0,
-                            controlHeight = controlHeight,
-                            onClick = onRequestClear
-                        )
                     }
 
                     DynamicGridLegendRow(

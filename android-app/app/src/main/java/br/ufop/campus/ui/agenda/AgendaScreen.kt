@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,9 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.TimelineItemKind
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
+import br.ufop.campus.ui.designsystem.CampusBannerHost
+import br.ufop.campus.ui.designsystem.CampusBannerItem
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -52,6 +56,24 @@ fun AgendaScreen(
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
     val dayOverview = uiState.dayOverview
+    val agendaBanners = remember(
+        uiState.actionErrorMessage,
+        uiState.semesterRangeNotice,
+        uiState.statusBannerMessage
+    ) {
+        buildAgendaBannerItems(
+            actionErrorMessage = uiState.actionErrorMessage,
+            semesterRangeNotice = uiState.semesterRangeNotice,
+            statusBannerMessage = uiState.statusBannerMessage
+        )
+    }
+    val onDismissAgendaBanner: (CampusBannerItem) -> Unit = { banner ->
+        when (banner.id) {
+            AGENDA_BANNER_ERROR_ID -> viewModel.clearActionError()
+            AGENDA_BANNER_SEMESTER_ID -> viewModel.dismissSemesterRangeNotice()
+            AGENDA_BANNER_STATUS_ID -> viewModel.clearBannerMessage()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -80,71 +102,45 @@ fun AgendaScreen(
                             isDark = themeController.isDark
                         )
                     }
-                    item(key = "pane_left_month_selector") {
-                        MonthAndWeekSelectorRow(
-                            monthYearLabel = if (uiState.isMonthCalendarExpanded) {
-                                formatYearMonthTitle(uiState.displayedYearMonth)
-                            } else {
-                                dayOverview.monthYearLabel
-                            },
-                            isCalendarExpanded = uiState.isMonthCalendarExpanded,
-                            showTodayButton = !uiState.isViewingToday,
-                            reduceMotion = a11y.reduceMotion,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onToggleCalendar = { viewModel.toggleMonthCalendar() },
-                            onJumpToToday = { viewModel.jumpToToday() }
-                        )
-                    }
-                    item(key = "pane_left_month_calendar") {
-                        AnimatedVisibility(
-                            visible = uiState.isMonthCalendarExpanded,
-                            enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-                            exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
-                        ) {
-                            ExpandableSemesterCalendarCard(
-                                displayedYearMonth = uiState.displayedYearMonth,
-                                selectedIsoDate = uiState.selectedIsoDate,
-                                monthIndicators = uiState.monthIndicators,
+                    item(key = "pane_left_week_month_strip") {
+                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                            MonthAndWeekSelectorRow(
+                                monthYearLabel = if (uiState.isMonthCalendarExpanded) {
+                                    formatYearMonthTitle(uiState.displayedYearMonth)
+                                } else {
+                                    dayOverview.monthYearLabel
+                                },
+                                isCalendarExpanded = uiState.isMonthCalendarExpanded,
+                                showTodayButton = !uiState.isViewingToday,
                                 reduceMotion = a11y.reduceMotion,
                                 largeTouchTargets = a11y.largeTouchTargets,
-                                onPreviousMonth = { viewModel.previousMonth() },
-                                onNextMonth = { viewModel.nextMonth() },
-                                onSelectMonth = { ym -> viewModel.selectDisplayedMonth(ym) },
+                                onToggleCalendar = { viewModel.toggleMonthCalendar() },
+                                onJumpToToday = { viewModel.jumpToToday() }
+                            )
+                            AnimatedVisibility(
+                                visible = uiState.isMonthCalendarExpanded,
+                                enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
+                                exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+                            ) {
+                                ExpandableSemesterCalendarCard(
+                                    displayedYearMonth = uiState.displayedYearMonth,
+                                    selectedIsoDate = uiState.selectedIsoDate,
+                                    monthIndicators = uiState.monthIndicators,
+                                    reduceMotion = a11y.reduceMotion,
+                                    largeTouchTargets = a11y.largeTouchTargets,
+                                    onPreviousMonth = { viewModel.previousMonth() },
+                                    onNextMonth = { viewModel.nextMonth() },
+                                    onSelectMonth = { ym -> viewModel.selectDisplayedMonth(ym) },
+                                    onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
+                                )
+                            }
+                            WeekDayPillsRow(
+                                days = dayOverview.weekDays,
+                                selectedIsoDate = uiState.selectedIsoDate,
+                                isDark = themeController.isDark,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                daysWithEvents = uiState.weekDaysWithEvents,
                                 onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
-                            )
-                        }
-                    }
-                    item(key = "pane_left_week_strip") {
-                        WeekDayPillsRow(
-                            days = dayOverview.weekDays,
-                            selectedIsoDate = uiState.selectedIsoDate,
-                            isDark = themeController.isDark,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            daysWithEvents = uiState.weekDaysWithEvents,
-                            onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
-                        )
-                    }
-                    uiState.semesterRangeNotice?.let { notice ->
-                        item(key = "pane_left_semester_notice") {
-                            AgendaBannerCard(
-                                message = notice,
-                                isError = false,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                dismissLabel = "Dispensar aviso de período letivo",
-                                onDismiss = { viewModel.dismissSemesterRangeNotice() }
-                            )
-                        }
-                    }
-                    uiState.actionErrorMessage?.let { errMessage ->
-                        item(key = "pane_left_error_banner") {
-                            AgendaBannerCard(
-                                message = errMessage,
-                                isError = true,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                dismissLabel = "Dispensar mensagem de erro",
-                                onDismiss = { viewModel.clearActionError() }
                             )
                         }
                     }
@@ -191,6 +187,14 @@ fun AgendaScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (agendaBanners.isNotEmpty()) {
+                        item(key = "pane_right_banner_host") {
+                            CampusBannerHost(
+                                banners = agendaBanners,
+                                onDismiss = onDismissAgendaBanner
+                            )
+                        }
+                    }
                     item(key = "pane_right_day_summary") {
                         DaySummaryHeader(
                             formattedDate = dayOverview.formattedDate,
@@ -199,18 +203,6 @@ fun AgendaScreen(
                             largeTouchTargets = a11y.largeTouchTargets,
                             onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                         )
-                    }
-                    uiState.statusBannerMessage?.let { message ->
-                        item(key = "pane_right_status_banner") {
-                            AgendaBannerCard(
-                                message = message,
-                                isError = false,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                dismissLabel = "Dispensar aviso",
-                                onDismiss = { viewModel.clearBannerMessage() }
-                            )
-                        }
                     }
                     if (dayOverview.items.isEmpty()) {
                         item(key = "pane_right_empty_state") {
@@ -284,7 +276,7 @@ fun AgendaScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Header editorial: Seu dia no campus + badge de clima tematizado pela paleta ativa
+                // 1. Header editorial compacto ("Agenda" + pílula discreta de clima/campus)
                 item(key = "agenda_header") {
                     AgendaHeaderSection(
                         campusCity = uiState.activeCampus.city,
@@ -293,85 +285,63 @@ fun AgendaScreen(
                     )
                 }
 
-                // 2. Seletor de Mês: Novembro 2026 ▾ à esquerda + [Hoje] à direita
-                item(key = "agenda_month_selector") {
-                    MonthAndWeekSelectorRow(
-                        monthYearLabel = if (uiState.isMonthCalendarExpanded) {
-                            formatYearMonthTitle(uiState.displayedYearMonth)
-                        } else {
-                            dayOverview.monthYearLabel
-                        },
-                        isCalendarExpanded = uiState.isMonthCalendarExpanded,
-                        showTodayButton = !uiState.isViewingToday,
-                        reduceMotion = a11y.reduceMotion,
-                        largeTouchTargets = a11y.largeTouchTargets,
-                        onToggleCalendar = { viewModel.toggleMonthCalendar() },
-                        onJumpToToday = { viewModel.jumpToToday() }
-                    )
-                }
-
-                // 2b. Calendário mensal expansível do semestre letivo com indicadores de atividades
-                item(key = "agenda_month_calendar") {
-                    AnimatedVisibility(
-                        visible = uiState.isMonthCalendarExpanded,
-                        enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-                        exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
-                    ) {
-                        ExpandableSemesterCalendarCard(
-                            displayedYearMonth = uiState.displayedYearMonth,
-                            selectedIsoDate = uiState.selectedIsoDate,
-                            monthIndicators = uiState.monthIndicators,
+                // 2. Faixa de semana e seletor de mês (calendário mensal colapsado até o toque)
+                item(key = "agenda_week_month_strip") {
+                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                        MonthAndWeekSelectorRow(
+                            monthYearLabel = if (uiState.isMonthCalendarExpanded) {
+                                formatYearMonthTitle(uiState.displayedYearMonth)
+                            } else {
+                                dayOverview.monthYearLabel
+                            },
+                            isCalendarExpanded = uiState.isMonthCalendarExpanded,
+                            showTodayButton = !uiState.isViewingToday,
                             reduceMotion = a11y.reduceMotion,
                             largeTouchTargets = a11y.largeTouchTargets,
-                            onPreviousMonth = { viewModel.previousMonth() },
-                            onNextMonth = { viewModel.nextMonth() },
-                            onSelectMonth = { ym -> viewModel.selectDisplayedMonth(ym) },
+                            onToggleCalendar = { viewModel.toggleMonthCalendar() },
+                            onJumpToToday = { viewModel.jumpToToday() }
+                        )
+
+                        AnimatedVisibility(
+                            visible = uiState.isMonthCalendarExpanded,
+                            enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
+                            exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+                        ) {
+                            ExpandableSemesterCalendarCard(
+                                displayedYearMonth = uiState.displayedYearMonth,
+                                selectedIsoDate = uiState.selectedIsoDate,
+                                monthIndicators = uiState.monthIndicators,
+                                reduceMotion = a11y.reduceMotion,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onPreviousMonth = { viewModel.previousMonth() },
+                                onNextMonth = { viewModel.nextMonth() },
+                                onSelectMonth = { ym -> viewModel.selectDisplayedMonth(ym) },
+                                onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
+                            )
+                        }
+
+                        WeekDayPillsRow(
+                            days = dayOverview.weekDays,
+                            selectedIsoDate = uiState.selectedIsoDate,
+                            isDark = themeController.isDark,
+                            largeTouchTargets = a11y.largeTouchTargets,
+                            daysWithEvents = uiState.weekDaysWithEvents,
                             onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
                         )
                     }
                 }
 
-                // 3. Semana completa sem corte (DOM..SÁB distribuídos em weight(1f))
-                item(key = "agenda_week_strip") {
-                    WeekDayPillsRow(
-                        days = dayOverview.weekDays,
-                        selectedIsoDate = uiState.selectedIsoDate,
-                        isDark = themeController.isDark,
-                        largeTouchTargets = a11y.largeTouchTargets,
-                        daysWithEvents = uiState.weekDaysWithEvents,
-                        onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
-                    )
-                }
-
-                // 3b. Banner de aviso de fora do período letivo (IHC-13)
-                uiState.semesterRangeNotice?.let { notice ->
-                    item(key = "agenda_semester_notice") {
-                        AgendaBannerCard(
-                            message = notice,
-                            isError = false,
-                            isDark = themeController.isDark,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            dismissLabel = "Dispensar aviso de período letivo",
-                            onDismiss = { viewModel.dismissSemesterRangeNotice() }
+                // Banner único priorizado (ERROR > WARNING > INFO)
+                if (agendaBanners.isNotEmpty()) {
+                    item(key = "agenda_banner_host") {
+                        CampusBannerHost(
+                            banners = agendaBanners,
+                            onDismiss = onDismissAgendaBanner
                         )
                     }
                 }
 
-                // 3c. Banner de erro de ação (IHC-13)
-                uiState.actionErrorMessage?.let { errMessage ->
-                    item(key = "agenda_error_banner") {
-                        AgendaBannerCard(
-                            message = errMessage,
-                            isError = true,
-                            isDark = themeController.isDark,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            dismissLabel = "Dispensar mensagem de erro",
-                            onDismiss = { viewModel.clearActionError() }
-                        )
-                    }
-                }
-
-                // 4. Resumo do Dia + botão "+ Compromisso"
+                // 3. Resumo do Dia + botão "+ Compromisso"
                 item(key = "agenda_day_summary") {
                     DaySummaryHeader(
                         formattedDate = dayOverview.formattedDate,
@@ -382,7 +352,7 @@ fun AgendaScreen(
                     )
                 }
 
-                // 4b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia
+                // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia
                 uiState.nextClassPreview
                     ?.takeIf { it.isoDate != uiState.selectedIsoDate }
                     ?.let { nextClass ->
@@ -397,21 +367,7 @@ fun AgendaScreen(
                         }
                     }
 
-                // Banner de confirmação
-                uiState.statusBannerMessage?.let { message ->
-                    item(key = "agenda_status_banner") {
-                        AgendaBannerCard(
-                            message = message,
-                            isError = false,
-                            isDark = themeController.isDark,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            dismissLabel = "Dispensar aviso",
-                            onDismiss = { viewModel.clearBannerMessage() }
-                        )
-                    }
-                }
-
-                // 5. Timeline de Cards ou Estado Vazio
+                // 4. Timeline de Cards ou Estado Vazio
                 if (dayOverview.items.isEmpty()) {
                     item(key = "agenda_empty_state") {
                         AgendaEmptyStateCard(

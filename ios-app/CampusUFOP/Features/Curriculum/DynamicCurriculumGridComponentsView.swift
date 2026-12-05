@@ -35,7 +35,6 @@ internal struct DynamicGridHeaderCard: View {
     let isCollapsed: Bool
     let isVerticalOrientation: Bool
     let primaryAccent: Color
-    let onPrimaryAccent: Color
     let palette: DynamicGridSemanticPalette
     let highContrast: Bool
     let reduceMotion: Bool
@@ -48,10 +47,29 @@ internal struct DynamicGridHeaderCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let overflowActions: [CampusOverflowAction] = [
+            CampusOverflowAction(
+                id: "orientation",
+                title: isVerticalOrientation ? "Orientação horizontal" : "Orientação vertical",
+                systemImage: isVerticalOrientation ? "rectangle.split.3x1" : "rectangle.split.1x2"
+            ) {
+                onSelectOrientation(isVerticalOrientation ? "horizontal" : "vertical")
+            },
+            CampusOverflowAction(
+                id: "clear-grid",
+                title: "Limpar disciplinas marcadas",
+                systemImage: "trash",
+                role: .destructive,
+                isDisabled: summary.completedCount == 0
+            ) {
+                onRequestClear()
+            }
+        ]
+
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
             if isCollapsed {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: CampusSpacing.sm) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.xs) {
                         Text("\(summary.completedHours)/\(summary.totalGridHours)h (\(summary.completionPercent)%) · \(summary.completedCount)/\(summary.totalCount)")
                             .font(CampusTheme.tabularFont(size: 12, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
@@ -88,9 +106,12 @@ internal struct DynamicGridHeaderCard: View {
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
                     .accessibilityLabel("Expandir controles da grade dinâmica")
+
+                    CampusOverflowMenu(actions: overflowActions)
                 }
             } else {
-                HStack(spacing: 8) {
+                // Toolbar superior: máximo 3 ações visíveis (Seletor de matriz, Recolher, Overflow ⋯)
+                HStack(spacing: CampusSpacing.sm) {
                     Button {
                         onOpenMatrixPicker()
                     } label: {
@@ -113,7 +134,7 @@ internal struct DynamicGridHeaderCard: View {
                                 .font(CampusTheme.iconFont(size: 11, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, CampusSpacing.md)
                         .padding(.vertical, 6)
                         .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
                     }
@@ -133,6 +154,8 @@ internal struct DynamicGridHeaderCard: View {
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
                     .accessibilityLabel("Recolher controles da grade dinâmica")
+
+                    CampusOverflowMenu(actions: overflowActions)
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
@@ -175,40 +198,7 @@ internal struct DynamicGridHeaderCard: View {
                     }
                 }
 
-                LiquidGlassGroup(spacing: 8) {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 3) {
-                            orientationPill(key: "horizontal", label: "Horizontal", icon: "rectangle.split.3x1")
-                            orientationPill(key: "vertical", label: "Vertical", icon: "rectangle.split.1x2")
-                        }
-                        .padding(3)
-                        .frame(height: 38)
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: false, highContrast: highContrast)
-
-                        Spacer(minLength: 4)
-
-                        Button {
-                            onRequestClear()
-                        } label: {
-                            Label("Limpar", systemImage: "trash")
-                                .font(CampusTheme.font(size: 12, weight: .bold))
-                                .foregroundStyle(
-                                    summary.completedCount > 0
-                                        ? CampusTheme.accessibleTextColor(palette.locked, scheme: colorScheme)
-                                        : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast)
-                                )
-                                .padding(.horizontal, 14)
-                                .frame(height: 38)
-                                .liquidGlassCapsule(selected: false, accent: palette.locked, interactive: summary.completedCount > 0, highContrast: highContrast)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(summary.completedCount == 0)
-                        .minimumTouchTarget(minTouch)
-                        .accessibilityLabel("Limpar disciplinas marcadas na grade")
-                    }
-                }
-
-                HStack(spacing: 12) {
+                HStack(spacing: CampusSpacing.md) {
                     legendDot(label: "Concluída", color: palette.completed, icon: "checkmark.circle.fill")
                     legendDot(label: "Disponível", color: palette.available, icon: "circle")
                     legendDot(label: "Bloqueada", color: palette.locked, icon: "lock.fill")
@@ -216,43 +206,13 @@ internal struct DynamicGridHeaderCard: View {
                 }
             }
         }
-        .padding(isCollapsed ? 10 : 14)
-        .liquidGlassCard(cornerRadius: isCollapsed ? 16 : 20, tint: primaryAccent, highContrast: highContrast)
-    }
-
-    private func orientationPill(key: String, label: String, icon: String) -> some View {
-        let isSelected = (key == "vertical") ? isVerticalOrientation : !isVerticalOrientation
-
-        return Button {
-            onSelectOrientation(key)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                Text(label)
-                    .font(CampusTheme.font(size: 11.5, weight: .bold))
-            }
-            .foregroundStyle(
-                isSelected
-                    ? onPrimaryAccent
-                    : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
-            )
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(isSelected ? primaryAccent : Color.clear)
-            )
-        }
-        .buttonStyle(.plain)
-        .minimumTouchTarget(minTouch)
-        .accessibilityLabel("Modo \(label)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .padding(isCollapsed ? CampusSpacing.md : CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: isCollapsed ? CampusRadius.control : CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
     }
 
     private func legendDot(label: String, color: Color, icon: String) -> some View {
         let accessible = CampusTheme.accessibleTextColor(color, scheme: colorScheme)
-        return HStack(spacing: 4) {
+        return HStack(spacing: CampusSpacing.xs) {
             Image(systemName: icon)
                 .font(CampusTheme.iconFont(size: 10.5, weight: .bold))
                 .foregroundStyle(accessible)
@@ -260,72 +220,6 @@ internal struct DynamicGridHeaderCard: View {
                 .font(CampusTheme.font(size: 11, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
         }
-    }
-}
-
-// MARK: - Inline Feedback Banner
-
-internal struct DynamicGridFeedbackBannerView: View {
-    let banner: DynamicGridFeedbackBanner
-    let lockedBaseColor: Color
-    let highContrast: Bool
-    let onDismiss: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let tint: Color = {
-            switch banner.kind {
-            case .blocked: return lockedBaseColor
-            case .cascade: return CampusSemanticColors.warningAmber(for: colorScheme)
-            case .info: return CampusSemanticColors.successStrong(for: colorScheme)
-            }
-        }()
-        let iconName: String = {
-            switch banner.kind {
-            case .blocked: return "lock.fill"
-            case .cascade: return "arrow.uturn.backward.circle.fill"
-            case .info: return "checkmark.circle.fill"
-            }
-        }()
-        let accessibleTint = CampusTheme.accessibleTextColor(tint, scheme: colorScheme)
-
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: iconName)
-                .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                .foregroundStyle(accessibleTint)
-                .padding(.top, 1)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(banner.title)
-                    .font(CampusTheme.font(size: 12, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let detail = banner.detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(CampusTheme.font(size: 11, weight: .medium))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                onDismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Fechar aviso")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .liquidGlassCard(cornerRadius: 16, tint: tint, highContrast: highContrast)
     }
 }
 

@@ -13,9 +13,18 @@ internal struct CampusMapSearchAndFiltersView: View {
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var isSearchFieldFocused: Bool
+    @State private var isPoiFiltersSheetPresented: Bool = false
 
     private var activePalette: CampusAccentColor {
         appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        appearance?.accessibility.reduceMotion ?? false
     }
 
     private var onPrimaryColor: Color {
@@ -71,6 +80,11 @@ internal struct CampusMapSearchAndFiltersView: View {
                 searchResultsCard
             }
         }
+        .sheet(isPresented: $isPoiFiltersSheetPresented) {
+            poiFiltersSheet
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - Barra de Busca + Seletor de Campus
@@ -118,8 +132,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
-                .frame(minWidth: 30, minHeight: 30)
-                .contentShape(Rectangle())
+                .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Limpar busca e filtros")
             }
 
@@ -162,101 +175,129 @@ internal struct CampusMapSearchAndFiltersView: View {
         .liquidGlassCapsule(selected: false, accent: accentColor, interactive: false, highContrast: highContrast)
     }
 
-    // MARK: - Chips de POI + Salas Livres
+    // MARK: - 3 Chips Primários (Salas Livres, Ônibus, Filtros ▾) + Sheet de 6 POIs
 
     private var filterChipsRow: some View {
         let freeCount = bridge.floorOccupancySummary.freeCount
+        let activePoiCount = bridge.activePoiFilter == nil ? 0 : 1
+        let filterTitle = activePoiCount > 0 ? "Filtros (\(activePoiCount)) ▾" : "Filtros ▾"
 
-        return LiquidGlassGroup(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+        return CampusFilterBar(spacing: CampusSpacing.sm) {
+            CampusFilterChip(
+                title: freeCount > 0 ? "Salas livres (\(freeCount))" : "Salas livres",
+                isSelected: bridge.isFreeRoomsModeEnabled,
+                systemImage: bridge.isFreeRoomsModeEnabled ? "checkmark.circle.fill" : "door.left.hand.open"
+            ) {
+                if !bridge.isFreeRoomsModeEnabled {
+                    bridge.clearSearchAndFilters()
+                    bridge.clearSelection()
+                    isResultsExpanded = false
+                    isSearchFieldFocused = false
+                }
+                bridge.toggleFreeRoomsMode()
+            }
+            .accessibilityLabel("Alternar modo salas livres no andar atual")
+
+            CampusFilterChip(
+                title: "Ônibus",
+                isSelected: false,
+                systemImage: "bus.fill"
+            ) {
+                isSearchFieldFocused = false
+                onOpenBusSchedules()
+            }
+            .accessibilityLabel("Consultar horários de ônibus")
+
+            CampusFilterChip(
+                title: filterTitle,
+                isSelected: activePoiCount > 0,
+                systemImage: "line.3.horizontal.decrease.circle"
+            ) {
+                isSearchFieldFocused = false
+                isPoiFiltersSheetPresented = true
+            }
+            .accessibilityLabel(
+                activePoiCount > 0
+                    ? "Filtros do mapa, \(activePoiCount) categoria ativa: \(bridge.activePoiFilter?.title ?? "")"
+                    : "Abrir filtros de pontos de interesse do mapa"
+            )
+        }
+    }
+
+    private var poiFiltersSheet: some View {
+        let serviceCategories: [CampusPoiType] = [.toilet, .dining, .library]
+        let campusCategories: [CampusPoiType] = [.facultyOffice, .entrance, .busStop]
+
+        return CampusSheetScaffold(
+            title: "Filtros do mapa",
+            subtitle: "Escolha uma categoria de ponto de interesse",
+            onClose: { isPoiFiltersSheetPresented = false }
+        ) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.xl) {
+                    poiFilterGroup(title: "Serviços e estrutura", categories: serviceCategories)
+                    poiFilterGroup(title: "Acadêmico e mobilidade", categories: campusCategories)
+                }
+                .padding(CampusSpacing.lg)
+            }
+        } footer: {
+            HStack(spacing: CampusSpacing.md) {
+                if let currentPoi = bridge.activePoiFilter {
                     Button {
-                        if !bridge.isFreeRoomsModeEnabled {
-                            bridge.clearSearchAndFilters()
-                            bridge.clearSelection()
-                            isResultsExpanded = false
-                            isSearchFieldFocused = false
-                        }
-                        bridge.toggleFreeRoomsMode()
+                        bridge.togglePoiFilter(currentPoi)
+                        isResultsExpanded = !bridge.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        isPoiFiltersSheetPresented = false
                     } label: {
-                        let selected = bridge.isFreeRoomsModeEnabled
-                        HStack(spacing: 5) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : "door.left.hand.open")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                            Text(freeCount > 0 ? "Salas livres (\(freeCount))" : "Salas livres")
-                                .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(
-                            selected
-                                ? onPrimaryColor
-                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
-                        )
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .minimumTouchTarget(minTouch)
-                        .liquidGlassCapsule(selected: selected, accent: accentColor, interactive: true, highContrast: highContrast)
-                    }
-                    .buttonStyle(.plain)
-                    .campusHoverLift()
-                    .accessibilityLabel("Alternar modo salas livres no andar atual")
-
-                    Button {
-                        isSearchFieldFocused = false
-                        onOpenBusSchedules()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "bus.fill")
-                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                            Text("Ônibus")
-                                .font(CampusTheme.font(size: 12, weight: .semibold))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(
-                            CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
-                        )
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .minimumTouchTarget(minTouch)
-                        .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: highContrast)
-                    }
-                    .buttonStyle(.plain)
-                    .campusHoverLift()
-                    .accessibilityLabel("Consultar horários de ônibus")
-
-                    ForEach(CampusPoiType.quickFilterCases) { poiType in
-                        let selected = bridge.activePoiFilter == poiType
-                        Button {
-                            let willActivate = bridge.activePoiFilter != poiType
-                            if willActivate && bridge.isFreeRoomsModeEnabled {
-                                bridge.setFreeRoomsMode(false)
-                            }
-                            bridge.togglePoiFilter(poiType)
-                            isSearchFieldFocused = false
-                            isResultsExpanded = willActivate || !bridge.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: poiType.systemImage)
-                                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                                Text(poiType.title)
-                                    .font(CampusTheme.font(size: 12, weight: .semibold))
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(
-                                selected
-                                    ? onPrimaryColor
-                                    : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
-                            )
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                        Text("Limpar filtro")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(activePalette.highlight(for: colorScheme))
                             .minimumTouchTarget(minTouch)
-                            .liquidGlassCapsule(selected: selected, accent: accentColor, interactive: true, highContrast: highContrast)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                LiquidGlassPrimaryButton(
+                    tint: activePalette.primary(for: colorScheme),
+                    foreground: onPrimaryColor,
+                    minHeight: minTouch
+                ) {
+                    isPoiFiltersSheetPresented = false
+                } label: {
+                    Text("Concluir")
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .padding(.horizontal, CampusSpacing.xl)
+                }
+            }
+        }
+    }
+
+    private func poiFilterGroup(title: String, categories: [CampusPoiType]) -> some View {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            Text(title)
+                .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
+                .accessibilityAddTraits(.isHeader)
+
+            CampusFilterBar(spacing: CampusSpacing.sm) {
+                ForEach(categories) { poiType in
+                    let selected = bridge.activePoiFilter == poiType
+                    CampusFilterChip(
+                        title: poiType.title,
+                        isSelected: selected,
+                        systemImage: poiType.systemImage
+                    ) {
+                        let willActivate = bridge.activePoiFilter != poiType
+                        if willActivate && bridge.isFreeRoomsModeEnabled {
+                            bridge.setFreeRoomsMode(false)
                         }
-                        .buttonStyle(.plain)
-                        .campusHoverLift()
+                        bridge.togglePoiFilter(poiType)
+                        isSearchFieldFocused = false
+                        isResultsExpanded = willActivate || !bridge.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        isPoiFiltersSheetPresented = false
                     }
                 }
-                .padding(.vertical, 2)
             }
         }
     }
@@ -285,8 +326,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
-                .frame(minWidth: 32, minHeight: 32)
-                .contentShape(Rectangle())
+                .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Recolher resultados")
             }
 

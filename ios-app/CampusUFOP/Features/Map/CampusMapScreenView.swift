@@ -19,10 +19,12 @@ public struct CampusMapScreenView: View {
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
-    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
+    private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
+    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
     private var accentColor: Color { (appearance?.accentColor ?? .red).primary(for: colorScheme) }
     private var bottomBarInset: CGFloat { isRegular ? 16 : 82 }
     private var leadingBarInset: CGFloat { isRegular ? 96 : 12 }
+    private var isDetailOpen: Bool { bridge.selectedFeature != nil }
 
     private var activeFloorDisplayLabel: String {
         let floors = bridge.availableFloorsForUi()
@@ -37,21 +39,24 @@ public struct CampusMapScreenView: View {
             CampusMapCanvasView(
                 bridge: bridge,
                 showBuiltInHud: false,
-                topHudInsetPt: 112,
+                topHudInsetPt: isDetailOpen ? 16 : 112,
                 bottomHudInsetPt: bottomBarInset + 52,
                 leadingHudInsetPt: isRegular ? leadingBarInset : 0
             )
             .ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: 0) {
-                topHud
-                    .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
-                Spacer(minLength: 0)
+            if !isDetailOpen {
+                VStack(alignment: .leading, spacing: 0) {
+                    topHud
+                        .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, leadingBarInset)
+                .padding(.trailing, CampusSpacing.md)
+                .padding(.top, CampusSpacing.sm)
+                .transition(reduceMotion ? .identity : .move(edge: .top).combined(with: .opacity))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, leadingBarInset)
-            .padding(.trailing, 12)
-            .padding(.top, 8)
 
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
@@ -60,9 +65,10 @@ public struct CampusMapScreenView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, leadingBarInset)
-            .padding(.trailing, 12)
+            .padding(.trailing, CampusSpacing.md)
             .padding(.bottom, bottomBarInset)
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.86), value: isDetailOpen)
         .onDisappear {
             bridge.cancelPendingBackgroundWork()
         }
@@ -103,39 +109,22 @@ public struct CampusMapScreenView: View {
             }
 
             if let notice = bridge.resolutionNotice, !notice.isEmpty {
-                resolutionNoticeBanner(notice)
+                CampusBannerHost(
+                    items: [
+                        CampusBannerItem(
+                            id: "map-resolution-notice",
+                            priority: .info,
+                            title: notice,
+                            systemImage: "info.circle.fill",
+                            dismissible: true
+                        )
+                    ],
+                    onDismiss: { _ in
+                        bridge.clearResolutionNotice()
+                    }
+                )
             }
         }
-    }
-
-    private func resolutionNoticeBanner(_ text: String) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "info.circle.fill")
-                .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                .foregroundStyle(accentColor)
-
-            Text(text)
-                .font(CampusTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 4)
-
-            Button {
-                bridge.clearResolutionNotice()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(CampusTheme.iconFont(size: 16))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-            }
-            .buttonStyle(.plain)
-            .frame(minWidth: 32, minHeight: 32)
-            .contentShape(Rectangle())
-            .accessibilityLabel("Fechar aviso do mapa")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .liquidGlassCard(cornerRadius: 16, tint: accentColor, interactive: false, highContrast: hc)
     }
 
     // MARK: - HUD Inferior (Andares, Resumo/Detalhes e Atribuição Discreta)

@@ -1,12 +1,9 @@
 package br.ufop.campus.ui.timetable
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -16,43 +13,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,13 +47,81 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.FriendScheduleInfo
 import br.ufop.campus.core.ffi.StudentProfile
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusLimits
+import br.ufop.campus.ui.designsystem.CampusOverflowAction
+import br.ufop.campus.ui.designsystem.CampusOverflowMenu
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSheetScaffold
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
-import br.ufop.campus.ui.theme.campusCardElevation
 
-@OptIn(ExperimentalLayoutApi::class)
+internal fun buildTimetableOverflowActions(
+    effectiveSemester: String,
+    availableSemesters: List<String>,
+    isLandscape: Boolean,
+    isReducedMode: Boolean,
+    showFullDayGrid: Boolean,
+    onToggleLandscape: () -> Unit,
+    onToggleReducedMode: () -> Unit,
+    onToggleFullDayGrid: () -> Unit,
+    onOpenSemesterSheet: () -> Unit
+): List<CampusOverflowAction> = buildList {
+    add(
+        CampusOverflowAction(
+            id = "timetable_orientation",
+            label = if (isLandscape) "Orientação vertical" else "Orientação horizontal",
+            icon = Icons.Outlined.ScreenRotation,
+            contentDescription = if (isLandscape) {
+                "Alternar grade para orientação vertical"
+            } else {
+                "Alternar grade para orientação horizontal"
+            },
+            onClick = onToggleLandscape
+        )
+    )
+    add(
+        CampusOverflowAction(
+            id = "timetable_density",
+            label = if (isReducedMode) "Densidade normal" else "Densidade compacta",
+            icon = if (isReducedMode) Icons.Outlined.UnfoldMore else Icons.Outlined.UnfoldLess,
+            contentDescription = if (isReducedMode) {
+                "Alternar grade para densidade normal"
+            } else {
+                "Alternar grade para densidade compacta"
+            },
+            onClick = onToggleReducedMode
+        )
+    )
+    add(
+        CampusOverflowAction(
+            id = "timetable_hours",
+            label = if (showFullDayGrid) "Mostrar só meus horários" else "Grade completa (07:30–22:40)",
+            icon = Icons.Outlined.Schedule,
+            contentDescription = if (showFullDayGrid) {
+                "Mostrar apenas horários matriculados"
+            } else {
+                "Mostrar faixa horária completa de 07:30 às 22:40"
+            },
+            onClick = onToggleFullDayGrid
+        )
+    )
+    if (availableSemesters.size > 1) {
+        add(
+            CampusOverflowAction(
+                id = "timetable_semester",
+                label = "Semestre ($effectiveSemester)",
+                icon = Icons.Outlined.DateRange,
+                contentDescription = "Trocar semestre da grade. Atual: $effectiveSemester",
+                onClick = onOpenSemesterSheet
+            )
+        )
+    }
+}
+
 @Composable
 internal fun TimetableTopBar(
     effectiveSemester: String,
@@ -96,10 +151,33 @@ internal fun TimetableTopBar(
     onToggleFullDayGrid: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Barra superior compacta sempre visível (seletores, orientação, densidade, faixa de horários e Fechar >= 48.dp fora da tabela)
+    var showSemesterSheet by rememberSaveable { mutableStateOf(false) }
+    val resolvedTouchTarget = minTouchTarget.coerceAtLeast(CampusLimits.MinTouchTarget)
+
+    val overflowActions = remember(
+        effectiveSemester,
+        availableSemesters,
+        isLandscape,
+        isReducedMode,
+        showFullDayGrid
+    ) {
+        buildTimetableOverflowActions(
+            effectiveSemester = effectiveSemester,
+            availableSemesters = availableSemesters,
+            isLandscape = isLandscape,
+            isReducedMode = isReducedMode,
+            showFullDayGrid = showFullDayGrid,
+            onToggleLandscape = onToggleLandscape,
+            onToggleReducedMode = onToggleReducedMode,
+            onToggleFullDayGrid = onToggleFullDayGrid,
+            onOpenSemesterSheet = { showSemesterSheet = true }
+        )
+    }
+
+    // Barra superior com teto de 3 ações visíveis (seletor principal + compartilhar + menu overflow)
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -132,13 +210,15 @@ internal fun TimetableTopBar(
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(CampusSpacing.Sm))
 
-            // Botão X Fechar: círculo visual de 36.dp em área de toque de 48.dp (expande com largeTouchTargets)
             val closeVisualSize = if (largeTouchTargets) 48.dp else 36.dp
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(minTouchTarget)
+                modifier = Modifier.defaultMinSize(
+                    minWidth = resolvedTouchTarget,
+                    minHeight = resolvedTouchTarget
+                )
             ) {
                 Surface(
                     modifier = Modifier.size(closeVisualSize),
@@ -158,46 +238,36 @@ internal fun TimetableTopBar(
             }
         }
 
-        // Barra de controles em 2 linhas limpas: Linha 1 (Seletores + Compartilhar circular), Linha 2 (Ícones de visualização + Faixa horária)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GradeSelectorDropdown(
-                    selectedGradeLabel = selectedGradeLabel,
-                    activeFriend = activeFriend,
-                    studentProfile = studentProfile,
-                    friendSchedules = friendSchedules,
-                    isDark = isDark,
-                    toolbarVisualHeight = toolbarVisualHeight,
-                    onSelectMyGrade = onSelectMyGrade,
-                    onSelectFriend = onSelectFriend,
-                    onRequestRemoveFriend = onRequestRemoveFriend,
-                    onImportFile = onImportFile,
-                    onOpenImportTextDialog = onOpenImportTextDialog,
-                    onOpenQrScanner = onOpenQrScanner,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
+            // Ação 1: Seletor de grade (Minha grade / Amigos / Importar / QR)
+            GradeSelectorDropdown(
+                selectedGradeLabel = selectedGradeLabel,
+                activeFriend = activeFriend,
+                studentProfile = studentProfile,
+                friendSchedules = friendSchedules,
+                isDark = isDark,
+                toolbarVisualHeight = toolbarVisualHeight,
+                onSelectMyGrade = onSelectMyGrade,
+                onSelectFriend = onSelectFriend,
+                onRequestRemoveFriend = onRequestRemoveFriend,
+                onImportFile = onImportFile,
+                onOpenImportTextDialog = onOpenImportTextDialog,
+                onOpenQrScanner = onOpenQrScanner,
+                modifier = Modifier.weight(1f)
+            )
 
-                SemesterSelectorDropdown(
-                    effectiveSemester = effectiveSemester,
-                    availableSemesters = availableSemesters,
-                    toolbarVisualHeight = toolbarVisualHeight,
-                    onSelectSemester = onSelectSemester
-                )
-            }
-
-            // Botão circular tonal Compartilhar (.ufopgrade) — sempre fixo na extremidade direita
-            val shareVisualSize = if (largeTouchTargets) minTouchTarget else 40.dp
+            // Ação 2: Compartilhar grade (.ufopgrade / QR)
+            val shareVisualSize = if (largeTouchTargets) resolvedTouchTarget else 40.dp
             IconButton(
                 onClick = onShareGrade,
-                modifier = Modifier.size(minTouchTarget)
+                modifier = Modifier.defaultMinSize(
+                    minWidth = resolvedTouchTarget,
+                    minHeight = resolvedTouchTarget
+                )
             ) {
                 Surface(
                     modifier = Modifier.size(shareVisualSize),
@@ -215,240 +285,71 @@ internal fun TimetableTopBar(
                     }
                 }
             }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TimetableToolbarIconButton(
-                icon = Icons.Outlined.ScreenRotation,
-                isActive = isLandscape,
-                tooltipText = if (isLandscape) "Orientação horizontal" else "Orientação vertical",
-                contentDescriptionText = if (isLandscape) {
-                    "Orientação horizontal ativa. Toque para alternar para vertical"
-                } else {
-                    "Orientação vertical ativa. Toque para alternar para horizontal"
-                },
-                onClickLabel = if (isLandscape) {
-                    "Alternar para orientação vertical"
-                } else {
-                    "Alternar para orientação horizontal"
-                },
-                visualSize = if (largeTouchTargets) minTouchTarget else 40.dp,
-                minTouchTarget = minTouchTarget,
-                onClick = onToggleLandscape
-            )
-
-            TimetableToolbarIconButton(
-                icon = if (isReducedMode) Icons.Outlined.UnfoldMore else Icons.Outlined.UnfoldLess,
-                isActive = isReducedMode,
-                tooltipText = if (isReducedMode) "Densidade compacta" else "Densidade normal",
-                contentDescriptionText = if (isReducedMode) {
-                    "Modo compacto ativo. Toque para alternar para normal"
-                } else {
-                    "Modo normal ativo. Toque para alternar para compacto"
-                },
-                onClickLabel = if (isReducedMode) "Alternar para modo normal" else "Alternar para modo compacto",
-                visualSize = if (largeTouchTargets) minTouchTarget else 40.dp,
-                minTouchTarget = minTouchTarget,
-                onClick = onToggleReducedMode
-            )
-
-            TimetableToolbarChip(
-                label = if (showFullDayGrid) "07:30–22:40" else "Meus horários",
-                icon = Icons.Outlined.Schedule,
-                isActive = showFullDayGrid,
-                visualHeight = toolbarVisualHeight,
-                onClickLabel = if (showFullDayGrid) "Mostrar só meus horários" else "Mostrar grade completa de 07:30 às 22:40",
-                onClick = onToggleFullDayGrid
+            // Ação 3: Menu de overflow padronizado (orientação, densidade, faixa de horário, semestre)
+            CampusOverflowMenu(
+                actions = overflowActions,
+                contentDescription = "Mais opções da grade"
             )
         }
 
         Spacer(modifier = Modifier.height(2.dp))
     }
-}
 
-@Composable
-private fun SemesterSelectorDropdown(
-    effectiveSemester: String,
-    availableSemesters: List<String>,
-    toolbarVisualHeight: Dp,
-    onSelectSemester: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        ExpressiveSelectorPill(
-            label = effectiveSemester,
-            isHighlighted = false,
-            visualHeight = toolbarVisualHeight,
-            onClick = { expanded = true }
+    if (showSemesterSheet) {
+        TimetableSemesterPickerSheet(
+            effectiveSemester = effectiveSemester,
+            availableSemesters = availableSemesters,
+            onSelectSemester = { semester ->
+                onSelectSemester(semester)
+                showSemesterSheet = false
+            },
+            onDismiss = { showSemesterSheet = false }
         )
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            availableSemesters.forEach { semesterOption ->
-                val isSelected = semesterOption == effectiveSemester
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = semesterOption,
-                            fontWeight = if (isSelected) {
-                                FontWeight.Bold
-                            } else {
-                                FontWeight.Normal
-                            }
-                        )
-                    },
-                    trailingIcon = if (isSelected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Semestre ativo",
-                                tint = campusAccentTextColor(),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        onSelectSemester(semesterOption)
-                        expanded = false
-                    }
-                )
-            }
-        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimetableToolbarIconButton(
-    icon: ImageVector,
-    isActive: Boolean,
-    tooltipText: String,
-    contentDescriptionText: String,
-    onClickLabel: String,
-    visualSize: Dp,
-    minTouchTarget: Dp,
-    onClick: () -> Unit
+private fun TimetableSemesterPickerSheet(
+    effectiveSemester: String,
+    availableSemesters: List<String>,
+    onSelectSemester: (String) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = {
-            PlainTooltip {
-                Text(text = tooltipText)
-            }
-        },
-        state = rememberTooltipState()
+    val touchTarget = campusTouchTargetSize()
+
+    CampusSheetScaffold(
+        title = "Selecionar semestre",
+        subtitle = "Escolha o período letivo da grade",
+        onDismiss = onDismiss
     ) {
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-                .clip(CircleShape)
-                .semantics(mergeDescendants = true) {
-                    selected = isActive
-                    role = Role.Button
-                    contentDescription = contentDescriptionText
-                }
-                .clickable(onClickLabel = onClickLabel, onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier.size(visualSize),
-                shape = CircleShape,
-                color = if (isActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                border = campusCardBorder()
+        CampusGroupedList(items = availableSemesters) { _, semesterOption ->
+            val isSelected = semesterOption == effectiveSemester
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = touchTarget)
+                    .clickable(role = Role.RadioButton) { onSelectSemester(semesterOption) }
+                    .padding(horizontal = CampusSpacing.Lg, vertical = CampusSpacing.Md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = semesterOption,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (isSelected) {
                     Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(if (minTouchTarget >= 56.dp) 22.dp else 18.dp),
-                        tint = if (isActive) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Semestre ativo",
+                        tint = campusAccentTextColor(),
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TimetableToolbarChip(
-    label: String,
-    icon: ImageVector,
-    isActive: Boolean,
-    visualHeight: Dp,
-    onClickLabel: String,
-    contentDescriptionText: String? = null,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .defaultMinSize(minHeight = visualHeight)
-            .clip(RoundedCornerShape(50))
-            .semantics(mergeDescendants = true) {
-                selected = isActive
-                role = Role.Button
-                if (contentDescriptionText != null) {
-                    contentDescription = contentDescriptionText
-                }
-            }
-            .clickable(onClickLabel = onClickLabel, onClick = onClick),
-        shape = RoundedCornerShape(CampusPillRadius),
-        color = if (isActive) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        border = campusCardBorder()
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = 11.dp,
-                vertical = if (visualHeight >= 48.dp) 10.dp else 6.dp
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = if (isActive) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isActive) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                softWrap = false
-            )
         }
     }
 }
@@ -468,7 +369,7 @@ internal fun ExpressiveSelectorPill(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = visualHeight),
-        shape = RoundedCornerShape(CampusPillRadius),
+        shape = CampusRadius.ChipShape,
         color = if (isHighlighted) {
             MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.70f)
         } else {

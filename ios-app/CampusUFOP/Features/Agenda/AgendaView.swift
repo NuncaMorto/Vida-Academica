@@ -9,6 +9,8 @@ public struct AgendaView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var commitmentToDelete: AgendaTimelineItem?
+    @State private var isMonthCalendarExpanded: Bool = false
+    @State private var dismissedBannerIds: Set<String> = []
 
     public init(
         viewModel: AgendaViewModel,
@@ -30,8 +32,16 @@ public struct AgendaView: View {
         appearance?.accessibility.highContrastMode ?? false
     }
 
+    private var reduceMotion: Bool {
+        appearance?.accessibility.reduceMotion ?? false
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
     private var minTouch: CGFloat {
-        appearance?.accessibility.minTouchHeight ?? 48
+        appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
     }
 
     public var body: some View {
@@ -47,49 +57,40 @@ public struct AgendaView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     if isRegular {
                         HStack(alignment: .top, spacing: 22) {
-                            VStack(alignment: .leading, spacing: 18) {
-                                headerSection(activeCampus: activeCampus, overview: overview)
+                            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                                headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
 
-                                weekStripCard(overview: overview)
+                                weekStripCard(overview: overview, termBanner: termBanner)
 
-                                academicTermCard(banner: termBanner)
-
-                                if let spotlight, spotlight.dateIso != overview.selectedDateIso {
-                                    nextClassRedirectBanner(spotlight: spotlight)
-                                }
+                                agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
                             }
                             .frame(width: 380)
 
-                            VStack(alignment: .leading, spacing: 18) {
+                            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                                 dayHeaderSection(overview: overview)
 
                                 timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
+                        .padding(.horizontal, CampusSpacing.xxl)
+                        .padding(.top, CampusSpacing.lg)
                         .padding(.bottom, 32)
                         .campusReadableWidth(1160)
                     } else {
-                        LazyVStack(alignment: .leading, spacing: 18) {
-                            headerSection(activeCampus: activeCampus, overview: overview)
+                        LazyVStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                            headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
 
-                            weekStripCard(overview: overview)
+                            weekStripCard(overview: overview, termBanner: termBanner)
 
-                            academicTermCard(banner: termBanner)
-
-                            // Só exibe o anúncio separado se a próxima aula NÃO estiver no dia já visível abaixo (IHC Sprint 14)
-                            if let spotlight, spotlight.dateIso != overview.selectedDateIso {
-                                nextClassRedirectBanner(spotlight: spotlight)
-                            }
+                            agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
 
                             dayHeaderSection(overview: overview)
 
                             timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.top, 12)
+                        .padding(.horizontal, CampusSpacing.lg)
+                        .padding(.top, CampusSpacing.md)
                         .padding(.bottom, 108)
                     }
                 }
@@ -126,7 +127,7 @@ public struct AgendaView: View {
                     selectedDateLabel: overview.fullDateHeader,
                     activeCampus: activeCampus,
                     onSave: { title, description, startTime, endTime, location in
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        applyAgendaAnimation {
                             viewModel.addCommitment(
                                 title: title,
                                 description: description,
@@ -155,7 +156,7 @@ public struct AgendaView: View {
                 presenting: commitmentToDelete
             ) { item in
                 Button("Excluir compromisso", role: .destructive) {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                    applyAgendaAnimation {
                         viewModel.deleteCommitment(id: item.id)
                     }
                     commitmentToDelete = nil
@@ -171,110 +172,121 @@ public struct AgendaView: View {
 
     // MARK: Header
 
-    private func headerSection(activeCampus: UfopCampusInfo, overview: AgendaDayOverview) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
-                Text("AGENDA · \(overview.semesterTag)")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(accent)
+    private func agendaSubtitle(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> String {
+        if termBanner.title.lowercased().hasPrefix("semestre") {
+            return termBanner.title
+        }
+        return "\(overview.semesterTag) · \(termBanner.title)"
+    }
 
-                Spacer()
-
-                Menu {
-                    ForEach(viewModel.campuses) { campus in
-                        Button {
-                            withAnimation(.snappy) {
-                                viewModel.setActiveCampus(campus.id)
-                            }
-                        } label: {
-                            HStack {
-                                Text("\(campus.fullLabel) · \(campus.weatherTempC) °C")
-                                if campus.id == activeCampus.id {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    let accentObj = appearance?.accentColor ?? .red
-                    HStack(spacing: 5) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
-                            .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
-
-                        Text("\(activeCampus.city) · \(activeCampus.weatherTempC)°C")
-                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                            .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(CampusTheme.weatherBadgeBackground(for: colorScheme, accent: accentObj))
-                    )
-                    .overlay {
-                        if hc {
-                            Capsule(style: .continuous)
-                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                        }
-                    }
-                }
-                .accessibilityLabel("Campus ativo: \(activeCampus.fullLabel)")
-            }
-
-            Text("Seu dia no campus")
-                .font(CampusTheme.font(size: 28, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                .accessibilityAddTraits(.isHeader)
-
-            if !viewModel.store.studentProfile.fullName.isEmpty {
-                Text("\(viewModel.store.studentProfile.fullName) · \(viewModel.store.studentProfile.courseName)")
-                    .font(CampusTheme.font(size: 13, weight: .medium))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    .lineLimit(1)
-            } else {
-                Text("Um dia de cada vez. Tudo por aqui.")
-                    .font(CampusTheme.font(size: 14, weight: .regular))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-            }
+    private func headerSection(
+        activeCampus: UfopCampusInfo,
+        overview: AgendaDayOverview,
+        termBanner: AcademicTermBannerInfo
+    ) -> some View {
+        CampusPageHeader(
+            title: "Agenda",
+            subtitle: agendaSubtitle(overview: overview, termBanner: termBanner)
+        ) {
+            campusWeatherPill(activeCampus: activeCampus)
         }
     }
 
-    // MARK: 7-Day Full-Width Week Strip (SEG..DOM without clipping)
+    private func campusWeatherPill(activeCampus: UfopCampusInfo) -> some View {
+        let accentObj = appearance?.accentColor ?? .red
+        return Menu {
+            ForEach(viewModel.campuses) { campus in
+                Button {
+                    applyAgendaAnimation {
+                        viewModel.setActiveCampus(campus.id)
+                    }
+                } label: {
+                    HStack {
+                        Text("\(campus.fullLabel) · \(campus.weatherTempC) °C")
+                        if campus.id == activeCampus.id {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: CampusSpacing.xs + 1) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                    .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
 
-    private func weekStripCard(overview: AgendaDayOverview) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(overview.monthLabel)
-                    .font(CampusTheme.font(size: 15, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                Text("\(activeCampus.city) · \(activeCampus.weatherTempC)°C")
+                    .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, CampusSpacing.md)
+            .padding(.vertical, CampusSpacing.xs + 2)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(CampusTheme.weatherBadgeBackground(for: colorScheme, accent: accentObj))
+            )
+            .overlay {
+                if hc {
+                    Capsule(style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+                }
+            }
+        }
+        .minimumTouchTarget(minTouch)
+        .accessibilityLabel("Campus ativo: \(activeCampus.fullLabel), \(activeCampus.weatherTempC) graus")
+    }
 
-                LiquidGlassGroup(spacing: 4) {
-                    HStack(spacing: 4) {
+    // MARK: 7-Day Full-Width Week Strip + Expandable Month Calendar
+
+    private func weekStripCard(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
+            HStack(alignment: .center, spacing: CampusSpacing.sm) {
+                Button {
+                    applyAgendaAnimation {
+                        isMonthCalendarExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: CampusSpacing.xs + 2) {
+                        Text(overview.monthLabel)
+                            .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+
+                        Image(systemName: isMonthCalendarExpanded ? "chevron.up" : "chevron.down")
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    }
+                }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel(isMonthCalendarExpanded ? "Recolher calendário de \(overview.monthLabel)" : "Expandir calendário de \(overview.monthLabel)")
+
+                LiquidGlassGroup(spacing: CampusSpacing.xs) {
+                    HStack(spacing: CampusSpacing.xs) {
                         Button {
-                            withAnimation(.snappy) { viewModel.store.shiftAgendaWeek(by: -1) }
+                            applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: -1) }
                         } label: {
                             Image(systemName: "chevron.left")
                                 .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .frame(width: 28, height: 28)
+                                .frame(width: 32, height: 32)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
                         }
                         .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
                         .accessibilityLabel("Semana anterior")
 
                         Button {
-                            withAnimation(.snappy) { viewModel.store.shiftAgendaWeek(by: 1) }
+                            applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: 1) }
                         } label: {
                             Image(systemName: "chevron.right")
                                 .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .frame(width: 28, height: 28)
+                                .frame(width: 32, height: 32)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
                         }
                         .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
                         .accessibilityLabel("Próxima semana")
                     }
                 }
@@ -282,38 +294,107 @@ public struct AgendaView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(.snappy) {
+                    applyAgendaAnimation {
                         viewModel.store.jumpAgendaToToday()
                     }
                 } label: {
                     Text("Hoje")
-                        .font(CampusTheme.font(size: 11, weight: .bold))
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance?.accentColor ?? .red))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, CampusSpacing.md)
+                        .padding(.vertical, CampusSpacing.xs + 2)
                         .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
                 }
                 .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Ir para o dia de hoje")
             }
 
-            HStack(spacing: 4) {
-                ForEach(overview.weekDays) { chip in
-                    dayChipButton(chip: chip)
+            if isMonthCalendarExpanded {
+                monthCalendarGrid(overview: overview, termBanner: termBanner)
+            } else {
+                HStack(spacing: CampusSpacing.xs) {
+                    ForEach(overview.weekDays) { chip in
+                        dayChipButton(chip: chip)
+                    }
                 }
             }
         }
-        .padding(14)
-        .liquidGlassCard(cornerRadius: 22, tint: accent, highContrast: hc)
+        .padding(CampusSpacing.md + 2)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
+    }
+
+    @ViewBuilder
+    private func monthCalendarGrid(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
+        let cells = Self.buildMonthGridCells(for: overview.selectedDateIso)
+        let todayIso = CampusStore.todayIsoDateString()
+        let weekdayHeaders = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: CampusSpacing.xs), count: 7),
+                spacing: CampusSpacing.xs
+            ) {
+                ForEach(weekdayHeaders, id: \.self) { label in
+                    Text(label)
+                        .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .frame(maxWidth: .infinity)
+                }
+
+                ForEach(cells) { cell in
+                    if let day = cell.dayNumber, let iso = cell.dateIso {
+                        let isSelected = iso == overview.selectedDateIso
+                        let isToday = iso == todayIso
+                        Button {
+                            applyAgendaAnimation {
+                                viewModel.store.selectAgendaDate(iso)
+                            }
+                        } label: {
+                            Text("\(day)")
+                                .font(CampusTheme.tabularFont(size: 13, weight: isSelected || isToday ? .bold : .medium, boldBoost: boldBoost))
+                                .foregroundStyle(
+                                    isSelected
+                                        ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme)
+                                        : (isToday ? accent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                )
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control / 2, style: .continuous)
+                                        .fill(
+                                            isSelected
+                                                ? accent
+                                                : (isToday ? (appearance?.accentColor ?? .red).surface2(for: colorScheme) : Color.clear)
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
+                        .accessibilityLabel("Dia \(day)\(isSelected ? ", selecionado" : "")")
+                    } else {
+                        Color.clear
+                            .frame(maxWidth: .infinity, minHeight: minTouch)
+                    }
+                }
+            }
+
+            Divider()
+                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+
+            Text("\(termBanner.badge) · \(termBanner.detail)")
+                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                .lineLimit(2)
+        }
     }
 
     private func dayChipButton(chip: AgendaDayChip) -> some View {
         Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+            applyAgendaAnimation {
                 viewModel.selectDay(chip)
             }
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: CampusSpacing.xs) {
                 Text(chip.weekdayShort)
                     .font(CampusTheme.font(size: 10, weight: .bold))
                     .foregroundStyle(chip.isSelected ? accent : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
@@ -333,13 +414,13 @@ public struct AgendaView: View {
                     .frame(width: 4, height: 4)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.vertical, CampusSpacing.sm)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                     .fill(chip.isSelected ? (appearance?.accentColor ?? .red).surface2(for: colorScheme) : Color.clear)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                     .strokeBorder(hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: chip.isSelected ? 1.5 : 1)
             )
         }
@@ -349,72 +430,63 @@ public struct AgendaView: View {
         .accessibilityLabel("\(chip.weekdayShort) \(chip.dayNumber)\(chip.isSelected ? ", selecionado" : "")")
     }
 
-    // MARK: Term Banner & Off-Day Next Class Pill
+    // MARK: Single-Slot Banner Host (error > warning > info)
 
-    private func academicTermCard(banner: AcademicTermBannerInfo) -> some View {
-        let bannerColor = banner.isRecessOrBreak ? CampusSemanticColors.warningVivid(for: colorScheme) : accent
-        return HStack(spacing: 10) {
-            Image(systemName: banner.isRecessOrBreak ? "calendar.badge.exclamationmark" : "graduationcap.fill")
-                .font(CampusTheme.iconFont(size: 15, weight: .semibold))
-                .foregroundStyle(bannerColor)
+    private func agendaBannerHost(
+        overview: AgendaDayOverview,
+        spotlight: AgendaClassSpotlight?,
+        termBanner: AcademicTermBannerInfo
+    ) -> some View {
+        var items: [CampusBannerItem] = []
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(banner.title)
-                    .font(CampusTheme.font(size: 13, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                Text(banner.detail)
-                    .font(CampusTheme.font(size: 11))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+        if termBanner.isRecessOrBreak {
+            let termId = "term-\(overview.selectedDateIso)-\(termBanner.badge)"
+            if !dismissedBannerIds.contains(termId) {
+                items.append(
+                    CampusBannerItem(
+                        id: termId,
+                        priority: .warning,
+                        title: termBanner.title,
+                        message: termBanner.detail,
+                        systemImage: "calendar.badge.exclamationmark",
+                        dismissible: true
+                    )
+                )
             }
-
-            Spacer()
-
-            Text(banner.badge)
-                .font(CampusTheme.font(size: 9, weight: .bold))
-                .foregroundStyle(bannerColor)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(bannerColor.opacity(0.14)))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .liquidGlassCard(cornerRadius: 16, tint: bannerColor, highContrast: hc)
-    }
 
-    private func nextClassRedirectBanner(spotlight: AgendaClassSpotlight) -> some View {
-        Button {
-            withAnimation(.snappy) {
-                viewModel.store.selectAgendaDate(spotlight.dateIso)
+        if let spotlight, spotlight.dateIso != overview.selectedDateIso {
+            let spotId = "next-class-\(spotlight.dateIso)-\(spotlight.item.id)"
+            if !dismissedBannerIds.contains(spotId) {
+                items.append(
+                    CampusBannerItem(
+                        id: spotId,
+                        priority: .info,
+                        title: "\(spotlight.isOngoing ? "Agora" : "Próxima aula · \(spotlight.dayLabel)"): \(spotlight.item.title)",
+                        message: "\(spotlight.item.startTime)–\(spotlight.item.endTime) · \(spotlight.item.location)",
+                        systemImage: spotlight.isOngoing ? "bolt.fill" : "clock.fill",
+                        actionTitle: "Ver",
+                        dismissible: true
+                    )
+                )
             }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: spotlight.isOngoing ? "bolt.fill" : "clock.fill")
-                    .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                    .foregroundStyle(accent)
+        }
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(spotlight.isOngoing ? "Agora" : "Próxima aula · \(spotlight.dayLabel)"): \(spotlight.item.title)")
-                        .font(CampusTheme.font(size: 12, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        .lineLimit(1)
-                    Text("\(spotlight.item.startTime)–\(spotlight.item.endTime) · \(spotlight.item.location)")
-                        .font(CampusTheme.tabularFont(size: 11, weight: .regular))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .lineLimit(1)
+        return CampusBannerHost(
+            items: items,
+            onAction: { item in
+                if item.id.hasPrefix("next-class-"), let spotlight {
+                    applyAgendaAnimation {
+                        viewModel.store.selectAgendaDate(spotlight.dateIso)
+                    }
                 }
-
-                Spacer()
-
-                Image(systemName: "arrow.right.circle.fill")
-                    .font(CampusTheme.iconFont(size: 16))
-                    .foregroundStyle(accent)
+            },
+            onDismiss: { item in
+                applyAgendaAnimation {
+                    dismissedBannerIds.insert(item.id)
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .liquidGlassCard(cornerRadius: 16, tint: accent, interactive: true, highContrast: hc)
-        }
-        .buttonStyle(.plain)
-        .minimumTouchTarget(minTouch)
+        )
     }
 
     // MARK: Day Summary Header
@@ -424,13 +496,13 @@ public struct AgendaView: View {
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(safeDateHeader)
-                    .font(CampusTheme.font(size: 18, weight: .bold))
+                    .font(CampusTypography.titleLarge(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                     .lineLimit(2)
                     .minimumScaleFactor(0.92)
 
                 Text(overview.summarySubtitle)
-                    .font(CampusTheme.tabularFont(size: 13, weight: .medium))
+                    .font(CampusTheme.tabularFont(size: 13, weight: .medium, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
 
@@ -443,11 +515,11 @@ public struct AgendaView: View {
                     Image(systemName: "plus")
                         .font(CampusTheme.iconFont(size: 11, weight: .bold))
                     Text("Compromisso")
-                        .font(CampusTheme.font(size: 12, weight: .bold))
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                 }
                 .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, CampusSpacing.md)
+                .padding(.vertical, CampusSpacing.sm)
                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
             }
             .buttonStyle(.plain)
@@ -461,34 +533,18 @@ public struct AgendaView: View {
     @ViewBuilder
     private func timelineSection(items: [AgendaTimelineItem], spotlight: AgendaClassSpotlight?, selectedDateIso: String) -> some View {
         if items.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "sun.max.fill")
-                    .font(CampusTheme.iconFont(size: 28))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-
-                Text("Dia livre no campus")
-                    .font(CampusTheme.font(size: 16, weight: .semibold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-
-                Text("Nenhuma aula ou compromisso agendado para este dia.")
-                    .font(CampusTheme.font(size: 13, weight: .regular))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    .multilineTextAlignment(.center)
-
-                Button {
-                    viewModel.openAddCommitmentSheet()
-                } label: {
-                    Label("Agendar grupo de estudos ou monitoria", systemImage: "plus.circle.fill")
-                        .font(CampusTheme.font(size: 13, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
+            CampusSurfaceCard(padding: CampusSpacing.sm) {
+                CampusEmptyState(
+                    systemImage: "sun.max.fill",
+                    title: "Dia livre no campus",
+                    description: "Nenhuma aula ou compromisso agendado para este dia.",
+                    actionTitle: "Agendar compromisso",
+                    actionSystemImage: "plus.circle.fill",
+                    onAction: {
+                        viewModel.openAddCommitmentSheet()
+                    }
+                )
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 32)
-            .padding(.horizontal, 18)
-            .liquidGlassCard(highContrast: hc)
         } else {
             LazyVStack(spacing: 12) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -659,6 +715,7 @@ public struct AgendaView: View {
                                         .background(Capsule().fill(CampusSemanticColors.critical(for: colorScheme).opacity(0.12)))
                                     }
                                     .buttonStyle(.plain)
+                                    .minimumTouchTarget(minTouch)
                                     .accessibilityLabel("Excluir compromisso \(item.title)")
                                 } else if !useBorderIndicator {
                                     statusBadge(for: item.attendanceStatus)
@@ -680,6 +737,51 @@ public struct AgendaView: View {
             }
             .campusHoverLift()
         }
+    }
+
+    private func applyAgendaAnimation(_ updates: () -> Void) {
+        if reduceMotion {
+            updates()
+        } else {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                updates()
+            }
+        }
+    }
+
+    private struct AgendaMonthGridCell: Identifiable {
+        let id: String
+        let dayNumber: Int?
+        let dateIso: String?
+    }
+
+    private static func buildMonthGridCells(for selectedDateIso: String) -> [AgendaMonthGridCell] {
+        let cal = Calendar(identifier: .gregorian)
+        let selected = CampusStore.parseIsoDate(selectedDateIso) ?? Date()
+        let comps = cal.dateComponents([.year, .month], from: selected)
+        guard let year = comps.year,
+              let month = comps.month,
+              let firstOfMonth = cal.date(from: DateComponents(year: year, month: month, day: 1)),
+              let dayRange = cal.range(of: .day, in: .month, for: firstOfMonth) else {
+            return []
+        }
+
+        let leadingEmpty = max(0, CampusStore.isoWeekdayIndex(from: firstOfMonth) - 1)
+        var cells: [AgendaMonthGridCell] = []
+        cells.reserveCapacity(leadingEmpty + dayRange.count)
+
+        for idx in 0..<leadingEmpty {
+            cells.append(AgendaMonthGridCell(id: "empty-\(year)-\(month)-\(idx)", dayNumber: nil, dateIso: nil))
+        }
+
+        for day in dayRange {
+            if let dayDate = cal.date(from: DateComponents(year: year, month: month, day: day)) {
+                let iso = CampusStore.isoString(from: dayDate)
+                cells.append(AgendaMonthGridCell(id: iso, dayNumber: day, dateIso: iso))
+            }
+        }
+
+        return cells
     }
 
     private static func formatDateHeaderNoOrphan(_ raw: String) -> String {
@@ -868,6 +970,8 @@ public struct AddCommitmentSheetView: View {
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
                         }
                         .buttonStyle(.plain)
+                        .minimumTouchTarget(appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget)
+                        .accessibilityLabel("Fechar")
                     }
 
                     VStack(alignment: .leading, spacing: 4) {

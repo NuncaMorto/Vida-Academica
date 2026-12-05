@@ -10,6 +10,7 @@ public struct DisciplinesView: View {
 
     @State private var searchQuery: String = ""
     @State private var isMatrixPresented: Bool = false
+    @State private var isFiltersSheetPresented: Bool = false
 
     private var isRegular: Bool {
         horizontalSizeClass == .regular
@@ -29,8 +30,22 @@ public struct DisciplinesView: View {
 
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
-    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
+    private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
+    private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
+    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
     private var isBarsMode: Bool { viewModel.store.disciplinesLayoutMode == "bars" }
+
+    private var activeFiltersCount: Int {
+        var count = 0
+        if viewModel.departmentFilter != "Todos os departamentos" {
+            count += 1
+        }
+        if let defaultSemester = viewModel.availableSemesters.first,
+           viewModel.semesterFilter != defaultSemester {
+            count += 1
+        }
+        return count
+    }
 
     private var displayedDisciplines: [DisciplineSummaryCard] {
         let needle = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -50,16 +65,14 @@ public struct DisciplinesView: View {
 
             HStack(alignment: .top, spacing: 0) {
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                         headerSection
-                        quickActionsRow
-                        filtersAndLayoutRow
-                        searchBarSection
+                        searchAndControlsRow
                         disciplinesCollectionSection
                         footerLegendSection
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 18)
+                    .padding(.horizontal, CampusSpacing.xl)
+                    .padding(.top, CampusSpacing.lg)
                     .padding(.bottom, isRegular ? 32 : 108)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
@@ -138,6 +151,11 @@ public struct DisciplinesView: View {
             )
             .presentationCornerRadius(30)
         }
+        .sheet(isPresented: $isFiltersSheetPresented) {
+            filtersSheetContent
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $viewModel.isAddCoursePresented) {
             AddCourseSheetView(
                 semester: viewModel.semesterFilter,
@@ -189,26 +207,10 @@ public struct DisciplinesView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        let primary = resolvedAccent.primary(for: colorScheme)
-
-        return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("SEMESTRE \(viewModel.semesterFilter)")
-                    .font(CampusTheme.font(size: 11, weight: .bold))
-                    .tracking(1.0)
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                Text("Disciplinas")
-                    .font(CampusTheme.font(size: 30, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-
-                Text("Seu acompanhamento de faltas")
-                    .font(CampusTheme.font(size: 14, weight: .medium))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-            }
-
-            Spacer(minLength: 8)
-
+        CampusPageHeader(
+            title: "Disciplinas",
+            subtitle: "Semestre \(viewModel.semesterFilter)"
+        ) {
             Button {
                 viewModel.openAddCourseSheet()
             } label: {
@@ -221,214 +223,197 @@ public struct DisciplinesView: View {
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
-            .padding(.top, 8)
+            .campusHoverLift()
             .accessibilityLabel("Adicionar nova disciplina")
         }
     }
 
-    // MARK: - Bento Shortcuts ("Matriz" + "Grade")
+    // MARK: - Compact Search + Filters + Quick Overflow (Grade / Matriz)
 
-    private var quickActionsRow: some View {
+    private var searchAndControlsRow: some View {
         let primary = resolvedAccent.primary(for: colorScheme)
+        let filterLabel = activeFiltersCount > 0 ? "Filtros (\(activeFiltersCount))" : "Filtros"
 
-        return HStack(spacing: 10) {
-            Button {
-                isMatrixPresented = true
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "book.pages.fill")
-                        .font(CampusTheme.iconFont(size: 15, weight: .semibold))
-                        .foregroundStyle(primary)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
+        return HStack(spacing: CampusSpacing.sm) {
+            HStack(spacing: CampusSpacing.sm) {
+                Image(systemName: "magnifyingglass")
+                    .font(CampusTheme.iconFont(size: 14, weight: .medium))
+                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Matriz")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        Text("Cursos & PPCs")
-                            .font(CampusTheme.font(size: 11, weight: .medium))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .lineLimit(1)
+                TextField("Buscar disciplina...", text: $searchQuery)
+                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                if !searchQuery.isEmpty {
+                    Button {
+                        searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(CampusTheme.iconFont(size: 15))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                     }
-                    Spacer(minLength: 0)
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Limpar busca")
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: max(56, minTouch))
-                .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, highContrast: hc)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Abrir matriz curricular e cálculo de CRE")
+            .padding(.horizontal, CampusSpacing.md)
+            .frame(minHeight: max(46, minTouch))
+            .liquidGlassCapsule(selected: false, accent: primary, interactive: false, highContrast: hc)
+            .layoutPriority(1)
 
-            Button {
-                viewModel.openTimetable()
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "tablecells.fill")
-                        .font(CampusTheme.iconFont(size: 15, weight: .semibold))
-                        .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
+            CampusFilterChip(
+                title: filterLabel,
+                isSelected: activeFiltersCount > 0,
+                systemImage: "line.3.horizontal.decrease.circle"
+            ) {
+                isFiltersSheetPresented = true
+            }
 
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Grade")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        Text("Horários semanais")
-                            .font(CampusTheme.font(size: 11, weight: .medium))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
+            CampusOverflowMenu(actions: [
+                CampusOverflowAction(
+                    id: "timetable",
+                    title: "Grade horária",
+                    systemImage: "tablecells.fill"
+                ) {
+                    viewModel.openTimetable()
+                },
+                CampusOverflowAction(
+                    id: "matrix",
+                    title: "Matriz curricular",
+                    systemImage: "book.pages.fill"
+                ) {
+                    isMatrixPresented = true
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: max(56, minTouch))
-                .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, highContrast: hc)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Abrir grade horária semanal")
+            ])
         }
     }
 
-    // MARK: - Filter Pills + Layout Switcher
+    private var filtersSheetContent: some View {
+        CampusSheetScaffold(
+            title: "Filtros e visualização",
+            subtitle: "Semestre \(viewModel.semesterFilter)",
+            onClose: { isFiltersSheetPresented = false }
+        ) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.xl) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Departamento")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .accessibilityAddTraits(.isHeader)
 
-    private var filtersAndLayoutRow: some View {
-        let primary = resolvedAccent.primary(for: colorScheme)
-
-        return LiquidGlassGroup(spacing: 8) {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(viewModel.availableDepartments, id: \.self) { department in
-                        Button {
-                            withAnimation(.snappy) {
-                                viewModel.departmentFilter = department
-                            }
-                        } label: {
-                            if viewModel.departmentFilter == department {
-                                Label(department, systemImage: "checkmark")
-                            } else {
-                                Text(department)
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(viewModel.departmentFilter)
-                            .font(CampusTheme.font(size: 12, weight: .semibold))
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(
-                        viewModel.departmentFilter == "Todos os departamentos"
-                            ? CampusTheme.primaryText(for: colorScheme, highContrast: hc)
-                            : CampusTheme.accessibleTextColor(primary, scheme: colorScheme)
-                    )
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 38)
-                    .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
-                }
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Filtrar departamento: \(viewModel.departmentFilter)")
-
-                Menu {
-                    ForEach(viewModel.availableSemesters, id: \.self) { semester in
-                        Button {
-                            withAnimation(.snappy) {
-                                viewModel.semesterFilter = semester
-                            }
-                        } label: {
-                            if viewModel.semesterFilter == semester {
-                                Label(semester, systemImage: "checkmark")
-                            } else {
-                                Text(semester)
+                        CampusFilterBar {
+                            ForEach(viewModel.availableDepartments, id: \.self) { department in
+                                CampusFilterChip(
+                                    title: department,
+                                    isSelected: viewModel.departmentFilter == department
+                                ) {
+                                    applyDisciplinesAnimation {
+                                        viewModel.departmentFilter = department
+                                    }
+                                }
                             }
                         }
                     }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(viewModel.semesterFilter)
-                            .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
-                        Image(systemName: "chevron.down")
-                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
+
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Semestre")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .accessibilityAddTraits(.isHeader)
+
+                        CampusFilterBar {
+                            ForEach(viewModel.availableSemesters, id: \.self) { semester in
+                                CampusFilterChip(
+                                    title: semester,
+                                    isSelected: viewModel.semesterFilter == semester
+                                ) {
+                                    applyDisciplinesAnimation {
+                                        viewModel.semesterFilter = semester
+                                    }
+                                }
+                            }
+                        }
                     }
-                    .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 38)
-                    .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
-                }
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Filtrar semestre: \(viewModel.semesterFilter)")
 
-                Spacer(minLength: 4)
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Modo de exibição")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .accessibilityAddTraits(.isHeader)
 
-                // Segmented Layout Toggle: Bloco (grid) vs Barras (bars)
-                HStack(spacing: 4) {
-                    layoutToggleButton(mode: "grid", systemImage: "square.grid.2x2.fill", label: "Visualização em blocos")
-                    layoutToggleButton(mode: "bars", systemImage: "list.bullet", label: "Visualização em barras")
+                        CampusFilterBar {
+                            CampusFilterChip(
+                                title: "Grade",
+                                isSelected: !isBarsMode,
+                                systemImage: "square.grid.2x2.fill"
+                            ) {
+                                applyDisciplinesAnimation {
+                                    viewModel.store.disciplinesLayoutMode = "grid"
+                                }
+                            }
+
+                            CampusFilterChip(
+                                title: "Barras",
+                                isSelected: isBarsMode,
+                                systemImage: "list.bullet"
+                            ) {
+                                applyDisciplinesAnimation {
+                                    viewModel.store.disciplinesLayoutMode = "bars"
+                                }
+                            }
+                        }
+                    }
                 }
-                .padding(3)
-                .liquidGlassCapsule(selected: false, accent: primary, interactive: false, highContrast: hc)
+                .padding(CampusSpacing.lg)
+            }
+        } footer: {
+            HStack(spacing: CampusSpacing.md) {
+                if activeFiltersCount > 0 {
+                    Button {
+                        applyDisciplinesAnimation {
+                            viewModel.departmentFilter = "Todos os departamentos"
+                            if let defaultSemester = viewModel.availableSemesters.first {
+                                viewModel.semesterFilter = defaultSemester
+                            }
+                        }
+                    } label: {
+                        Text("Limpar filtros")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(resolvedAccent.highlight(for: colorScheme))
+                            .minimumTouchTarget(minTouch)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                LiquidGlassPrimaryButton(
+                    tint: resolvedAccent.primary(for: colorScheme),
+                    foreground: resolvedAccent.onPrimary(for: colorScheme),
+                    minHeight: minTouch
+                ) {
+                    isFiltersSheetPresented = false
+                } label: {
+                    Text("Aplicar")
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .padding(.horizontal, CampusSpacing.xl)
+                }
             }
         }
     }
 
-    private func layoutToggleButton(mode: String, systemImage: String, label: String) -> some View {
-        let primary = resolvedAccent.primary(for: colorScheme)
-        let isSelected = viewModel.store.disciplinesLayoutMode == mode
-
-        return Button {
+    private func applyDisciplinesAnimation(_ updates: () -> Void) {
+        if reduceMotion {
+            updates()
+        } else {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                viewModel.store.disciplinesLayoutMode = mode
-            }
-        } label: {
-            Image(systemName: systemImage)
-                .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                .foregroundStyle(isSelected ? resolvedAccent.onPrimary(for: colorScheme) : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                .frame(width: 34, height: 32)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isSelected ? primary : Color.clear)
-                )
-        }
-        .buttonStyle(.plain)
-        .frame(minWidth: 40, minHeight: 36)
-        .contentShape(Rectangle())
-        .accessibilityLabel(label)
-    }
-
-    // MARK: - Search Bar
-
-    private var searchBarSection: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(CampusTheme.iconFont(size: 14, weight: .medium))
-                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-            TextField("Buscar disciplina ou professor...", text: $searchQuery)
-                .font(CampusTheme.font(size: 14, weight: .regular))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-            if !searchQuery.isEmpty {
-                Button {
-                    searchQuery = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 15))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                }
-                .buttonStyle(.plain)
-                .frame(minWidth: 32, minHeight: 32)
-                .accessibilityLabel("Limpar busca")
+                updates()
             }
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 46)
-        .liquidGlassCapsule(selected: false, accent: resolvedAccent.primary(for: colorScheme), interactive: false, highContrast: hc)
     }
 
     // MARK: - Disciplines Collection (Grid vs Bars with distinct keys)
@@ -437,22 +422,18 @@ public struct DisciplinesView: View {
     private var disciplinesCollectionSection: some View {
         let items = displayedDisciplines
         if items.isEmpty {
-            VStack(spacing: 8) {
-                Image(systemName: "books.vertical")
-                    .font(CampusTheme.iconFont(size: 28, weight: .light))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                Text("Nenhuma disciplina encontrada")
-                    .font(CampusTheme.font(size: 16, weight: .semibold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-
-                Text("Ajuste os filtros ou toque em + Disciplina.")
-                    .font(CampusTheme.font(size: 13))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+            CampusSurfaceCard(padding: CampusSpacing.sm) {
+                CampusEmptyState(
+                    systemImage: "books.vertical",
+                    title: "Nenhuma disciplina encontrada",
+                    description: "Ajuste os filtros ou toque em + para adicionar.",
+                    actionTitle: "Adicionar disciplina",
+                    actionSystemImage: "plus",
+                    onAction: {
+                        viewModel.openAddCourseSheet()
+                    }
+                )
             }
-            .frame(maxWidth: .infinity)
-            .padding(28)
-            .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, highContrast: hc)
         } else if isBarsMode {
             LazyVStack(spacing: 12) {
                 ForEach(items) { card in
