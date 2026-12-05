@@ -70,13 +70,13 @@ public struct GuidedTourOverlayView: View {
                     HStack {
                         HStack(spacing: 8) {
                             Image(systemName: current.icon)
-                                .font(.system(size: 16, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 16, weight: .bold))
                                 .foregroundStyle(appearance.accentColor.onPrimary(for: colorScheme))
                                 .frame(width: 34, height: 34)
                                 .background(Circle().fill(accent))
 
                             Text("TOUR GUIADO · \(stepIndex + 1)/\(guidedTourSteps.count)")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
                                 .tracking(1.1)
                                 .foregroundStyle(accent)
                         }
@@ -87,7 +87,7 @@ public struct GuidedTourOverlayView: View {
                             onFinish()
                         } label: {
                             Text("Pular")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
                         .buttonStyle(.plain)
@@ -96,11 +96,11 @@ public struct GuidedTourOverlayView: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text(current.title)
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 20, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                         Text(current.description)
-                            .font(.system(size: 14, weight: .regular))
+                            .font(CampusTheme.font(size: 14, weight: .regular))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -121,7 +121,7 @@ public struct GuidedTourOverlayView: View {
                                 changeStep(to: stepIndex - 1)
                             } label: {
                                 Text("Anterior")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .font(CampusTheme.font(size: 14, weight: .semibold))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                     .frame(maxWidth: .infinity, minHeight: appearance.accessibility.minTouchHeight)
                                     .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -141,7 +141,7 @@ public struct GuidedTourOverlayView: View {
                             }
                         } label: {
                             Text(isLast ? "Concluir tour" : "Próximo")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 15, weight: .bold))
                         }
                     }
                 }

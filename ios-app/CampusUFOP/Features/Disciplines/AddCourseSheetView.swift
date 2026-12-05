@@ -111,12 +111,13 @@ public struct AddCourseSheetView: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                     if let inlineErrorMessage {
+                        let errorTone = CampusSemanticColors.critical(for: colorScheme)
                         Text(inlineErrorMessage)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xEF4444))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(errorTone)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xEF4444).opacity(0.14)))
+                            .background(RoundedRectangle(cornerRadius: 12).fill(errorTone.opacity(0.14)))
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -163,7 +164,7 @@ public struct AddCourseSheetView: View {
 
             Button(action: onCancel) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 13, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .frame(width: 34, height: 34)
                     .liquidGlassCapsule(selected: false, accent: accentColor, highContrast: hc)
@@ -176,7 +177,7 @@ public struct AddCourseSheetView: View {
     private var departmentAndColorSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Área e cor")
-                .font(.system(size: 13, weight: .semibold))
+                .font(CampusTheme.font(size: 13, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
             HStack(spacing: 8) {
@@ -210,7 +211,7 @@ public struct AddCourseSheetView: View {
                             .frame(width: 32, height: 32)
                             .overlay(
                                 Image(systemName: isSelected ? "checkmark" : "")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                     .foregroundStyle(.white)
                             )
                             .padding(3)
@@ -225,7 +226,7 @@ public struct AddCourseSheetView: View {
     private var workloadSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Carga horária semestral")
-                .font(.system(size: 13, weight: .semibold))
+                .font(CampusTheme.font(size: 13, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
             HStack(spacing: 8) {
@@ -246,7 +247,7 @@ public struct AddCourseSheetView: View {
             }
 
             Text("Limite de 25%: até \(previewMaxAbsences) faltas.")
-                .font(.system(size: 12, weight: .medium))
+                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
         }
     }
@@ -345,7 +346,7 @@ public struct AddCourseSheetView: View {
     private func inputField(label: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 12, weight: .semibold))
+                .font(CampusTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             TextField(placeholder, text: text)
                 .padding(.horizontal, 12)

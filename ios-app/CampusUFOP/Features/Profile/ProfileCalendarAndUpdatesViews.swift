@@ -113,7 +113,7 @@ internal struct ProfileUpdatesSectionView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let greenCheckTint = Color(hex: colorScheme == .dark ? 0x81C784 : 0x2E7D32)
+        let greenCheckTint = CampusSemanticColors.success(for: colorScheme)
 
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -175,7 +175,7 @@ internal struct ProfileUpdatesSectionView: View {
                     ForEach(entry.items, id: \.self) { item in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 12))
+                                .font(CampusTheme.iconFont(size: 12))
                                 .foregroundStyle(greenCheckTint)
                                 .padding(.top, 2)
 

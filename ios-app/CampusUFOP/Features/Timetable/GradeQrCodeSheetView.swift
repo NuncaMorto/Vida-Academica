@@ -123,7 +123,7 @@ public struct GradeQrCodeSheetView: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .frame(width: 38, height: 38)
                     .liquidGlassCapsule(selected: false, accent: primary, highContrast: hc)
@@ -257,13 +257,13 @@ public struct GradeQrCodeSheetView: View {
                 )
 
                 Text("Aponte a câmera para o QR Code UFOPG1: de um colega.")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CampusTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .multilineTextAlignment(.center)
             } else if cameraAuthStatus == .denied || cameraAuthStatus == .restricted {
                 VStack(spacing: 12) {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 32, weight: .light))
+                        .font(CampusTheme.iconFont(size: 32, weight: .light))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
                     Text("Permissão de câmera necessária")
@@ -271,7 +271,7 @@ public struct GradeQrCodeSheetView: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                     Text("Autorize o acesso à câmera nos Ajustes para ler o QR Code da grade de seus colegas.")
-                        .font(.system(size: 13))
+                        .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .multilineTextAlignment(.center)
 
@@ -295,7 +295,7 @@ public struct GradeQrCodeSheetView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text("Solicitando acesso à câmera...")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(CampusTheme.font(size: 14, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 }
                 .padding(28)
@@ -304,7 +304,7 @@ public struct GradeQrCodeSheetView: View {
             } else {
                 VStack(spacing: 10) {
                     Image(systemName: "video.slash.fill")
-                        .font(.system(size: 30, weight: .light))
+                        .font(CampusTheme.iconFont(size: 30, weight: .light))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
                     Text("Câmera indisponível neste aparelho")
@@ -312,7 +312,7 @@ public struct GradeQrCodeSheetView: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                     Text("Você ainda pode colar um código UFOPG1: copiado da área de transferência abaixo.")
-                        .font(.system(size: 13))
+                        .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .multilineTextAlignment(.center)
                 }
@@ -322,12 +322,13 @@ public struct GradeQrCodeSheetView: View {
             }
 
             if let scanErrorMessage {
+                let errorTone = CampusSemanticColors.destructive(for: colorScheme)
                 Text(scanErrorMessage)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xDC2626))
+                    .font(CampusTheme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(errorTone)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .liquidGlassCard(cornerRadius: 14, tint: Color(hex: 0xDC2626), highContrast: hc)
+                    .liquidGlassCard(cornerRadius: 14, tint: errorTone, highContrast: hc)
             }
 
             Button {
@@ -346,7 +347,7 @@ public struct GradeQrCodeSheetView: View {
     private func errorFallbackCard(title: String, message: String, hc: Bool) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "qrcode")
-                .font(.system(size: 32, weight: .light))
+                .font(CampusTheme.iconFont(size: 32, weight: .light))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
             Text(title)
@@ -354,7 +355,7 @@ public struct GradeQrCodeSheetView: View {
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
             Text(message)
-                .font(.system(size: 13))
+                .font(CampusTheme.font(size: 13))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .multilineTextAlignment(.center)
         }

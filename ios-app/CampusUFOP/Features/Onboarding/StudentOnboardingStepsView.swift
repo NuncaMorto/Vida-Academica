@@ -32,15 +32,15 @@ internal struct OnboardingStep1View: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Bem-vindo ao Vida Acadêmica")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 26, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Importe seu Atestado de Matrícula (PDF), configure manualmente ou restaure um backup criptografado.")
-                    .font(.system(size: 14))
+                    .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Aplicativo independente para estudantes, sem vínculo oficial ou afiliação com a UFOP.")
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -52,12 +52,13 @@ internal struct OnboardingStep1View: View {
             .pickerStyle(.segmented)
 
             if let step1Error {
+                let errorTone = CampusSemanticColors.critical(for: colorScheme)
                 Text(step1Error)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xEF4444))
+                    .font(CampusTheme.font(size: 13, weight: .semibold))
+                    .foregroundStyle(errorTone)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xEF4444).opacity(0.14)))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(errorTone.opacity(0.14)))
             }
 
             switch setupMethod {
@@ -65,15 +66,15 @@ internal struct OnboardingStep1View: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 10) {
                         Image(systemName: "doc.text.magnifyingglass")
-                            .font(.system(size: 22))
+                            .font(CampusTheme.iconFont(size: 22))
                             .foregroundStyle(accent)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Atestado de Matrícula (PDF)")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 15, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             Text("O PDF é lido localmente em memória e descartado logo em seguida. Disciplinas EAD e salas do ICEB / Bloco de Salas são detectadas automaticamente.")
-                                .font(.system(size: 12))
+                                .font(CampusTheme.font(size: 12))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
                     }
@@ -86,12 +87,12 @@ internal struct OnboardingStep1View: View {
                         onSelectCertificate()
                     } label: {
                         Label("Selecionar Atestado (PDF)", systemImage: "arrow.up.doc.fill")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                     }
 
                     if let certificateStatusText {
                         Text(certificateStatusText)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
                             .foregroundStyle(accent)
                     }
 
@@ -101,16 +102,16 @@ internal struct OnboardingStep1View: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("\(disc.code) · \(disc.name)")
-                                            .font(.system(size: 13, weight: .bold))
+                                            .font(CampusTheme.font(size: 13, weight: .bold))
                                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                         Text(store.isCourseEad(disc.id) ? "A distância (EAD) · \(disc.workloadHours)h" : "\(disc.location) · \(disc.workloadHours)h")
-                                            .font(.system(size: 11))
+                                            .font(CampusTheme.tabularFont(size: 11, weight: .regular))
                                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                                     }
                                     Spacer()
                                     if store.isCourseEad(disc.id) {
                                         Text("EAD")
-                                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                                            .font(CampusTheme.font(size: 10, weight: .bold))
                                             .foregroundStyle(CampusTheme.mathBlue)
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3)
@@ -130,7 +131,7 @@ internal struct OnboardingStep1View: View {
                             onContinueToSyllabi()
                         } label: {
                             Label("Continuar para Planos de Ensino", systemImage: "arrow.right")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 15, weight: .bold))
                         }
                     }
                 }
@@ -140,7 +141,7 @@ internal struct OnboardingStep1View: View {
             case .manual:
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Configure seu perfil e adicione suas disciplinas depois (com nome de professor opcional).")
-                        .font(.system(size: 13))
+                        .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                     OnboardingTextField(title: "Nome completo", placeholder: "Ex.: Lucas Almeida", text: $manualName, highContrast: highContrast)
@@ -149,7 +150,7 @@ internal struct OnboardingStep1View: View {
                     if !UfopCurriculumCatalog.allCourses.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Curso")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                             Picker("Curso", selection: $manualCourseName) {
@@ -166,7 +167,7 @@ internal struct OnboardingStep1View: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Campus")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         Picker("Campus", selection: $manualCampus) {
                             Text("Ouro Preto").tag("Ouro Preto")
@@ -184,7 +185,7 @@ internal struct OnboardingStep1View: View {
                         onSaveManualAndContinue()
                     } label: {
                         Label("Continuar para Personalização", systemImage: "arrow.right")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                     }
                 }
                 .padding(18)
@@ -193,7 +194,7 @@ internal struct OnboardingStep1View: View {
             case .backup:
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Importe um arquivo `.ufopbackup` criptografado gerado anteriormente neste aparelho ou no Android.")
-                        .font(.system(size: 13))
+                        .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                     LiquidGlassPrimaryButton(
@@ -204,7 +205,7 @@ internal struct OnboardingStep1View: View {
                         onSelectBackup()
                     } label: {
                         Label("Selecionar arquivo .ufopbackup", systemImage: "key.fill")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                     }
                 }
                 .padding(18)
@@ -232,11 +233,11 @@ internal struct OnboardingStep2View: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Planos de Ensino (Opcional)")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Envie o PDF do plano de ensino em cada disciplina correspondente. O app valida se é o plano correto e verifica divisão de notas e datas.")
-                    .font(.system(size: 14))
+                    .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -246,14 +247,14 @@ internal struct OnboardingStep2View: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(disc.code)
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 11, weight: .bold))
                                 .foregroundStyle(accent)
                             Text(disc.name)
-                                .font(.system(size: 15, weight: .bold))
+                                .font(CampusTheme.font(size: 15, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             if !disc.professor.isEmpty {
                                 Text("Prof.: \(disc.professor)")
-                                    .font(.system(size: 12))
+                                    .font(CampusTheme.font(size: 12))
                                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                             }
                         }
@@ -264,7 +265,7 @@ internal struct OnboardingStep2View: View {
                             onSendSyllabus(disc)
                         } label: {
                             Label(report?.matchedCourse == true ? "Reenviar" : "Enviar PDF", systemImage: "doc.badge.plus")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 12, weight: .bold))
                                 .foregroundStyle(accent)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
@@ -276,24 +277,25 @@ internal struct OnboardingStep2View: View {
                     if let report {
                         if let err = report.errorMessage {
                             Text(err)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color(hex: 0xEF4444))
+                                .font(CampusTheme.font(size: 12, weight: .semibold))
+                                .foregroundStyle(CampusSemanticColors.critical(for: colorScheme))
                         } else if let warn = report.warningMessage {
+                            let warnTone = CampusSemanticColors.warningVivid(for: colorScheme)
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Color(hex: 0xF59E0B))
+                                    .foregroundStyle(warnTone)
                                 Text(warn)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(CampusTheme.font(size: 12, weight: .medium))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             }
                             .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0xF59E0B).opacity(0.14)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(warnTone.opacity(0.14)))
                         } else {
                             HStack(spacing: 6) {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(CampusTheme.algebraGreen)
                                 Text("Plano validado · \(report.parsedAssessments.count) avaliação(ões) importada(s)")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
                                     .foregroundStyle(CampusTheme.algebraGreen)
                             }
                         }
@@ -308,7 +310,7 @@ internal struct OnboardingStep2View: View {
                     onContinue()
                 } label: {
                     Text("Pular por enquanto")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: minTouchHeight)
                         .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
@@ -323,7 +325,7 @@ internal struct OnboardingStep2View: View {
                     onContinue()
                 } label: {
                     Text("Continuar")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(CampusTheme.font(size: 15, weight: .bold))
                 }
             }
         }
@@ -345,17 +347,17 @@ internal struct OnboardingStep3View: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Personalização")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Escolha tema claro ou escuro e uma das 9 cores de destaque. Você poderá alterar tudo em Perfil → Configurações.")
-                    .font(.system(size: 14))
+                    .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Aparência")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.font(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Picker("Modo", selection: $appearance.appearanceModeRaw) {
@@ -378,16 +380,16 @@ internal struct OnboardingStep3View: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "accessibility")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 20, weight: .semibold))
                         .foregroundStyle(accent)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Precisa configurar acessibilidade?")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                         Text("Oferecemos ajustes para leitor de tela (VoiceOver), fonte ampliada, alto contraste, negrito e alvos táteis de 56pt.")
-                            .font(.system(size: 12))
+                            .font(CampusTheme.font(size: 12))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                 }
@@ -397,7 +399,7 @@ internal struct OnboardingStep3View: View {
                         onConfigureAccessibility()
                     } label: {
                         Text("Sim, configurar agora")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 13, weight: .bold))
                             .foregroundStyle(accent)
                             .frame(maxWidth: .infinity, minHeight: appearance.accessibility.minTouchHeight)
                             .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
@@ -412,7 +414,7 @@ internal struct OnboardingStep3View: View {
                         onFinish()
                     } label: {
                         Text("Não · Concluir")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 14, weight: .bold))
                     }
                 }
             }
@@ -436,11 +438,11 @@ internal struct OnboardingStep4View: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Acessibilidade")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Ajuste conforme sua preferência visual e motora.")
-                    .font(.system(size: 14))
+                    .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -454,7 +456,7 @@ internal struct OnboardingStep4View: View {
                 onFinish()
             } label: {
                 Label("Concluir e iniciar Tour Guiado", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 15, weight: .bold))
             }
         }
     }

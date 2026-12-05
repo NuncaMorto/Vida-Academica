@@ -13,12 +13,12 @@ internal struct DisciplineDetailFeedbackBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
+                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                 .foregroundStyle(color)
                 .padding(.top, 2)
 
             Text(text)
-                .font(.system(size: 12, weight: .semibold))
+                .font(CampusTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -40,7 +40,7 @@ internal struct DisciplineDetailTextField: View {
 
     var body: some View {
         TextField(placeholder, text: $text)
-            .font(.system(size: 13, weight: .medium))
+            .font(CampusTheme.font(size: 13, weight: .medium))
             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -117,7 +117,7 @@ internal struct DisciplineDetailTopBar: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(width: 40, height: 40)
                     .liquidGlassCapsule(selected: false, accent: primaryAccent, highContrast: highContrast)
@@ -145,7 +145,7 @@ internal struct DisciplineDetailHeaderSection: View {
 
             if !cleanProfessor.isEmpty {
                 Label(cleanProfessor, systemImage: "person.fill")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(CampusTheme.font(size: 14, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -173,7 +173,7 @@ internal struct DisciplineDetailLocationShortcutRow: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "mappin.and.ellipse")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
                     .foregroundStyle(primaryAccent)
                     .frame(width: 36, height: 36)
                     .background(
@@ -195,7 +195,7 @@ internal struct DisciplineDetailLocationShortcutRow: View {
                     }
 
                     Text(locationText)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -207,7 +207,7 @@ internal struct DisciplineDetailLocationShortcutRow: View {
                     Text("Ver no mapa")
                         .font(CampusTheme.font(size: 12, weight: .bold))
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
                 }
                 .foregroundStyle(primaryAccent)
             }
@@ -263,7 +263,7 @@ internal struct DisciplineAbsenceReportCard: View {
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                             if onUpdateAbsences != nil {
                                 Image(systemName: "pencil")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                                     .foregroundStyle(accentObj.primary(for: colorScheme))
                                     .padding(.leading, 3)
                             }
@@ -282,7 +282,7 @@ internal struct DisciplineAbsenceReportCard: View {
                             onUpdateAbsences(max(0, summary.currentAbsences - 1))
                         } label: {
                             Image(systemName: "minus")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 14, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                 .frame(width: 40, height: 40)
                                 .background(Circle().fill(accentObj.surface1(for: colorScheme)))
@@ -297,7 +297,7 @@ internal struct DisciplineAbsenceReportCard: View {
                             onUpdateAbsences(summary.currentAbsences + 1)
                         } label: {
                             Image(systemName: "plus")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 14, weight: .bold))
                                 .foregroundStyle(accentObj.textOnHighlightSurface(for: colorScheme))
                                 .frame(width: 40, height: 40)
                                 .background(Circle().fill(accentObj.surface2(for: colorScheme)))
@@ -311,7 +311,7 @@ internal struct DisciplineAbsenceReportCard: View {
                         Image(systemName: riskLevel > 0
                             ? CampusTheme.semanticAbsenceRiskIcon(currentAbsences: summary.currentAbsences, maxAbsences: summary.maxAbsences)
                             : "checkmark.shield.fill")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
                         Text(riskLevel > 0
                             ? CampusTheme.semanticAbsenceRiskLabel(currentAbsences: summary.currentAbsences, maxAbsences: summary.maxAbsences)
                             : "Em dia")
@@ -397,7 +397,7 @@ internal struct DisciplineEadAndSyllabusCard: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                     Text("Exibe \"A distância (EAD)\" em vez de prédio e sala.")
-                        .font(.system(size: 12))
+                        .font(CampusTheme.font(size: 12))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
@@ -413,7 +413,7 @@ internal struct DisciplineEadAndSyllabusCard: View {
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text("Importe o PDF do plano de ensino para cadastrar provas, seminários e trabalhos automaticamente. O arquivo é processado em memória e excluído.")
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                 Button {
@@ -421,7 +421,7 @@ internal struct DisciplineEadAndSyllabusCard: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "doc.text.magnifyingglass")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                         Text("Importar Plano de Ensino (PDF)")
                             .font(CampusTheme.font(size: 13, weight: .bold))
                     }
@@ -435,11 +435,11 @@ internal struct DisciplineEadAndSyllabusCard: View {
             }
 
             if let syllabusErrorMessage {
-                DisciplineDetailFeedbackBanner(text: syllabusErrorMessage, color: Color(hex: 0xDC2626), icon: "xmark.octagon.fill", highContrast: highContrast)
+                DisciplineDetailFeedbackBanner(text: syllabusErrorMessage, color: CampusSemanticColors.destructive(for: colorScheme), icon: "xmark.octagon.fill", highContrast: highContrast)
             }
 
             if let syllabusWarningMessage {
-                DisciplineDetailFeedbackBanner(text: syllabusWarningMessage, color: Color(hex: 0xD97706), icon: "exclamationmark.triangle.fill", highContrast: highContrast)
+                DisciplineDetailFeedbackBanner(text: syllabusWarningMessage, color: CampusSemanticColors.warningVivid(for: colorScheme), icon: "exclamationmark.triangle.fill", highContrast: highContrast)
             }
 
             if let syllabusReportMessage {
@@ -468,7 +468,7 @@ internal struct DisciplineAbsenceHistorySection: View {
 
             if history.isEmpty {
                 Text("As marcações salvas no check-in da Agenda para \(courseName) aparecem aqui.")
-                    .font(.system(size: 13))
+                    .font(CampusTheme.font(size: 13))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -492,23 +492,24 @@ private struct DisciplineAbsenceHistoryRow: View {
 
     var body: some View {
         let isAbsent = entry.status == .absent
-        let badgeForeground = isAbsent ? Color(hex: 0xDC2626) : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+        let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
+        let badgeForeground = isAbsent ? destructiveTone : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
         let badgeBackground = isAbsent
-            ? Color(hex: 0xDC2626).opacity(colorScheme == .dark ? 0.22 : 0.12)
+            ? destructiveTone.opacity(colorScheme == .dark ? 0.22 : 0.12)
             : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast)
 
         HStack(spacing: 12) {
             Image(systemName: isAbsent ? "xmark.circle.fill" : "slash.circle.fill")
-                .font(.system(size: 18, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 18, weight: .semibold))
                 .foregroundStyle(badgeForeground)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.formattedDate)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CampusTheme.tabularFont(size: 14, weight: .semibold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text(entry.timeRangeLabel)
-                    .font(.system(size: 12))
+                    .font(CampusTheme.tabularFont(size: 12, weight: .regular))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -546,12 +547,12 @@ internal struct DisciplineNotesSection: View {
                 Spacer()
 
                 Text("Salvo automaticamente")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(CampusTheme.font(size: 11, weight: .medium))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
 
             TextEditor(text: $notesText)
-                .font(.system(size: 15))
+                .font(CampusTheme.font(size: 15))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 96)
@@ -572,21 +573,22 @@ internal struct DisciplineDeleteCourseButton: View {
         Button(role: .destructive) {
             onRequestDelete()
         } label: {
+            let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
             HStack(spacing: 8) {
                 Image(systemName: "trash.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                 Text("Remover disciplina")
                     .font(CampusTheme.font(size: 15, weight: .bold))
             }
-            .foregroundStyle(Color(hex: 0xDC2626))
+            .foregroundStyle(destructiveTone)
             .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color(hex: 0xDC2626).opacity(colorScheme == .dark ? 0.18 : 0.10))
+                    .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color(hex: 0xDC2626).opacity(0.32), lineWidth: 1)
+                    .strokeBorder(destructiveTone.opacity(0.32), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

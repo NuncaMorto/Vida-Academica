@@ -21,16 +21,16 @@ public struct AccessibilityControlsSection: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "accessibility")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
                         .foregroundStyle(accent)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ativar perfil otimizado para VoiceOver")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 14, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                         Text("Combina descrições claras, alto contraste, fonte ampliada e alvos táteis de 56pt.")
-                            .font(.system(size: 12))
+                            .font(CampusTheme.font(size: 12))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
 
@@ -44,7 +44,7 @@ public struct AccessibilityControlsSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Tamanho da fonte")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                     Spacer()
                     Text("\(Int(round(appearance.accessibility.fontScaleMultiplier * 100)))%")
@@ -121,10 +121,10 @@ public struct AccessibilityControlsSection: View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CampusTheme.font(size: 14, weight: .semibold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
         }
@@ -146,7 +146,7 @@ internal struct OnboardingStepHeaderBar: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("CONFIGURAÇÃO INICIAL · ETAPA \(step) DE 4")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(accent)
 
@@ -157,7 +157,7 @@ internal struct OnboardingStepHeaderBar: View {
                         onBack()
                     } label: {
                         Text("Voltar")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                     .buttonStyle(.plain)
@@ -187,7 +187,7 @@ internal struct OnboardingTextField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(CampusTheme.font(size: 13, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             TextField(placeholder, text: $text)
                 .padding(.horizontal, 12)
@@ -312,7 +312,7 @@ internal struct CampusAccentPalettePreviewGrid: View {
                                     .frame(width: 38, height: 38)
                                     .overlay(
                                         Image(systemName: isSelected ? "checkmark" : "")
-                                            .font(.system(size: 14, weight: .bold))
+                                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                                             .foregroundStyle(option.onPrimary(for: colorScheme))
                                     )
                             }

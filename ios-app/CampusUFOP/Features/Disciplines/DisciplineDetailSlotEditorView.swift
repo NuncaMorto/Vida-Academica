@@ -40,7 +40,7 @@ internal struct DisciplineWeeklySlotsSection: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: isAddingSlot ? "xmark" : "plus")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
                         Text(isAddingSlot ? "Fechar" : "Adicionar horário")
                             .font(CampusTheme.font(size: 12, weight: .bold))
                     }
@@ -76,7 +76,7 @@ internal struct DisciplineWeeklySlotsSection: View {
 
             if slots.isEmpty {
                 Text("Nenhum horário semanal cadastrado para esta disciplina.")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CampusTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -144,7 +144,7 @@ private struct DisciplineAddSlotCard: View {
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
             if let slotConflictError {
-                DisciplineDetailFeedbackBanner(text: slotConflictError, color: Color(hex: 0xDC2626), icon: "exclamationmark.triangle.fill", highContrast: highContrast)
+                DisciplineDetailFeedbackBanner(text: slotConflictError, color: CampusSemanticColors.destructive(for: colorScheme), icon: "exclamationmark.triangle.fill", highContrast: highContrast)
             }
 
             HStack(spacing: 6) {
@@ -251,7 +251,7 @@ private struct DisciplineScheduleSlotRow: View {
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text(locationLabel)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .lineLimit(1)
             }
@@ -261,13 +261,14 @@ private struct DisciplineScheduleSlotRow: View {
             Button(role: .destructive) {
                 onDelete()
             } label: {
+                let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
                 Image(systemName: "trash")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xDC2626))
+                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    .foregroundStyle(destructiveTone)
                     .frame(width: 34, height: 34)
                     .background(
                         Circle()
-                            .fill(Color(hex: 0xDC2626).opacity(colorScheme == .dark ? 0.18 : 0.10))
+                            .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
                     )
             }
             .buttonStyle(.plain)

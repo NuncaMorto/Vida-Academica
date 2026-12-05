@@ -70,7 +70,7 @@ internal struct ProfileStudentIdentityCard: View {
                     onEditProfile()
                 } label: {
                     Image(systemName: "pencil")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(width: minTouch, height: minTouch)
                         .background(
@@ -137,7 +137,7 @@ internal struct ProfileCampusSelectorCard: View {
             }
 
             Text(summary.activeCampus.fullLabel)
-                .font(.system(size: 12, weight: .medium))
+                .font(CampusTheme.font(size: 12, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
         }
         .padding(16)
@@ -288,10 +288,10 @@ internal struct ProfileSummarySectionView: View {
             return "Controlada"
         }()
         let freqTint: Color = summary.coursesAtRisk > 0
-            ? Color(hex: colorScheme == .dark ? 0xEF9A9A : 0xC62828)
+            ? CampusSemanticColors.danger(for: colorScheme)
             : (attentionCount > 0
-                ? Color(hex: colorScheme == .dark ? 0xFFB74D : 0xEF6C00)
-                : Color(hex: colorScheme == .dark ? 0x81C784 : 0x2E7D32))
+                ? CampusSemanticColors.warning(for: colorScheme)
+                : CampusSemanticColors.success(for: colorScheme))
 
         return HStack(spacing: 10) {
             Button {
@@ -380,10 +380,10 @@ internal struct ProfileSummarySectionView: View {
         }.count
 
         if summary.coursesAtRisk > 0 {
-            let riskTint = Color(hex: colorScheme == .dark ? 0xEF9A9A : 0xC62828)
+            let riskTint = CampusSemanticColors.danger(for: colorScheme)
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                     .foregroundStyle(riskTint)
                 Text("Alerta de risco: \(summary.coursesAtRisk) disciplina(s) atingiu(ram) >= 75% do limite máximo de faltas.")
                     .font(CampusTheme.font(size: 12.5, weight: .semibold))
@@ -397,10 +397,10 @@ internal struct ProfileSummarySectionView: View {
                     .fill(riskTint.opacity(colorScheme == .dark ? 0.18 : 0.11))
             )
         } else if attentionCount > 0 {
-            let amberTint = Color(hex: colorScheme == .dark ? 0xFFB74D : 0xEF6C00)
+            let amberTint = CampusSemanticColors.warning(for: colorScheme)
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                     .foregroundStyle(amberTint)
                 Text("Atenção: \(attentionCount) disciplina(s) atingiu(ram) >= 50% do limite máximo de faltas.")
                     .font(CampusTheme.font(size: 12.5, weight: .semibold))
@@ -490,7 +490,7 @@ internal struct ProfileSummarySectionView: View {
             if let transcriptError {
                 Text(transcriptError)
                     .font(CampusTheme.font(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xDC2626))
+                    .foregroundStyle(CampusSemanticColors.destructive(for: colorScheme))
             }
 
             HStack(spacing: 10) {
@@ -567,7 +567,7 @@ internal struct ProfileSummarySectionView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.grid.3x3.topleft.filled")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
                         .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -575,7 +575,7 @@ internal struct ProfileSummarySectionView: View {
                             .font(CampusTheme.font(size: 15, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         Text(subtitleText)
-                            .font(.system(size: 12))
+                            .font(CampusTheme.font(size: 12))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                             .lineLimit(2)
                     }
@@ -583,7 +583,7 @@ internal struct ProfileSummarySectionView: View {
                     Spacer()
 
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
 
@@ -618,7 +618,7 @@ internal struct ProfileSummarySectionView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "square.and.arrow.up.on.square.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 18, weight: .semibold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -626,14 +626,14 @@ internal struct ProfileSummarySectionView: View {
                         .font(CampusTheme.font(size: 14, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     Text("Exporte para JSON/arquivo e envie para colegas da turma.")
-                        .font(.system(size: 12))
+                        .font(CampusTheme.font(size: 12))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 12, weight: .bold))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
             .padding(16)
@@ -782,7 +782,7 @@ internal struct ProfileEditSheetView: View {
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                     Spacer()
                                     Image(systemName: "chevron.up.chevron.down")
-                                        .font(.system(size: 12, weight: .bold))
+                                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                         .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance.accentColor))
                                 }
                                 .padding(.horizontal, 12)

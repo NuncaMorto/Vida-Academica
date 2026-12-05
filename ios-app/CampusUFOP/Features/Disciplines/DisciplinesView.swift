@@ -213,7 +213,7 @@ public struct DisciplinesView: View {
                 viewModel.openAddCourseSheet()
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 18, weight: .bold))
                     .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
@@ -237,7 +237,7 @@ public struct DisciplinesView: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "book.pages.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 15, weight: .semibold))
                         .foregroundStyle(primary)
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
@@ -266,7 +266,7 @@ public struct DisciplinesView: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "tablecells.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 15, weight: .semibold))
                         .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
@@ -316,10 +316,10 @@ public struct DisciplinesView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(viewModel.departmentFilter)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
                     }
                     .foregroundStyle(
                         viewModel.departmentFilter == "Todos os departamentos"
@@ -352,7 +352,7 @@ public struct DisciplinesView: View {
                         Text(viewModel.semesterFilter)
                             .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
                     }
                     .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
                     .padding(.horizontal, 12)
@@ -385,7 +385,7 @@ public struct DisciplinesView: View {
             }
         } label: {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .bold))
+                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                 .foregroundStyle(isSelected ? resolvedAccent.onPrimary(for: colorScheme) : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .frame(width: 34, height: 32)
                 .background(
@@ -404,11 +404,11 @@ public struct DisciplinesView: View {
     private var searchBarSection: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .medium))
+                .font(CampusTheme.iconFont(size: 14, weight: .medium))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
             TextField("Buscar disciplina ou professor...", text: $searchQuery)
-                .font(.system(size: 14, weight: .regular))
+                .font(CampusTheme.font(size: 14, weight: .regular))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -418,7 +418,7 @@ public struct DisciplinesView: View {
                     searchQuery = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
+                        .font(CampusTheme.iconFont(size: 15))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 }
                 .buttonStyle(.plain)
@@ -439,7 +439,7 @@ public struct DisciplinesView: View {
         if items.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "books.vertical")
-                    .font(.system(size: 28, weight: .light))
+                    .font(CampusTheme.iconFont(size: 28, weight: .light))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
                 Text("Nenhuma disciplina encontrada")
@@ -447,7 +447,7 @@ public struct DisciplinesView: View {
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                 Text("Ajuste os filtros ou toque em + Disciplina.")
-                    .font(.system(size: 13))
+                    .font(CampusTheme.font(size: 13))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
             .frame(maxWidth: .infinity)
@@ -501,8 +501,8 @@ public struct DisciplinesView: View {
         let isEad = viewModel.store.isCourseEad(card.id)
         let slack = Self.absenceSlackLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
         let cardTint: Color = riskLevel >= 2
-            ? Color(hex: 0xBE123C)
-            : (riskLevel == 1 ? Color(hex: 0xD97706) : deptColor)
+            ? CampusSemanticColors.overdue(for: colorScheme)
+            : (riskLevel == 1 ? CampusSemanticColors.warningVivid(for: colorScheme) : deptColor)
 
         return HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -568,7 +568,7 @@ public struct DisciplinesView: View {
                     if riskLevel > 0 {
                         HStack(spacing: 4) {
                             Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                .font(.system(size: 10, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 10, weight: .bold))
                             Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
                                 .font(CampusTheme.font(size: 10, weight: .bold))
                         }
@@ -618,8 +618,8 @@ public struct DisciplinesView: View {
         let cleanProf = card.professor.trimmingCharacters(in: .whitespacesAndNewlines)
         let slack = Self.absenceSlackLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
         let cardTint: Color = riskLevel >= 2
-            ? Color(hex: 0xBE123C)
-            : (riskLevel == 1 ? Color(hex: 0xD97706) : deptColor)
+            ? CampusSemanticColors.overdue(for: colorScheme)
+            : (riskLevel == 1 ? CampusSemanticColors.warningVivid(for: colorScheme) : deptColor)
 
         return HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -664,7 +664,7 @@ public struct DisciplinesView: View {
                         if !card.location.isEmpty || !cleanProf.isEmpty {
                             HStack(spacing: 6) {
                                 Image(systemName: isEad ? "laptopcomputer" : "clock")
-                                    .font(.system(size: 11))
+                                    .font(CampusTheme.iconFont(size: 11))
                                 Text(cleanProf.isEmpty ? card.location : "\(card.location) · \(cleanProf)")
                                     .font(CampusTheme.font(size: 12, weight: .medium))
                                     .lineLimit(1)
@@ -691,7 +691,7 @@ public struct DisciplinesView: View {
                         if riskLevel > 0 {
                             HStack(spacing: 4) {
                                 Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(CampusTheme.iconFont(size: 10, weight: .bold))
                                 Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
                                     .font(CampusTheme.font(size: 10, weight: .bold))
                             }
@@ -737,11 +737,11 @@ public struct DisciplinesView: View {
 
         return VStack(alignment: .leading, spacing: 6) {
             Text("Aulas canceladas (\(totalCancelled)) não somam faltas. As marcações salvas na Agenda atualizam estes relatórios.")
-                .font(.system(size: 12, weight: .medium))
+                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
             Text("Cores por departamento · semáforo acessível de faltas.")
-                .font(.system(size: 11, weight: .regular))
+                .font(CampusTheme.font(size: 11, weight: .regular))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
         }
         .padding(.top, 4)

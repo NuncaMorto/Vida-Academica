@@ -51,13 +51,13 @@ public struct ScheduleShareImportSheetView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text("Compartilhar Grade")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(CampusTheme.font(size: 22, weight: .bold))
                     Spacer()
                     Button {
                         onClose()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                             .frame(width: 38, height: 38)
                             .liquidGlassCapsule(selected: false, accent: primary, highContrast: hc)
                     }
@@ -72,7 +72,7 @@ public struct ScheduleShareImportSheetView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if let statusBanner {
                             Text(statusBanner)
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.font(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,20 +80,21 @@ public struct ScheduleShareImportSheetView: View {
                         }
 
                         if let errorBanner {
+                            let errorTone = CampusSemanticColors.destructive(for: colorScheme)
                             Text(errorBanner)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(Color(hex: 0xDC2626))
+                                .font(CampusTheme.font(size: 12, weight: .bold))
+                                .foregroundStyle(errorTone)
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .liquidGlassCard(cornerRadius: 12, tint: Color(hex: 0xDC2626), highContrast: hc)
+                                .liquidGlassCard(cornerRadius: 12, tint: errorTone, highContrast: hc)
                         }
 
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Exportar grade (\(store.selectedSemesterFilter))")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .font(CampusTheme.tabularFont(size: 15, weight: .bold))
 
                             Text("Arquivo \(suggestedFilename) compatível com iOS e Android (.ufopgrade / QR Code).")
-                                .font(.system(size: 12))
+                                .font(CampusTheme.font(size: 12))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
                             HStack(spacing: 8) {
@@ -109,7 +110,7 @@ public struct ScheduleShareImportSheetView: View {
                                     )
                                 ) {
                                     Label("Enviar .ufopgrade", systemImage: "square.and.arrow.up")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(onPrimary)
                                         .frame(maxWidth: .infinity, minHeight: 42)
                                         .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
@@ -121,7 +122,7 @@ public struct ScheduleShareImportSheetView: View {
                                     qrSheetMode = .myQr
                                 } label: {
                                     Label("QR Code", systemImage: "qrcode")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                         .frame(maxWidth: .infinity, minHeight: 42)
                                         .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
@@ -153,10 +154,10 @@ public struct ScheduleShareImportSheetView: View {
 
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Importar grade de colega")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 15, weight: .bold))
 
                             TextEditor(text: $importJson)
-                                .font(.system(size: 12, design: .monospaced))
+                                .font(CampusTheme.tabularFont(size: 12, weight: .regular))
                                 .scrollContentBackground(.hidden)
                                 .frame(minHeight: 110)
                                 .padding(10)
@@ -167,7 +168,7 @@ public struct ScheduleShareImportSheetView: View {
                                     handlePreviewFromInput(importJson, sourceLabel: "Texto colado")
                                 } label: {
                                     Label("Importar amigo", systemImage: "person.badge.plus")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(onPrimary)
                                         .frame(maxWidth: .infinity, minHeight: 42)
                                         .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
@@ -179,7 +180,7 @@ public struct ScheduleShareImportSheetView: View {
                                     showFileImporter = true
                                 } label: {
                                     Label("Abrir arquivo", systemImage: "folder")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                         .frame(maxWidth: .infinity, minHeight: 42)
                                         .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)

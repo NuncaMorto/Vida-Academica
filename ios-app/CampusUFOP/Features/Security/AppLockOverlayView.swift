@@ -30,17 +30,17 @@ public struct AppLockOverlayView: View {
                             .frame(width: 72, height: 72)
 
                         Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 32, weight: .semibold))
+                            .font(CampusTheme.iconFont(size: 32, weight: .semibold))
                             .foregroundStyle(accent)
                     }
 
                     VStack(spacing: 6) {
                         Text("Vida Acadêmica")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 22, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                         Text("Autentique-se para visualizar seus horários, notas e dados locais criptografados.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(CampusTheme.font(size: 14, weight: .regular))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                             .multilineTextAlignment(.center)
                     }
@@ -54,24 +54,25 @@ public struct AppLockOverlayView: View {
                     }
 
                     if lockManager.lockoutRemainingSeconds > 0 {
+                        let criticalColor = CampusSemanticColors.critical(for: colorScheme)
                         HStack(spacing: 8) {
                             Image(systemName: "timer")
-                                .foregroundStyle(Color(hex: 0xEF4444))
+                                .foregroundStyle(criticalColor)
                             Text("Bloqueio temporário: aguarde \(lockManager.lockoutRemainingSeconds)s")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color(hex: 0xEF4444))
+                                .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                                .foregroundStyle(criticalColor)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity)
                         .background(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color(hex: 0xEF4444).opacity(0.14))
+                                .fill(criticalColor.opacity(0.14))
                         )
                     } else if let errorMessage {
                         Text(errorMessage)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xEF4444))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusSemanticColors.critical(for: colorScheme))
                             .multilineTextAlignment(.center)
                     }
 
@@ -98,7 +99,7 @@ public struct AppLockOverlayView: View {
                         attemptPasswordUnlock()
                     } label: {
                         Label("Desbloquear", systemImage: "lock.open.fill")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                     }
 
                     if lockManager.isBiometricEnabled && lockManager.biometricAvailable {
@@ -107,9 +108,9 @@ public struct AppLockOverlayView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: lockManager.biometricLabel == "Face ID" ? "faceid" : "touchid")
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                                 Text("Usar \(lockManager.biometricLabel)")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .font(CampusTheme.font(size: 14, weight: .semibold))
                             }
                             .foregroundStyle(accent)
                             .padding(.horizontal, 18)
@@ -175,7 +176,7 @@ public struct PrivacyBlurOverlayView: View {
 
             VStack(spacing: 12) {
                 Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 40, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 40, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text("Vida Acadêmica")
                     .font(.headline)

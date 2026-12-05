@@ -111,7 +111,7 @@ public struct CampusMapScreenView: View {
     private func resolutionNoticeBanner(_ text: String) -> some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: "info.circle.fill")
-                .font(.system(size: 14, weight: .bold))
+                .font(CampusTheme.iconFont(size: 14, weight: .bold))
                 .foregroundStyle(accentColor)
 
             Text(text)
@@ -125,7 +125,7 @@ public struct CampusMapScreenView: View {
                 bridge.clearResolutionNotice()
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16))
+                    .font(CampusTheme.iconFont(size: 16))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
             }
             .buttonStyle(.plain)
@@ -192,7 +192,7 @@ public struct CampusMapScreenView: View {
                                 Text("© OSM · UFOP")
                                     .font(CampusTheme.font(size: 10, weight: .semibold))
                                 Image(systemName: "info.circle")
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 10, weight: .semibold))
                             }
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .padding(.horizontal, 10)

@@ -278,7 +278,7 @@ public struct FloatingCampusTabBarView: View {
                     profileAvatarBadge(isSelected: isDisplayed)
                 } else {
                     Image(systemName: isDisplayed ? tab.selectedSystemImage : tab.systemImage)
-                        .font(.system(size: 17, weight: isDisplayed ? .semibold : .medium))
+                        .font(CampusTheme.iconFont(size: 17, weight: isDisplayed ? .semibold : .medium))
                         .scaleEffect(isDisplayed && !reduceMotion ? 1.08 : 1.0)
                         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isDisplayed)
                 }
@@ -306,7 +306,7 @@ public struct FloatingCampusTabBarView: View {
         let fg = foregroundColor(isSelected: isSelected)
         if initials.isEmpty {
             Image(systemName: isSelected ? "person.crop.circle.fill" : "person.crop.circle")
-                .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
+                .font(CampusTheme.iconFont(size: 18, weight: isSelected ? .semibold : .medium))
         } else {
             ZStack {
                 Circle()

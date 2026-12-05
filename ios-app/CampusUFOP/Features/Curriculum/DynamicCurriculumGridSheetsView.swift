@@ -73,13 +73,13 @@ internal struct DynamicMatrixPickerSheet: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: 6) {
                                         Text(titleText)
-                                            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                                            .font(CampusTheme.font(size: 14.5, weight: .bold))
                                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                             .lineLimit(2)
 
                                         if isStudentCourse {
                                             Text("Seu curso")
-                                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                .font(CampusTheme.font(size: 10, weight: .bold))
                                                 .foregroundStyle(onPrimaryAccent)
                                                 .padding(.horizontal, 7)
                                                 .padding(.vertical, 2)
@@ -88,12 +88,12 @@ internal struct DynamicMatrixPickerSheet: View {
                                     }
 
                                     Text(metaParts)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(CampusTheme.font(size: 12, weight: .medium))
                                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                         .lineLimit(2)
 
                                     Text("\(item.courses.count) disciplinas · \(item.totalGridHours)h na grade · \(item.totalCourseHours)h totais")
-                                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                        .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
                                         .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                                 }
 
@@ -101,7 +101,7 @@ internal struct DynamicMatrixPickerSheet: View {
 
                                 if isSelected {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 18, weight: .bold))
+                                        .font(CampusTheme.iconFont(size: 18, weight: .bold))
                                         .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                                 }
                             }

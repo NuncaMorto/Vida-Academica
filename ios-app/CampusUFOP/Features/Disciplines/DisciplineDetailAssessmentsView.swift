@@ -36,7 +36,7 @@ internal struct DisciplineAssessmentsSection: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: isAddingAssessment ? "xmark" : "plus")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
                         Text(isAddingAssessment ? "Fechar" : "Novo prazo")
                             .font(CampusTheme.font(size: 12, weight: .bold))
                     }
@@ -68,7 +68,7 @@ internal struct DisciplineAssessmentsSection: View {
 
             if assessments.isEmpty {
                 Text("Nenhuma avaliação registrada. Use \"Novo prazo\" ou importe o Plano de Ensino.")
-                    .font(.system(size: 13))
+                    .font(CampusTheme.font(size: 13))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -194,7 +194,7 @@ private struct DisciplineAssessmentRow: View {
                         Text("•")
                             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                         Text(item.subtitle)
-                            .font(.system(size: 12))
+                            .font(CampusTheme.font(size: 12))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                 }
@@ -208,7 +208,7 @@ private struct DisciplineAssessmentRow: View {
                 }
             } label: {
                 Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 22, weight: .semibold))
                     .foregroundStyle(item.completed ? deptColor : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
             .buttonStyle(.plain)

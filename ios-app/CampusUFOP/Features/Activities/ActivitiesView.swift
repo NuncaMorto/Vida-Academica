@@ -244,7 +244,7 @@ public struct ActivitiesView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
                         Text("Novo prazo")
                             .font(CampusTheme.font(size: 12, weight: .bold))
                     }
@@ -318,7 +318,7 @@ public struct ActivitiesView: View {
                             .foregroundStyle(hasActiveTypeFilter ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
                             .foregroundStyle(hasActiveTypeFilter ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
                     .padding(.horizontal, 12)
@@ -347,7 +347,7 @@ public struct ActivitiesView: View {
                             .foregroundStyle(hasActiveCourseFilter ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
                             .foregroundStyle(hasActiveCourseFilter ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
                     .padding(.horizontal, 12)
@@ -362,10 +362,10 @@ public struct ActivitiesView: View {
     }
 
     private func syllabusFeedbackBannerView(message: String, isWarning: Bool) -> some View {
-        let toneColor = isWarning ? Color(hex: 0xD97706) : CampusTheme.algebraGreen
+        let toneColor = isWarning ? CampusSemanticColors.warningVivid(for: colorScheme) : CampusTheme.algebraGreen
         return HStack(spacing: 10) {
             Image(systemName: isWarning ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
-                .font(.system(size: 15, weight: .bold))
+                .font(CampusTheme.iconFont(size: 15, weight: .bold))
                 .foregroundStyle(toneColor)
             Text(message)
                 .font(CampusTheme.font(size: 12, weight: .semibold))
@@ -376,7 +376,7 @@ public struct ActivitiesView: View {
                 syllabusBannerMessage = nil
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16))
+                    .font(CampusTheme.iconFont(size: 16))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
             }
             .buttonStyle(.plain)
@@ -400,7 +400,7 @@ public struct ActivitiesView: View {
         if !hasAnyToShow {
             VStack(spacing: 12) {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 28))
+                    .font(CampusTheme.iconFont(size: 28))
                     .foregroundStyle(accent)
 
                 Text("Tudo em dia")
@@ -445,8 +445,8 @@ public struct ActivitiesView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(colorScheme == .dark ? Color(hex: 0x34D399) : Color(hex: 0x166534))
+                                .font(CampusTheme.iconFont(size: 15, weight: .semibold))
+                                .foregroundStyle(CampusSemanticColors.successEmphasis(for: colorScheme))
 
                             Text("Concluídas")
                                 .font(CampusTheme.font(size: 14, weight: .bold))
@@ -462,7 +462,7 @@ public struct ActivitiesView: View {
                             Spacer()
 
                             Image(systemName: isCompletedExpanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
                         .padding(.horizontal, 14)
@@ -504,7 +504,7 @@ public struct ActivitiesView: View {
 
     private func horizonSectionHeader(horizon: ActivityHorizon, count: Int) -> some View {
         let isOverdue = horizon == .overdue
-        let overdueTint = colorScheme == .dark ? Color(hex: 0xFB7185) : Color(hex: 0xBE123C)
+        let overdueTint = CampusSemanticColors.overdue(for: colorScheme)
         let dotColor: Color = {
             switch horizon {
             case .overdue: return overdueTint
@@ -540,7 +540,7 @@ public struct ActivitiesView: View {
         let itemColor = CampusTheme.departmentColor(for: item.colorKey)
         let overdueDaysCount = overdueDays(for: item, today: today, calendar: calendar)
         let isOverdue = overdueDaysCount != nil
-        let overdueRed = colorScheme == .dark ? Color(hex: 0xFB7185) : Color(hex: 0xBE123C)
+        let overdueRed = CampusSemanticColors.overdue(for: colorScheme)
         let badgeTint = isOverdue ? overdueRed : itemColor
         let displayTitle = formatAcademicAssessmentTitle(item.title)
 
@@ -611,7 +611,7 @@ public struct ActivitiesView: View {
                         }
                     } label: {
                         Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 22, weight: .semibold))
+                            .font(CampusTheme.iconFont(size: 22, weight: .semibold))
                             .foregroundStyle(item.isCompleted ? accent : CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                     }
                     .buttonStyle(.plain)
@@ -714,7 +714,7 @@ public struct AssessmentDetailSheetView: View {
 
                         Button(action: onClose) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .frame(width: 34, height: 34)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -758,7 +758,7 @@ public struct AssessmentDetailSheetView: View {
 
                             HStack(spacing: 5) {
                                 Image(systemName: current.isCompleted ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                                 Text(current.isCompleted ? "Concluída" : "Pendente")
                                     .font(CampusTheme.font(size: 12, weight: .semibold))
                             }
@@ -830,7 +830,7 @@ public struct AssessmentDetailSheetView: View {
                         } label: {
                             Label("Excluir", systemImage: "trash")
                                 .font(CampusTheme.font(size: 14, weight: .semibold))
-                                .foregroundStyle(colorScheme == .dark ? Color(hex: 0xFB7185) : Color(hex: 0xBE123C))
+                                .foregroundStyle(CampusSemanticColors.overdue(for: colorScheme))
                                 .frame(maxWidth: .infinity, minHeight: appearance?.accessibility.minTouchHeight ?? 48)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
                         }
@@ -936,7 +936,7 @@ public struct AddAssessmentSheetView: View {
                         Spacer()
                         Button(action: onCancel) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .frame(width: 34, height: 34)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -954,7 +954,7 @@ public struct AddAssessmentSheetView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
                             Image(systemName: "doc.text.magnifyingglass")
-                                .font(.system(size: 18, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 18, weight: .bold))
                                 .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: accentObj))
 
                             VStack(alignment: .leading, spacing: 2) {
@@ -962,7 +962,7 @@ public struct AddAssessmentSheetView: View {
                                     .font(CampusTheme.font(size: 14, weight: .bold))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                 Text("Identifica automaticamente sua disciplina de \(semesterLabel)")
-                                    .font(.system(size: 12))
+                                    .font(CampusTheme.font(size: 12))
                                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             }
 
@@ -984,7 +984,7 @@ public struct AddAssessmentSheetView: View {
                         }
 
                         if let syllabusFeedbackMessage {
-                            let tone = syllabusFeedbackIsError ? Color(hex: 0xDC2626) : Color(hex: 0xD97706)
+                            let tone = syllabusFeedbackIsError ? CampusSemanticColors.destructive(for: colorScheme) : CampusSemanticColors.warningVivid(for: colorScheme)
                             Text(syllabusFeedbackMessage)
                                 .font(CampusTheme.font(size: 12, weight: .semibold))
                                 .foregroundStyle(tone)

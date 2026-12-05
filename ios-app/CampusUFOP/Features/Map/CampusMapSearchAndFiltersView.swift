@@ -78,7 +78,7 @@ internal struct CampusMapSearchAndFiltersView: View {
     private var searchAndCampusRow: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
 
             TextField(
@@ -114,7 +114,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                     isSearchFieldFocused = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
+                        .font(CampusTheme.iconFont(size: 16))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
@@ -144,7 +144,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                         .lineLimit(1)
 
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 9, weight: .bold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
                 .padding(.horizontal, 10)
@@ -182,7 +182,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                         let selected = bridge.isFreeRoomsModeEnabled
                         HStack(spacing: 5) {
                             Image(systemName: selected ? "checkmark.circle.fill" : "door.left.hand.open")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
                             Text(freeCount > 0 ? "Salas livres (\(freeCount))" : "Salas livres")
                                 .font(CampusTheme.tabularFont(size: 12, weight: .bold))
                                 .lineLimit(1)
@@ -207,7 +207,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "bus.fill")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
                             Text("Ônibus")
                                 .font(CampusTheme.font(size: 12, weight: .semibold))
                                 .lineLimit(1)
@@ -237,7 +237,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: poiType.systemImage)
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
                                 Text(poiType.title)
                                     .font(CampusTheme.font(size: 12, weight: .semibold))
                                     .lineLimit(1)
@@ -281,7 +281,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                     isSearchFieldFocused = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
+                        .font(CampusTheme.iconFont(size: 16))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
@@ -292,7 +292,7 @@ internal struct CampusMapSearchAndFiltersView: View {
 
             if bridge.searchResults.isEmpty {
                 Text("Tente buscar pelo código do prédio (ex.: ICEB, BSA, EM), número da sala ou categoria.")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
@@ -347,7 +347,7 @@ internal struct CampusMapSearchAndFiltersView: View {
 
         return HStack(spacing: 10) {
             Image(systemName: iconName)
-                .font(.system(size: 14, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                 .foregroundStyle(accentColor)
                 .frame(width: 28, height: 28)
                 .background(
@@ -363,7 +363,7 @@ internal struct CampusMapSearchAndFiltersView: View {
 
                 if !subtitleParts.isEmpty {
                     Text(subtitleParts.joined(separator: " · "))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(CampusTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .lineLimit(1)
                 }
@@ -381,7 +381,7 @@ internal struct CampusMapSearchAndFiltersView: View {
             }
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .bold))
+                .font(CampusTheme.iconFont(size: 11, weight: .bold))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
         }
         .padding(.horizontal, 10)

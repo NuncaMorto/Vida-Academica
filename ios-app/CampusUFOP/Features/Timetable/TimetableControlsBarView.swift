@@ -33,7 +33,7 @@ internal struct TimetableTopBarView: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(width: 40, height: 40)
                     .liquidGlassCapsule(selected: false, accent: resolvedAccent.primary(for: colorScheme), highContrast: highContrast)
@@ -97,7 +97,7 @@ internal struct TimetableControlsBarView: View {
                                 .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
                                 .lineLimit(1)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 10, weight: .bold))
                         }
                         .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme, accent: resolvedAccent))
                         .padding(.horizontal, 11)
@@ -133,7 +133,7 @@ internal struct TimetableControlsBarView: View {
                     )
                 ) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
                         .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
                         .frame(width: controlSize, height: controlSize)
                         .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
@@ -159,7 +159,7 @@ internal struct TimetableControlsBarView: View {
                     }
                 } label: {
                     Image(systemName: isHorizontalOrientation ? "rectangle.split.1x2" : "rectangle.split.3x1")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
                         .foregroundStyle(isHorizontalOrientation ? onPrimary : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .frame(width: controlSize, height: controlSize)
                         .background(
@@ -185,7 +185,7 @@ internal struct TimetableControlsBarView: View {
                     }
                 } label: {
                     Image(systemName: isReducedMode ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 14, weight: .bold))
                         .foregroundStyle(isReducedMode ? onPrimary : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .frame(width: controlSize, height: controlSize)
                         .background(
@@ -212,7 +212,7 @@ internal struct TimetableControlsBarView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "clock")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                         Text(hideEmptyHours ? "Meus horários" : "07:30–22:40")
                             .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
                             .lineLimit(1)
@@ -232,7 +232,7 @@ internal struct TimetableControlsBarView: View {
                     onOpenQr(activeFriend == nil ? .myQr : .scanQr)
                 } label: {
                     Image(systemName: "qrcode")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .frame(width: controlSize, height: controlSize)
                         .background(
@@ -322,14 +322,14 @@ internal struct TimetableControlsBarView: View {
                         .truncationMode(.tail)
                 } else {
                     Image(systemName: "person.crop.circle.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                     Text("Minha grade")
                         .font(CampusTheme.font(size: 12, weight: .bold))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 10, weight: .bold))
             }
             .foregroundStyle(
                 activeFriend == nil

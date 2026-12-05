@@ -89,7 +89,7 @@ public struct ClassCheckInSheetView: View {
                 onCancel()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .frame(width: 40, height: 40)
                     .liquidGlassCapsule(selected: false, accent: accentColorObj.primary(for: colorScheme), highContrast: hc)
@@ -105,11 +105,11 @@ public struct ClassCheckInSheetView: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(detail.disciplineName)
-                .font(.system(size: 27, weight: .bold, design: .rounded))
+                .font(CampusTheme.font(size: 27, weight: .bold))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
             Text(detail.fullDateLabel)
-                .font(.system(size: 15, weight: .medium))
+                .font(CampusTheme.font(size: 15, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
         }
     }
@@ -138,12 +138,12 @@ public struct ClassCheckInSheetView: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "mappin.and.ellipse")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                             .foregroundStyle(accentColorObj.primary(for: colorScheme))
                             .frame(width: 20)
 
                         Text(detail.location.isEmpty ? "Local não informado" : detail.location)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CampusTheme.font(size: 14, weight: .medium))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                             .multilineTextAlignment(.leading)
 
@@ -151,9 +151,9 @@ public struct ClassCheckInSheetView: View {
 
                         HStack(spacing: 4) {
                             Text("Ver no mapa")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 12, weight: .bold))
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
                         }
                         .foregroundStyle(accentColorObj.primary(for: colorScheme))
                     }
@@ -166,12 +166,12 @@ public struct ClassCheckInSheetView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: CampusStore.isEadText(detail.location) ? "laptopcomputer" : "mappin.and.ellipse")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                         .foregroundStyle(deptColor)
                         .frame(width: 20)
 
                     Text(detail.location.isEmpty ? "Local não informado" : detail.location)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(CampusTheme.font(size: 14, weight: .medium))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                     Spacer()
@@ -181,12 +181,12 @@ public struct ClassCheckInSheetView: View {
             if !cleanProfessor.isEmpty {
                 HStack(spacing: 10) {
                     Image(systemName: "person.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                         .foregroundStyle(deptColor)
                         .frame(width: 20)
 
                     Text(cleanProfessor)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(CampusTheme.font(size: 14, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
                     Spacer()
@@ -202,7 +202,7 @@ public struct ClassCheckInSheetView: View {
     private var colorPickerSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Cor da disciplina")
-                .font(.system(size: 13, weight: .semibold))
+                .font(CampusTheme.font(size: 13, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
             HStack(spacing: 14) {
@@ -226,7 +226,7 @@ public struct ClassCheckInSheetView: View {
                                     .frame(width: 28, height: 28)
 
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                     .foregroundStyle(.white)
                             }
                         }
@@ -268,11 +268,11 @@ public struct ClassCheckInSheetView: View {
         let semanticColor: Color = {
             switch status {
             case .attending:
-                return colorScheme == .dark ? Color(hex: 0x34D399) : Color(hex: 0x166534)
+                return CampusSemanticColors.successEmphasis(for: colorScheme)
             case .absent:
-                return colorScheme == .dark ? Color(hex: 0xFB7185) : Color(hex: 0xBE123C)
+                return CampusSemanticColors.overdue(for: colorScheme)
             case .cancelled:
-                return colorScheme == .dark ? Color(hex: 0xFBBF24) : Color(hex: 0xB45309)
+                return CampusSemanticColors.warningAmber(for: colorScheme)
             }
         }()
 
@@ -289,7 +289,7 @@ public struct ClassCheckInSheetView: View {
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: status.systemImage)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 20, weight: .semibold))
                     .foregroundStyle(isSelected ? semanticColor : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
                 Text(status.buttonTitle)
@@ -320,12 +320,12 @@ public struct ClassCheckInSheetView: View {
 
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill")
-                .font(.system(size: 15))
+                .font(CampusTheme.iconFont(size: 15))
                 .foregroundStyle(primary)
                 .padding(.top, 1)
 
             Text(detail.footnoteText)
-                .font(.system(size: 13, weight: .regular))
+                .font(CampusTheme.font(size: 13, weight: .regular))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -348,7 +348,7 @@ public struct ClassCheckInSheetView: View {
             onSave(selectedStatus, selectedColorKey)
         } label: {
             Text("Salvar")
-                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .font(CampusTheme.font(size: 17, weight: .bold))
         }
     }
 }

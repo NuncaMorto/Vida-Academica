@@ -384,13 +384,13 @@ public struct ProfileView: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: tab.systemImage)
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                             .frame(width: 22)
                         Text(tab.rawValue)
                             .font(CampusTheme.font(size: 14, weight: .bold))
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
                             .opacity(isSelected ? 1.0 : 0.45)
                     }
                     .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))

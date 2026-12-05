@@ -352,7 +352,7 @@ public struct DisciplineDetailSheetView: View {
                         .background(Capsule().fill(resolvedAccent.surface2(for: colorScheme)))
 
                     Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 }
                 .padding(.horizontal, 16)

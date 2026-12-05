@@ -95,7 +95,7 @@ internal struct ProfileSettingsSectionView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: option.icon)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                                 Text(option.label)
                                     .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
                                     .lineLimit(1)
@@ -139,7 +139,7 @@ internal struct ProfileSettingsSectionView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                 Text("Segurança & Privacidade")
                     .font(CampusTheme.font(size: 16, weight: .bold))
@@ -147,7 +147,7 @@ internal struct ProfileSettingsSectionView: View {
             }
 
             Text("AES-256-GCM ativo para dados locais · PDFs processados em memória sem retenção de arquivos temporários.")
-                .font(.system(size: 12))
+                .font(CampusTheme.font(size: 12))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
             if lockManager.isLockEnabled {
@@ -180,7 +180,7 @@ internal struct ProfileSettingsSectionView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color(hex: 0xDC2626))
+                    .tint(CampusSemanticColors.destructive(for: colorScheme))
                 }
             } else {
                 HStack(spacing: 8) {
@@ -201,7 +201,7 @@ internal struct ProfileSettingsSectionView: View {
 
             if let lockFeedback {
                 Text(lockFeedback)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CampusTheme.font(size: 12, weight: .semibold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
             }
         }
@@ -256,13 +256,13 @@ internal struct ProfileSettingsSectionView: View {
 
             if let backupFeedback {
                 Text(backupFeedback)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CampusTheme.font(size: 12, weight: .semibold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
             }
             if let backupError {
                 Text(backupError)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xDC2626))
+                    .font(CampusTheme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(CampusSemanticColors.destructive(for: colorScheme))
             }
         }
         .padding(16)
@@ -276,7 +276,7 @@ internal struct ProfileSettingsSectionView: View {
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
             Text("Consulte os \(UfopCurriculumCatalog.allCourses.count) cursos da UFOP ou altere a matriz de referência exibida.")
-                .font(.system(size: 12))
+                .font(CampusTheme.tabularFont(size: 12, weight: .regular))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
             Button {
@@ -302,7 +302,7 @@ internal struct ProfileSettingsSectionView: View {
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
             Text("Reveja a apresentação inicial com as principais ferramentas do Vida Acadêmica.")
-                .font(.system(size: 12))
+                .font(CampusTheme.font(size: 12))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
             Button {
@@ -443,7 +443,7 @@ internal struct ProfileFaqSectionView: View {
                     )
                 ) {
                     Text(entry.answer)
-                        .font(.system(size: 13))
+                        .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 6)
@@ -462,15 +462,16 @@ internal struct ProfileFaqSectionView: View {
         Button(role: .destructive) {
             onRequestSignOut()
         } label: {
+            let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
             Label("Sair da conta e apagar dados locais", systemImage: "rectangle.portrait.and.arrow.right")
                 .font(CampusTheme.font(size: 14, weight: .bold))
-                .foregroundStyle(Color(hex: 0xDC2626))
+                .foregroundStyle(destructiveTone)
                 .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xDC2626).opacity(colorScheme == .dark ? 0.18 : 0.10)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10)))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
                         .strokeBorder(
-                            Color(hex: 0xDC2626).opacity(highContrast ? 0.65 : 0),
+                            destructiveTone.opacity(highContrast ? 0.65 : 0),
                             lineWidth: highContrast ? 1.5 : 0
                         )
                 )
@@ -545,7 +546,7 @@ private struct ProfileNotificationsSettingsCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "bell.badge.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                 Text("Notificações")
                     .font(CampusTheme.font(size: 16, weight: .bold, boldBoost: boldBoost))
@@ -684,8 +685,8 @@ private struct ProfileNotificationsSettingsCard: View {
             // Card informativo offline (Surface 2, 20pt)
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "icloud.slash.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x2E7D32))
+                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                    .foregroundStyle(CampusSemanticColors.success(for: colorScheme))
                     .accessibilityHidden(true)
 
                 Text("100% offline no aparelho: todos os lembretes são agendados localmente a partir do seu SQLite — sem servidor, sem push externo e sem rastreamento.")
@@ -752,7 +753,7 @@ private struct ProfileNotificationsSettingsCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liquidGlassCard(cornerRadius: 20, tint: Color(hex: 0xD97706), highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: 20, tint: CampusSemanticColors.warningVivid(for: colorScheme), highContrast: highContrast)
     }
 
     private func notificationToggleRow(

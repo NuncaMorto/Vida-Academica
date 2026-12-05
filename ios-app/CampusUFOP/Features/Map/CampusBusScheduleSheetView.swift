@@ -217,7 +217,7 @@ internal struct CampusBusScheduleSheetView: View {
                             .controlSize(.mini)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
                     }
                     Text(isRefreshing ? "Atualizando" : "Atualizar")
                         .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
@@ -237,7 +237,7 @@ internal struct CampusBusScheduleSheetView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
                     .frame(width: 38, height: 38)
                     .minimumTouchTarget(minTouch)
@@ -251,12 +251,12 @@ internal struct CampusBusScheduleSheetView: View {
 
     private func refreshFeedbackBanner(message: String, isError: Bool) -> some View {
         let bannerTint = isError
-            ? (colorScheme == .dark ? Color(hex: 0xFFB74D) : Color(hex: 0xB45309))
+            ? CampusSemanticColors.warningAmber(for: colorScheme)
             : accentColor
 
         return HStack(spacing: 8) {
             Image(systemName: isError ? "wifi.slash" : "checkmark.circle.fill")
-                .font(.system(size: 13, weight: .bold))
+                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                 .foregroundStyle(bannerTint)
 
             Text(message)
@@ -270,7 +270,7 @@ internal struct CampusBusScheduleSheetView: View {
                 refreshFeedback = nil
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 15))
+                    .font(CampusTheme.iconFont(size: 15))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
             }
             .buttonStyle(.plain)
@@ -285,7 +285,7 @@ internal struct CampusBusScheduleSheetView: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
             TextField("Buscar linha, bairro ou ponto (ex.: Campus, 26)", text: $searchQuery)
@@ -300,7 +300,7 @@ internal struct CampusBusScheduleSheetView: View {
                     searchQuery = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
+                        .font(CampusTheme.iconFont(size: 16))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 }
                 .buttonStyle(.plain)
@@ -384,7 +384,7 @@ internal struct CampusBusScheduleSheetView: View {
                             )
                             HStack(spacing: 5) {
                                 Image(systemName: "clock.fill")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 10.5, weight: .semibold))
                                     .foregroundStyle(accentColor)
                                 Text("Próximo: \(preview.lookup.adjustedTime) (\(countdown)) · \(preview.directionLabel)")
                                     .font(CampusTheme.tabularFont(size: 11.5, weight: .semibold, boldBoost: boldBoost))
@@ -411,10 +411,10 @@ internal struct CampusBusScheduleSheetView: View {
                 toggleFavorite(line.id)
             } label: {
                 Image(systemName: isFav ? "star.fill" : "star")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 17, weight: .semibold))
                     .foregroundStyle(
                         isFav
-                            ? (colorScheme == .dark ? Color(hex: 0xFBBF24) : Color(hex: 0xD97706))
+                            ? CampusSemanticColors.warningAmber(for: colorScheme)
                             : CampusTheme.mutedText(for: colorScheme, highContrast: hc)
                     )
                     .frame(width: 40, height: 40)
@@ -432,7 +432,7 @@ internal struct CampusBusScheduleSheetView: View {
     private var campusBadge: some View {
         HStack(spacing: 3) {
             Image(systemName: "building.columns.fill")
-                .font(.system(size: 9.5, weight: .bold))
+                .font(CampusTheme.iconFont(size: 9.5, weight: .bold))
             Text("Campus")
                 .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
         }
@@ -453,7 +453,7 @@ internal struct CampusBusScheduleSheetView: View {
     ) -> some View {
         VStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 28, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 28, weight: .semibold))
                 .foregroundStyle(accentColor)
 
             Text(title)
@@ -554,7 +554,7 @@ internal struct CampusBusScheduleSheetView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .bold))
                     Text("Linhas")
                         .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
                 }
@@ -576,7 +576,7 @@ internal struct CampusBusScheduleSheetView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "safari")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
                         Text("Fonte oficial")
                             .font(CampusTheme.font(size: 12, weight: .semibold, boldBoost: boldBoost))
                     }
@@ -595,10 +595,10 @@ internal struct CampusBusScheduleSheetView: View {
                 toggleFavorite(line.id)
             } label: {
                 Image(systemName: isFav ? "star.fill" : "star")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
                     .foregroundStyle(
                         isFav
-                            ? (colorScheme == .dark ? Color(hex: 0xFBBF24) : Color(hex: 0xD97706))
+                            ? CampusSemanticColors.warningAmber(for: colorScheme)
                             : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
                     )
                     .frame(width: 40, height: 40)
@@ -613,7 +613,7 @@ internal struct CampusBusScheduleSheetView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
                     .frame(width: 38, height: 38)
                     .minimumTouchTarget(minTouch)
@@ -689,7 +689,7 @@ internal struct CampusBusScheduleSheetView: View {
     private func dayUnavailableCard(notice: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 18, weight: .bold))
+                .font(CampusTheme.iconFont(size: 18, weight: .bold))
                 .foregroundStyle(accentColor)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -730,7 +730,7 @@ internal struct CampusBusScheduleSheetView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "arrow.left.arrow.right")
-                                .font(.system(size: 11.5, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 11.5, weight: .bold))
                             Text("Inverter")
                                 .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
                         }
@@ -875,7 +875,7 @@ internal struct CampusBusScheduleSheetView: View {
                     if lookup.departure.inTransit || !(lookup.departure.note ?? "").isEmpty {
                         HStack(spacing: 6) {
                             Image(systemName: "info.circle.fill")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CampusTheme.iconFont(size: 11.5, weight: .semibold))
                                 .foregroundStyle(accentColor)
                             Text([
                                 lookup.departure.inTransit ? "Em trânsito" : nil,
@@ -895,10 +895,10 @@ internal struct CampusBusScheduleSheetView: View {
     }
 
     private func estimateTransparencyBanner(stop: BusStopEstimate) -> some View {
-        let infoTint = colorScheme == .dark ? Color(hex: 0xFBBF24) : Color(hex: 0xB45309)
+        let infoTint = CampusSemanticColors.warningAmber(for: colorScheme)
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: "clock.badge.questionmark")
-                .font(.system(size: 14, weight: .bold))
+                .font(CampusTheme.iconFont(size: 14, weight: .bold))
                 .foregroundStyle(infoTint)
 
             Text("Horários com ~ são estimados para \(stop.name) (+\(stop.offsetMinutes) min após a saída no terminal) e variam conforme trânsito e paradas.")
@@ -1092,7 +1092,7 @@ internal struct CampusBusScheduleSheetView: View {
             ForEach(notices, id: \.self) { notice in
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "info.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                         .foregroundStyle(accentColor)
                         .padding(.top, 2)
                     Text(notice)

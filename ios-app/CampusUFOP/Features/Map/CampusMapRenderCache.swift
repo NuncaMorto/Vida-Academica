@@ -249,7 +249,7 @@ internal struct CampusMapLabelCache {
 
             let primaryFontSize: CGFloat = item.layer == .room ? 10 : 12
             let primaryText = Text(item.primaryLabel)
-                .font(.system(size: primaryFontSize, weight: .semibold, design: .rounded))
+                .font(CampusTheme.font(size: primaryFontSize, weight: .semibold))
                 .foregroundStyle(palette.labelColor)
             let primarySize = estimateTextSize(
                 item.primaryLabel,
@@ -261,7 +261,7 @@ internal struct CampusMapLabelCache {
             let secSize: CGSize
             if item.layer == .building && !item.secondaryLabel.isEmpty {
                 secText = Text(item.secondaryLabel)
-                    .font(.system(size: 10, weight: .regular))
+                    .font(CampusTheme.font(size: 10, weight: .regular))
                     .foregroundStyle(palette.secondaryLabelColor)
                 secSize = estimateTextSize(item.secondaryLabel, fontSize: 10, isBold: false)
             } else {

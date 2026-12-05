@@ -128,7 +128,7 @@ public struct IncomingGradeConfirmSheetView: View {
                         onCancel()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .frame(width: 38, height: 38)
                             .liquidGlassCapsule(selected: false, accent: primary, highContrast: hc)
@@ -201,7 +201,7 @@ public struct IncomingGradeConfirmSheetView: View {
 
                 if !preview.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(preview.courseName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
                         .lineLimit(2)
                 }
@@ -253,10 +253,10 @@ public struct IncomingGradeConfirmSheetView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                     .foregroundStyle(CampusTheme.accessibleTextColor(tint, scheme: colorScheme))
                 Text(label)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CampusTheme.font(size: 12, weight: .semibold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
 
@@ -272,12 +272,12 @@ public struct IncomingGradeConfirmSheetView: View {
     private func infoNoticeCard(primary: Color, hc: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "checkmark.shield.fill")
-                .font(.system(size: 16, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                 .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
                 .padding(.top, 1)
 
             Text("A grade deste amigo ficará salva de forma independente no seu aparelho, sem alterar suas próprias disciplinas, faltas ou agenda.")
-                .font(.system(size: 13))
+                .font(CampusTheme.font(size: 13))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -69,7 +69,7 @@ internal struct CampusMapDetailSheetView: View {
                 buildingOccupancySection
             } else if feature.layer == .building || feature.layer == .campusZone {
                 Text("Sem grade cadastrada para este dia/prédio")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -79,7 +79,7 @@ internal struct CampusMapDetailSheetView: View {
 
             if let notes = feature.notes, !notes.isEmpty {
                 Text(notes)
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -90,12 +90,12 @@ internal struct CampusMapDetailSheetView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "bus.fill")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
                         Text("Ver horários de ônibus")
                             .font(CampusTheme.font(size: 13, weight: .bold))
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
                     }
                     .foregroundStyle(onPrimaryColor)
                     .padding(.horizontal, 14)
@@ -147,7 +147,7 @@ internal struct CampusMapDetailSheetView: View {
 
                 if let subtitle = subtitleText, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CampusTheme.font(size: 12, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
@@ -158,7 +158,7 @@ internal struct CampusMapDetailSheetView: View {
                 onDismiss()
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 20))
+                    .font(CampusTheme.iconFont(size: 20))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
             .buttonStyle(.plain)
@@ -186,7 +186,7 @@ internal struct CampusMapDetailSheetView: View {
     private func roomOccupancySection(_ status: CampusOccupancyStatus) -> some View {
         switch status {
         case .occupied(let slot):
-            let tint = colorScheme == .dark ? Color(hex: 0xF87171) : Color(hex: 0xDC2626)
+            let tint = CampusSemanticColors.destructive(for: colorScheme)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Circle().fill(tint).frame(width: 8, height: 8)
@@ -205,7 +205,7 @@ internal struct CampusMapDetailSheetView: View {
 
                 if let title = slot.title, !title.isEmpty, title != slot.label {
                     Text(title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CampusTheme.font(size: 12, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
@@ -217,10 +217,10 @@ internal struct CampusMapDetailSheetView: View {
             )
 
         case .noRegularClass:
-            let freeColor = colorScheme == .dark ? Color(hex: 0x4ADE80) : Color(hex: 0x15803D)
+            let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(freeColor)
                 Text("Sem aula regular agora")
                     .font(CampusTheme.font(size: 13, weight: .bold))
@@ -235,19 +235,19 @@ internal struct CampusMapDetailSheetView: View {
 
         case .noData:
             Label("Sem grade cadastrada para este dia/prédio", systemImage: "calendar.badge.exclamationmark")
-                .font(.system(size: 12, weight: .semibold))
+                .font(CampusTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
         case .outOfTerm:
             Label("Fora do período letivo / feriado", systemImage: "sun.max.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(CampusTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme))
         }
     }
 
     private var buildingOccupancySection: some View {
-        let freeColor = colorScheme == .dark ? Color(hex: 0x4ADE80) : Color(hex: 0x15803D)
-        let occColor = colorScheme == .dark ? Color(hex: 0xF87171) : Color(hex: 0xDC2626)
+        let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
+        let occColor = CampusSemanticColors.destructive(for: colorScheme)
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -267,11 +267,11 @@ internal struct CampusMapDetailSheetView: View {
 
                 if outOfTermBuildingRooms.count == buildingOccupancy.count {
                     Text("Fora do período letivo / feriado")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(CampusTheme.font(size: 11, weight: .semibold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 } else if noDataBuildingRooms.count == buildingOccupancy.count {
                     Text("Sem grade cadastrada para este dia/prédio")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(CampusTheme.font(size: 11, weight: .semibold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
@@ -358,12 +358,12 @@ internal struct CampusMapFreeRoomsSummaryView: View {
     }
 
     var body: some View {
-        let freeColor = colorScheme == .dark ? Color(hex: 0x4ADE80) : Color(hex: 0x15803D)
+        let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "door.left.hand.open")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
                     .foregroundStyle(freeColor)
 
                 VStack(alignment: .leading, spacing: 1) {
@@ -372,7 +372,7 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                     Text("\(summary.freeCount) livre(s) · \(summary.occupiedCount) ocupada(s)")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(CampusTheme.tabularFont(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
 
@@ -382,7 +382,7 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                     onDismiss()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18))
+                        .font(CampusTheme.iconFont(size: 18))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
@@ -401,7 +401,7 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                     return "Sem grade cadastrada para este dia/prédio"
                 }()
                 Text(emptyMessage)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {

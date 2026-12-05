@@ -19,9 +19,9 @@ internal struct DynamicGridSemanticPalette {
 
     static func resolve(for scheme: ColorScheme) -> DynamicGridSemanticPalette {
         DynamicGridSemanticPalette(
-            completed: scheme == .dark ? Color(hex: 0x34D399) : Color(hex: 0x15803D),
-            available: scheme == .dark ? Color(hex: 0x60A5FA) : Color(hex: 0x1D4ED8),
-            locked: scheme == .dark ? Color(hex: 0xFB7185) : Color(hex: 0xC2410C)
+            completed: CampusSemanticColors.successEmphasis(for: scheme),
+            available: CampusSemanticColors.info(for: scheme),
+            locked: CampusSemanticColors.locked(for: scheme)
         )
     }
 }
@@ -53,7 +53,7 @@ internal struct DynamicGridHeaderCard: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(summary.completedHours)/\(summary.totalGridHours)h (\(summary.completionPercent)%) · \(summary.completedCount)/\(summary.totalCount)")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .font(CampusTheme.tabularFont(size: 12, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .lineLimit(1)
 
@@ -80,7 +80,7 @@ internal struct DynamicGridHeaderCard: View {
                         onToggleCollapsed()
                     } label: {
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .frame(width: 40, height: 40)
                             .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
@@ -97,12 +97,12 @@ internal struct DynamicGridHeaderCard: View {
                         HStack(spacing: 6) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(matrix.courseName)
-                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .font(CampusTheme.font(size: 14, weight: .bold))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                     .lineLimit(1)
 
                                 Text(matrix.curriculumLabel)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(CampusTheme.font(size: 11, weight: .semibold))
                                     .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                                     .lineLimit(1)
                             }
@@ -110,7 +110,7 @@ internal struct DynamicGridHeaderCard: View {
                             Spacer(minLength: 4)
 
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
                         .padding(.horizontal, 12)
@@ -125,7 +125,7 @@ internal struct DynamicGridHeaderCard: View {
                         onToggleCollapsed()
                     } label: {
                         Image(systemName: "chevron.up")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .frame(width: 40, height: 40)
                             .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
@@ -137,7 +137,7 @@ internal struct DynamicGridHeaderCard: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text("\(summary.completedHours)/\(summary.totalGridHours)h (\(summary.completionPercent)%) · \(summary.completedCount)/\(summary.totalCount) disciplinas")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(CampusTheme.tabularFont(size: 12, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                     GeometryReader { proxy in
@@ -169,7 +169,7 @@ internal struct DynamicGridHeaderCard: View {
 
                     if let resolution = autoResolution, resolution.matrix.id == matrix.id, let note = resolution.note {
                         Text(note)
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(CampusTheme.font(size: 10.5, weight: .semibold))
                             .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                             .lineLimit(resolution.isCourseMatched ? 2 : 3)
                     }
@@ -191,7 +191,7 @@ internal struct DynamicGridHeaderCard: View {
                             onRequestClear()
                         } label: {
                             Label("Limpar", systemImage: "trash")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .font(CampusTheme.font(size: 12, weight: .bold))
                                 .foregroundStyle(
                                     summary.completedCount > 0
                                         ? CampusTheme.accessibleTextColor(palette.locked, scheme: colorScheme)
@@ -228,9 +228,9 @@ internal struct DynamicGridHeaderCard: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
                 Text(label)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 11.5, weight: .bold))
             }
             .foregroundStyle(
                 isSelected
@@ -254,10 +254,10 @@ internal struct DynamicGridHeaderCard: View {
         let accessible = CampusTheme.accessibleTextColor(color, scheme: colorScheme)
         return HStack(spacing: 4) {
             Image(systemName: icon)
-                .font(.system(size: 10.5, weight: .bold))
+                .font(CampusTheme.iconFont(size: 10.5, weight: .bold))
                 .foregroundStyle(accessible)
             Text(label)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(CampusTheme.font(size: 11, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
         }
     }
@@ -277,8 +277,8 @@ internal struct DynamicGridFeedbackBannerView: View {
         let tint: Color = {
             switch banner.kind {
             case .blocked: return lockedBaseColor
-            case .cascade: return Color(hex: colorScheme == .dark ? 0xFBBF24 : 0xB45309)
-            case .info: return Color(hex: colorScheme == .dark ? 0x34D399 : 0x15803D)
+            case .cascade: return CampusSemanticColors.warningAmber(for: colorScheme)
+            case .info: return CampusSemanticColors.successStrong(for: colorScheme)
             }
         }()
         let iconName: String = {
@@ -292,19 +292,19 @@ internal struct DynamicGridFeedbackBannerView: View {
 
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: iconName)
-                .font(.system(size: 14, weight: .bold))
+                .font(CampusTheme.iconFont(size: 14, weight: .bold))
                 .foregroundStyle(accessibleTint)
                 .padding(.top, 1)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(banner.title)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 12, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let detail = banner.detail, !detail.isEmpty {
                     Text(detail)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(CampusTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -316,7 +316,7 @@ internal struct DynamicGridFeedbackBannerView: View {
                 onDismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                     .frame(width: 28, height: 28)
             }
@@ -539,19 +539,19 @@ internal struct DynamicGridCourseCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     Text(course.code)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(CampusTheme.font(size: 11, weight: .bold))
                         .foregroundStyle(accessibleStateColor)
                         .lineLimit(1)
 
                     Spacer(minLength: 2)
 
                     Image(systemName: statusIcon)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
                         .foregroundStyle(accessibleStateColor)
                 }
 
                 Text(course.name)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .font(CampusTheme.font(size: 11.5, weight: .semibold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
@@ -561,14 +561,14 @@ internal struct DynamicGridCourseCard: View {
 
                 HStack(spacing: 4) {
                     Text("\(course.workloadHours)h")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .font(CampusTheme.tabularFont(size: 10.5, weight: .bold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                     Spacer(minLength: 2)
 
                     if course.isElective {
                         Text("Eletiva")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 9.5, weight: .bold))
                             .foregroundStyle(accessibleStateColor)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -578,7 +578,7 @@ internal struct DynamicGridCourseCard: View {
                             )
                     } else if status == .locked && !missing.isEmpty {
                         Text("\(missing.count) pré")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .font(CampusTheme.tabularFont(size: 9.5, weight: .bold))
                             .foregroundStyle(accessibleStateColor)
                     }
                 }

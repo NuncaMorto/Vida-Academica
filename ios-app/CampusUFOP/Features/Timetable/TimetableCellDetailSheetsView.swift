@@ -49,7 +49,7 @@ internal struct TimetableCellDetailSheet: View {
                         onClose()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                             .frame(width: 38, height: 38)
                             .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
                     }
@@ -70,11 +70,11 @@ internal struct TimetableCellDetailSheet: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "mappin.and.ellipse")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                                     .foregroundStyle(accent.primary(for: colorScheme))
 
                                 Text(roomDesc)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(CampusTheme.font(size: 14, weight: .medium))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
@@ -85,7 +85,7 @@ internal struct TimetableCellDetailSheet: View {
                                     Text("Ver no mapa")
                                         .font(CampusTheme.font(size: 12, weight: .bold))
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 11, weight: .bold))
+                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
                                 }
                                 .foregroundStyle(accent.primary(for: colorScheme))
                             }
@@ -97,12 +97,12 @@ internal struct TimetableCellDetailSheet: View {
                         .accessibilityLabel("Ver \(roomDesc) no mapa")
                     } else {
                         Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "building.2.fill")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CampusTheme.font(size: 14, weight: .medium))
                     }
 
                     if !prof.isEmpty {
                         Label(prof, systemImage: "person.fill")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CampusTheme.font(size: 14, weight: .medium))
                     }
                 }
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
@@ -180,7 +180,7 @@ internal struct FriendTimetableCellDetailSheet: View {
                         onClose()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
                             .frame(width: 38, height: 38)
                             .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
                     }
@@ -201,11 +201,11 @@ internal struct FriendTimetableCellDetailSheet: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "mappin.and.ellipse")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                                     .foregroundStyle(accent.primary(for: colorScheme))
 
                                 Text(roomDesc)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(CampusTheme.font(size: 14, weight: .medium))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
@@ -216,7 +216,7 @@ internal struct FriendTimetableCellDetailSheet: View {
                                     Text("Ver no mapa")
                                         .font(CampusTheme.font(size: 12, weight: .bold))
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 11, weight: .bold))
+                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
                                 }
                                 .foregroundStyle(accent.primary(for: colorScheme))
                             }
@@ -227,11 +227,11 @@ internal struct FriendTimetableCellDetailSheet: View {
                         .campusHoverLift()
                     } else {
                         Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "building.2.fill")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CampusTheme.font(size: 14, weight: .medium))
                     }
 
                     Label("Modo somente leitura (grade de amigo)", systemImage: "eye")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CampusTheme.font(size: 12, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 }
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))

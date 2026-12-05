@@ -295,7 +295,7 @@ public struct ReleaseNotesSheetView: View {
     public var body: some View {
         let accent = appearance.accentColor.primary(for: colorScheme)
         let hc = appearance.accessibility.highContrastMode
-        let greenCheckTint = Color(hex: colorScheme == .dark ? 0x81C784 : 0x2E7D32)
+        let greenCheckTint = CampusSemanticColors.success(for: colorScheme)
 
         ZStack {
             LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
@@ -307,16 +307,16 @@ public struct ReleaseNotesSheetView: View {
                             .fill(accent.opacity(colorScheme == .dark ? 0.24 : 0.16))
                             .frame(width: 40, height: 40)
                         Image(systemName: "sparkles")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 18, weight: .bold))
                             .foregroundStyle(accent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notas de Atualização")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 20, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                         Text("Novidades do Vida Acadêmica")
-                            .font(.system(size: 12))
+                            .font(CampusTheme.font(size: 12))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
 
@@ -324,7 +324,7 @@ public struct ReleaseNotesSheetView: View {
 
                     Button(action: onDismiss) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .frame(width: 34, height: 34)
                             .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -365,7 +365,7 @@ public struct ReleaseNotesSheetView: View {
                                 ForEach(release.items, id: \.self) { bullet in
                                     HStack(alignment: .top, spacing: 8) {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 13))
+                                            .font(CampusTheme.iconFont(size: 13))
                                             .foregroundStyle(greenCheckTint)
                                             .padding(.top, 2)
 
@@ -392,7 +392,7 @@ public struct ReleaseNotesSheetView: View {
                     onDismiss()
                 } label: {
                     Text("Entendi")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(CampusTheme.font(size: 15, weight: .bold))
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)

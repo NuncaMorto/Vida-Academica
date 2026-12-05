@@ -181,12 +181,13 @@ public struct CurriculumMatrixView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
                         if let importError {
+                            let errorTone = CampusSemanticColors.critical(for: colorScheme)
                             Text(importError)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color(hex: 0xEF4444))
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
+                                .foregroundStyle(errorTone)
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xEF4444).opacity(0.14)))
+                                .background(RoundedRectangle(cornerRadius: 12).fill(errorTone.opacity(0.14)))
                         }
 
                         compactHeaderSummaryCard(course: course, report: creReport, accent: accent, highContrast: hc)
@@ -257,7 +258,7 @@ public struct CurriculumMatrixView: View {
         HStack(spacing: 12) {
             Button(action: onClose) {
                 Image(systemName: "arrow.left")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
                     .frame(width: 40, height: 40)
                     .background(
@@ -326,7 +327,7 @@ public struct CurriculumMatrixView: View {
                     Spacer(minLength: 4)
 
                     Image(systemName: isSummaryExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 14, weight: .bold))
                         .foregroundStyle(accessibleAccent)
                         .frame(width: minTouch, height: minTouch)
                         .background(
@@ -409,7 +410,7 @@ public struct CurriculumMatrixView: View {
                                     .lineLimit(1)
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                     .foregroundStyle(accessibleAccent)
                             }
                             .padding(.horizontal, 14)
@@ -438,7 +439,7 @@ public struct CurriculumMatrixView: View {
 
                 if !allowCourseSelection {
                     Text("Para consultar outro curso do catálogo UFOP, acesse Perfil → Ajustes.")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(CampusTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
             }
@@ -455,8 +456,8 @@ public struct CurriculumMatrixView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Color(hex: 0xF59E0B))
+                .font(CampusTheme.iconFont(size: 16))
+                .foregroundStyle(CampusSemanticColors.warningVivid(for: colorScheme))
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -464,13 +465,13 @@ public struct CurriculumMatrixView: View {
                     .font(CampusTheme.tabularFont(size: 13, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                 Text("Ingresso detectado (\(status.studentEntryLabel ?? "anterior")) pode seguir PPC anterior ao currículo de referência \(status.matrixVersionLabel). Algumas disciplinas e pré-requisitos podem divergir.")
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xF59E0B).opacity(0.14)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0xF59E0B).opacity(0.4), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16).fill(CampusSemanticColors.warningVivid(for: colorScheme).opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(CampusSemanticColors.warningVivid(for: colorScheme).opacity(0.4), lineWidth: 1))
     }
 
     @ViewBuilder
@@ -515,13 +516,13 @@ public struct CurriculumMatrixView: View {
                                     ? "Links oficiais do curso na UFOP"
                                     : "\(entryRefs.count) referência(s) oficial(is) para consulta"
                             )
-                            .font(.system(size: 11, weight: .medium))
+                            .font(CampusTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
                         Spacer()
                         if !isLegacyMismatch {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
                     }
@@ -580,7 +581,7 @@ public struct CurriculumMatrixView: View {
                 }
             }
             .padding(14)
-            .liquidGlassCard(cornerRadius: 16, tint: isLegacyMismatch ? Color(hex: 0xF59E0B) : accent, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: 16, tint: isLegacyMismatch ? CampusSemanticColors.warningVivid(for: colorScheme) : accent, highContrast: highContrast)
         }
     }
 
@@ -610,7 +611,7 @@ public struct CurriculumMatrixView: View {
 
             if !ref.entryRuleSummary.isEmpty {
                 Text(ref.entryRuleSummary)
-                    .font(.system(size: 12))
+                    .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -703,13 +704,13 @@ public struct CurriculumMatrixView: View {
                     ForEach(simulatedExtras) { sim in
                         HStack {
                             Text("\(sim.name) · \(sim.ch)h · Nota \(String(format: "%.1f", sim.grade))")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                             Spacer()
                             Button(role: .destructive) {
                                 simulatedExtras.removeAll { $0.id == sim.id }
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 11))
+                                    .font(CampusTheme.iconFont(size: 11))
                             }
                             .buttonStyle(.plain)
                         }
@@ -745,14 +746,14 @@ public struct CurriculumMatrixView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
-                            .foregroundStyle(Color(hex: 0xF59E0B))
+                            .foregroundStyle(CampusSemanticColors.warningVivid(for: colorScheme))
                         Text("Resumo 2026/2 · Detalhamento PDF pendente na fonte pública")
                             .font(CampusTheme.font(size: 14, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     }
 
                     Text("As cargas horárias totais de \(course.name) já estão sincronizadas (\(course.chTotal)h totais). Você pode consultar a matriz completa diretamente nas páginas oficiais da UFOP.")
-                        .font(.system(size: 12))
+                        .font(CampusTheme.font(size: 12))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                     if let matrixUrl = officialLinks?.officialMatrixUrl, !matrixUrl.isEmpty {
@@ -794,7 +795,7 @@ public struct CurriculumMatrixView: View {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                     TextField("Filtrar código ou disciplina na matriz", text: $searchQuery)
-                        .font(.system(size: 14))
+                        .font(CampusTheme.font(size: 14))
                 }
                 .padding(12)
                 .liquidGlassCard(cornerRadius: 14, highContrast: highContrast)
@@ -817,11 +818,11 @@ public struct CurriculumMatrixView: View {
                             HStack(alignment: .top, spacing: 10) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("\(subject.code) · \(subject.name)")
-                                        .font(.system(size: 13, weight: .bold))
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                     if !subject.prerequisites.isEmpty {
                                         Text("Pré-req.: \(subject.prerequisites.joined(separator: ", "))")
-                                            .font(.system(size: 11))
+                                            .font(CampusTheme.font(size: 11))
                                             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                                     }
                                 }

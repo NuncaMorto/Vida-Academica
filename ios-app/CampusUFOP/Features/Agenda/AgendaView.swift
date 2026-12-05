@@ -175,7 +175,7 @@ public struct AgendaView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
                 Text("AGENDA · \(overview.semesterTag)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
                     .tracking(1.5)
                     .foregroundStyle(accent)
 
@@ -200,7 +200,7 @@ public struct AgendaView: View {
                     let accentObj = appearance?.accentColor ?? .red
                     HStack(spacing: 5) {
                         Image(systemName: "mappin.and.ellipse")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
                             .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
 
                         Text("\(activeCampus.city) · \(activeCampus.weatherTempC)°C")
@@ -225,18 +225,18 @@ public struct AgendaView: View {
             }
 
             Text("Seu dia no campus")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(CampusTheme.font(size: 28, weight: .bold))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                 .accessibilityAddTraits(.isHeader)
 
             if !viewModel.store.studentProfile.fullName.isEmpty {
                 Text("\(viewModel.store.studentProfile.fullName) · \(viewModel.store.studentProfile.courseName)")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CampusTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .lineLimit(1)
             } else {
                 Text("Um dia de cada vez. Tudo por aqui.")
-                    .font(.system(size: 14, weight: .regular))
+                    .font(CampusTheme.font(size: 14, weight: .regular))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
         }
@@ -257,7 +257,7 @@ public struct AgendaView: View {
                             withAnimation(.snappy) { viewModel.store.shiftAgendaWeek(by: -1) }
                         } label: {
                             Image(systemName: "chevron.left")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                 .frame(width: 28, height: 28)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -269,7 +269,7 @@ public struct AgendaView: View {
                             withAnimation(.snappy) { viewModel.store.shiftAgendaWeek(by: 1) }
                         } label: {
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                 .frame(width: 28, height: 28)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -352,25 +352,25 @@ public struct AgendaView: View {
     // MARK: Term Banner & Off-Day Next Class Pill
 
     private func academicTermCard(banner: AcademicTermBannerInfo) -> some View {
-        let bannerColor = banner.isRecessOrBreak ? Color(hex: 0xF59E0B) : accent
+        let bannerColor = banner.isRecessOrBreak ? CampusSemanticColors.warningVivid(for: colorScheme) : accent
         return HStack(spacing: 10) {
             Image(systemName: banner.isRecessOrBreak ? "calendar.badge.exclamationmark" : "graduationcap.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 15, weight: .semibold))
                 .foregroundStyle(bannerColor)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(banner.title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(CampusTheme.font(size: 13, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                 Text(banner.detail)
-                    .font(.system(size: 11))
+                    .font(CampusTheme.font(size: 11))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
 
             Spacer()
 
             Text(banner.badge)
-                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .font(CampusTheme.font(size: 9, weight: .bold))
                 .foregroundStyle(bannerColor)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -389,16 +389,16 @@ public struct AgendaView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: spotlight.isOngoing ? "bolt.fill" : "clock.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 13, weight: .bold))
                     .foregroundStyle(accent)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(spotlight.isOngoing ? "Agora" : "Próxima aula · \(spotlight.dayLabel)"): \(spotlight.item.title)")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(CampusTheme.font(size: 12, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                         .lineLimit(1)
                     Text("\(spotlight.item.startTime)–\(spotlight.item.endTime) · \(spotlight.item.location)")
-                        .font(.system(size: 11))
+                        .font(CampusTheme.tabularFont(size: 11, weight: .regular))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .lineLimit(1)
                 }
@@ -406,7 +406,7 @@ public struct AgendaView: View {
                 Spacer()
 
                 Image(systemName: "arrow.right.circle.fill")
-                    .font(.system(size: 16))
+                    .font(CampusTheme.iconFont(size: 16))
                     .foregroundStyle(accent)
             }
             .padding(.horizontal, 14)
@@ -441,7 +441,7 @@ public struct AgendaView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
                     Text("Compromisso")
                         .font(CampusTheme.font(size: 12, weight: .bold))
                 }
@@ -463,7 +463,7 @@ public struct AgendaView: View {
         if items.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "sun.max.fill")
-                    .font(.system(size: 28))
+                    .font(CampusTheme.iconFont(size: 28))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
                 Text("Dia livre no campus")
@@ -515,7 +515,7 @@ public struct AgendaView: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "clock")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 10, weight: .semibold))
                 Text("Janela livre · \(Self.formatFreeWindowDuration(gapMinutes))")
                     .font(CampusTheme.tabularFont(size: 11, weight: .medium))
             }
@@ -649,14 +649,14 @@ public struct AgendaView: View {
                                     } label: {
                                         HStack(spacing: 4) {
                                             Image(systemName: "trash")
-                                                .font(.system(size: 11, weight: .semibold))
+                                                .font(CampusTheme.iconFont(size: 11, weight: .semibold))
                                             Text("Excluir")
                                                 .font(CampusTheme.font(size: 11, weight: .semibold))
                                         }
-                                        .foregroundStyle(Color(hex: 0xEF4444))
+                                        .foregroundStyle(CampusSemanticColors.critical(for: colorScheme))
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 5)
-                                        .background(Capsule().fill(Color(hex: 0xEF4444).opacity(0.12)))
+                                        .background(Capsule().fill(CampusSemanticColors.critical(for: colorScheme).opacity(0.12)))
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Excluir compromisso \(item.title)")
@@ -752,11 +752,11 @@ public struct AgendaView: View {
     private func attendanceSemanticColor(for status: AttendanceStatus) -> Color {
         switch status {
         case .attending:
-            return colorScheme == .dark ? Color(hex: 0x81C784) : Color(hex: 0x2E7D32)
+            return CampusSemanticColors.success(for: colorScheme)
         case .absent:
-            return colorScheme == .dark ? Color(hex: 0xEF4444) : Color(hex: 0xC62828)
+            return CampusSemanticColors.danger(for: colorScheme)
         case .cancelled:
-            return colorScheme == .dark ? Color(hex: 0xF59E0B) : Color(hex: 0xD97706)
+            return CampusSemanticColors.warningVivid(for: colorScheme)
         }
     }
 
@@ -765,9 +765,9 @@ public struct AgendaView: View {
 
         return HStack(spacing: 4) {
             Image(systemName: status.systemImage)
-                .font(.system(size: 11, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 11, weight: .semibold))
             Text(status.buttonTitle)
-                .font(.system(size: 11, weight: .semibold))
+                .font(CampusTheme.font(size: 11, weight: .semibold))
         }
         .foregroundStyle(color)
         .padding(.horizontal, 9)
@@ -854,7 +854,7 @@ public struct AddCommitmentSheetView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         Text("NOVO COMPROMISSO")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 11, weight: .bold))
                             .tracking(1.4)
                             .foregroundStyle(accent)
 
@@ -862,7 +862,7 @@ public struct AddCommitmentSheetView: View {
 
                         Button(action: onCancel) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 13, weight: .bold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .frame(width: 34, height: 34)
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
@@ -872,10 +872,10 @@ public struct AddCommitmentSheetView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Agendar no campus")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 24, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                         Text("\(selectedDateLabel) · \(activeCampus.city)")
-                            .font(.system(size: 13))
+                            .font(CampusTheme.tabularFont(size: 13, weight: .regular))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
 
@@ -888,7 +888,7 @@ public struct AddCommitmentSheetView: View {
                                     descriptionText = preset.desc
                                 } label: {
                                     Text(preset.label)
-                                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                        .font(CampusTheme.font(size: 12, weight: .semibold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 8)
@@ -905,7 +905,7 @@ public struct AddCommitmentSheetView: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Início")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.font(size: 12, weight: .semibold))
                                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 DatePicker("", selection: $startDate, displayedComponents: .hourAndMinute)
                                     .labelsHidden()
@@ -917,7 +917,7 @@ public struct AddCommitmentSheetView: View {
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Término")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CampusTheme.font(size: 12, weight: .semibold))
                                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 DatePicker("", selection: $endDate, displayedComponents: .hourAndMinute)
                                     .labelsHidden()
@@ -946,7 +946,7 @@ public struct AddCommitmentSheetView: View {
                         )
                     } label: {
                         Text("Salvar compromisso")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(CampusTheme.font(size: 15, weight: .bold))
                     }
                 }
                 .padding(20)
@@ -957,7 +957,7 @@ public struct AddCommitmentSheetView: View {
     private func fieldGroup(label: String, text: Binding<String>, placeholder: String, highContrast: Bool) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 12, weight: .semibold))
+                .font(CampusTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             TextField(placeholder, text: text)
                 .padding(.horizontal, 12)

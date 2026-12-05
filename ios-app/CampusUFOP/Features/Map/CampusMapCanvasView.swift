@@ -116,15 +116,15 @@ private struct CampusMapInteractiveCanvasView: View {
             } symbols: {
                 ForEach(CampusPoiType.allCases) { poiType in
                     Image(systemName: poiType.systemImage)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                         .foregroundStyle(palette.poiIconTint)
                         .tag("poi_n_\(poiType.rawValue)")
                     Image(systemName: poiType.systemImage)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .bold))
                         .foregroundStyle(onAccentColor)
                         .tag("poi_h_\(poiType.rawValue)")
                     Image(systemName: poiType.systemImage)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(CampusTheme.iconFont(size: 10, weight: .semibold))
                         .foregroundStyle(palette.poiIconTint.opacity(0.40))
                         .tag("poi_d_\(poiType.rawValue)")
                 }
@@ -737,9 +737,7 @@ private struct CampusMapInteractiveCanvasView: View {
         }
         if isFreeRoomsModeEnabled && layer == .room {
             if occupancy == .noRegularClass {
-                return isDark
-                    ? Color(hex: 0x16A34A, alpha: 0.80)
-                    : Color(hex: 0x86EFAC, alpha: 0.92)
+                return palette.roomFreeHighlightFill
             }
             return palette.roomNoDataFill.opacity(0.45)
         }
@@ -781,7 +779,7 @@ private struct CampusMapInteractiveCanvasView: View {
         if matchesPoi { return accentColor }
         if isFreeRoomsModeEnabled && layer == .room {
             if occupancy == .noRegularClass {
-                return isDark ? Color(hex: 0x4ADE80) : Color(hex: 0x15803D)
+                return palette.roomFreeHighlightStroke
             }
             return palette.roomStroke.opacity(0.42)
         }

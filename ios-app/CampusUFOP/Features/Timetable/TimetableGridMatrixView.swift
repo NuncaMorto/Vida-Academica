@@ -194,7 +194,7 @@ internal struct TimetableGridMatrixView: View {
     private var emptyTimetableCard: some View {
         VStack(spacing: 8) {
             Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 28, weight: .light))
+                .font(CampusTheme.iconFont(size: 28, weight: .light))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
 
             Text(isFriendMode ? "Sem horários nesta grade compartilhada" : "Sem horários cadastrados neste filtro")
@@ -206,7 +206,7 @@ internal struct TimetableGridMatrixView: View {
                     ? "O arquivo importado não possui horários cadastrados para este semestre."
                     : "Adicione horários nas disciplinas ou escolha um modelo de grade acima."
             )
-            .font(.system(size: 13))
+            .font(CampusTheme.font(size: 13))
             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             .multilineTextAlignment(.center)
         }
@@ -236,13 +236,13 @@ internal struct TimetableLegendSectionView: View {
                             .frame(width: 10, height: 10)
 
                         Text(entry.title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                         Spacer()
 
                         Text(entry.subtitle)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(CampusTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                     .padding(.horizontal, 12)
@@ -286,7 +286,7 @@ internal struct TimetableFriendBottomCardView: View {
 
                     if !cleanCourse.isEmpty {
                         Text(cleanCourse)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
                             .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
                             .lineLimit(1)
                     }
@@ -315,11 +315,12 @@ internal struct TimetableFriendBottomCardView: View {
                 Button(role: .destructive) {
                     onRequestRemoveFriend()
                 } label: {
+                    let destructiveTint = CampusSemanticColors.destructive(for: colorScheme)
                     Label("Remover", systemImage: "trash")
                         .font(CampusTheme.font(size: 13, weight: .bold))
-                        .foregroundStyle(Color(hex: 0xDC2626))
+                        .foregroundStyle(destructiveTint)
                         .frame(maxWidth: .infinity, minHeight: 42)
-                        .liquidGlassCapsule(selected: false, accent: Color(hex: 0xDC2626), interactive: true, highContrast: highContrast)
+                        .liquidGlassCapsule(selected: false, accent: destructiveTint, interactive: true, highContrast: highContrast)
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
