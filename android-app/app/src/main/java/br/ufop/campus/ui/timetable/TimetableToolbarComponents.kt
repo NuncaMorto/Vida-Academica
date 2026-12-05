@@ -149,7 +149,8 @@ internal fun TimetableTopBar(
     onToggleLandscape: () -> Unit,
     onToggleReducedMode: () -> Unit,
     onToggleFullDayGrid: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isEmbedded: Boolean = false
 ) {
     var showSemesterSheet by rememberSaveable { mutableStateOf(false) }
     val resolvedTouchTarget = minTouchTarget.coerceAtLeast(CampusLimits.MinTouchTarget)
@@ -179,60 +180,62 @@ internal fun TimetableTopBar(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Grade de horários",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = buildTimetableHeaderSubtitle(
-                        effectiveSemester = effectiveSemester,
-                        timetableSemester = timetableSemester,
-                        activeFriend = activeFriend
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (activeFriend != null) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (activeFriend != null) {
-                        accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-
-            val closeVisualSize = if (largeTouchTargets) 48.dp else 36.dp
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(
-                    minWidth = resolvedTouchTarget,
-                    minHeight = resolvedTouchTarget
-                )
+        if (!isEmbedded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.size(closeVisualSize),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                    border = campusCardBorder()
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Grade de horários",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = buildTimetableHeaderSubtitle(
+                            effectiveSemester = effectiveSemester,
+                            timetableSemester = timetableSemester,
+                            activeFriend = activeFriend
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (activeFriend != null) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (activeFriend != null) {
+                            accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+
+                val closeVisualSize = if (largeTouchTargets) 48.dp else 36.dp
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(
+                        minWidth = resolvedTouchTarget,
+                        minHeight = resolvedTouchTarget
+                    )
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Fechar grade de horários",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(if (largeTouchTargets) 22.dp else 18.dp)
-                        )
+                    Surface(
+                        modifier = Modifier.size(closeVisualSize),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                        border = campusCardBorder()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fechar grade de horários",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(if (largeTouchTargets) 22.dp else 18.dp)
+                            )
+                        }
                     }
                 }
             }

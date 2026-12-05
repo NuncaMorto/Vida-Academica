@@ -37,7 +37,7 @@ internal fun ProfileAdaptiveScaffold(
     modifier: Modifier = Modifier
 ) {
     if (adaptive.useTwoPaneLayout) {
-        val rightDestination = activeDestination ?: ProfileDestination.METRICS_CRE
+        val rightDestination = activeDestination ?: ProfileDestination.SETTINGS
         Row(
             modifier = modifier
                 .fillMaxSize()
@@ -127,6 +127,13 @@ internal fun ProfileAdaptiveScaffold(
                         title = activeSettingsSection.title,
                         backLabel = "Voltar para Configurações",
                         onBack = { onSelectSettingsSection(null) }
+                    )
+                }
+                activeDestination == ProfileDestination.BACKUP_STORAGE -> {
+                    SettingsSubViewHeader(
+                        title = ProfileDestination.BACKUP_STORAGE.title,
+                        backLabel = "Voltar para Perfil",
+                        onBack = { onSelectDestination(null) }
                     )
                 }
                 activeDestination == ProfileDestination.UPDATES -> {

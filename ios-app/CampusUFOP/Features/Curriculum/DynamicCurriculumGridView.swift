@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct DynamicCurriculumGridView: View {
     @Bindable public var store: CampusStore
+    public let isFullScreenModal: Bool
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -21,8 +22,9 @@ public struct DynamicCurriculumGridView: View {
     private var cardHeight: CGFloat { isRegular ? 120 : 112 }
     private var gridSpacing: CGFloat { isRegular ? 12 : 8 }
 
-    public init(store: CampusStore) {
+    public init(store: CampusStore, isFullScreenModal: Bool = false) {
         self.store = store
+        self.isFullScreenModal = isFullScreenModal
     }
 
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .green }
@@ -102,7 +104,7 @@ public struct DynamicCurriculumGridView: View {
                 )
                 .padding(.horizontal, 20)
                 .padding(.top, 2)
-                .padding(.bottom, 88)
+                .padding(.bottom, isFullScreenModal ? 24 : 88)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }

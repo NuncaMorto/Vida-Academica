@@ -33,6 +33,7 @@ public final class CampusNotificationScheduler {
     public var pendingMapFocusRequest: CampusMapMeetingRequest? = nil
     public var pendingMapFocusNonce: Int = 0
     public var pendingTargetTab: CampusTab? = nil
+    public var pendingTargetStudiesSegment: StudiesSegment? = nil
     public var pendingTargetTabNonce: Int = 0
 
     private weak var attachedStore: CampusStore?
@@ -599,22 +600,39 @@ public final class CampusNotificationScheduler {
             case UNNotificationDefaultActionIdentifier:
                 if let targetTabRaw = userInfo["targetTab"] as? String {
                     switch targetTabRaw.lowercased() {
-                    case "activities":
-                        self.pendingTargetTab = .activities
+                    case "activities", "atividades":
+                        self.pendingTargetStudiesSegment = .activities
+                        self.pendingTargetTab = .studies
                         self.pendingTargetTabNonce += 1
-                    case "disciplines":
-                        self.pendingTargetTab = .disciplines
+                    case "disciplines", "disciplinas", "subjects", "studies", "estudos":
+                        self.pendingTargetStudiesSegment = .subjects
+                        self.pendingTargetTab = .studies
                         self.pendingTargetTabNonce += 1
-                    case "map":
-                        self.pendingTargetTab = .map
+                    case "timetable", "grade":
+                        self.pendingTargetStudiesSegment = .timetable
+                        self.pendingTargetTab = .studies
+                        self.pendingTargetTabNonce += 1
+                    case "map", "mapa", "campus":
+                        self.pendingTargetStudiesSegment = .none
+                        self.pendingTargetTab = .campus
+                        self.pendingTargetTabNonce += 1
+                    case "course", "curso":
+                        self.pendingTargetStudiesSegment = .none
+                        self.pendingTargetTab = .course
+                        self.pendingTargetTabNonce += 1
+                    case "profile", "perfil":
+                        self.pendingTargetStudiesSegment = .none
+                        self.pendingTargetTab = .profile
                         self.pendingTargetTabNonce += 1
                     default:
-                        self.pendingTargetTab = .agenda
+                        self.pendingTargetStudiesSegment = .none
+                        self.pendingTargetTab = .today
                         self.pendingTargetTabNonce += 1
                     }
                 } else if let agendaItemId = userInfo["agendaItemId"] as? String, !agendaItemId.isEmpty {
                     _ = agendaItemId
-                    self.pendingTargetTab = .agenda
+                    self.pendingTargetStudiesSegment = .none
+                    self.pendingTargetTab = .today
                     self.pendingTargetTabNonce += 1
                 }
 

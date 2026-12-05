@@ -125,11 +125,7 @@ fun ProfilePlaceholderScreen(
 
     var activeDestination by rememberSaveable { mutableStateOf<ProfileDestination?>(null) }
     var activeSettingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
-    var showCurriculumMatrixModal by rememberSaveable { mutableStateOf(false) }
-    var matrixAllowCourseSelection by rememberSaveable { mutableStateOf(false) }
     var showEditProfileSheet by remember { mutableStateOf(false) }
-    var showShareScheduleSheet by remember { mutableStateOf(false) }
-    var editingTranscriptEntry by remember { mutableStateOf<TranscriptCourseEntry?>(null) }
 
     LaunchedEffect(activeViewModel, activeDestination, adaptive.useTwoPaneLayout) {
         activeViewModel.setVisibleDestination(activeDestination, adaptive.useTwoPaneLayout)
@@ -143,7 +139,7 @@ fun ProfilePlaceholderScreen(
 
     val isBackHandlerEnabled = if (adaptive.useTwoPaneLayout) {
         activeSettingsSection != null ||
-            (activeDestination != null && activeDestination != ProfileDestination.METRICS_CRE)
+            (activeDestination != null && activeDestination != ProfileDestination.SETTINGS)
     } else {
         activeDestination != null
     }
@@ -151,7 +147,7 @@ fun ProfilePlaceholderScreen(
         if (activeSettingsSection != null) {
             activeSettingsSection = null
         } else if (adaptive.useTwoPaneLayout) {
-            activeDestination = ProfileDestination.METRICS_CRE
+            activeDestination = ProfileDestination.SETTINGS
         } else {
             activeDestination = null
         }
@@ -163,7 +159,6 @@ fun ProfilePlaceholderScreen(
 
     val pendingCalendarUpdate = uiState.pendingCalendarUpdate
     val isAdminUnlocked = uiState.isAdminUnlocked
-    var calendarUpdateAppliedMessage by remember { mutableStateOf<String?>(null) }
     var adminPinInput by remember { mutableStateOf("") }
 
     var logoutStep by rememberSaveable { mutableStateOf(LogoutStep.NONE) }
@@ -197,25 +192,15 @@ fun ProfilePlaceholderScreen(
             activeSemester = activeSemester,
             studentProfile = studentProfile,
             profileSummary = profileSummary,
-            currentDisciplines = currentDisciplines,
-            creReport = creReport,
-            dynamicGridSummary = dynamicGridSummary,
-            dynamicGridSubtitle = dynamicGridSubtitle,
             avatarBitmap = avatarBitmap,
-            pendingCalendarUpdate = pendingCalendarUpdate,
-            calendarUpdateAppliedMessage = calendarUpdateAppliedMessage,
-            isDark = themeController.isDark,
             useTwoPaneLayout = adaptive.useTwoPaneLayout,
             activeDestination = activeDestination,
-            onApplyPendingCalendarUpdate = {
-                val appliedCount = repository.applyPendingCalendarUpdate()
-                calendarUpdateAppliedMessage =
-                    "Calendário ${pendingCalendarUpdate?.semester.orEmpty()} atualizado com sucesso ($appliedCount eventos aplicados)."
-            },
-            onDismissCalendarUpdateMessage = { calendarUpdateAppliedMessage = null },
             onEditProfile = { showEditProfileSheet = true },
+            onSelectCampus = { campusId ->
+                repository.setActiveCampus(campusId)
+                repository.refreshWeatherIfNeeded(force = false)
+            },
             onSelectDestination = { activeDestination = it },
-            onOpenDynamicGrid = onOpenDynamicGrid,
             onRequestLogout = {
                 logoutBackupPassword = ""
                 logoutBackupError = null
@@ -237,12 +222,20 @@ fun ProfilePlaceholderScreen(
                     transcriptFeedbackMessage = launchers.transcriptFeedbackMessage,
                     transcriptFeedbackIsError = launchers.transcriptFeedbackIsError,
                     onImportTranscriptPdf = launchers.launchTranscriptPdfPicker,
-                    onOpenCurriculumMatrix = {
-                        matrixAllowCourseSelection = false
-                        showCurriculumMatrixModal = true
-                    },
-                    onSelectTranscriptEntry = { entry ->
-                        editingTranscriptEntry = entry
+                    onOpenCurriculumMatrix = {},
+                    onSelectTranscriptEntry = {}
+                )
+            }
+
+            ProfileDestination.BACKUP_STORAGE -> {
+                BackupAndStorageSubView(
+                    repository = repository,
+                    activeSemester = activeSemester,
+                    backupStatusMessage = backupStatusMessage,
+                    onExportLocalBackup = {
+                        repository.flush()
+                        backupStatusMessage =
+                            "Cópia local dos dados do semestre $activeSemester atualizada neste aparelho."
                     }
                 )
             }
@@ -261,10 +254,7 @@ fun ProfilePlaceholderScreen(
                     accessibilityController = accessibilityController,
                     onAppSecurityChanged = onAppSecurityChanged,
                     onBackupRestored = { avatarRevision += 1 },
-                    onOpenCurriculumMatrix = {
-                        matrixAllowCourseSelection = true
-                        showCurriculumMatrixModal = true
-                    },
+                    onOpenCurriculumMatrix = {},
                     onReplayGuidedTour = onReplayGuidedTour,
                     onSelectCampus = { campusId ->
                         repository.setActiveCampus(campusId)
@@ -292,7 +282,7 @@ fun ProfilePlaceholderScreen(
                     transcriptFeedbackMessage = launchers.transcriptFeedbackMessage,
                     transcriptFeedbackIsError = launchers.transcriptFeedbackIsError,
                     onImportTranscriptPdf = launchers.launchTranscriptPdfPicker,
-                    onOpenShareSchedule = { showShareScheduleSheet = true },
+                    onOpenShareSchedule = {},
                     backupStatusMessage = backupStatusMessage,
                     onExportLocalBackup = {
                         repository.flush()
@@ -339,6 +329,9 @@ fun ProfilePlaceholderScreen(
 
             ProfileDestination.FAQ -> {
                 ProfileFaqSubView()
+                FeedbackSupportCard(
+                    campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
+                )
             }
         }
     }
@@ -363,11 +356,11 @@ fun ProfilePlaceholderScreen(
         studentProfile = studentProfile,
         creReport = creReport,
         avatarBitmap = avatarBitmap,
-        showCurriculumMatrixModal = showCurriculumMatrixModal,
-        matrixAllowCourseSelection = matrixAllowCourseSelection,
+        showCurriculumMatrixModal = false,
+        matrixAllowCourseSelection = false,
         showEditProfileSheet = showEditProfileSheet,
-        showShareScheduleSheet = showShareScheduleSheet,
-        editingTranscriptEntry = editingTranscriptEntry,
+        showShareScheduleSheet = false,
+        editingTranscriptEntry = null,
         logoutStep = logoutStep,
         logoutBackupPassword = logoutBackupPassword,
         logoutBackupError = logoutBackupError,
@@ -376,15 +369,13 @@ fun ProfilePlaceholderScreen(
         logoutBackupShareUri = logoutBackupShareUri,
         logoutBackupShareFilename = logoutBackupShareFilename,
         isClearingForLogout = isClearingForLogout,
-        onDismissCurriculumMatrix = { showCurriculumMatrixModal = false },
+        onDismissCurriculumMatrix = {},
         onDismissEditProfile = { showEditProfileSheet = false },
         onPickPhoto = launchers.launchAvatarPicker,
         onAvatarRemoved = { avatarRevision += 1 },
-        onDismissShareSchedule = { showShareScheduleSheet = false },
-        onScheduleImported = { count ->
-            backupStatusMessage = "Grade importada com sucesso ($count disciplinas sincronizadas)."
-        },
-        onDismissTranscriptEntry = { editingTranscriptEntry = null },
+        onDismissShareSchedule = {},
+        onScheduleImported = {},
+        onDismissTranscriptEntry = {},
         onLogoutBackupPasswordChange = {
             logoutBackupPassword = it
             logoutBackupError = null

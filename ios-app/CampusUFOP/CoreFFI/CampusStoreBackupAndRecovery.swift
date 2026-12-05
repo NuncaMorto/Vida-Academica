@@ -104,6 +104,7 @@ public extension CampusStore {
         friendSchedules = []
         selectedFriendScheduleId = nil
         requestedTimetablePresentation = false
+        requestedStudiesSegment = nil
         guidedTourCompleted = false
         seedUFOP2026_2Data()
         ensureOfficialCalendarEventsLoaded()
@@ -186,6 +187,7 @@ public extension CampusStore {
         friendSchedules = []
         selectedFriendScheduleId = nil
         requestedTimetablePresentation = false
+        requestedStudiesSegment = nil
         guidedTourCompleted = false
         seedUFOP2026_2Data()
         ensureOfficialCalendarEventsLoaded()

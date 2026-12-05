@@ -63,6 +63,7 @@ fun TimetableModalScreen(
     repository: CampusCoreRepository,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isEmbedded: Boolean = false,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
     initialFriendId: String? = null,
     onInitialFriendConsumed: () -> Unit = {}
@@ -74,17 +75,20 @@ fun TimetableModalScreen(
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val toolbarVisualHeight = if (a11y.largeTouchTargets) 52.dp else 36.dp
 
-    var isLandscape by rememberSaveable {
-        mutableStateOf(CampusRepositoryHolder.loadTimetableIsLandscape(context))
+    var isLandscape by rememberSaveable(isEmbedded) {
+        mutableStateOf(
+            if (isEmbedded) false else CampusRepositoryHolder.loadTimetableIsLandscape(context)
+        )
     }
     var isReducedMode by rememberSaveable { mutableStateOf(false) }
     var showFullDayGrid by rememberSaveable { mutableStateOf(false) }
 
-    // Em smartphones compactos, aplica orientação persistida (Horizontal por padrão, alternável para Vertical)
-    // e restaura ao sair; em tablets, dobráveis abertos e Split Screen, mantém rotação livre.
-    LaunchedEffect(context, isLandscape, adaptive.shouldForceScreenOrientation) {
+    // Em smartphones compactos, aplica orientação persistida (Horizontal por padrão no modal,
+    // sob demanda quando embutida em Estudos -> Grade) e restaura ao sair;
+    // em tablets, dobráveis abertos e Split Screen, mantém rotação livre.
+    LaunchedEffect(context, isLandscape, isEmbedded, adaptive.shouldForceScreenOrientation) {
         val activity = context.findActivity() ?: return@LaunchedEffect
-        if (adaptive.shouldForceScreenOrientation) {
+        if (adaptive.shouldForceScreenOrientation && (!isEmbedded || isLandscape)) {
             activity.requestedOrientation = if (isLandscape) {
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             } else {
@@ -112,7 +116,7 @@ fun TimetableModalScreen(
         onDismiss()
     }
 
-    BackHandler(onBack = handleDismiss)
+    BackHandler(enabled = !isEmbedded, onBack = handleDismiss)
 
     val mutationVersion by repository.mutationVersion.collectAsState()
     val studentProfile = remember(mutationVersion) {
@@ -233,15 +237,18 @@ fun TimetableModalScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .then(
+                    if (isEmbedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()
+                )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        horizontal = if (isReducedMode) 12.dp else 16.dp,
-                        vertical = if (isReducedMode) 6.dp else 10.dp
+                        start = if (isReducedMode) 12.dp else 16.dp,
+                        end = if (isReducedMode) 12.dp else 16.dp,
+                        top = if (isEmbedded) 6.dp else if (isReducedMode) 6.dp else 10.dp,
+                        bottom = if (isEmbedded) 0.dp else if (isReducedMode) 6.dp else 10.dp
                     )
             ) {
                 TimetableTopBar(
@@ -277,11 +284,14 @@ fun TimetableModalScreen(
                     onToggleLandscape = {
                         val nextLandscape = !isLandscape
                         isLandscape = nextLandscape
-                        CampusRepositoryHolder.saveTimetableIsLandscape(context, nextLandscape)
+                        if (!isEmbedded) {
+                            CampusRepositoryHolder.saveTimetableIsLandscape(context, nextLandscape)
+                        }
                     },
                     onToggleReducedMode = { isReducedMode = !isReducedMode },
                     onToggleFullDayGrid = { showFullDayGrid = !showFullDayGrid },
-                    onDismiss = handleDismiss
+                    onDismiss = handleDismiss,
+                    isEmbedded = isEmbedded
                 )
 
                 if (showShareDialog) {
@@ -453,7 +463,7 @@ fun TimetableModalScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(if (isEmbedded) adaptive.bottomContentPaddingDp.dp else 16.dp))
                 }
             }
         }

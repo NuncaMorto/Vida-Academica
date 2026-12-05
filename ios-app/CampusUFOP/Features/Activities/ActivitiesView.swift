@@ -2,6 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 public struct ActivitiesView: View {
+    public let isEmbeddedInStudies: Bool
+    private var externalAddAssessmentPresented: Binding<Bool>?
+
     @Environment(CampusStore.self) private var store
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -25,7 +28,17 @@ public struct ActivitiesView: View {
 
     private let activityTypes = ["Prova", "Trabalho", "Seminário"]
 
-    public init() {}
+    public init(
+        isEmbeddedInStudies: Bool = false,
+        externalAddAssessmentPresented: Binding<Bool>? = nil
+    ) {
+        self.isEmbeddedInStudies = isEmbeddedInStudies
+        self.externalAddAssessmentPresented = externalAddAssessmentPresented
+    }
+
+    private var addAssessmentPresentedBinding: Binding<Bool> {
+        externalAddAssessmentPresented ?? $isAddAssessmentSheetPresented
+    }
 
     private var isRegular: Bool {
         horizontalSizeClass == .regular
@@ -129,97 +142,111 @@ public struct ActivitiesView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ZStack {
+        Group {
+            if isEmbeddedInStudies {
+                activitiesBodyContent
+            } else {
+                NavigationStack {
+                    activitiesBodyContent
+                        #if os(iOS)
+                        .navigationBarHidden(true)
+                        #endif
+                }
+            }
+        }
+    }
+
+    private var activitiesBodyContent: some View {
+        ZStack {
+            if !isEmbeddedInStudies {
                 LiquidGlassBackdrop(accent: appearance?.accentColor ?? .red, highContrast: hc)
+            }
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 18) {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    if !isEmbeddedInStudies {
                         headerSection
+                    }
 
-                        singleRowFilterBar
+                    singleRowFilterBar
 
-                        if let syllabusBannerMessage {
-                            syllabusFeedbackBannerView(message: syllabusBannerMessage, isWarning: syllabusBannerIsWarning)
-                        }
+                    if let syllabusBannerMessage {
+                        syllabusFeedbackBannerView(message: syllabusBannerMessage, isWarning: syllabusBannerIsWarning)
+                    }
 
-                        activitiesListSection
-                    }
-                    .padding(.horizontal, isRegular ? 24 : 18)
-                    .padding(.top, 12)
-                    .padding(.bottom, isRegular ? 32 : 108)
-                    .campusReadableWidth(isRegular ? 1040 : .infinity)
+                    activitiesListSection
                 }
+                .padding(.horizontal, isRegular ? 24 : 18)
+                .padding(.top, isEmbeddedInStudies ? 4 : 12)
+                .padding(.bottom, isRegular ? 32 : 108)
+                .campusReadableWidth(isRegular ? 1040 : .infinity)
             }
-            #if os(iOS)
-            .navigationBarHidden(true)
-            #endif
-            .sheet(isPresented: $isAddAssessmentSheetPresented) {
-                AddAssessmentSheetView(
-                    store: store,
-                    disciplines: store.disciplines,
-                    onSyllabusImported: { message, isWarning in
-                        syllabusBannerMessage = message
-                        syllabusBannerIsWarning = isWarning
-                        isAddAssessmentSheetPresented = false
-                    },
-                    onSave: { courseId, title, kind, dueDate, dueTime in
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                            _ = store.createAssessment(
-                                courseId: courseId,
-                                title: title,
-                                kind: kind,
-                                dueDate: dueDate,
-                                dueTime: dueTime
-                            )
-                        }
-                        isAddAssessmentSheetPresented = false
-                    },
-                    onCancel: {
-                        isAddAssessmentSheetPresented = false
+        }
+        .sheet(isPresented: addAssessmentPresentedBinding) {
+            AddAssessmentSheetView(
+                store: store,
+                disciplines: store.disciplines,
+                onSyllabusImported: { message, isWarning in
+                    syllabusBannerMessage = message
+                    syllabusBannerIsWarning = isWarning
+                    addAssessmentPresentedBinding.wrappedValue = false
+                },
+                onSave: { courseId, title, kind, dueDate, dueTime in
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        _ = store.createAssessment(
+                            courseId: courseId,
+                            title: title,
+                            kind: kind,
+                            dueDate: dueDate,
+                            dueTime: dueTime
+                        )
                     }
-                )
-                .presentationDetents([.large, .fraction(0.88)])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(30)
-            }
-            .sheet(item: $activeAssessmentDetail) { item in
-                AssessmentDetailSheetView(
-                    activity: item,
-                    store: store,
-                    onRequestDelete: { target in
-                        activeAssessmentDetail = nil
-                        assessmentPendingDelete = target
-                    },
-                    onClose: {
-                        activeAssessmentDetail = nil
-                    }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(30)
-            }
-            .confirmationDialog(
-                "Excluir avaliação?",
-                isPresented: Binding(
-                    get: { assessmentPendingDelete != nil },
-                    set: { if !$0 { assessmentPendingDelete = nil } }
-                ),
-                titleVisibility: .visible,
-                presenting: assessmentPendingDelete
-            ) { item in
-                Button("Excluir avaliação", role: .destructive) {
-                    withAnimation(.snappy) {
-                        store.deleteAssessment(assessmentId: item.id)
-                    }
-                    assessmentPendingDelete = nil
+                    addAssessmentPresentedBinding.wrappedValue = false
+                },
+                onCancel: {
+                    addAssessmentPresentedBinding.wrappedValue = false
                 }
-                Button("Cancelar", role: .cancel) {
-                    assessmentPendingDelete = nil
+            )
+            .presentationDetents([.large, .fraction(0.88)])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+        }
+        .sheet(item: $activeAssessmentDetail) { item in
+            AssessmentDetailSheetView(
+                activity: item,
+                store: store,
+                onRequestDelete: { target in
+                    activeAssessmentDetail = nil
+                    assessmentPendingDelete = target
+                },
+                onClose: {
+                    activeAssessmentDetail = nil
                 }
-            } message: { item in
-                Text("Deseja remover '\(item.title)' de \(item.disciplineName)?")
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+        }
+        .confirmationDialog(
+            "Excluir avaliação?",
+            isPresented: Binding(
+                get: { assessmentPendingDelete != nil },
+                set: { if !$0 { assessmentPendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: assessmentPendingDelete
+        ) { item in
+            Button("Excluir avaliação", role: .destructive) {
+                withAnimation(.snappy) {
+                    store.deleteAssessment(assessmentId: item.id)
+                }
+                assessmentPendingDelete = nil
             }
+            Button("Cancelar", role: .cancel) {
+                assessmentPendingDelete = nil
+            }
+        } message: { item in
+            Text("Deseja remover '\(item.title)' de \(item.disciplineName)?")
         }
     }
 
@@ -412,7 +439,7 @@ public struct ActivitiesView: View {
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
                 Button {
-                    isAddAssessmentSheetPresented = true
+                    addAssessmentPresentedBinding.wrappedValue = true
                 } label: {
                     Label("Cadastrar Trabalho, Seminário ou Prova", systemImage: "plus.circle.fill")
                         .font(CampusTheme.font(size: 13, weight: .semibold))

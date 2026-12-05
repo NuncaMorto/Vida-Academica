@@ -49,6 +49,7 @@ fun AgendaScreen(
     repository: CampusCoreRepository,
     modifier: Modifier = Modifier,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
+    onOpenUrgentDeadlines: () -> Unit = {},
     viewModel: AgendaViewModel = viewModel(factory = AgendaViewModel.provideFactory(repository))
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -141,6 +142,16 @@ fun AgendaScreen(
                                 largeTouchTargets = a11y.largeTouchTargets,
                                 daysWithEvents = uiState.weekDaysWithEvents,
                                 onSelectDay = { isoDate -> viewModel.selectDay(isoDate) }
+                            )
+                        }
+                    }
+                    if (uiState.urgentDeadlines.isNotEmpty()) {
+                        item(key = "pane_left_urgent_deadlines") {
+                            UrgentDeadlinesRadarCard(
+                                items = uiState.urgentDeadlines,
+                                isDark = themeController.isDark,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onClick = onOpenUrgentDeadlines
                             )
                         }
                     }
@@ -350,6 +361,18 @@ fun AgendaScreen(
                         largeTouchTargets = a11y.largeTouchTargets,
                         onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                     )
+                }
+
+                // 3a. Radar discreto de prazos urgentes (hoje/amanhã) -> salto para Estudos -> Atividades
+                if (uiState.urgentDeadlines.isNotEmpty()) {
+                    item(key = "agenda_urgent_deadlines") {
+                        UrgentDeadlinesRadarCard(
+                            items = uiState.urgentDeadlines,
+                            isDark = themeController.isDark,
+                            largeTouchTargets = a11y.largeTouchTargets,
+                            onClick = onOpenUrgentDeadlines
+                        )
+                    }
                 }
 
                 // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia

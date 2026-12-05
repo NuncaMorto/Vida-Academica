@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,8 +52,11 @@ import br.ufop.campus.core.map.CampusMapController
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.agenda.AgendaScreen
+import br.ufop.campus.ui.course.CourseHubScreen
 import br.ufop.campus.ui.map.CampusMapScreen
 import br.ufop.campus.ui.profile.ProfileViewModel
+import br.ufop.campus.ui.studies.StudiesScreen
+import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusRepository
@@ -65,36 +68,54 @@ enum class CampusTab(
     val icon: ImageVector,
     val selectedIcon: ImageVector
 ) {
-    AGENDA(
-        label = "Agenda",
+    TODAY(
+        label = "Hoje",
         icon = Icons.Rounded.CalendarToday,
         selectedIcon = Icons.Rounded.CalendarMonth
     ),
-    DISCIPLINES(
-        label = "Disciplinas",
+    STUDIES(
+        label = "Estudos",
         icon = Icons.Outlined.AutoStories,
         selectedIcon = Icons.Rounded.AutoStories
     ),
-    ACTIVITIES(
-        label = "Atividades",
-        icon = Icons.Rounded.TaskAlt,
-        selectedIcon = Icons.Rounded.CheckCircle
+    CAMPUS(
+        label = "Campus",
+        icon = Icons.Outlined.Map,
+        selectedIcon = Icons.Rounded.Map
+    ),
+    COURSE(
+        label = "Curso",
+        icon = Icons.Outlined.School,
+        selectedIcon = Icons.Rounded.School
     ),
     PROFILE(
         label = "Perfil",
         icon = Icons.Rounded.Person,
         selectedIcon = Icons.Rounded.Person
-    ),
-    MAP(
-        label = "Mapa",
-        icon = Icons.Outlined.Map,
-        selectedIcon = Icons.Rounded.Map
     );
 
     companion object {
-        val primaryTabs: List<CampusTab> = listOf(AGENDA, DISCIPLINES, ACTIVITIES, MAP, PROFILE)
+        val primaryTabs: List<CampusTab> = listOf(TODAY, STUDIES, CAMPUS, COURSE, PROFILE)
     }
 }
+
+data class CampusNavDestination(
+    val tab: CampusTab,
+    val studiesSegment: StudiesSegment? = null
+)
+
+fun resolveWidgetTargetDestination(widgetTarget: String?): CampusNavDestination {
+    return when (widgetTarget?.trim()?.uppercase()) {
+        "ACTIVITIES" -> CampusNavDestination(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
+        "DISCIPLINES" -> CampusNavDestination(CampusTab.STUDIES, StudiesSegment.SUBJECTS)
+        "MAP" -> CampusNavDestination(CampusTab.CAMPUS)
+        "AGENDA" -> CampusNavDestination(CampusTab.TODAY)
+        else -> CampusNavDestination(CampusTab.TODAY)
+    }
+}
+
+fun resolveIncomingGradeDestination(): CampusNavDestination =
+    CampusNavDestination(CampusTab.STUDIES, StudiesSegment.TIMETABLE)
 
 @Composable
 fun CampusNavigation(
@@ -103,6 +124,7 @@ fun CampusNavigation(
     pendingIncomingGrade: IncomingGradePreview? = null,
     incomingGradeError: String? = null,
     pendingTargetTab: CampusTab? = null,
+    pendingTargetStudiesSegment: StudiesSegment? = null,
     pendingTargetTabNonce: Int = 0,
     pendingMapFocus: MapMeetingFocusRequest? = null,
     pendingMapFocusNonce: Int = 0,
@@ -114,8 +136,8 @@ fun CampusNavigation(
     onExitApp: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var selectedTab by rememberSaveable { mutableStateOf(CampusTab.AGENDA) }
-    var showTimetableModal by rememberSaveable { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
+    var selectedStudiesSegment by rememberSaveable { mutableStateOf(StudiesSegment.SUBJECTS) }
     var showDynamicGridModal by rememberSaveable { mutableStateOf(false) }
     var showReleaseNotesDialog by rememberSaveable { mutableStateOf(false) }
     var checkedAutoReleaseNotes by rememberSaveable { mutableStateOf(false) }
@@ -173,19 +195,23 @@ fun CampusNavigation(
 
     val tabBounds = remember { mutableStateMapOf<CampusTab, Rect>() }
 
-    val handleSelectTab: (CampusTab) -> Unit = { tab ->
-        showTimetableModal = false
+    val handleSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit = { tab, segment ->
         showDynamicGridModal = false
-        if (tab == CampusTab.MAP) {
+        if (tab == CampusTab.CAMPUS) {
             ensureMapController()
-        } else if (tab == CampusTab.PROFILE) {
+        } else if (tab == CampusTab.COURSE || tab == CampusTab.PROFILE) {
             ensureProfileViewModel()
+        }
+        if (tab == CampusTab.STUDIES && segment != null) {
+            selectedStudiesSegment = segment
         }
         selectedTab = tab
     }
+    val handleSelectTab: (CampusTab) -> Unit = { tab ->
+        handleSelectTabWithSegment(tab, null)
+    }
 
     val openMeetingInMap: (MapMeetingFocusRequest) -> Unit = { request ->
-        showTimetableModal = false
         showDynamicGridModal = false
         val controller = ensureMapController()
         controller.resolveMeetingAsync(
@@ -195,50 +221,31 @@ fun CampusNavigation(
             startTime = request.startTime,
             fallbackBuildingRaw = request.fallbackBuildingRaw
         )
-        selectedTab = CampusTab.MAP
+        selectedTab = CampusTab.CAMPUS
     }
 
     val renderActiveTabContent: @Composable () -> Unit = {
         when (selectedTab) {
-            CampusTab.AGENDA -> {
+            CampusTab.TODAY -> {
                 AgendaScreen(
                     repository = repository,
+                    onOpenLocationInMap = openMeetingInMap,
+                    onOpenUrgentDeadlines = {
+                        handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
+                    }
+                )
+            }
+            CampusTab.STUDIES -> {
+                StudiesScreen(
+                    repository = repository,
+                    selectedSegment = selectedStudiesSegment,
+                    onSelectSegment = { selectedStudiesSegment = it },
+                    pendingTimetableFriendId = pendingTimetableFriendId,
+                    onConsumeTimetableFriend = { pendingTimetableFriendId = null },
                     onOpenLocationInMap = openMeetingInMap
                 )
             }
-            CampusTab.DISCIPLINES -> {
-                br.ufop.campus.ui.disciplines.DisciplinesScreen(
-                    repository = repository,
-                    onOpenTimetable = { showTimetableModal = true },
-                    onOpenLocationInMap = openMeetingInMap
-                )
-            }
-            CampusTab.ACTIVITIES -> {
-                br.ufop.campus.ui.activities.ActivitiesPlaceholderScreen(
-                    repository = repository,
-                    onOpenLocationInMap = openMeetingInMap
-                )
-            }
-            CampusTab.PROFILE -> {
-                val activeProfileVm = ensureProfileViewModel()
-                br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
-                    repository = repository,
-                    onOpenDynamicGrid = { showDynamicGridModal = true },
-                    onReplayGuidedTour = {
-                        CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
-                        selectedTab = CampusTab.AGENDA
-                        tourReplayTrigger += 1
-                    },
-                    onCheckForUpdates = {
-                        AppUpdateManager.checkForUpdates(context, force = true)
-                        AppUpdateManager.openUpdateDialog()
-                    },
-                    onAppSecurityChanged = onAppSecurityChanged,
-                    onExitApp = onExitApp,
-                    viewModel = activeProfileVm
-                )
-            }
-            CampusTab.MAP -> {
+            CampusTab.CAMPUS -> {
                 val activeMapController = mapController
                 if (activeMapController != null) {
                     CampusMapScreen(
@@ -255,24 +262,48 @@ fun CampusNavigation(
                     )
                 }
             }
+            CampusTab.COURSE -> {
+                val activeProfileVm = ensureProfileViewModel()
+                CourseHubScreen(
+                    repository = repository,
+                    onOpenDynamicGrid = { showDynamicGridModal = true },
+                    viewModel = activeProfileVm
+                )
+            }
+            CampusTab.PROFILE -> {
+                val activeProfileVm = ensureProfileViewModel()
+                br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
+                    repository = repository,
+                    onOpenDynamicGrid = { showDynamicGridModal = true },
+                    onReplayGuidedTour = {
+                        CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
+                        selectedTab = CampusTab.TODAY
+                        tourReplayTrigger += 1
+                    },
+                    onCheckForUpdates = {
+                        AppUpdateManager.checkForUpdates(context, force = true)
+                        AppUpdateManager.openUpdateDialog()
+                    },
+                    onAppSecurityChanged = onAppSecurityChanged,
+                    onExitApp = onExitApp,
+                    viewModel = activeProfileVm
+                )
+            }
         }
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == CampusTab.MAP && mapController == null) {
+        if (selectedTab == CampusTab.CAMPUS && mapController == null) {
             ensureMapController()
-        } else if (selectedTab == CampusTab.PROFILE && profileViewModel == null) {
+        } else if ((selectedTab == CampusTab.COURSE || selectedTab == CampusTab.PROFILE) && profileViewModel == null) {
             ensureProfileViewModel()
         }
-        mapController?.onMapTabActiveChanged(selectedTab == CampusTab.MAP)
-        if (selectedTab != CampusTab.DISCIPLINES && showTimetableModal) {
-            showTimetableModal = false
-        }
+        mapController?.onMapTabActiveChanged(selectedTab == CampusTab.CAMPUS)
     }
 
-    LaunchedEffect(pendingTargetTab, pendingTargetTabNonce) {
+    LaunchedEffect(pendingTargetTab, pendingTargetStudiesSegment, pendingTargetTabNonce) {
         if (pendingTargetTab != null) {
-            handleSelectTab(pendingTargetTab)
+            handleSelectTabWithSegment(pendingTargetTab, pendingTargetStudiesSegment)
             onConsumeTargetTab()
         }
     }
@@ -306,10 +337,10 @@ fun CampusNavigation(
                     if (!onboardingCompleted) return@onPreviewKeyEvent false
                     if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
                         val targetTab = when (event.key) {
-                            Key.One, Key.NumPad1 -> CampusTab.AGENDA
-                            Key.Two, Key.NumPad2 -> CampusTab.DISCIPLINES
-                            Key.Three, Key.NumPad3 -> CampusTab.ACTIVITIES
-                            Key.Four, Key.NumPad4 -> CampusTab.MAP
+                            Key.One, Key.NumPad1 -> CampusTab.TODAY
+                            Key.Two, Key.NumPad2 -> CampusTab.STUDIES
+                            Key.Three, Key.NumPad3 -> CampusTab.CAMPUS
+                            Key.Four, Key.NumPad4 -> CampusTab.COURSE
                             Key.Five, Key.NumPad5 -> CampusTab.PROFILE
                             else -> null
                         }
@@ -330,7 +361,7 @@ fun CampusNavigation(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(
-                                if (selectedTab == CampusTab.MAP) {
+                                if (selectedTab == CampusTab.CAMPUS) {
                                     Modifier
                                 } else {
                                     Modifier
@@ -368,13 +399,13 @@ fun CampusNavigation(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (selectedTab == CampusTab.MAP) Modifier else Modifier.statusBarsPadding()
+                            if (selectedTab == CampusTab.CAMPUS) Modifier else Modifier.statusBarsPadding()
                         )
                 ) {
                     renderActiveTabContent()
                 }
 
-                if (selectedTab != CampusTab.MAP) {
+                if (selectedTab != CampusTab.CAMPUS) {
                     // Scrim Inferior contínuo na cor exata do Canvas para evitar vazamento de texto sob a barra flutuante
                     Box(
                         modifier = Modifier
@@ -420,21 +451,16 @@ fun CampusNavigation(
                 repository = repository,
                 onboardingCompleted = onboardingCompleted,
                 shouldShowGuidedTour = shouldShowGuidedTour,
-                showTimetableModal = showTimetableModal,
                 showDynamicGridModal = showDynamicGridModal,
                 showReleaseNotesDialog = showReleaseNotesDialog,
-                pendingTimetableFriendId = pendingTimetableFriendId,
                 appUpdateState = appUpdateState,
                 isUpdateDialogOpen = isUpdateDialogOpen,
                 pendingIncomingGrade = pendingIncomingGrade,
                 activeIncomingError = incomingGradeError ?: incomingImportErrorBanner,
                 largeTouchTargets = a11y.largeTouchTargets,
                 tabBounds = tabBounds,
-                onDismissTimetableModal = { showTimetableModal = false },
-                onConsumeInitialFriend = { pendingTimetableFriendId = null },
                 onDismissDynamicGridModal = { showDynamicGridModal = false },
                 onSelectTab = handleSelectTab,
-                onOpenLocationInMap = openMeetingInMap,
                 onFinishGuidedTour = {
                     CampusRepositoryHolder.setGuidedTourCompleted(context, repository, true)
                     tourDismissTick += 1
@@ -445,9 +471,10 @@ fun CampusNavigation(
                     runCatching {
                         repository.importFriendScheduleJson("", preview.rawJsonPayload)
                     }.onSuccess { imported ->
+                        val destination = resolveIncomingGradeDestination()
                         pendingTimetableFriendId = imported.id
-                        selectedTab = CampusTab.DISCIPLINES
-                        showTimetableModal = true
+                        selectedTab = destination.tab
+                        destination.studiesSegment?.let { selectedStudiesSegment = it }
                         onConsumeIncomingGrade()
                     }.onFailure { err ->
                         incomingImportErrorBanner = err.message

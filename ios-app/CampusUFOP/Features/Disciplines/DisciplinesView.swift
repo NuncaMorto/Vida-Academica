@@ -3,13 +3,13 @@ import SwiftUI
 public struct DisciplinesView: View {
     @Bindable public var viewModel: DisciplinesViewModel
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
+    public let isEmbeddedInStudies: Bool
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var searchQuery: String = ""
-    @State private var isMatrixPresented: Bool = false
     @State private var isFiltersSheetPresented: Bool = false
 
     private var isRegular: Bool {
@@ -22,10 +22,12 @@ public struct DisciplinesView: View {
 
     public init(
         viewModel: DisciplinesViewModel,
-        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil
+        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
+        isEmbeddedInStudies: Bool = false
     ) {
         self.viewModel = viewModel
         self.onOpenLocationInMap = onOpenLocationInMap
+        self.isEmbeddedInStudies = isEmbeddedInStudies
     }
 
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
@@ -61,18 +63,22 @@ public struct DisciplinesView: View {
 
     public var body: some View {
         ZStack {
-            LiquidGlassBackdrop(accent: resolvedAccent, highContrast: hc)
+            if !isEmbeddedInStudies {
+                LiquidGlassBackdrop(accent: resolvedAccent, highContrast: hc)
+            }
 
             HStack(alignment: .top, spacing: 0) {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: CampusSpacing.lg) {
-                        headerSection
+                        if !isEmbeddedInStudies {
+                            headerSection
+                        }
                         searchAndControlsRow
                         disciplinesCollectionSection
                         footerLegendSection
                     }
                     .padding(.horizontal, CampusSpacing.xl)
-                    .padding(.top, CampusSpacing.lg)
+                    .padding(.top, isEmbeddedInStudies ? CampusSpacing.xs : CampusSpacing.lg)
                     .padding(.bottom, isRegular ? 32 : 108)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
@@ -140,16 +146,6 @@ public struct DisciplinesView: View {
                     viewModel.dismissTimetable()
                 }
             )
-        }
-        .sheet(isPresented: $isMatrixPresented) {
-            CurriculumMatrixView(
-                store: viewModel.store,
-                allowCourseSelection: false,
-                onClose: {
-                    isMatrixPresented = false
-                }
-            )
-            .presentationCornerRadius(30)
         }
         .sheet(isPresented: $isFiltersSheetPresented) {
             filtersSheetContent
@@ -271,23 +267,6 @@ public struct DisciplinesView: View {
             ) {
                 isFiltersSheetPresented = true
             }
-
-            CampusOverflowMenu(actions: [
-                CampusOverflowAction(
-                    id: "timetable",
-                    title: "Grade horária",
-                    systemImage: "tablecells.fill"
-                ) {
-                    viewModel.openTimetable()
-                },
-                CampusOverflowAction(
-                    id: "matrix",
-                    title: "Matriz curricular",
-                    systemImage: "book.pages.fill"
-                ) {
-                    isMatrixPresented = true
-                }
-            ])
         }
     }
 

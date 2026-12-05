@@ -1,0 +1,665 @@
+package br.ufop.campus.ui.course
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
+import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.core.ffi.TranscriptCourseEntry
+import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
+import br.ufop.campus.ui.curriculum.CurriculumMatrixModal
+import br.ufop.campus.ui.designsystem.CampusBannerHost
+import br.ufop.campus.ui.designsystem.CampusBannerItem
+import br.ufop.campus.ui.designsystem.CampusBannerPriority
+import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusMetricTile
+import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusSurfaceCard
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
+import br.ufop.campus.ui.profile.AcademicCalendarSubView
+import br.ufop.campus.ui.profile.PendingCalendarUpdateBanner
+import br.ufop.campus.ui.profile.ProfileDestination
+import br.ufop.campus.ui.profile.ProfileMetricsAndCreTab
+import br.ufop.campus.ui.profile.ProfileViewModel
+import br.ufop.campus.ui.profile.SettingsMenuRow
+import br.ufop.campus.ui.profile.SettingsSubViewHeader
+import br.ufop.campus.ui.profile.StatusFeedbackBanner
+import br.ufop.campus.ui.profile.TranscriptGradeSimulatorDialog
+import br.ufop.campus.ui.profile.formatCurriculumHours
+import br.ufop.campus.ui.profile.formatScore
+import br.ufop.campus.ui.profile.rememberProfileDocumentLaunchers
+import br.ufop.campus.ui.profile.resolveEarliestSemester
+import br.ufop.campus.ui.theme.CampusFoldPosture
+import br.ufop.campus.ui.theme.CampusWindowWidthClass
+import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
+import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.tabularNums
+
+internal enum class CourseSubView(val title: String) {
+    CRE_METRICS("Métricas & CRE"),
+    CALENDAR("Calendário Acadêmico")
+}
+
+private data class CourseCanonicalEntry(
+    val id: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val subtitle: String,
+    val isSelected: Boolean,
+    val onClick: () -> Unit
+)
+
+@Composable
+fun CourseHubScreen(
+    repository: CampusCoreRepository,
+    onOpenDynamicGrid: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel? = null
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val adaptive = LocalCampusAdaptiveLayout.current
+    val isDark = LocalCampusThemeController.current.isDark
+    val minTouchTarget = campusTouchTargetSize()
+
+    val fallbackViewModel = if (viewModel == null) {
+        remember(repository) { ProfileViewModel(repository = repository) }
+    } else {
+        null
+    }
+    DisposableEffect(fallbackViewModel) {
+        onDispose {
+            fallbackViewModel?.close()
+        }
+    }
+    val activeViewModel = viewModel ?: fallbackViewModel!!
+    val uiState by activeViewModel.uiState.collectAsState()
+
+    LaunchedEffect(activeViewModel, context) {
+        activeViewModel.ensureCatalogLoaded(context)
+        activeViewModel.setVisibleDestination(ProfileDestination.METRICS_CRE, adaptive.useTwoPaneLayout)
+    }
+
+    val mutationVersion = uiState.mutationVersion
+    val studentProfile = uiState.studentProfile
+    val activeSemester = uiState.activeSemester
+    val profileSummary = uiState.profileSummary
+    val currentDisciplines = uiState.currentDisciplines
+    val creReport = uiState.creReport
+    val dynamicGridResolution = uiState.dynamicGridResolution
+    val activeDynamicMatrix = dynamicGridResolution.matrix
+    val dynamicGridSummary = uiState.dynamicGridSummary
+    val pendingCalendarUpdate = uiState.pendingCalendarUpdate
+    val isAdminUnlocked = uiState.isAdminUnlocked
+
+    var activeSubView by rememberSaveable { mutableStateOf<CourseSubView?>(null) }
+    var showCurriculumMatrixModal by rememberSaveable { mutableStateOf(false) }
+    var editingTranscriptEntry by remember { mutableStateOf<TranscriptCourseEntry?>(null) }
+    var calendarUpdateAppliedMessage by remember { mutableStateOf<String?>(null) }
+    var adminPinInput by remember { mutableStateOf("") }
+
+    val launchers = rememberProfileDocumentLaunchers(
+        context = context,
+        repository = repository,
+        scope = scope,
+        activeSemester = activeSemester,
+        onAvatarUpdated = {}
+    )
+
+    val catalogCourses = uiState.catalogCourses
+    val earliestTranscriptSemester = remember(creReport.semesters) {
+        resolveEarliestSemester(creReport.semesters.map { it.semester })
+    }
+    val matchedCourse = remember(
+        catalogCourses,
+        studentProfile.courseName,
+        studentProfile.campusName,
+        studentProfile.registrationNumber,
+        earliestTranscriptSemester
+    ) {
+        if (studentProfile.courseName.isBlank()) {
+            null
+        } else {
+            UfopCurriculumCatalog.findCourse(
+                catalogCourses,
+                studentProfile.courseName,
+                studentProfile.campusName
+            )?.let { found ->
+                UfopCurriculumCatalog.resolveCourseForStudent(
+                    baseCourse = found,
+                    registrationNumber = studentProfile.registrationNumber,
+                    earliestTranscriptSemester = earliestTranscriptSemester
+                )
+            }
+        }
+    }
+
+    val matrixSubtitle = remember(matchedCourse, studentProfile.courseName) {
+        when {
+            matchedCourse != null && matchedCourse.subjects.isNotEmpty() -> {
+                val versionSuffix = matchedCourse.curriculumVersion.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                "${matchedCourse.code}$versionSuffix · ${matchedCourse.subjects.size} componentes · ${formatCurriculumHours(matchedCourse.chTotal)}h"
+            }
+            matchedCourse != null -> {
+                "${matchedCourse.code} · ${matchedCourse.name} · ${formatCurriculumHours(matchedCourse.chTotal)}h"
+            }
+            studentProfile.courseName.isNotBlank() -> {
+                "${normalizeUfopPortugueseText(studentProfile.courseName)} · 54 cursos UFOP"
+            }
+            else -> "Consultar catálogo com 54 cursos UFOP"
+        }
+    }
+
+    val dynamicGridSubtitle = remember(dynamicGridResolution, dynamicGridSummary, studentProfile.courseName) {
+        when {
+            dynamicGridResolution.isCourseMatched ->
+                "${activeDynamicMatrix.courseName} · ${activeDynamicMatrix.curriculumLabel} · ${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h (${dynamicGridSummary.completionPercent}%)"
+            studentProfile.courseName.isNotBlank() ->
+                "Detalhamento pendente para ${studentProfile.courseName.trim()} · Toque para explorar"
+            else ->
+                "${activeDynamicMatrix.courseName} · ${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h (${dynamicGridSummary.completionPercent}%)"
+        }
+    }
+
+    val creAllInProgressNoGrades = remember(creReport) {
+        creReport.overallCre == 0.0 &&
+            creReport.semesters.isNotEmpty() &&
+            creReport.semesters.all { it.approvedCount == 0 && it.failedCount == 0 && it.inProgressCount > 0 }
+    }
+    val creDisplayValue = if (creAllInProgressNoGrades) {
+        "Em curso"
+    } else {
+        formatScore(creReport.overallCre, 2)
+    }
+    val integralPercent = remember(creReport.completedHours, creReport.totalRequiredHours, dynamicGridSummary.completionPercent) {
+        if (creReport.completedHours > 0) {
+            ((creReport.completedHours.toDouble() / creReport.totalRequiredHours.coerceAtLeast(1)) * 100.0)
+                .toInt()
+                .coerceIn(0, 100)
+        } else {
+            dynamicGridSummary.completionPercent
+        }
+    }
+    val integralHoursLabel = if (creReport.completedHours > 0) {
+        "${creReport.completedHours}/${creReport.totalRequiredHours}h"
+    } else {
+        "${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h"
+    }
+    val completionRatio = remember(creReport.completedHours, creReport.totalRequiredHours, integralPercent) {
+        if (creReport.completedHours > 0) {
+            (creReport.completedHours.toFloat() / creReport.totalRequiredHours.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        } else {
+            (integralPercent / 100f).coerceIn(0f, 1f)
+        }
+    }
+
+    val courseHeaderSubtitle = remember(studentProfile.courseName, activeSemester) {
+        val cleanCourse = studentProfile.courseName.trim()
+        if (cleanCourse.isNotBlank()) {
+            "${normalizeUfopPortugueseText(cleanCourse)} · Semestre $activeSemester"
+        } else {
+            "Jornada Acadêmica · Semestre $activeSemester"
+        }
+    }
+
+    val isBackEnabled = if (adaptive.useTwoPaneLayout) {
+        activeSubView != null && activeSubView != CourseSubView.CRE_METRICS
+    } else {
+        activeSubView != null
+    }
+    BackHandler(enabled = isBackEnabled) {
+        activeSubView = if (adaptive.useTwoPaneLayout) CourseSubView.CRE_METRICS else null
+    }
+
+    val rightSubView = activeSubView ?: CourseSubView.CRE_METRICS
+    val contentScrollState = rememberScrollState()
+    LaunchedEffect(activeSubView) {
+        contentScrollState.scrollTo(0)
+    }
+
+    val canonicalEntries = listOf(
+        CourseCanonicalEntry(
+            id = "course_dynamic_grid",
+            icon = Icons.Outlined.AccountTree,
+            title = "Grade Dinâmica",
+            subtitle = dynamicGridSubtitle,
+            isSelected = false,
+            onClick = onOpenDynamicGrid
+        ),
+        CourseCanonicalEntry(
+            id = "course_curriculum_matrix",
+            icon = Icons.AutoMirrored.Outlined.MenuBook,
+            title = "Matriz Curricular",
+            subtitle = matrixSubtitle,
+            isSelected = false,
+            onClick = { showCurriculumMatrixModal = true }
+        ),
+        CourseCanonicalEntry(
+            id = "course_academic_calendar",
+            icon = Icons.Outlined.CalendarMonth,
+            title = "Calendário Acadêmico",
+            subtitle = "2026.2, 2027.1 e 2027.2 · ${profileSummary.calendarEvents.size} marcos ativos",
+            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.CALENDAR,
+            onClick = { activeSubView = CourseSubView.CALENDAR }
+        ),
+        CourseCanonicalEntry(
+            id = "course_metrics_cre",
+            icon = Icons.Outlined.Analytics,
+            title = "Métricas & CRE",
+            subtitle = "Histórico por semestre, simulador de notas e frequência",
+            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.CRE_METRICS,
+            onClick = { activeSubView = CourseSubView.CRE_METRICS }
+        )
+    )
+
+    val renderOverviewPane: @Composable () -> Unit = {
+        CampusPageHeader(
+            title = "Curso",
+            subtitle = courseHeaderSubtitle
+        )
+
+        if (pendingCalendarUpdate != null) {
+            PendingCalendarUpdateBanner(
+                pkg = pendingCalendarUpdate,
+                onApply = {
+                    val appliedCount = repository.applyPendingCalendarUpdate()
+                    calendarUpdateAppliedMessage =
+                        "Calendário ${pendingCalendarUpdate.semester} atualizado com sucesso ($appliedCount eventos aplicados)."
+                }
+            )
+        } else if (calendarUpdateAppliedMessage != null) {
+            CampusBannerHost(
+                banners = listOf(
+                    CampusBannerItem(
+                        id = "course_calendar_applied",
+                        priority = CampusBannerPriority.INFO,
+                        title = "Calendário atualizado",
+                        message = calendarUpdateAppliedMessage,
+                        dismissible = true
+                    )
+                ),
+                onDismiss = { calendarUpdateAppliedMessage = null }
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        ) {
+            CampusMetricTile(
+                value = creDisplayValue,
+                label = "CRE Geral",
+                caption = "${creReport.totalApproved} aprovadas",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                onClick = { activeSubView = CourseSubView.CRE_METRICS }
+            )
+            CampusMetricTile(
+                value = "$integralPercent%",
+                label = "Integralizado",
+                caption = integralHoursLabel,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                onClick = onOpenDynamicGrid
+            )
+        }
+
+        CampusSurfaceCard {
+            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
+                Text(
+                    text = "Resumo de Progresso & Documentos",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                LinearProgressIndicator(
+                    progress = { completionRatio },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CampusRadius.ChipShape),
+                    color = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface),
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+
+                Text(
+                    text = "$integralHoursLabel concluídas · ${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas no semestre $activeSemester",
+                    style = MaterialTheme.typography.bodySmall.tabularNums(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Button(
+                    onClick = launchers.launchTranscriptPdfPicker,
+                    enabled = !launchers.isImportingTranscript,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouchTarget),
+                    shape = CampusRadius.ChipShape
+                ) {
+                    if (launchers.isImportingTranscript) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = "Processando Histórico...",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.PictureAsPdf,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = "Importar Histórico Escolar (PDF)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = launchers.launchEnrollmentPdfPicker,
+                    enabled = !launchers.isImportingPdf,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouchTarget),
+                    shape = CampusRadius.ChipShape
+                ) {
+                    if (launchers.isImportingPdf) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = "Processando Atestado...",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.PictureAsPdf,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = "Importar Atestado de Matrícula (PDF)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                launchers.transcriptFeedbackMessage?.let { msg ->
+                    StatusFeedbackBanner(
+                        message = msg,
+                        isError = launchers.transcriptFeedbackIsError
+                    )
+                }
+
+                launchers.pdfFeedbackMessage?.let { msg ->
+                    StatusFeedbackBanner(
+                        message = msg,
+                        isError = launchers.pdfFeedbackIsError
+                    )
+                }
+            }
+        }
+
+        CampusGroupedList(items = canonicalEntries) { _, entry ->
+            SettingsMenuRow(
+                icon = entry.icon,
+                iconTint = MaterialTheme.colorScheme.primary,
+                title = entry.title,
+                subtitle = entry.subtitle,
+                isSelected = entry.isSelected,
+                onClick = entry.onClick
+            )
+        }
+    }
+
+    val renderSubViewContent: @Composable (CourseSubView) -> Unit = { subView ->
+        when (subView) {
+            CourseSubView.CRE_METRICS -> {
+                ProfileMetricsAndCreTab(
+                    profileSummary = profileSummary,
+                    currentDisciplines = currentDisciplines,
+                    creReport = creReport,
+                    isImportingTranscript = launchers.isImportingTranscript,
+                    transcriptFeedbackMessage = launchers.transcriptFeedbackMessage,
+                    transcriptFeedbackIsError = launchers.transcriptFeedbackIsError,
+                    onImportTranscriptPdf = launchers.launchTranscriptPdfPicker,
+                    onOpenCurriculumMatrix = { showCurriculumMatrixModal = true },
+                    onSelectTranscriptEntry = { entry -> editingTranscriptEntry = entry }
+                )
+            }
+            CourseSubView.CALENDAR -> {
+                AcademicCalendarSubView(
+                    repository = repository,
+                    activeSemester = activeSemester,
+                    mutationVersion = mutationVersion,
+                    isAdminUnlocked = isAdminUnlocked,
+                    adminPinInput = adminPinInput,
+                    onAdminPinChange = { adminPinInput = it },
+                    onUnlockAdmin = {
+                        val unlocked = repository.unlockAdminMode(adminPinInput)
+                        if (unlocked) {
+                            adminPinInput = ""
+                            launchers.setAdminFeedback(
+                                "Modo administrador desbloqueado. Agora você pode importar o calendário em PDF.",
+                                false
+                            )
+                        } else {
+                            launchers.setAdminFeedback(
+                                "PIN inválido. Acesso administrador negado.",
+                                true
+                            )
+                        }
+                    },
+                    isPublishingCalendarPdf = launchers.isPublishingCalendarPdf,
+                    onPublishCalendarPdf = launchers.launchAdminCalendarPdfPicker,
+                    isExportingCalendarJson = launchers.isExportingCalendarJson,
+                    onExportCalendarJson = { targetSemester ->
+                        val defaultFileName =
+                            "calendario_ufop_${targetSemester.replace(".", "_")}.ufopcal.json"
+                        launchers.launchExportCalendarJson(defaultFileName)
+                    },
+                    isImportingCalendarJson = launchers.isImportingCalendarJson,
+                    onImportCalendarJson = launchers.launchImportCalendarJson,
+                    activePkg = pendingCalendarUpdate ?: launchers.lastPublishedPackage,
+                    adminFeedbackMessage = launchers.adminFeedbackMessage,
+                    adminFeedbackIsError = launchers.adminFeedbackIsError
+                )
+            }
+        }
+    }
+
+    if (adaptive.useTwoPaneLayout) {
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(0.40f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 12.dp, top = 20.dp)
+                    .navigationBarsPadding()
+                    .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                renderOverviewPane()
+            }
+
+            if (adaptive.foldPosture == CampusFoldPosture.BOOK_VERTICAL_HINGE) {
+                Spacer(modifier = Modifier.width(adaptive.hingeWidthDp.coerceAtLeast(16).dp))
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(0.60f)
+                    .fillMaxHeight()
+            ) {
+                SettingsSubViewHeader(
+                    title = rightSubView.title,
+                    showBackButton = false,
+                    onBack = {}
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(contentScrollState)
+                        .padding(start = 12.dp, end = 20.dp, top = 14.dp)
+                        .navigationBarsPadding()
+                        .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    renderSubViewContent(rightSubView)
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (activeSubView != null) {
+                SettingsSubViewHeader(
+                    title = activeSubView!!.title,
+                    backLabel = "Voltar para Curso",
+                    onBack = { activeSubView = null }
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (adaptive.widthClass == CampusWindowWidthClass.MEDIUM) {
+                            Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
+                    )
+                    .verticalScroll(contentScrollState)
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = if (activeSubView == null) 20.dp else 14.dp
+                    )
+                    .navigationBarsPadding()
+                    .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (activeSubView == null) {
+                    renderOverviewPane()
+                } else {
+                    renderSubViewContent(activeSubView!!)
+                }
+            }
+        }
+    }
+
+    if (showCurriculumMatrixModal) {
+        Dialog(
+            onDismissRequest = { showCurriculumMatrixModal = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            CurriculumMatrixModal(
+                repository = repository,
+                initialCourseQuery = studentProfile.courseName,
+                allowCourseSelection = true,
+                onDismiss = { showCurriculumMatrixModal = false }
+            )
+        }
+    }
+
+    editingTranscriptEntry?.let { entry ->
+        TranscriptGradeSimulatorDialog(
+            entry = entry,
+            onDismiss = { editingTranscriptEntry = null },
+            onSave = { newGrade, newAbsences ->
+                repository.updateTranscriptOrCourseGrade(
+                    semester = entry.semester,
+                    codeOrCourseId = entry.code.ifBlank { entry.id },
+                    grade = newGrade,
+                    absences = newAbsences
+                )
+                editingTranscriptEntry = null
+            }
+        )
+    }
+}

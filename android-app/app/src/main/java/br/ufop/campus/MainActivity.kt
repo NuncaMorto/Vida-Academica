@@ -47,8 +47,10 @@ import br.ufop.campus.core.storage.GradeExportStorage
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.navigation.CampusNavigation
 import br.ufop.campus.ui.navigation.CampusTab
+import br.ufop.campus.ui.navigation.resolveWidgetTargetDestination
 import br.ufop.campus.ui.security.AppLockOverlay
 import br.ufop.campus.ui.security.PersistenceRecoveryScreen
+import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.CampusTheme
 import br.ufop.campus.ui.theme.LocalCampusRepository
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var pendingIncomingGrade by mutableStateOf<IncomingGradePreview?>(null)
     private var incomingGradeError by mutableStateOf<String?>(null)
     private var pendingWidgetTargetTab by mutableStateOf<CampusTab?>(null)
+    private var pendingWidgetStudiesSegment by mutableStateOf<StudiesSegment?>(null)
     private var pendingWidgetNavNonce by mutableIntStateOf(0)
     private var pendingMapFocusRequest by mutableStateOf<MapMeetingFocusRequest?>(null)
     private var pendingMapFocusNonce by mutableIntStateOf(0)
@@ -320,10 +323,14 @@ class MainActivity : ComponentActivity() {
                                     pendingIncomingGrade = if (isAppLockedState) null else pendingIncomingGrade,
                                     incomingGradeError = if (isAppLockedState) null else incomingGradeError,
                                     pendingTargetTab = if (isAppLockedState) null else pendingWidgetTargetTab,
+                                    pendingTargetStudiesSegment = if (isAppLockedState) null else pendingWidgetStudiesSegment,
                                     pendingTargetTabNonce = pendingWidgetNavNonce,
                                     pendingMapFocus = if (isAppLockedState) null else pendingMapFocusRequest,
                                     pendingMapFocusNonce = pendingMapFocusNonce,
-                                    onConsumeTargetTab = { pendingWidgetTargetTab = null },
+                                    onConsumeTargetTab = {
+                                        pendingWidgetTargetTab = null
+                                        pendingWidgetStudiesSegment = null
+                                    },
                                     onConsumeMapFocus = { pendingMapFocusRequest = null },
                                     onConsumeIncomingGrade = { pendingIncomingGrade = null },
                                     onDismissIncomingGradeError = { incomingGradeError = null },
@@ -437,16 +444,14 @@ class MainActivity : ComponentActivity() {
                     )
                     pendingMapFocusNonce += 1
                 } else {
-                    pendingWidgetTargetTab = CampusTab.MAP
+                    pendingWidgetTargetTab = CampusTab.CAMPUS
+                    pendingWidgetStudiesSegment = null
                     pendingWidgetNavNonce += 1
                 }
             } else {
-                pendingWidgetTargetTab = when (normalizedTarget) {
-                    WIDGET_TARGET_ACTIVITIES -> CampusTab.ACTIVITIES
-                    WIDGET_TARGET_DISCIPLINES -> CampusTab.DISCIPLINES
-                    WIDGET_TARGET_AGENDA -> CampusTab.AGENDA
-                    else -> CampusTab.AGENDA
-                }
+                val destination = resolveWidgetTargetDestination(normalizedTarget)
+                pendingWidgetTargetTab = destination.tab
+                pendingWidgetStudiesSegment = destination.studiesSegment
                 pendingWidgetNavNonce += 1
             }
         }

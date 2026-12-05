@@ -25,7 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,9 +51,13 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
+import br.ufop.campus.ui.designsystem.CampusLimits
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusSurfaceCard
+import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
+import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -113,7 +119,7 @@ internal fun AgendaHeaderSection(
     isDark: Boolean
 ) {
     CampusPageHeader(
-        title = "Agenda",
+        title = "Hoje",
         trailingAction = {
             WeatherPillBadge(
                 tempC = weatherTempC,
@@ -346,6 +352,99 @@ private fun AcademicEventRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun UrgentDeadlinesRadarCard(
+    items: List<UrgentDeadlineItem>,
+    isDark: Boolean,
+    largeTouchTargets: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (items.isEmpty()) return
+    val lead = items.first()
+    val extraCount = items.size - 1
+    val accentBase = if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+    val accentColor = accessibleTextColor(accentBase, isDark, MaterialTheme.colorScheme.surfaceVariant)
+    val whenLabel = if (lead.isDueToday) "Hoje" else "Amanhã"
+    val timeLabel = lead.dueTime.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+    val countLabel = if (items.size == 1) "1 prazo urgente" else "${items.size} prazos urgentes"
+    val previewLine = buildString {
+        append("$whenLabel$timeLabel · ${lead.title}")
+        if (extraCount > 0) {
+            append(" (+$extraCount)")
+        }
+    }
+
+    CampusSurfaceCard(
+        modifier = modifier
+            .defaultMinSize(
+                minHeight = if (largeTouchTargets) CampusLimits.LargeTouchTarget else CampusLimits.MinTouchTarget
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Radar de prazos urgentes: $countLabel. $previewLine. Toque para abrir em Estudos."
+            },
+        useSurface2 = true,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        ) {
+            Surface(
+                shape = CampusRadius.ChipShape,
+                color = accentBase.copy(alpha = if (isDark) 0.20f else 0.14f)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.EventAvailable,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier
+                        .padding(CampusSpacing.Sm)
+                        .size(18.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                ) {
+                    Text(
+                        text = "Radar de Prazos",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                    Text(
+                        text = countLabel,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = previewLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

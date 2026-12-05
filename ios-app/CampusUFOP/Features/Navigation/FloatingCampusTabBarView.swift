@@ -84,7 +84,7 @@ public struct FloatingCampusTabBarView: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: - Cápsula Principal (Agenda, Disciplinas, Atividades, Mapa, Perfil)
+    // MARK: - Cápsula Principal (Hoje, Estudos, Campus, Curso, Perfil)
 
     private var primaryTabsCapsule: some View {
         HStack(spacing: horizontalItemSpacing) {
@@ -362,7 +362,7 @@ public struct FloatingCampusTabBarView: View {
     }
 
     private func selectTab(_ tab: CampusTab) {
-        if tab == .map {
+        if tab == .campus {
             onBeforeSelectMap?()
         }
         if reduceMotion {
@@ -422,7 +422,7 @@ private struct FloatingBarGlassSurface<S: InsettableShape>: ViewModifier {
     ZStack(alignment: .bottom) {
         LiquidGlassBackdrop(accent: .red, highContrast: false)
         FloatingCampusTabBarView(
-            selectedTab: .constant(.agenda),
+            selectedTab: .constant(.today),
             accent: CampusAccentColor.red.primary(for: .light),
             studentName: "Ana Carolina"
         )
@@ -435,7 +435,7 @@ private struct FloatingBarGlassSurface<S: InsettableShape>: ViewModifier {
     ZStack(alignment: .leading) {
         LiquidGlassBackdrop(accent: .red, highContrast: false)
         FloatingCampusTabBarView(
-            selectedTab: .constant(.agenda),
+            selectedTab: .constant(.today),
             accent: CampusAccentColor.red.primary(for: .light),
             studentName: "Ana Carolina",
             axis: .vertical

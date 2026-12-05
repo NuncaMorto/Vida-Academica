@@ -86,8 +86,9 @@ import java.util.Locale
 internal enum class ProfileDestination(val title: String) {
     METRICS_CRE("Métricas & CRE"),
     SETTINGS("Configurações"),
+    BACKUP_STORAGE("Backup e Armazenamento"),
     UPDATES("Atualizações"),
-    FAQ("FAQ & Ajuda")
+    FAQ("FAQ e Feedback")
 }
 internal enum class LogoutStep {
     NONE,

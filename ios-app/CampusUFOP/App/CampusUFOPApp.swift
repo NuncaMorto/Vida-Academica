@@ -31,7 +31,7 @@ private struct CampusRootCoordinatorView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var selectedTab: CampusTab = .agenda
+    @State private var selectedTab: CampusTab = .today
     @State private var isReleaseNotesPresented: Bool = false
     @State private var pendingIncomingGrade: IncomingGradePreview?
     @State private var incomingGradeError: String?
@@ -144,8 +144,9 @@ private struct CampusRootCoordinatorView: View {
                     let imported = store.importFriendSchedule(from: preview)
                     store.selectedFriendScheduleId = imported.id
                     pendingIncomingGrade = nil
-                    selectedTab = .disciplines
+                    store.requestedStudiesSegment = .timetable
                     store.requestedTimetablePresentation = true
+                    selectedTab = .studies
                 },
                 onCancel: {
                     pendingIncomingGrade = nil
@@ -162,21 +163,29 @@ private struct CampusRootCoordinatorView: View {
     }
 
     private func handleIncomingUrl(_ url: URL) {
-        if url.scheme?.lowercased() == "vidaacademica" {
+        let scheme = url.scheme?.lowercased()
+        if scheme == "vidaacademica" || scheme == "ufop" {
             let route = (url.host ?? url.path.replacingOccurrences(of: "/", with: ""))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .lowercased()
             switch route {
-            case "agenda", "aulas":
-                selectedTab = .agenda
+            case "agenda", "aulas", "today", "hoje":
+                selectedTab = .today
                 return
             case "activities", "atividades", "prazos":
-                selectedTab = .activities
+                store.requestedStudiesSegment = .activities
+                selectedTab = .studies
                 return
-            case "disciplines", "disciplinas":
-                selectedTab = .disciplines
+            case "disciplines", "disciplinas", "studies", "estudos", "subjects", "materias":
+                store.requestedStudiesSegment = .subjects
+                selectedTab = .studies
                 return
-            case "map", "mapa":
+            case "timetable", "grade":
+                store.requestedStudiesSegment = .timetable
+                store.requestedTimetablePresentation = true
+                selectedTab = .studies
+                return
+            case "map", "mapa", "campus":
                 if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
                    let items = comps.queryItems {
                     let courseCode = items.first(where: { $0.name == "courseCode" })?.value ?? ""
@@ -196,7 +205,10 @@ private struct CampusRootCoordinatorView: View {
                         return
                     }
                 }
-                selectedTab = .map
+                selectedTab = .campus
+                return
+            case "course", "curso":
+                selectedTab = .course
                 return
             case "profile", "perfil":
                 selectedTab = .profile

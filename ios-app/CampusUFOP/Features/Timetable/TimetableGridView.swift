@@ -14,6 +14,7 @@ private struct TimetableBundleCacheKey: Equatable {
 public struct TimetableGridView: View {
     @Bindable public var store: CampusStore
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
+    public let isEmbeddedInStudies: Bool
     public let onClose: () -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
@@ -38,10 +39,12 @@ public struct TimetableGridView: View {
     public init(
         store: CampusStore,
         onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
-        onClose: @escaping () -> Void
+        isEmbeddedInStudies: Bool = false,
+        onClose: @escaping () -> Void = {}
     ) {
         self.store = store
         self.onOpenLocationInMap = onOpenLocationInMap
+        self.isEmbeddedInStudies = isEmbeddedInStudies
         self.onClose = onClose
     }
 
@@ -123,20 +126,24 @@ public struct TimetableGridView: View {
         }()
 
         ZStack {
-            LiquidGlassBackdrop(accent: resolvedAccent, highContrast: hc)
+            if !isEmbeddedInStudies {
+                LiquidGlassBackdrop(accent: resolvedAccent, highContrast: hc)
+            }
 
             VStack(spacing: 0) {
-                TimetableTopBarView(
-                    timetable: timetable,
-                    activeFriend: friend,
-                    resolvedAccent: resolvedAccent,
-                    highContrast: hc,
-                    minTouch: minTouch,
-                    onClose: onClose
-                )
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
+                if !isEmbeddedInStudies {
+                    TimetableTopBarView(
+                        timetable: timetable,
+                        activeFriend: friend,
+                        resolvedAccent: resolvedAccent,
+                        highContrast: hc,
+                        minTouch: minTouch,
+                        onClose: onClose
+                    )
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .padding(.bottom, 10)
+                }
 
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
@@ -194,7 +201,7 @@ public struct TimetableGridView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, isEmbeddedInStudies ? (isRegular ? 32 : 108) : 32)
                 }
             }
         }
@@ -236,7 +243,9 @@ public struct TimetableGridView: View {
                 onOpenLocationInMap: (!isEad && onOpenLocationInMap != nil) ? {
                     let req = meetingRequest(for: cell)
                     selectedCell = nil
-                    onClose()
+                    if !isEmbeddedInStudies {
+                        onClose()
+                    }
                     onOpenLocationInMap?(req)
                 } : nil,
                 onClose: {
@@ -256,7 +265,9 @@ public struct TimetableGridView: View {
                     onOpenLocationInMap: (!isEad && onOpenLocationInMap != nil) ? {
                         let req = friendMeetingRequest(for: cell, course: matchedCourse)
                         selectedFriendCell = nil
-                        onClose()
+                        if !isEmbeddedInStudies {
+                            onClose()
+                        }
                         onOpenLocationInMap?(req)
                     } : nil,
                     onClose: {
@@ -280,7 +291,9 @@ public struct TimetableGridView: View {
                 onOpenLocationInMap: (!isEad && onOpenLocationInMap != nil) ? {
                     let req = meetingRequest(for: detail)
                     activeCheckInDetail = nil
-                    onClose()
+                    if !isEmbeddedInStudies {
+                        onClose()
+                    }
                     onOpenLocationInMap?(req)
                 } : nil
             )
@@ -298,7 +311,9 @@ public struct TimetableGridView: View {
                 onOpenLocationInMap: onOpenLocationInMap.map { handler in
                     { req in
                         openedDisciplineDetail = nil
-                        onClose()
+                        if !isEmbeddedInStudies {
+                            onClose()
+                        }
                         handler(req)
                     }
                 },

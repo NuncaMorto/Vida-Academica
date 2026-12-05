@@ -1,47 +1,23 @@
 import SwiftUI
 import UserNotifications
 
-// MARK: - 3. Ajustes (Personalização, Segurança, Acessibilidade, Manutenção)
+// MARK: - Ajustes & Sub-seções (Personalização, Notificações, Segurança, Backup, Tour/Manutenção)
 
-internal struct ProfileSettingsSectionView: View {
+internal struct ProfilePersonalizationSectionView: View {
     @Bindable var store: CampusStore
     @Bindable var appearance: CampusAppearanceController
-    @Bindable var lockManager: AppLockManager
     let primaryAccent: Color
     let onPrimaryAccent: Color
     let highContrast: Bool
     let minTouch: CGFloat
 
-    @Binding var newPinPassword: String
-    @Binding var disablePinPassword: String
-    @Binding var lockFeedback: String?
-    @Binding var backupPassword: String
-    @Binding var backupDocument: UfopTextDocument?
-    @Binding var showBackupExporter: Bool
-    @Binding var showBackupImporter: Bool
-    @Binding var backupFeedback: String?
-    @Binding var backupError: String?
-    @Binding var showResetSeedConfirmation: Bool
-    let onOpenMatrix: () -> Void
-
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        appearanceCustomizationCard
-        notificationsSettingsSection
-        securityAndLockCard
-        encryptedBackupCard
-        AccessibilityControlsSection(appearance: appearance)
-        curriculumCatalogSettingsCard
-        guidedTourSettingsCard
-        maintenanceCard
-    }
-
-    private var appearanceCustomizationCard: some View {
         let modes: [(key: String, label: String)] = [("system", "Sistema"), ("light", "Claro"), ("dark", "Escuro")]
         let boldBoost = appearance.accessibility.boldTextBoost
 
-        return VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             Text("Personalização & Tema")
                 .font(CampusTheme.font(size: 16, weight: .bold, boldBoost: boldBoost))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
@@ -123,19 +99,20 @@ internal struct ProfileSettingsSectionView: View {
         .padding(16)
         .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
     }
+}
 
-    private var notificationsSettingsSection: some View {
-        ProfileNotificationsSettingsCard(
-            store: store,
-            appearance: appearance,
-            primaryAccent: primaryAccent,
-            onPrimaryAccent: onPrimaryAccent,
-            highContrast: highContrast,
-            minTouch: minTouch
-        )
-    }
+internal struct ProfileSecuritySectionView: View {
+    @Bindable var lockManager: AppLockManager
+    let primaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    @Binding var newPinPassword: String
+    @Binding var disablePinPassword: String
+    @Binding var lockFeedback: String?
 
-    private var securityAndLockCard: some View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "lock.shield.fill")
@@ -181,6 +158,7 @@ internal struct ProfileSettingsSectionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(CampusSemanticColors.destructive(for: colorScheme))
+                    .minimumTouchTarget(minTouch)
                 }
             } else {
                 HStack(spacing: 8) {
@@ -196,6 +174,7 @@ internal struct ProfileSettingsSectionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(primaryAccent)
+                    .minimumTouchTarget(minTouch)
                 }
             }
 
@@ -208,8 +187,24 @@ internal struct ProfileSettingsSectionView: View {
         .padding(16)
         .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
     }
+}
 
-    private var encryptedBackupCard: some View {
+internal struct ProfileBackupSectionView: View {
+    @Bindable var store: CampusStore
+    let primaryAccent: Color
+    let onPrimaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    @Binding var backupPassword: String
+    @Binding var backupDocument: UfopTextDocument?
+    @Binding var showBackupExporter: Bool
+    @Binding var showBackupImporter: Bool
+    @Binding var backupFeedback: String?
+    @Binding var backupError: String?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Backup Portátil (.ufopbackup)")
                 .font(CampusTheme.font(size: 16, weight: .bold))
@@ -240,6 +235,7 @@ internal struct ProfileSettingsSectionView: View {
                         .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: highContrast)
                 }
                 .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
 
                 Button {
                     backupError = nil
@@ -252,6 +248,7 @@ internal struct ProfileSettingsSectionView: View {
                         .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
                 }
                 .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
             }
 
             if let backupFeedback {
@@ -268,75 +265,59 @@ internal struct ProfileSettingsSectionView: View {
         .padding(16)
         .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
     }
+}
 
-    private var curriculumCatalogSettingsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Matriz Curricular & Catálogo UFOP")
-                .font(CampusTheme.font(size: 16, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+internal struct ProfileTourAndMaintenanceSectionView: View {
+    @Bindable var store: CampusStore
+    let primaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    @Binding var showResetSeedConfirmation: Bool
 
-            Text("Consulte os \(UfopCurriculumCatalog.allCourses.count) cursos da UFOP ou altere a matriz de referência exibida.")
-                .font(CampusTheme.tabularFont(size: 12, weight: .regular))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+    @Environment(\.colorScheme) private var colorScheme
 
-            Button {
-                onOpenMatrix()
-            } label: {
-                Label("Abrir catálogo de cursos", systemImage: "books.vertical.fill")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Guia Interativo")
+                    .font(CampusTheme.font(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+
+                Text("Reveja a apresentação inicial com os 5 pilares do Vida Acadêmica.")
+                    .font(CampusTheme.font(size: 12))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                Button {
+                    store.guidedTourCompleted = false
+                } label: {
+                    Label("Refazer Tour Guiado do App", systemImage: "map.fill")
+                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-        }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: primaryAccent, highContrast: highContrast)
-    }
-
-    private var guidedTourSettingsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Guia Interativo")
-                .font(CampusTheme.font(size: 16, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-
-            Text("Reveja a apresentação inicial com as principais ferramentas do Vida Acadêmica.")
-                .font(CampusTheme.font(size: 12))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            .padding(16)
+            .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
 
             Button {
-                store.guidedTourCompleted = false
+                showResetSeedConfirmation = true
             } label: {
-                Label("Refazer Tour Guiado do App", systemImage: "map.fill")
+                Label("Restaurar grade de demonstração 2026.2", systemImage: "arrow.counterclockwise")
                     .font(CampusTheme.font(size: 13, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
                     .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
-    }
-
-    private var maintenanceCard: some View {
-        Button {
-            showResetSeedConfirmation = true
-        } label: {
-            Label("Restaurar grade de demonstração 2026.2", systemImage: "arrow.counterclockwise")
-                .font(CampusTheme.font(size: 13, weight: .bold))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
-        }
-        .buttonStyle(.plain)
-        .minimumTouchTarget(minTouch)
     }
 }
 
-// MARK: - 5. FAQ & Sign Out
+// MARK: - 5. FAQ & Feedback (Sign Out vive no rodapé raiz do Perfil)
 
 private struct ProfileFaqEntry: Identifiable {
     let id: String
@@ -349,7 +330,6 @@ internal struct ProfileFaqSectionView: View {
     let highContrast: Bool
     let minTouch: CGFloat
     @Binding var expandedFaqIds: Set<String>
-    let onRequestSignOut: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
@@ -368,17 +348,17 @@ internal struct ProfileFaqSectionView: View {
         ProfileFaqEntry(
             id: "absences",
             question: "Como funciona o cálculo de faltas e aulas canceladas?",
-            answer: "A referência de 25% da carga horária corresponde ao limite padrão (ex.: 60h = 18 faltas). Marcar uma aula como cancelada na Agenda nunca adiciona falta."
+            answer: "A referência de 25% da carga horária corresponde ao limite padrão (ex.: 60h = 18 faltas). Marcar uma aula como cancelada na aba Hoje nunca adiciona falta."
         ),
         ProfileFaqEntry(
             id: "cre",
             question: "Como calcular meu CRE e verificar a matriz?",
-            answer: "Na aba Disciplinas (botão Matriz) ou no Resumo do Perfil, importe seu Histórico Escolar em PDF e simule notas futuras."
+            answer: "Na aba Curso, abra Matriz Curricular ou importe seu Histórico Escolar em PDF para calcular seu CRE e simular notas futuras."
         ),
         ProfileFaqEntry(
             id: "backup",
             question: "Como transferir meus dados para outro aparelho?",
-            answer: "Vá em Perfil → Ajustes → Backup Portátil (.ufopbackup), defina uma senha forte e exporte o arquivo criptografado."
+            answer: "Vá em Perfil → Backup e Armazenamento (.ufopbackup), defina uma senha forte e exporte o arquivo criptografado."
         )
     ]
 
@@ -406,26 +386,43 @@ internal struct ProfileFaqSectionView: View {
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button {
-                if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {
-                    openURL(url)
+            HStack(spacing: 10) {
+                Button {
+                    if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {
+                        openURL(url)
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        GitHubOctocatShape()
+                            .fill(accessibleAccent)
+                            .frame(width: 16, height: 16)
+                            .accessibilityHidden(true)
+                        Text("GitHub")
+                            .font(CampusTheme.font(size: 13, weight: .bold))
+                            .foregroundStyle(accessibleAccent)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
                 }
-            } label: {
-                HStack(spacing: 8) {
-                    GitHubOctocatShape()
-                        .fill(accessibleAccent)
-                        .frame(width: 16, height: 16)
-                        .accessibilityHidden(true)
-                    Text("Acessar repositório no GitHub")
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel("Acessar repositório no GitHub")
+
+                Button {
+                    if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues") {
+                        openURL(url)
+                    }
+                } label: {
+                    Label("Feedback", systemImage: "bubble.left.and.exclamationmark.bubble.right")
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(accessibleAccent)
+                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
                 }
-                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel("Enviar sugestão ou relatar problema no GitHub")
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Acessar repositório no GitHub")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -458,25 +455,6 @@ internal struct ProfileFaqSectionView: View {
                 .liquidGlassCard(cornerRadius: 20, highContrast: highContrast)
             }
         }
-
-        Button(role: .destructive) {
-            onRequestSignOut()
-        } label: {
-            let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
-            Label("Sair da conta e apagar dados locais", systemImage: "rectangle.portrait.and.arrow.right")
-                .font(CampusTheme.font(size: 14, weight: .bold))
-                .foregroundStyle(destructiveTone)
-                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .background(RoundedRectangle(cornerRadius: 16).fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10)))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(
-                            destructiveTone.opacity(highContrast ? 0.65 : 0),
-                            lineWidth: highContrast ? 1.5 : 0
-                        )
-                )
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -522,7 +500,7 @@ private struct GitHubOctocatShape: Shape {
 
 // MARK: - 4. Notificações 100% Offline
 
-private struct ProfileNotificationsSettingsCard: View {
+internal struct ProfileNotificationsSettingsCard: View {
     @Bindable var store: CampusStore
     @Bindable var appearance: CampusAppearanceController
     let primaryAccent: Color

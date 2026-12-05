@@ -438,7 +438,7 @@ public struct CurriculumMatrixView: View {
                 }
 
                 if !allowCourseSelection {
-                    Text("Para consultar outro curso do catálogo UFOP, acesse Perfil → Ajustes.")
+                    Text("Para consultar outro curso do catálogo UFOP, abra Matriz Curricular na aba Curso.")
                         .font(CampusTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }

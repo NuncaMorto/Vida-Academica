@@ -9,34 +9,34 @@ private struct GuidedTourStepItem {
 
 private let guidedTourSteps: [GuidedTourStepItem] = [
     GuidedTourStepItem(
-        tab: .agenda,
+        tab: .today,
         icon: "calendar",
-        title: "Sua Agenda do Dia",
-        description: "Acompanhe as aulas de hoje, horários, salas previstas do ICEB/Bloco de Salas ou marcação EAD, clima do campus e faça check-in de presença, falta ou aula cancelada."
+        title: "Hoje · Sua Agenda do Dia",
+        description: "Acompanhe as aulas de hoje, horários, salas previstas ou marcação EAD, clima do campus, radar de prazos urgentes e faça check-in de presença, falta ou aula cancelada."
     ),
     GuidedTourStepItem(
-        tab: .disciplines,
-        icon: "book.closed.fill",
-        title: "Disciplinas & Grade Horária",
-        description: "Alterne entre Grade e Barras, controle o limite de faltas (25%), envie Planos de Ensino em PDF e abra sua grade semanal vertical ou horizontal."
+        tab: .studies,
+        icon: "books.vertical.fill",
+        title: "Estudos · Matérias, Atividades & Grade",
+        description: "Alterne entre Matérias, Atividades e Grade Semanal no mesmo lugar: controle faltas (25%), gerencie provas e trabalhos e compartilhe sua grade via QR Code ou .ufopgrade."
     ),
     GuidedTourStepItem(
-        tab: .activities,
-        icon: "checklist",
-        title: "Atividades, Provas & Prazos",
-        description: "Filtre múltiplos tipos de atividade na mesma linha (Provas, Trabalhos, Seminários, Concluídas), edite prazos e acompanhe detalhes com 1 toque."
+        tab: .campus,
+        icon: "map.fill",
+        title: "Campus · Mapa 2D, Salas & Ônibus",
+        description: "Explore os mapas offline dos campi, localize salas livres em tempo real, filtre pontos de interesse e consulte horários dos ônibus."
+    ),
+    GuidedTourStepItem(
+        tab: .course,
+        icon: "graduationcap.fill",
+        title: "Curso · Jornada Acadêmica",
+        description: "Acompanhe seu CRE e integralização importando o Histórico PDF, explore a Grade Dinâmica em tela cheia, consulte as 54 matrizes e veja o Calendário Acadêmico."
     ),
     GuidedTourStepItem(
         tab: .profile,
-        icon: "person.crop.circle",
-        title: "Perfil, CRE & Matriz Curricular",
-        description: "Acompanhe seu CRE pelo Histórico Escolar, simule notas futuras, explore as 54 matrizes curriculares de graduação e consulte os Calendários 2026.2 a 2027.2."
-    ),
-    GuidedTourStepItem(
-        tab: .profile,
-        icon: "lock.shield.fill",
-        title: "Segurança, Estilo & FAQ",
-        description: "Em Perfil você ativa Face ID / senha, acessibilidade, personalização com 9 cores, backup criptografado (.ufopbackup) e pode rever este tour a qualquer hora!"
+        icon: "person.crop.circle.fill",
+        title: "Perfil · Aparência, Backup & Segurança",
+        description: "Em Perfil você personaliza tema e cores, ativa Face ID / senha, ajusta acessibilidade, exporta backup criptografado (.ufopbackup) e pode rever este tour a qualquer hora!"
     )
 ]
 
@@ -91,7 +91,7 @@ public struct GuidedTourOverlayView: View {
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
                         .buttonStyle(.plain)
-                        .minimumTouchTarget(40)
+                        .minimumTouchTarget(appearance.accessibility.minTouchHeight)
                     }
 
                     VStack(alignment: .leading, spacing: 8) {

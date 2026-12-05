@@ -3,14 +3,11 @@ package br.ufop.campus.ui.disciplines
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import br.ufop.campus.core.ffi.AbsenceHistoryEntry
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.map.MapMeetingFocusRequest
-import br.ufop.campus.ui.curriculum.CurriculumMatrixModal
 import br.ufop.campus.ui.theme.CampusAdaptiveLayoutInfo
 
 private class DisciplineDetailCallbacks(
@@ -152,8 +149,6 @@ internal fun DisciplinesModalOverlays(
     repository: CampusCoreRepository,
     uiState: DisciplinesUiState,
     adaptive: CampusAdaptiveLayoutInfo,
-    showCurriculumMatrix: Boolean,
-    onDismissCurriculumMatrix: () -> Unit,
     viewModel: DisciplinesViewModel,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
@@ -175,13 +170,6 @@ internal fun DisciplinesModalOverlays(
             repository = repository,
             uiState = uiState,
             viewModel = viewModel
-        )
-    }
-
-    if (showCurriculumMatrix) {
-        CurriculumMatrixDialog(
-            repository = repository,
-            onDismiss = onDismissCurriculumMatrix
         )
     }
 }
@@ -244,24 +232,4 @@ private fun AddCourseModalSheetHost(
             )
         }
     )
-}
-
-@Composable
-private fun CurriculumMatrixDialog(
-    repository: CampusCoreRepository,
-    onDismiss: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        CurriculumMatrixModal(
-            repository = repository,
-            allowCourseSelection = false,
-            onDismiss = onDismiss
-        )
-    }
 }

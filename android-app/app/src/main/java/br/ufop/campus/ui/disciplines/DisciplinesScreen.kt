@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
@@ -31,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +48,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.map.MapMeetingFocusRequest
-import br.ufop.campus.ui.designsystem.CampusFilterBar
 import br.ufop.campus.ui.designsystem.CampusFilterChip
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusSpacing
@@ -63,8 +61,10 @@ import br.ufop.campus.ui.theme.campusCardBorder
 @Composable
 fun DisciplinesScreen(
     repository: CampusCoreRepository,
-    onOpenTimetable: () -> Unit,
     modifier: Modifier = Modifier,
+    embeddedInStudies: Boolean = false,
+    addCourseNonce: Int = 0,
+    onOpenTimetable: () -> Unit = {},
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
     val viewModel: DisciplinesViewModel = viewModel(
@@ -80,8 +80,13 @@ fun DisciplinesScreen(
     var layoutMode by rememberSaveable {
         mutableStateOf(CampusRepositoryHolder.loadDisciplinesLayoutMode(context))
     }
-    var showCurriculumMatrix by remember { mutableStateOf(false) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(addCourseNonce) {
+        if (addCourseNonce > 0) {
+            viewModel.openAddCourseSheet()
+        }
+    }
     val activeFilterCount = countActiveDisciplineFilters(
         selectedDepartmentId = uiState.selectedDepartmentId,
         selectedSemester = uiState.selectedSemester,
@@ -107,109 +112,81 @@ fun DisciplinesScreen(
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = if (a11y.largeTouchTargets) 18.dp else 14.dp,
+                    top = when {
+                        embeddedInStudies -> CampusSpacing.Sm
+                        a11y.largeTouchTargets -> 18.dp
+                        else -> 14.dp
+                    },
                     bottom = adaptive.bottomContentPaddingDp.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) 12.dp else 10.dp)
             ) {
-                // 1. Header compacto: Título + Semestre + único botão "+" (>= 48.dp)
-                item(key = "disciplines_header") {
-                    CampusPageHeader(
-                        title = "Disciplinas",
-                        subtitle = "Semestre ${uiState.selectedSemester}",
-                        trailingAction = {
-                            Surface(
-                                onClick = { viewModel.openAddCourseSheet() },
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-                                    .clip(CircleShape)
-                                    .semantics { role = Role.Button },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                border = campusCardBorder()
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(minTouchTarget),
-                                    contentAlignment = Alignment.Center
+                if (!embeddedInStudies) {
+                    // 1. Header compacto: Título + Semestre + único botão "+" (>= 48.dp)
+                    item(key = "disciplines_header") {
+                        CampusPageHeader(
+                            title = "Disciplinas",
+                            subtitle = "Semestre ${uiState.selectedSemester}",
+                            trailingAction = {
+                                Surface(
+                                    onClick = { viewModel.openAddCourseSheet() },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+                                        .clip(CircleShape)
+                                        .semantics { role = Role.Button },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    border = campusCardBorder()
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = "Adicionar disciplina",
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier.size(minTouchTarget),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "Adicionar disciplina",
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
 
-                // 2. Busca compacta + chip "Filtros" / "Filtros (N)" + acesso discreto a Matriz/Grade
+                // 2. Busca compacta + chip "Filtros" / "Filtros (N)" (Matriz Curricular e Grade vivem nos seus pilares/segmentos canônicos)
                 item(key = "disciplines_search_and_filters") {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CompactDisciplinesSearchField(
-                                query = uiState.searchQuery,
-                                onQueryChange = { viewModel.onSearchQueryChange(it) },
-                                height = minTouchTarget,
-                                minTouchTarget = minTouchTarget,
-                                modifier = Modifier.weight(1f)
-                            )
+                        CompactDisciplinesSearchField(
+                            query = uiState.searchQuery,
+                            onQueryChange = { viewModel.onSearchQueryChange(it) },
+                            height = minTouchTarget,
+                            minTouchTarget = minTouchTarget,
+                            modifier = Modifier.weight(1f)
+                        )
 
-                            CampusFilterChip(
-                                label = formatDisciplineFiltersChipLabel(activeFilterCount),
-                                selected = activeFilterCount > 0,
-                                onClick = { showFilterSheet = true },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Tune,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                contentDescription = if (activeFilterCount > 0) {
-                                    "Abrir filtros ($activeFilterCount ativos)"
-                                } else {
-                                    "Abrir filtros e visualização"
-                                }
-                            )
-                        }
-
-                        CampusFilterBar {
-                            CampusFilterChip(
-                                label = "Matriz",
-                                selected = false,
-                                onClick = { showCurriculumMatrix = true },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                contentDescription = "Abrir matriz curricular"
-                            )
-                            CampusFilterChip(
-                                label = "Grade",
-                                selected = false,
-                                onClick = onOpenTimetable,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CalendarViewMonth,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                contentDescription = "Abrir grade de horários"
-                            )
-                        }
+                        CampusFilterChip(
+                            label = formatDisciplineFiltersChipLabel(activeFilterCount),
+                            selected = activeFilterCount > 0,
+                            onClick = { showFilterSheet = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            contentDescription = if (activeFilterCount > 0) {
+                                "Abrir filtros ($activeFilterCount ativos)"
+                            } else {
+                                "Abrir filtros e visualização"
+                            }
+                        )
                     }
                 }
 
@@ -324,8 +301,6 @@ fun DisciplinesScreen(
             repository = repository,
             uiState = uiState,
             adaptive = adaptive,
-            showCurriculumMatrix = showCurriculumMatrix,
-            onDismissCurriculumMatrix = { showCurriculumMatrix = false },
             viewModel = viewModel,
             onOpenLocationInMap = onOpenLocationInMap
         )

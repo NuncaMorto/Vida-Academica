@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
-import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.profile.ReleaseNotesDialog
@@ -45,21 +44,16 @@ internal fun BoxScope.CampusNavigationOverlays(
     repository: CampusCoreRepository,
     onboardingCompleted: Boolean,
     shouldShowGuidedTour: Boolean,
-    showTimetableModal: Boolean,
     showDynamicGridModal: Boolean,
     showReleaseNotesDialog: Boolean,
-    pendingTimetableFriendId: String?,
     appUpdateState: AppUpdateUiState,
     isUpdateDialogOpen: Boolean,
     pendingIncomingGrade: IncomingGradePreview?,
     activeIncomingError: String?,
     largeTouchTargets: Boolean,
     tabBounds: Map<CampusTab, Rect>,
-    onDismissTimetableModal: () -> Unit,
-    onConsumeInitialFriend: () -> Unit,
     onDismissDynamicGridModal: () -> Unit,
     onSelectTab: (CampusTab) -> Unit,
-    onOpenLocationInMap: (MapMeetingFocusRequest) -> Unit,
     onFinishGuidedTour: () -> Unit,
     onOnboardingCompleted: () -> Unit,
     onDismissReleaseNotes: () -> Unit,
@@ -67,16 +61,6 @@ internal fun BoxScope.CampusNavigationOverlays(
     onConsumeIncomingGrade: () -> Unit,
     onDismissIncomingError: () -> Unit
 ) {
-    if (showTimetableModal) {
-        br.ufop.campus.ui.timetable.TimetableModalScreen(
-            repository = repository,
-            onDismiss = onDismissTimetableModal,
-            onOpenLocationInMap = onOpenLocationInMap,
-            initialFriendId = pendingTimetableFriendId,
-            onInitialFriendConsumed = onConsumeInitialFriend
-        )
-    }
-
     if (showDynamicGridModal) {
         br.ufop.campus.ui.curriculum.DynamicCurriculumGridScreen(
             repository = repository,

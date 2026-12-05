@@ -1,24 +1,61 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-internal enum ProfileSubtab: String, CaseIterable, Identifiable {
-    case summary = "Resumo"
-    case dynamicGrid = "Grade Dinâmica"
-    case calendar = "Calendário"
-    case settings = "Ajustes"
+// MARK: - Pilar 5: Perfil (Navegação Hierárquica: Overview -> Destino -> Sub-seção)
+
+internal enum ProfileDestination: String, CaseIterable, Identifiable, Hashable {
+    case settings = "Ajustes e Aparência"
+    case backup = "Backup e Armazenamento"
     case updates = "Atualizações"
-    case faq = "FAQ"
+    case faq = "FAQ e Feedback"
 
     var id: String { rawValue }
 
+    var subtitle: String {
+        switch self {
+        case .settings: return "Tema, notificações, acessibilidade e bloqueio"
+        case .backup: return "Exportar ou restaurar arquivo .ufopbackup"
+        case .updates: return "Versão atual e histórico de melhorias"
+        case .faq: return "Dúvidas frequentes, projeto aberto e suporte"
+        }
+    }
+
     var systemImage: String {
         switch self {
-        case .summary: return "person.text.rectangle"
-        case .dynamicGrid: return "square.grid.3x3.topleft.filled"
-        case .calendar: return "calendar"
         case .settings: return "slider.horizontal.3"
+        case .backup: return "externaldrive.badge.checkmark"
         case .updates: return "sparkles"
         case .faq: return "questionmark.circle"
+        }
+    }
+}
+
+internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
+    case personalization = "Personalização e Tema"
+    case notifications = "Notificações"
+    case accessibility = "Acessibilidade"
+    case security = "Segurança e Privacidade"
+    case tourAndMaintenance = "Tour Guiado e Manutenção"
+
+    var id: String { rawValue }
+
+    var subtitle: String {
+        switch self {
+        case .personalization: return "Modo claro/escuro, 9 cores e estilo da Agenda"
+        case .notifications: return "Lembretes de aulas, prazos e faltas (100% offline)"
+        case .accessibility: return "Tamanho de texto, alto contraste e movimento"
+        case .security: return "Senha local, Face ID e criptografia AES-256-GCM"
+        case .tourAndMaintenance: return "Refazer tour guiado ou restaurar grade padrão"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .personalization: return "paintpalette.fill"
+        case .notifications: return "bell.badge.fill"
+        case .accessibility: return "accessibility"
+        case .security: return "lock.shield.fill"
+        case .tourAndMaintenance: return "map.fill"
         }
     }
 }
@@ -30,18 +67,11 @@ public struct ProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var selectedSubtab: ProfileSubtab = .summary
-    @State private var selectedCalendarSemester: String = "2026.2"
-    @State private var selectedCalendarCategory: String = "Todos"
+    @State private var selectedDestination: ProfileDestination? = nil
+    @State private var selectedSettingsSection: SettingsSubSection? = nil
 
-    // Sheets & Importers
+    // Edição de Perfil
     @State private var isEditProfilePresented: Bool = false
-    @State private var isMatrixPresented: Bool = false
-    @State private var matrixAllowsCourseSelection: Bool = false
-    @State private var isSharePresented: Bool = false
-    @State private var showTranscriptPicker: Bool = false
-    @State private var transcriptMessage: String?
-    @State private var transcriptError: String?
 
     // Segurança & Backup (.ufopbackup)
     @State private var newPinPassword: String = ""
@@ -63,6 +93,8 @@ public struct ProfileView: View {
     public init() {}
 
     private var hc: Bool { appearance.accessibility.highContrastMode }
+    private var boldBoost: Bool { appearance.accessibility.boldTextBoost }
+    private var reduceMotion: Bool { appearance.accessibility.reduceMotion }
     private var minTouch: CGFloat { appearance.accessibility.minTouchHeight }
     private var primaryAccent: Color { appearance.accentColor.primary(for: colorScheme) }
     private var onPrimaryAccent: Color { appearance.accentColor.onPrimary(for: colorScheme) }
@@ -75,80 +107,9 @@ public struct ProfileView: View {
             LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
 
             if isRegular {
-                HStack(alignment: .top, spacing: 20) {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            headerSection
-                            ProfileStudentIdentityCard(
-                                profile: store.studentProfile,
-                                summary: summary,
-                                primaryAccent: primaryAccent,
-                                onPrimaryAccent: onPrimaryAccent,
-                                highContrast: hc,
-                                minTouch: minTouch,
-                                onEditProfile: {
-                                    isEditProfilePresented = true
-                                }
-                            )
-                            verticalSubtabPickerSection
-                            ProfileCampusSelectorCard(
-                                store: store,
-                                summary: summary,
-                                primaryAccent: primaryAccent,
-                                onPrimaryAccent: onPrimaryAccent,
-                                highContrast: hc,
-                                minTouch: minTouch
-                            )
-                        }
-                        .padding(.leading, 20)
-                        .padding(.top, 18)
-                        .padding(.bottom, 40)
-                    }
-                    .frame(width: 320)
-
-                    Group {
-                        if selectedSubtab == .dynamicGrid {
-                            DynamicCurriculumGridView(store: store)
-                                .padding(.top, 18)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        } else {
-                            ScrollView(.vertical, showsIndicators: false) {
-                                VStack(alignment: .leading, spacing: 18) {
-                                    activeSubtabContent(summary: summary)
-                                }
-                                .padding(.trailing, 20)
-                                .padding(.top, 18)
-                                .padding(.bottom, 32)
-                                .campusReadableWidth(860)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-            } else if selectedSubtab == .dynamicGrid {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        headerSection
-                        subtabPickerSection
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 18)
-
-                    DynamicCurriculumGridView(store: store)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                twoPaneRegularLayout(summary: summary)
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        headerSection
-                        subtabPickerSection
-                        activeSubtabContent(summary: summary)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 18)
-                    .padding(.bottom, 108)
-                }
+                compactHierarchicalLayout(summary: summary)
             }
         }
         .sheet(isPresented: $isEditProfilePresented) {
@@ -158,26 +119,7 @@ public struct ProfileView: View {
             ) {
                 isEditProfilePresented = false
             }
-            .presentationCornerRadius(30)
-        }
-        .sheet(isPresented: $isMatrixPresented) {
-            CurriculumMatrixView(store: store, allowCourseSelection: matrixAllowsCourseSelection) {
-                isMatrixPresented = false
-            }
-            .presentationCornerRadius(30)
-        }
-        .sheet(isPresented: $isSharePresented) {
-            ScheduleShareImportSheetView(store: store) {
-                isSharePresented = false
-            }
-            .presentationCornerRadius(30)
-        }
-        .fileImporter(
-            isPresented: $showTranscriptPicker,
-            allowedContentTypes: [.pdf],
-            allowsMultipleSelection: false
-        ) { result in
-            handleTranscriptImport(result)
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .fileExporter(
             isPresented: $showBackupExporter,
@@ -214,8 +156,9 @@ public struct ProfileView: View {
         }
         .alert("Deseja baixar backup antes de sair?", isPresented: $showSignOutFirstAlert) {
             Button("Fazer backup antes") {
-                withAnimation(.snappy) {
-                    selectedSubtab = .settings
+                applyProfileTransition {
+                    selectedDestination = .backup
+                    selectedSettingsSection = nil
                     backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
                 }
             }
@@ -236,122 +179,285 @@ public struct ProfileView: View {
         }
     }
 
-    // MARK: - Header & Segmented Subtabs
+    // MARK: - iPad Regular 2-Column Master / Detail
 
-    private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("MEU PERFIL")
-                .font(CampusTheme.font(size: 11, weight: .bold))
-                .tracking(1.0)
-                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+    private func twoPaneRegularLayout(summary: AcademicProfileSummary) -> some View {
+        let activeDestination = selectedDestination ?? .settings
 
-            Text("Perfil Acadêmico")
-                .font(CampusTheme.font(size: 30, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+        return HStack(alignment: .top, spacing: CampusSpacing.xl) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                    headerSection
+
+                    ProfileStudentIdentityCard(
+                        profile: store.studentProfile,
+                        summary: summary,
+                        primaryAccent: primaryAccent,
+                        onPrimaryAccent: onPrimaryAccent,
+                        highContrast: hc,
+                        minTouch: minTouch,
+                        onEditProfile: {
+                            isEditProfilePresented = true
+                        }
+                    )
+
+                    ProfileCampusSelectorCard(
+                        store: store,
+                        summary: summary,
+                        primaryAccent: primaryAccent,
+                        onPrimaryAccent: onPrimaryAccent,
+                        highContrast: hc,
+                        minTouch: minTouch
+                    )
+
+                    destinationsGroupedList(selected: activeDestination)
+
+                    signOutRootFooterButton
+                }
+                .padding(.leading, CampusSpacing.xl)
+                .padding(.top, CampusSpacing.lg)
+                .padding(.bottom, 40)
+            }
+            .frame(width: 340)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                    if activeDestination == .settings, let subSection = selectedSettingsSection {
+                        hierarchicalBackBar(
+                            title: subSection.rawValue,
+                            backLabel: "Voltar para Ajustes e Aparência"
+                        ) {
+                            selectedSettingsSection = nil
+                        }
+                        settingsSubSectionContent(subSection)
+                    } else {
+                        CampusPageHeader(
+                            title: activeDestination.rawValue,
+                            subtitle: activeDestination.subtitle
+                        )
+                        destinationContent(activeDestination)
+                    }
+                }
+                .padding(.trailing, CampusSpacing.xl)
+                .padding(.top, CampusSpacing.lg)
+                .padding(.bottom, 32)
+                .campusReadableWidth(860)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private var subtabPickerSection: some View {
-        LiquidGlassGroup(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(ProfileSubtab.allCases) { tab in
-                        let isSelected = selectedSubtab == tab
-                        Button {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                                selectedSubtab = tab
-                            }
-                        } label: {
-                            Text(tab.rawValue)
-                                .font(CampusTheme.font(size: 13, weight: .bold))
-                                .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 40)
-                                .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: hc)
+    // MARK: - iPhone Compact Hierarchical Layout (Overview -> Destination -> Sub-section)
+
+    private func compactHierarchicalLayout(summary: AcademicProfileSummary) -> some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                if let destination = selectedDestination {
+                    if destination == .settings, let subSection = selectedSettingsSection {
+                        hierarchicalBackBar(
+                            title: subSection.rawValue,
+                            backLabel: "Voltar para Ajustes e Aparência"
+                        ) {
+                            selectedSettingsSection = nil
                         }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(minTouch)
+                        settingsSubSectionContent(subSection)
+                    } else {
+                        hierarchicalBackBar(
+                            title: destination.rawValue,
+                            backLabel: "Voltar para Perfil"
+                        ) {
+                            selectedSettingsSection = nil
+                            selectedDestination = nil
+                        }
+                        destinationContent(destination)
                     }
+                } else {
+                    headerSection
+
+                    ProfileStudentIdentityCard(
+                        profile: store.studentProfile,
+                        summary: summary,
+                        primaryAccent: primaryAccent,
+                        onPrimaryAccent: onPrimaryAccent,
+                        highContrast: hc,
+                        minTouch: minTouch,
+                        onEditProfile: {
+                            isEditProfilePresented = true
+                        }
+                    )
+
+                    ProfileCampusSelectorCard(
+                        store: store,
+                        summary: summary,
+                        primaryAccent: primaryAccent,
+                        onPrimaryAccent: onPrimaryAccent,
+                        highContrast: hc,
+                        minTouch: minTouch
+                    )
+
+                    destinationsGroupedList(selected: nil)
+
+                    signOutRootFooterButton
                 }
+            }
+            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.top, CampusSpacing.lg)
+            .padding(.bottom, 108)
+        }
+    }
+
+    // MARK: - Root Components
+
+    private var headerSection: some View {
+        CampusPageHeader(
+            title: "Perfil",
+            subtitle: "Identidade Acadêmica · Semestre \(store.selectedSemesterFilter)"
+        )
+    }
+
+    private func destinationsGroupedList(selected: ProfileDestination?) -> some View {
+        CampusGroupedList(spacing: CampusSpacing.sm) {
+            ForEach(Array(ProfileDestination.allCases.enumerated()), id: \.element.id) { index, destination in
+                let isSelected = selected == destination
+                if index > 0 {
+                    Divider()
+                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+                }
+                Button {
+                    applyProfileTransition {
+                        if selectedDestination != destination {
+                            selectedSettingsSection = nil
+                        }
+                        selectedDestination = destination
+                    }
+                } label: {
+                    HStack(spacing: CampusSpacing.md) {
+                        Image(systemName: destination.systemImage)
+                            .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                            .foregroundStyle(
+                                isSelected
+                                    ? onPrimaryAccent
+                                    : CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
+                            )
+                            .frame(width: 28, height: 28)
+                            .background(
+                                Circle()
+                                    .fill(isSelected ? primaryAccent : appearance.accentColor.softTint(for: colorScheme))
+                            )
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(destination.rawValue)
+                                .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            Text(destination.subtitle)
+                                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+
+                        Spacer(minLength: CampusSpacing.xs)
+
+                        Image(systemName: "chevron.right")
+                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                            .foregroundStyle(isSelected ? primaryAccent : CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, CampusSpacing.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .campusHoverLift()
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(destination.rawValue), \(destination.subtitle)")
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
     }
 
-    @ViewBuilder
-    private func activeSubtabContent(summary: AcademicProfileSummary) -> some View {
-        switch selectedSubtab {
-        case .summary:
-            ProfileSummarySectionView(
-                store: store,
-                appearance: appearance,
-                summary: summary,
-                isRegular: isRegular,
-                primaryAccent: primaryAccent,
-                onPrimaryAccent: onPrimaryAccent,
-                highContrast: hc,
-                minTouch: minTouch,
-                transcriptMessage: transcriptMessage,
-                transcriptError: transcriptError,
-                onImportTranscript: {
-                    transcriptError = nil
-                    showTranscriptPicker = true
-                },
-                onOpenMatrix: {
-                    matrixAllowsCourseSelection = false
-                    isMatrixPresented = true
-                },
-                onOpenDynamicGrid: {
-                    if appearance.accessibility.reduceMotion {
-                        selectedSubtab = .dynamicGrid
-                    } else {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                            selectedSubtab = .dynamicGrid
-                        }
-                    }
-                },
-                onOpenShare: {
-                    isSharePresented = true
-                },
-                onEditProfile: {
-                    isEditProfilePresented = true
+    private var signOutRootFooterButton: some View {
+        let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
+
+        return Button(role: .destructive) {
+            showSignOutFirstAlert = true
+        } label: {
+            Label("Sair da conta", systemImage: "rectangle.portrait.and.arrow.right")
+                .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                .foregroundStyle(destructiveTone)
+                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(
+                            destructiveTone.opacity(hc ? 0.75 : 0.25),
+                            lineWidth: hc ? 2 : 1
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+        .minimumTouchTarget(minTouch)
+        .campusHoverLift()
+        .accessibilityLabel("Sair da conta e apagar dados locais")
+    }
+
+    // MARK: - Hierarchical Back Bar & Destinations
+
+    private func hierarchicalBackBar(
+        title: String,
+        backLabel: String,
+        onBack: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: CampusSpacing.md) {
+            Button {
+                applyProfileTransition {
+                    onBack()
                 }
-            )
-        case .dynamicGrid:
-            EmptyView()
-        case .calendar:
-            ProfileCalendarSectionView(
-                calendarEvents: store.calendarEvents,
-                accentColor: appearance.accentColor,
-                primaryAccent: primaryAccent,
-                onPrimaryAccent: onPrimaryAccent,
-                highContrast: hc,
-                minTouch: minTouch,
-                selectedSemester: $selectedCalendarSemester,
-                selectedCategory: $selectedCalendarCategory
-            )
+            } label: {
+                Image(systemName: "arrow.left")
+                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                    .frame(width: 40, height: 40)
+                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .campusHoverLift()
+            .accessibilityLabel(backLabel)
+
+            Text(title)
+                .font(CampusTypography.titleLarge(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private func destinationContent(_ destination: ProfileDestination) -> some View {
+        switch destination {
         case .settings:
-            ProfileSettingsSectionView(
+            settingsMenuList
+        case .backup:
+            ProfileBackupSectionView(
                 store: store,
-                appearance: appearance,
-                lockManager: lockManager,
                 primaryAccent: primaryAccent,
                 onPrimaryAccent: onPrimaryAccent,
                 highContrast: hc,
                 minTouch: minTouch,
-                newPinPassword: $newPinPassword,
-                disablePinPassword: $disablePinPassword,
-                lockFeedback: $lockFeedback,
                 backupPassword: $backupPassword,
                 backupDocument: $backupDocument,
                 showBackupExporter: $showBackupExporter,
                 showBackupImporter: $showBackupImporter,
                 backupFeedback: $backupFeedback,
-                backupError: $backupError,
-                showResetSeedConfirmation: $showResetSeedConfirmation,
-                onOpenMatrix: {
-                    matrixAllowsCourseSelection = true
-                    isMatrixPresented = true
-                }
+                backupError: $backupError
             )
         case .updates:
             ProfileUpdatesSectionView(
@@ -365,62 +471,114 @@ public struct ProfileView: View {
                 primaryAccent: primaryAccent,
                 highContrast: hc,
                 minTouch: minTouch,
-                expandedFaqIds: $expandedFaqIds,
-                onRequestSignOut: {
-                    showSignOutFirstAlert = true
-                }
+                expandedFaqIds: $expandedFaqIds
             )
         }
     }
 
-    private var verticalSubtabPickerSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(ProfileSubtab.allCases) { tab in
-                let isSelected = selectedSubtab == tab
+    private var settingsMenuList: some View {
+        CampusGroupedList(spacing: CampusSpacing.sm) {
+            ForEach(Array(SettingsSubSection.allCases.enumerated()), id: \.element.id) { index, section in
+                if index > 0 {
+                    Divider()
+                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+                }
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                        selectedSubtab = tab
+                    applyProfileTransition {
+                        selectedSettingsSection = section
                     }
                 } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: tab.systemImage)
-                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                            .frame(width: 22)
-                        Text(tab.rawValue)
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                        Spacer()
+                    HStack(spacing: CampusSpacing.md) {
+                        Image(systemName: section.systemImage)
+                            .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor))
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(appearance.accentColor.softTint(for: colorScheme)))
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(section.rawValue)
+                                .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            Text(section.subtitle)
+                                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+
+                        Spacer(minLength: CampusSpacing.xs)
+
                         Image(systemName: "chevron.right")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                            .opacity(isSelected ? 1.0 : 0.45)
+                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            .accessibilityHidden(true)
                     }
-                    .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: hc)
+                    .padding(.vertical, CampusSpacing.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .campusHoverLift()
                 .minimumTouchTarget(minTouch)
+                .campusHoverLift()
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(section.rawValue), \(section.subtitle)")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func settingsSubSectionContent(_ subSection: SettingsSubSection) -> some View {
+        switch subSection {
+        case .personalization:
+            ProfilePersonalizationSectionView(
+                store: store,
+                appearance: appearance,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: hc,
+                minTouch: minTouch
+            )
+        case .notifications:
+            ProfileNotificationsSettingsCard(
+                store: store,
+                appearance: appearance,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: hc,
+                minTouch: minTouch
+            )
+        case .accessibility:
+            AccessibilityControlsSection(appearance: appearance)
+        case .security:
+            ProfileSecuritySectionView(
+                lockManager: lockManager,
+                primaryAccent: primaryAccent,
+                highContrast: hc,
+                minTouch: minTouch,
+                newPinPassword: $newPinPassword,
+                disablePinPassword: $disablePinPassword,
+                lockFeedback: $lockFeedback
+            )
+        case .tourAndMaintenance:
+            ProfileTourAndMaintenanceSectionView(
+                store: store,
+                primaryAccent: primaryAccent,
+                highContrast: hc,
+                minTouch: minTouch,
+                showResetSeedConfirmation: $showResetSeedConfirmation
+            )
         }
     }
 
     // MARK: - Helpers
 
-    private func handleTranscriptImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let err):
-            transcriptError = err.localizedDescription
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            do {
-                let text = try SecurePdfProcessor.extractTextAndDeleteTemp(from: url)
-                let parsed = try UfopPdfParsers.parseTranscript(text: text)
-                let report = store.applyTranscriptImport(parsed)
-                transcriptMessage = "Histórico processado! CRE: \(String(format: "%.2f", report.overallCre)) · \(report.totalApproved) aprovadas."
-                transcriptError = nil
-            } catch {
-                transcriptError = error.localizedDescription
+    private func applyProfileTransition(_ updates: () -> Void) {
+        if reduceMotion {
+            updates()
+        } else {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                updates()
             }
         }
     }

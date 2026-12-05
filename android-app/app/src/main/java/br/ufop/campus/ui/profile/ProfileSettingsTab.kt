@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.DarkMode
@@ -35,7 +32,6 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SettingsAccessibility
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WbSunny
@@ -55,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,14 +62,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import br.ufop.campus.core.curriculum.UfopCourseCurriculum
-import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.AcademicCalendarUpdatePackage
 import br.ufop.campus.core.ffi.AcademicProfileSummary
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.StudentProfile
-import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.core.notifications.CampusNotificationChannels
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.storage.GradeExportStorage
@@ -84,9 +76,6 @@ import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 private fun ProfilePersonalizationSubView(
@@ -231,52 +220,6 @@ internal fun ProfileSettingsTab(
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
-    val safeGreenText = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
-    val catalogCourses by produceState<List<UfopCourseCurriculum>>(initialValue = emptyList()) {
-        value = withContext(Dispatchers.IO) { UfopCurriculumCatalog.getAllCourses(context) }
-    }
-    val earliestTranscriptSemester = remember(repository, mutationVersion) {
-        resolveEarliestSemester(repository.getAcademicCreReport().semesters.map { it.semester })
-    }
-    val matchedCourse = remember(
-        catalogCourses,
-        studentProfile.courseName,
-        studentProfile.campusName,
-        studentProfile.registrationNumber,
-        earliestTranscriptSemester
-    ) {
-        if (studentProfile.courseName.isBlank()) {
-            null
-        } else {
-            UfopCurriculumCatalog.findCourse(
-                catalogCourses,
-                studentProfile.courseName,
-                studentProfile.campusName
-            )?.let { found ->
-                UfopCurriculumCatalog.resolveCourseForStudent(
-                    baseCourse = found,
-                    registrationNumber = studentProfile.registrationNumber,
-                    earliestTranscriptSemester = earliestTranscriptSemester
-                )
-            }
-        }
-    }
-
-    val matrixSubtitle = remember(matchedCourse, studentProfile.courseName) {
-        when {
-            matchedCourse != null && matchedCourse.subjects.isNotEmpty() -> {
-                val versionSuffix = matchedCourse.curriculumVersion.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                "${matchedCourse.code}$versionSuffix · ${matchedCourse.subjects.size} componentes · ${formatCurriculumHours(matchedCourse.chTotal)}h"
-            }
-            matchedCourse != null -> {
-                "${matchedCourse.code} · ${matchedCourse.name} · ${formatCurriculumHours(matchedCourse.chTotal)}h"
-            }
-            studentProfile.courseName.isNotBlank() -> {
-                "${normalizeUfopPortugueseText(studentProfile.courseName)} · Consultar matrizes"
-            }
-            else -> "Consultar catálogo com 54 cursos (ref. UFOP)"
-        }
-    }
 
     val lockStatus = remember(activeSection, studentProfile, activeSemester) {
         AppLockManager.getStatus(context)
@@ -363,7 +306,7 @@ internal fun ProfileSettingsTab(
                 )
             }
 
-            SettingsCategoryGroup(title = "Campus & Clima") {
+            SettingsCategoryGroup(title = "Campus & Experiência") {
                 SettingsMenuRow(
                     icon = Icons.Outlined.LocationOn,
                     iconTint = MaterialTheme.colorScheme.primary,
@@ -371,44 +314,14 @@ internal fun ProfileSettingsTab(
                     subtitle = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.weatherTempC} °C",
                     onClick = { onSelectSection(SettingsSection.CAMPUS_WEATHER) }
                 )
-            }
-
-            SettingsCategoryGroup(title = "Acadêmico & Matriz") {
-                SettingsMenuRow(
-                    icon = Icons.Outlined.PictureAsPdf,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Documentos Acadêmicos (PDF)",
-                    subtitle = "Enviar Atestado de Matrícula ou Histórico Escolar",
-                    onClick = { onSelectSection(SettingsSection.DOCUMENTS_PDF) }
-                )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 )
                 SettingsMenuRow(
-                    icon = Icons.AutoMirrored.Outlined.MenuBook,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Matriz Curricular (2026/2)",
-                    subtitle = matrixSubtitle,
-                    onClick = onOpenCurriculumMatrix
-                )
-            }
-
-            SettingsCategoryGroup(title = "Calendário de Referência") {
-                SettingsMenuRow(
-                    icon = Icons.Outlined.CalendarMonth,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Calendário Acadêmico",
-                    subtitle = "2026.2, 2027.1 e 2027.2 · ${profileSummary.calendarEvents.size} marcos ativos",
-                    onClick = { onSelectSection(SettingsSection.ACADEMIC_CALENDAR) }
-                )
-            }
-
-            SettingsCategoryGroup(title = "Dados & Suporte") {
-                SettingsMenuRow(
                     icon = Icons.Outlined.Storage,
                     iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Armazenamento & Compartilhamento",
+                    title = "Backup e Armazenamento",
                     subtitle = exportFolderLabel,
                     onClick = { onSelectSection(SettingsSection.STORAGE_SHARE) }
                 )
@@ -431,7 +344,7 @@ internal fun ProfileSettingsTab(
                     icon = Icons.Outlined.Explore,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Refazer Tour Guiado",
-                    subtitle = "Rever a apresentação inicial das principais abas do app",
+                    subtitle = "Rever a apresentação inicial dos 5 pilares do app",
                     onClick = onReplayGuidedTour
                 )
             }
@@ -706,104 +619,12 @@ internal fun ProfileSettingsTab(
                 }
 
                 SettingsSection.STORAGE_SHARE -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Exporte ou importe sua grade acadêmica $activeSemester para compartilhar com amigos, ou envie arquivos .ufopgrade pela aba Horários.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CloudOff,
-                                        contentDescription = null,
-                                        tint = safeGreenText,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Seus dados ficam salvos offline neste aparelho · compartilhamento de grade (.ufopgrade) disponível na aba Horários.",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            ExportFolderSettingBlock(repository = repository)
-
-                            FilledTonalButton(
-                                onClick = onOpenShareSchedule,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Share,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Compartilhar ou importar grade",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = onExportLocalBackup,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(22.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Salvar cópia local ($activeSemester)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            if (backupStatusMessage != null) {
-                                StatusFeedbackBanner(
-                                    message = backupStatusMessage,
-                                    isError = false
-                                )
-                            }
-                        }
-                    }
+                    BackupAndStorageSubView(
+                        repository = repository,
+                        activeSemester = activeSemester,
+                        backupStatusMessage = backupStatusMessage,
+                        onExportLocalBackup = onExportLocalBackup
+                    )
                 }
 
                 SettingsSection.FEEDBACK -> {
@@ -815,6 +636,93 @@ internal fun ProfileSettingsTab(
         }
     }
 }
+@Composable
+internal fun BackupAndStorageSubView(
+    repository: CampusCoreRepository,
+    activeSemester: String,
+    backupStatusMessage: String?,
+    onExportLocalBackup: () -> Unit
+) {
+    val isDark = LocalCampusThemeController.current.isDark
+    val minTouchTarget = campusMinTouchTarget()
+    val safeGreenText = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Gerencie a pasta local de exportação e salve uma cópia de segurança dos dados do semestre $activeSemester neste aparelho.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudOff,
+                        contentDescription = null,
+                        tint = safeGreenText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Seus dados ficam salvos offline neste aparelho. Para backup criptografado por senha (.ufopbackup), acesse Segurança & Privacidade.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            ExportFolderSettingBlock(repository = repository)
+
+            OutlinedButton(
+                onClick = onExportLocalBackup,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minTouchTarget),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Salvar cópia local ($activeSemester)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (backupStatusMessage != null) {
+                StatusFeedbackBanner(
+                    message = backupStatusMessage,
+                    isError = false
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ExportFolderSettingBlock(
     repository: CampusCoreRepository
@@ -877,7 +785,7 @@ private fun ExportFolderSettingBlock(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Pasta de salvamento (.ufopgrade)",
+                        text = "Pasta padrão de salvamento",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

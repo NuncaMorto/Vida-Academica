@@ -52,6 +52,7 @@ public final class CampusStore {
     public internal(set) var friendSchedules: [FriendSchedule] = []
     public var selectedFriendScheduleId: String? = nil
     public var requestedTimetablePresentation: Bool = false
+    public var requestedStudiesSegment: StudiesSegment? = nil
 
     /// Rastreia o status anteriormente salvo por item de agenda para garantir idempotência
     /// na transição entre `.attending`, `.absent` e `.cancelled`.

@@ -3,6 +3,7 @@ import SwiftUI
 public struct AgendaView: View {
     @Bindable public var viewModel: AgendaViewModel
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
+    public let onOpenUrgentDeadlines: (() -> Void)?
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -14,10 +15,12 @@ public struct AgendaView: View {
 
     public init(
         viewModel: AgendaViewModel,
-        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil
+        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
+        onOpenUrgentDeadlines: (() -> Void)? = nil
     ) {
         self.viewModel = viewModel
         self.onOpenLocationInMap = onOpenLocationInMap
+        self.onOpenUrgentDeadlines = onOpenUrgentDeadlines
     }
 
     private var isRegular: Bool {
@@ -63,6 +66,8 @@ public struct AgendaView: View {
                                 weekStripCard(overview: overview, termBanner: termBanner)
 
                                 agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+
+                                urgentDeadlinesRadarSection
                             }
                             .frame(width: 380)
 
@@ -84,6 +89,8 @@ public struct AgendaView: View {
                             weekStripCard(overview: overview, termBanner: termBanner)
 
                             agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+
+                            urgentDeadlinesRadarSection
 
                             dayHeaderSection(overview: overview)
 
@@ -185,7 +192,7 @@ public struct AgendaView: View {
         termBanner: AcademicTermBannerInfo
     ) -> some View {
         CampusPageHeader(
-            title: "Agenda",
+            title: "Hoje",
             subtitle: agendaSubtitle(overview: overview, termBanner: termBanner)
         ) {
             campusWeatherPill(activeCampus: activeCampus)
@@ -487,6 +494,100 @@ public struct AgendaView: View {
                 }
             }
         )
+    }
+
+    // MARK: Discrete Urgent Deadlines Radar (Due Today or Tomorrow)
+
+    @ViewBuilder
+    private var urgentDeadlinesRadarSection: some View {
+        let cal = Calendar(identifier: .gregorian)
+        let now = Date()
+        let todayStart = cal.startOfDay(for: now)
+        let tomorrowStart = cal.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart
+        let todayIso = CampusStore.isoString(from: todayStart)
+        let tomorrowIso = CampusStore.isoString(from: tomorrowStart)
+        let urgent = Self.urgentDeadlines(
+            from: viewModel.store.academicActivities,
+            todayIso: todayIso,
+            tomorrowIso: tomorrowIso
+        )
+
+        if let first = urgent.first {
+            let isDueToday = first.dueDate.trimmingCharacters(in: .whitespacesAndNewlines) == todayIso
+            let toneColor = isDueToday
+                ? CampusSemanticColors.danger(for: colorScheme)
+                : CampusSemanticColors.warning(for: colorScheme)
+            let duePrefix = isDueToday ? "Hoje" : "Amanhã"
+            let cleanTitle = formatAcademicAssessmentTitle(first.title)
+            let extraSuffix = urgent.count > 1 ? " · +\(urgent.count - 1)" : ""
+            let summaryLine = "\(duePrefix) \(first.dueTime) · \(cleanTitle)\(extraSuffix)"
+
+            Button {
+                onOpenUrgentDeadlines?()
+            } label: {
+                CampusSurfaceCard(
+                    cornerRadius: CampusRadius.control,
+                    tint: toneColor,
+                    interactive: true,
+                    useSurface2: true,
+                    padding: CampusSpacing.md
+                ) {
+                    HStack(spacing: CampusSpacing.md) {
+                        Image(systemName: "clock.badge.exclamationmark.fill")
+                            .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                            .foregroundStyle(toneColor)
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Radar de prazos urgentes (\(urgent.count))")
+                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(1)
+
+                            Text(summaryLine)
+                                .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: CampusSpacing.xs)
+
+                        Image(systemName: "chevron.right")
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .campusHoverLift()
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Radar de prazos urgentes: \(urgent.count) item(ns). \(summaryLine)")
+            .accessibilityHint("Toque para abrir Atividades em Estudos")
+        }
+    }
+
+    internal static func urgentDeadlines(
+        from activities: [AcademicActivityItem],
+        todayIso: String,
+        tomorrowIso: String
+    ) -> [AcademicActivityItem] {
+        activities
+            .filter { item in
+                guard !item.isCompleted else { return false }
+                let due = item.dueDate.trimmingCharacters(in: .whitespacesAndNewlines)
+                return due == todayIso || due == tomorrowIso
+            }
+            .sorted { lhs, rhs in
+                if lhs.dueDate != rhs.dueDate {
+                    return lhs.dueDate < rhs.dueDate
+                }
+                if lhs.dueTime != rhs.dueTime {
+                    return lhs.dueTime < rhs.dueTime
+                }
+                return lhs.title < rhs.title
+            }
     }
 
     // MARK: Day Summary Header

@@ -61,12 +61,12 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "share_compare_schedule",
         question = "Como compartilhar minha grade e comparar horários com amigos?",
-        answer = "Na aba Disciplinas, abra a Grade Horária e use a opção de compartilhar para enviar seu arquivo .ufopgrade, ou copie o código da grade em Perfil → Configurações → Armazenamento & Compartilhamento. Na Grade Horária, importe a grade de um amigo para comparar horários livres e aulas em comum."
+        answer = "Na aba Estudos → Grade, use a opção de compartilhar para enviar seu arquivo .ufopgrade ou gerar um QR Code. Na própria aba Grade, importe a grade de um amigo para comparar horários livres e aulas em comum."
     ),
     FaqAccordionItem(
         id = "official_calendar_2026_2027",
         question = "Como consultar o calendário acadêmico de 2026.2 e 2027.1?",
-        answer = "Acesse Perfil → Configurações → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026.2, 2027.1 e 2027.2 (com referência às datas públicas divulgadas para o calendário acadêmico) e use os filtros de categoria ou a busca para encontrar qualquer marco."
+        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026.2, 2027.1 e 2027.2 (com referência às datas públicas divulgadas para o calendário acadêmico) e use os filtros de categoria ou a busca para encontrar qualquer marco."
     ),
     FaqAccordionItem(
         id = "security_pdfs",
@@ -81,7 +81,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "ead_syllabus",
         question = "Como funcionam os planos de ensino e disciplinas EAD?",
-        answer = "Na aba Disciplinas, ao tocar em uma matéria você pode anexar o Plano de Ensino em PDF para extrair cronograma e avaliações automaticamente. Turmas identificadas como EAD ou remotas exibem a indicação EAD e não exibem textos genéricos ou separadores vazios quando não houver sala física ou docente informado."
+        answer = "Na aba Estudos → Matérias, ao tocar em uma matéria você pode anexar o Plano de Ensino em PDF para extrair cronograma e avaliações automaticamente. Turmas identificadas como EAD ou remotas exibem a indicação EAD e não exibem textos genéricos ou separadores vazios quando não houver sala física ou docente informado."
     ),
     FaqAccordionItem(
         id = "personalization_a11y",

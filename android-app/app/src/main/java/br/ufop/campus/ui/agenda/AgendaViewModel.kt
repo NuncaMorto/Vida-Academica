@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.core.ffi.AgendaDayOverview
 import br.ufop.campus.core.ffi.AgendaTimelineItem
+import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.ClassCheckInDetail
@@ -14,6 +15,8 @@ import br.ufop.campus.core.ffi.DayActivityIndicator
 import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.ffi.TimelineItemKind
 import br.ufop.campus.core.ffi.UfopCampusInfo
+import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
+import br.ufop.campus.ui.activities.parseAssessmentDueDateOrNull
 import br.ufop.campus.ui.components.formatIsoToBrDate
 import br.ufop.campus.ui.components.isEndTimeAfterStart
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,6 +47,39 @@ data class NextClassPreview(
     val slotId: String? = null
 )
 
+data class UrgentDeadlineItem(
+    val id: String,
+    val title: String,
+    val courseName: String,
+    val dueDateIso: String,
+    val dueTime: String,
+    val isDueToday: Boolean
+)
+
+/**
+ * Filtra avaliações pendentes com entrega exclusivamente para hoje ou amanhã,
+ * excluindo itens concluídos, passados ou distantes.
+ */
+fun filterUrgentDeadlines(
+    assessments: List<AssessmentWithCourse>,
+    today: LocalDate = LocalDate.now()
+): List<UrgentDeadlineItem> {
+    val tomorrow = today.plusDays(1)
+    return assessments.mapNotNull { entry ->
+        if (entry.assessment.completed) return@mapNotNull null
+        val dueDate = parseAssessmentDueDateOrNull(entry.assessment.dueDate) ?: return@mapNotNull null
+        if (dueDate != today && dueDate != tomorrow) return@mapNotNull null
+        UrgentDeadlineItem(
+            id = entry.assessment.id,
+            title = formatAcademicAssessmentTitle(entry.assessment.title),
+            courseName = entry.courseName,
+            dueDateIso = dueDate.toString(),
+            dueTime = entry.assessment.dueTime,
+            isDueToday = dueDate == today
+        )
+    }.sortedWith(compareBy<UrgentDeadlineItem>({ !it.isDueToday }, { it.dueTime }, { it.title }))
+}
+
 data class AgendaUiState(
     val selectedIsoDate: String,
     val dayOverview: AgendaDayOverview,
@@ -66,7 +102,8 @@ data class AgendaUiState(
     val editingCommitment: AgendaTimelineItem? = null,
     val isAddCommitmentSheetOpen: Boolean = false,
     val statusBannerMessage: String? = null,
-    val weekDaysWithEvents: Set<String> = emptySet()
+    val weekDaysWithEvents: Set<String> = emptySet(),
+    val urgentDeadlines: List<UrgentDeadlineItem> = emptyList()
 ) {
     /** `true` quando o dia selecionado é o dia de hoje (esconde o botão flutuante "Hoje"). */
     val isViewingToday: Boolean
@@ -111,7 +148,8 @@ class AgendaViewModel(
                     semester = activeSemester
                 ),
                 academicEvents = loadAcademicEvents(activeSemester),
-                weekDaysWithEvents = computeWeekDaysWithEvents(initialOverview.weekDays)
+                weekDaysWithEvents = computeWeekDaysWithEvents(initialOverview.weekDays),
+                urgentDeadlines = computeUrgentDeadlines(activeSemester)
             )
         )
 
@@ -528,9 +566,15 @@ class AgendaViewModel(
             monthIndicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, activeSemester),
             academicEvents = loadAcademicEvents(activeSemester),
             activeCheckIn = updatedCheckIn,
-            weekDaysWithEvents = computeWeekDaysWithEvents(updatedOverview.weekDays)
+            weekDaysWithEvents = computeWeekDaysWithEvents(updatedOverview.weekDays),
+            urgentDeadlines = computeUrgentDeadlines(activeSemester)
         )
     }
+
+    private fun computeUrgentDeadlines(semester: String): List<UrgentDeadlineItem> =
+        runCatching {
+            filterUrgentDeadlines(repository.listAllAssessments(semester = semester, kindFilter = null))
+        }.getOrDefault(emptyList())
 
     private fun computeWeekDaysWithEvents(weekDays: List<br.ufop.campus.core.ffi.DayPillItem>): Set<String> {
         return weekDays

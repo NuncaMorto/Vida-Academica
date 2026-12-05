@@ -40,12 +40,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -103,39 +103,39 @@ private data class GuidedTourStep(
 
 private val GUIDED_TOUR_STEPS = listOf(
     GuidedTourStep(
-        targetTab = CampusTab.AGENDA,
-        title = "Sua Agenda do Dia",
-        description = "Acompanhe as aulas de hoje, horários, salas ou marcação EAD, clima do campus e faça check-in rápido de presença, falta ou aula cancelada.",
+        targetTab = CampusTab.TODAY,
+        title = "Hoje",
+        description = "Acompanhe suas aulas de hoje, horários, clima do campus, radar de prazos urgentes e faça check-in rápido de presença.",
         icon = Icons.Default.DateRange,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
-        targetTab = CampusTab.DISCIPLINES,
-        title = "Disciplinas & Grade Horária",
-        description = "Gerencie suas matérias do semestre, controle o limite de faltas, importe Planos de Ensino em PDF e abra sua grade semanal completa.",
-        icon = Icons.AutoMirrored.Filled.List,
+        targetTab = CampusTab.STUDIES,
+        title = "Estudos",
+        description = "Reúne suas Matérias, Atividades e Prazos, e sua Grade Semanal completa com compartilhamento por QR Code e .ufopgrade.",
+        icon = Icons.AutoMirrored.Outlined.MenuBook,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
-        targetTab = CampusTab.ACTIVITIES,
-        title = "Atividades, Provas & Prazos",
-        description = "Veja todas as provas, trabalhos e entregas reunidos por data, crie lembretes rápidos e marque o que já foi concluído.",
-        icon = Icons.Default.CheckCircle,
+        targetTab = CampusTab.CAMPUS,
+        title = "Campus",
+        description = "Explore o mapa vetorial 2D offline da UFOP, consulte salas livres em tempo real e confira os horários de ônibus.",
+        icon = Icons.Outlined.Map,
+        spotlightMode = TourSpotlightMode.TAB
+    ),
+    GuidedTourStep(
+        targetTab = CampusTab.COURSE,
+        title = "Curso",
+        description = "Acompanhe seu CRE, integralização, Histórico Escolar em PDF, Grade Dinâmica, Matriz Curricular e Calendário Acadêmico.",
+        icon = Icons.Outlined.School,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
         targetTab = CampusTab.PROFILE,
-        title = "Perfil, CRE & Matriz",
-        description = "Acompanhe seu CRE, horas integralizadas, Histórico Escolar e a Matriz do seu curso, além de personalizar cores e tema.",
+        title = "Perfil",
+        description = "Gerencie sua identidade acadêmica, campus padrão, aparência, acessibilidade, notificações, segurança e backup offline.",
         icon = Icons.Default.Person,
         spotlightMode = TourSpotlightMode.TAB
-    ),
-    GuidedTourStep(
-        targetTab = CampusTab.PROFILE,
-        title = "Configurações, Segurança & FAQ",
-        description = "No Perfil você também configura bloqueio por senha/biometria, backup criptografado, acessibilidade, Notas de Atualização e pode rever este tour quando quiser!",
-        icon = Icons.Outlined.Shield,
-        spotlightMode = TourSpotlightMode.TOP_BANNER
     )
 )
 

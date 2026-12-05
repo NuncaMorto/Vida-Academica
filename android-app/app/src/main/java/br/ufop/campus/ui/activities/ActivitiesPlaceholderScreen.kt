@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -47,6 +49,8 @@ import kotlinx.coroutines.launch
 fun ActivitiesPlaceholderScreen(
     repository: CampusCoreRepository,
     modifier: Modifier = Modifier,
+    embeddedInStudies: Boolean = false,
+    addDeadlineNonce: Int = 0,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
     val isDark = LocalCampusThemeController.current.isDark
@@ -79,6 +83,17 @@ fun ActivitiesPlaceholderScreen(
 
     val disciplines = remember(mutationVersion, activeSemester) {
         repository.listDisciplines(semester = activeSemester, departmentId = null)
+    }
+
+    LaunchedEffect(addDeadlineNonce) {
+        if (addDeadlineNonce > 0) {
+            if (disciplines.isEmpty()) {
+                emptyCoursesNotice = true
+            } else {
+                emptyCoursesNotice = false
+                showCreateAssessmentSheet = true
+            }
+        }
     }
     val courseCodeById = remember(disciplines) {
         disciplines.associate { it.courseId to it.code.trim() }
@@ -149,27 +164,29 @@ fun ActivitiesPlaceholderScreen(
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 20.dp,
+                top = if (embeddedInStudies) CampusSpacing.Sm else 20.dp,
                 bottom = adaptive.bottomContentPaddingDp.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "activities_header") {
-                ActivitiesHeader(
-                    activeSemester = activeSemester,
-                    pendingCount = pendingCount,
-                    completedCount = completedCount,
-                    largeTouchTargets = a11y.largeTouchTargets,
-                    minTouchTarget = minTouchTarget,
-                    onNewDeadlineClick = {
-                        if (disciplines.isEmpty()) {
-                            emptyCoursesNotice = true
-                        } else {
-                            emptyCoursesNotice = false
-                            showCreateAssessmentSheet = true
+            if (!embeddedInStudies) {
+                item(key = "activities_header") {
+                    ActivitiesHeader(
+                        activeSemester = activeSemester,
+                        pendingCount = pendingCount,
+                        completedCount = completedCount,
+                        largeTouchTargets = a11y.largeTouchTargets,
+                        minTouchTarget = minTouchTarget,
+                        onNewDeadlineClick = {
+                            if (disciplines.isEmpty()) {
+                                emptyCoursesNotice = true
+                            } else {
+                                emptyCoursesNotice = false
+                                showCreateAssessmentSheet = true
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             if (syllabusImportBannerMessage != null) {

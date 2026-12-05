@@ -1,41 +1,41 @@
 import SwiftUI
 
 public enum CampusTab: Hashable, CaseIterable, Sendable {
-    case agenda
-    case disciplines
-    case activities
+    case today
+    case studies
+    case campus
+    case course
     case profile
-    case map
 
-    public static let primaryTabs: [CampusTab] = [.agenda, .disciplines, .activities, .map, .profile]
+    public static let primaryTabs: [CampusTab] = [.today, .studies, .campus, .course, .profile]
 
     public var title: String {
         switch self {
-        case .agenda: return "Agenda"
-        case .disciplines: return "Disciplinas"
-        case .activities: return "Atividades"
+        case .today: return "Hoje"
+        case .studies: return "Estudos"
+        case .campus: return "Campus"
+        case .course: return "Curso"
         case .profile: return "Perfil"
-        case .map: return "Mapa"
         }
     }
 
     public var systemImage: String {
         switch self {
-        case .agenda: return "calendar"
-        case .disciplines: return "books.vertical"
-        case .activities: return "checkmark.circle"
+        case .today: return "calendar"
+        case .studies: return "books.vertical"
+        case .campus: return "map"
+        case .course: return "graduationcap"
         case .profile: return "person.crop.circle"
-        case .map: return "map"
         }
     }
 
     public var selectedSystemImage: String {
         switch self {
-        case .agenda: return "calendar"
-        case .disciplines: return "books.vertical.fill"
-        case .activities: return "checkmark.circle.fill"
+        case .today: return "calendar"
+        case .studies: return "books.vertical.fill"
+        case .campus: return "map.fill"
+        case .course: return "graduationcap.fill"
         case .profile: return "person.crop.circle.fill"
-        case .map: return "map.fill"
         }
     }
 }
@@ -47,7 +47,7 @@ public struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @Binding private var externalSelectedTab: CampusTab
-    @State private var fallbackSelectedTab: CampusTab = .agenda
+    @State private var fallbackSelectedTab: CampusTab = .today
     private let usesExternalBinding: Bool
 
     @State private var agendaViewModel: AgendaViewModel?
@@ -56,7 +56,7 @@ public struct MainTabView: View {
     @State private var notificationScheduler = CampusNotificationScheduler.shared
 
     public init() {
-        self._externalSelectedTab = .constant(.agenda)
+        self._externalSelectedTab = .constant(.today)
         self.usesExternalBinding = false
     }
 
@@ -90,13 +90,13 @@ public struct MainTabView: View {
         Group {
             if horizontalSizeClass == .regular {
                 ZStack(alignment: .leading) {
-                    if activeTabBinding.wrappedValue != .map {
+                    if activeTabBinding.wrappedValue != .campus {
                         LiquidGlassBackdrop(accent: accentObj, highContrast: hc)
                     }
 
                     tabDetailContent(for: activeTabBinding.wrappedValue)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.leading, activeTabBinding.wrappedValue == .map ? 0 : 96)
+                        .padding(.leading, activeTabBinding.wrappedValue == .campus ? 0 : 96)
 
                     FloatingCampusTabBarView(
                         selectedTab: activeTabBinding,
@@ -118,7 +118,7 @@ public struct MainTabView: View {
                     tabDetailContent(for: activeTabBinding.wrappedValue)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    if activeTabBinding.wrappedValue != .map {
+                    if activeTabBinding.wrappedValue != .campus {
                         LinearGradient(
                             colors: [
                                 .clear,
@@ -155,16 +155,17 @@ public struct MainTabView: View {
         .background(keyboardShortcutsLayer)
         .onAppear {
             ensureCoreViewModels()
-            if activeTabBinding.wrappedValue == .map {
+            if activeTabBinding.wrappedValue == .campus {
                 _ = ensureMapBridge()
             }
             if let pendingMap = notificationScheduler.pendingMapFocusRequest {
                 openMeetingInMap(pendingMap)
                 notificationScheduler.pendingMapFocusRequest = .none
             }
+            applyPendingNotificationTab()
         }
         .onChange(of: activeTabBinding.wrappedValue) { _, newTab in
-            if newTab == .map {
+            if newTab == .campus {
                 _ = ensureMapBridge()
             }
         }
@@ -175,36 +176,48 @@ public struct MainTabView: View {
             }
         }
         .onChange(of: notificationScheduler.pendingTargetTabNonce) { _, _ in
-            if let tab = notificationScheduler.pendingTargetTab {
-                activeTabBinding.wrappedValue = tab
-                notificationScheduler.pendingTargetTab = .none
+            applyPendingNotificationTab()
+        }
+    }
+
+    private func applyPendingNotificationTab() {
+        if let tab = notificationScheduler.pendingTargetTab {
+            if let segment = notificationScheduler.pendingTargetStudiesSegment {
+                store.requestedStudiesSegment = segment
+                notificationScheduler.pendingTargetStudiesSegment = .none
             }
+            if tab == .campus {
+                _ = ensureMapBridge()
+            }
+            activeTabBinding.wrappedValue = tab
+            notificationScheduler.pendingTargetTab = .none
         }
     }
 
     @ViewBuilder
     private func tabDetailContent(for tab: CampusTab) -> some View {
         switch tab {
-        case .agenda:
+        case .today:
             AgendaView(
                 viewModel: agendaViewModel ?? AgendaViewModel(store: store),
+                onOpenLocationInMap: openMeetingInMap,
+                onOpenUrgentDeadlines: openUrgentDeadlinesInStudies
+            )
+        case .studies:
+            StudiesView(
+                disciplinesViewModel: disciplinesViewModel ?? DisciplinesViewModel(store: store),
                 onOpenLocationInMap: openMeetingInMap
             )
-        case .disciplines:
-            DisciplinesView(
-                viewModel: disciplinesViewModel ?? DisciplinesViewModel(store: store),
-                onOpenLocationInMap: openMeetingInMap
-            )
-        case .activities:
-            ActivitiesView()
-        case .profile:
-            ProfileView()
-        case .map:
+        case .campus:
             if let mapBridge {
                 CampusMapScreenView(bridge: mapBridge)
             } else {
                 LiquidGlassBackdrop(accent: appearance?.accentColor ?? .red, highContrast: hc)
             }
+        case .course:
+            CourseHubView()
+        case .profile:
+            ProfileView()
         }
     }
 
@@ -212,17 +225,17 @@ public struct MainTabView: View {
     private var keyboardShortcutsLayer: some View {
         #if os(iOS)
         VStack(spacing: 0) {
-            Button("") { activeTabBinding.wrappedValue = .agenda }
+            Button("") { activeTabBinding.wrappedValue = .today }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("") { activeTabBinding.wrappedValue = .disciplines }
+            Button("") { activeTabBinding.wrappedValue = .studies }
                 .keyboardShortcut("2", modifiers: .command)
-            Button("") { activeTabBinding.wrappedValue = .activities }
-                .keyboardShortcut("3", modifiers: .command)
             Button("") {
                 _ = ensureMapBridge()
-                activeTabBinding.wrappedValue = .map
+                activeTabBinding.wrappedValue = .campus
             }
-            .keyboardShortcut("4", modifiers: .command)
+            .keyboardShortcut("3", modifiers: .command)
+            Button("") { activeTabBinding.wrappedValue = .course }
+                .keyboardShortcut("4", modifiers: .command)
             Button("") { activeTabBinding.wrappedValue = .profile }
                 .keyboardShortcut("5", modifiers: .command)
         }
@@ -268,6 +281,17 @@ public struct MainTabView: View {
         return "OP_MC"
     }
 
+    public func openUrgentDeadlinesInStudies() {
+        store.requestedStudiesSegment = .activities
+        if reduceMotion {
+            activeTabBinding.wrappedValue = .studies
+        } else {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                activeTabBinding.wrappedValue = .studies
+            }
+        }
+    }
+
     public func openMeetingInMap(_ request: CampusMapMeetingRequest) {
         let bridge = ensureMapBridge()
         bridge.resolveMeetingAsync(
@@ -278,10 +302,10 @@ public struct MainTabView: View {
             fallbackBuildingRaw: request.fallbackBuildingRaw
         )
         if reduceMotion {
-            activeTabBinding.wrappedValue = .map
+            activeTabBinding.wrappedValue = .campus
         } else {
             withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
-                activeTabBinding.wrappedValue = .map
+                activeTabBinding.wrappedValue = .campus
             }
         }
     }
