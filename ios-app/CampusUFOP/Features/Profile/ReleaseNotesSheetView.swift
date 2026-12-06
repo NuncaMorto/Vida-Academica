@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.28"
+    public static let currentVersionString = "1.9.29"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.28",
-            title: "Refinamento Visual do Planejador de Semestre",
+            version: "v1.9.29",
+            title: "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Mapa 2D mais rápido e responsivo: busca instantânea pré-indexada (incluindo estacionamentos, quadras e áreas verdes), toque mais preciso em ícones no zoom geral e foco inteligente respeitando a barra superior e o cartão de detalhes.",
+                "Animações fluidas com suporte a Reduzir Movimento: transições suaves nos cartões do mapa, filtros e banners respeitando a acessibilidade do sistema e do app.",
+                "Estabilidade aprimorada: abertura de locais de aula no mapa com fallback confiável para o prédio quando a sala não possui planta interna."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.28",
+            title: "Refinamento Visual do Planejador de Semestre",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Seletores arredondados e aba deslizante no Planejador: seletores de cenário, status e departamento em formato pílula, e seletor Grade | Catálogo com cor de destaque e animação elástica de deslize.",
                 "Filtro de turno em menu compacto e combinações alinhadas: seletor dropdown de turno com a mesma altura e largura equilibrada do controle de combinações, sem cortes na barra da grade.",

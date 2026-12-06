@@ -65,8 +65,8 @@ android {
         applicationId = "io.github.nuncamorto.vidaacademica"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.9.28"
+        versionCode = 46
+        versionName = "1.9.29"
 
         buildConfigField("String", "FEEDBACK_ENDPOINT", "\"$feedbackEndpoint\"")
 

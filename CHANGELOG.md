@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.29 — Performance do Mapa 2D, Estabilidade & Animações Fluidas
+
+- **Android (`1.9.29` · Beta) & iOS (`1.9.29`):**
+  - **Mapa 2D muito mais rápido e responsivo:** renderização vetorial otimizada com preparo de geometria fora da tela principal, zero alocações extras durante o movimento/zoom, busca instantânea pré-indexada (incluindo estacionamentos, quadras e áreas verdes), toque mais preciso em ícones no zoom geral e foco inteligente respeitando a barra de busca e o cartão inferior.
+  - **Animações fluidas por todo o app (com suporte a Reduzir Movimento):** transições suaves entre abas e modos de visualização, entrada e saída macias nos cartões do mapa e banners, toque duplo com zoom suave e pulso breve de destaque no local selecionado, além de barras de progresso animadas, cascata visual na Grade Dinâmica e indicador discreto de aula em andamento.
+  - **Estabilidade e fluidez geral:** ações rápidas nas notificações e gravações do Planejador de Semestre mais confiáveis sem travamentos, pré-requisitos do histórico contemplando todos os códigos de dispensa/aproveitamento, compartilhamento de grade/QR Code mais leve e atualização de Agenda e Disciplinas sem recálculos duplicados.
+
+<!-- versionCode: 46 -->
+
+---
+
 ## v1.9.28 — Refinamento Visual do Planejador de Semestre
 
 - **Android (`1.9.28` · Beta) & iOS (`1.9.28`):**

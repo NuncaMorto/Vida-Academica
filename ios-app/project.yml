@@ -44,8 +44,8 @@ targets:
       base:
         PRODUCT_NAME: VidaAcademica
         PRODUCT_BUNDLE_IDENTIFIER: io.github.nuncamorto.vidaacademica
-        MARKETING_VERSION: "1.9.28"
-        CURRENT_PROJECT_VERSION: "45"
+        MARKETING_VERSION: "1.9.29"
+        CURRENT_PROJECT_VERSION: "46"
         SWIFT_VERSION: "5.9"
         SWIFT_STRICT_CONCURRENCY: minimal
         INFOPLIST_FILE: CampusUFOP/Resources/Info.plist
@@ -75,8 +75,8 @@ targets:
       base:
         PRODUCT_NAME: CampusCoreFFI
         PRODUCT_BUNDLE_IDENTIFIER: io.github.nuncamorto.vidaacademica.ffi
-        MARKETING_VERSION: "1.9.28"
-        CURRENT_PROJECT_VERSION: "45"
+        MARKETING_VERSION: "1.9.29"
+        CURRENT_PROJECT_VERSION: "46"
         SWIFT_VERSION: "5.9"
         SWIFT_STRICT_CONCURRENCY: minimal
         MACH_O_TYPE: staticlib
@@ -106,8 +106,8 @@ targets:
       base:
         PRODUCT_NAME: VidaAcademicaWidgetExtension
         PRODUCT_BUNDLE_IDENTIFIER: io.github.nuncamorto.vidaacademica.widget
-        MARKETING_VERSION: "1.9.28"
-        CURRENT_PROJECT_VERSION: "45"
+        MARKETING_VERSION: "1.9.29"
+        CURRENT_PROJECT_VERSION: "46"
         SWIFT_VERSION: "5.9"
         SWIFT_STRICT_CONCURRENCY: minimal
         INFOPLIST_FILE: CampusUFOP/Widget/Info.plist
@@ -133,8 +133,8 @@ targets:
       base:
         PRODUCT_NAME: CampusUFOPTests
         PRODUCT_BUNDLE_IDENTIFIER: io.github.nuncamorto.vidaacademica.tests
-        MARKETING_VERSION: "1.9.28"
-        CURRENT_PROJECT_VERSION: "45"
+        MARKETING_VERSION: "1.9.29"
+        CURRENT_PROJECT_VERSION: "46"
         SWIFT_VERSION: "5.9"
         SWIFT_STRICT_CONCURRENCY: minimal
         GENERATE_INFOPLIST_FILE: YES

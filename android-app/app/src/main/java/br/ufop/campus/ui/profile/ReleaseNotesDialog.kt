@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.28",
-            title = "Refinamento Visual do Planejador de Semestre",
+            version = "v1.9.29",
+            title = "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Mapa 2D muito mais rápido e responsivo: renderização vetorial otimizada fora da tela principal, busca instantânea pré-indexada (incluindo estacionamentos, quadras e áreas verdes), toque mais preciso em ícones no zoom geral e foco inteligente respeitando a barra superior e o cartão de detalhes.",
+                "Animações fluidas com suporte a Reduzir Movimento: transições suaves entre abas e modos, entrada macia nos cartões do mapa e banners, zoom suave com toque duplo e pulso breve no local selecionado, barras de progresso animadas, cascata visual na Grade Dinâmica e indicador de aula em andamento.",
+                "Estabilidade e fluidez geral: ações rápidas nas notificações e gravações do Planejador mais confiáveis sem engasgos, histórico escolar reconhecendo todos os códigos de dispensa/aproveitamento, QR Code da grade mais leve e atualização de Agenda e Disciplinas sem recálculos duplicados."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.28",
+            title = "Refinamento Visual do Planejador de Semestre",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Seletores arredondados e aba deslizante no Planejador: seletores de cenário, status e departamento em formato pílula, e seletor Grade | Catálogo com cor de destaque e animação elástica de deslize com gesto de arraste.",
                 "Filtro de turno em menu compacto e combinações alinhadas: seletor dropdown de turno com a mesma altura e largura equilibrada do controle de combinações, sem cortes na barra da grade.",
