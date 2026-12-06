@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.28 — Refinamento Visual do Planejador de Semestre
+
+- **Android (`1.9.28` · Beta) & iOS (`1.9.28`):**
+  - **Seletores arredondados e aba deslizante no Planejador:** seletores de cenário, status e departamento padronizados em formato pílula, e seletor `Grade | Catálogo` atualizado com cor de destaque e animação elástica de deslize (com gesto de arraste e retorno háptico no Android).
+  - **Filtro de turno em menu compacto & combinações alinhadas:** troca dos chips horizontais de turno por um seletor dropdown (`Turno: Todos ▾`) com a mesma altura e largura equilibrada do controle de combinações (`< 1/1 >`), evitando cortes na barra superior da grade.
+  - **Catálogo mais limpo e com mais área útil:** barra de busca arredondada com o filtro de horário livre (ao tocar em célula vazia da grade) embutido dentro do próprio campo de busca, e quadros de turma simplificados com foco em nome da disciplina, horários e professor (removendo prédio e vagas por enquanto).
+
+<!-- versionCode: 45 -->
+
+---
+
 ## v1.9.27 — Planejador de Semestre (Zeppelin10), Novo Design & Tour em 10 Etapas
 
 - **Android (`1.9.27` · Beta) & iOS (`1.9.27`):**

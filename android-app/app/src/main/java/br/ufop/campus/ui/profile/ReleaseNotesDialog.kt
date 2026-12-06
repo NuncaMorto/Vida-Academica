@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.27",
-            title = "Planejador de Semestre (Zeppelin10), Novo Design & Tour em 10 Etapas",
+            version = "v1.9.28",
+            title = "Refinamento Visual do Planejador de Semestre",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Seletores arredondados e aba deslizante no Planejador: seletores de cenário, status e departamento em formato pílula, e seletor Grade | Catálogo com cor de destaque e animação elástica de deslize com gesto de arraste.",
+                "Filtro de turno em menu compacto e combinações alinhadas: seletor dropdown de turno com a mesma altura e largura equilibrada do controle de combinações, sem cortes na barra da grade.",
+                "Catálogo mais limpo e com mais área útil: busca arredondada com o filtro de horário livre embutido dentro do campo de busca, e quadros de turma simplificados com foco em nome da disciplina, horários e professor."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.27",
+            title = "Planejador de Semestre (Zeppelin10), Novo Design & Tour em 10 Etapas",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Planejador de Semestre offline-first (2026/2 · Zeppelin10): catálogo oficial dos 48 departamentos (1.988 disciplinas e 3.460 turmas) acessível na aba Curso, com múltiplos cenários, grade semanal com mesclagem de blocos, bloqueios pessoais, gerador automático de combinações sem conflito, cruzamento de pré-requisitos com a Grade Dinâmica, botão Atualizar ofertas (catálogo consolidado ou consulta ao vivo por departamento) e ação Aplicar inclusões nas minhas matérias direto na aba Estudos.",
                 "Novo Design System e arquitetura em 5 pilares: navegação consolidada em Hoje, Estudos, Campus, Curso e Perfil, primeira dobra mais limpa, importação de Histórico Escolar e Atestado de Matrícula em subseção dedicada (Importar Documentos (PDF)) na aba Curso e Feedback & Suporte em destaque na raiz do Perfil (com Campus e Backup concentrados em Configurações).",
