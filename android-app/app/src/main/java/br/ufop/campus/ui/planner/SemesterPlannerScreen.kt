@@ -1,8 +1,14 @@
 package br.ufop.campus.ui.planner
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,21 +58,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
@@ -91,8 +110,10 @@ import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusCancelledAmber
+import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1249,7 +1270,7 @@ private fun PortraitSummaryHeader(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Surface(
                         onClick = onApplyToStudies,
-                        shape = CampusRadius.ControlShape,
+                        shape = CampusRadius.ChipShape,
                         color = plannerPlannedColor(isDark).copy(alpha = if (isDark) 0.20f else 0.12f),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1295,7 +1316,7 @@ private fun ScenarioDropdownPill(
     Box(modifier = modifier) {
         Surface(
             onClick = { expanded = true },
-            shape = CampusRadius.ControlShape,
+            shape = CampusRadius.ChipShape,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
@@ -1306,7 +1327,7 @@ private fun ScenarioDropdownPill(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 40.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1401,49 +1422,187 @@ private fun LegendCounterPill(
     }
 }
 
+private val PLANNER_TAB_SPRING_SPEC = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
+
 @Composable
 private fun PortraitTabBar(
     selectedTab: PortraitPlannerTab,
     onSelectTab: (PortraitPlannerTab) -> Unit
 ) {
+    val tabs = PortraitPlannerTab.entries
+    val tabCount = tabs.size
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val a11y = LocalCampusAccessibility.current.settings
+    val reduceMotion = a11y.reduceMotion
+    val highContrast = a11y.highContrastMode
     val minTouch = campusTouchTargetSize()
+
+    val trackBg = if (highContrast) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val pillBg = if (highContrast) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val selectedContentColor = if (highContrast) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragIndexFloat by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var hoveredIndex by remember { mutableIntStateOf(selectedIndex) }
+    val currentSelectedTab by rememberUpdatedState(selectedTab)
+    val currentOnSelectTab by rememberUpdatedState(onSelectTab)
+    val visualSelectedTab = if (isDragging) {
+        tabs[hoveredIndex.coerceIn(0, tabCount - 1)]
+    } else {
+        selectedTab
+    }
+
+    val animatedIndexState = animateFloatAsState(
+        targetValue = if (isDragging) dragIndexFloat else selectedIndex.toFloat(),
+        animationSpec = if (reduceMotion || isDragging) snap() else PLANNER_TAB_SPRING_SPEC,
+        label = "PlannerTabPillSlideIndex"
+    )
+    val pillScaleState = animateFloatAsState(
+        targetValue = if (isDragging && !reduceMotion) 1.03f else 1f,
+        animationSpec = if (reduceMotion) snap() else PLANNER_TAB_SPRING_SPEC,
+        label = "PlannerTabPillScale"
+    )
+
+    val pillHeight = minTouch.coerceAtLeast(44.dp)
+
     Surface(
         shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = trackBg,
+        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
+            ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(CampusSpacing.Xs)
         ) {
-            PortraitPlannerTab.entries.forEach { tab ->
-                val active = tab == selectedTab
-                Surface(
-                    selected = active,
-                    onClick = { onSelectTab(tab) },
-                    shape = CampusRadius.ChipShape,
-                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = minTouch)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+            val gapDp = CampusSpacing.Xs
+            val gapPx = with(density) { gapDp.toPx() }
+            val totalWidthPx = constraints.maxWidth.toFloat()
+            val slotWidthPx = ((totalWidthPx - gapPx * (tabCount - 1)) / tabCount).coerceAtLeast(0f)
+            val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val rtlSign = if (isRtl) -1f else 1f
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(pillHeight)
+                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, tabCount, isRtl) {
+                        val stepPx = slotWidthPx + gapPx
+                        if (stepPx <= 0f || tabCount <= 0) return@pointerInput
+                        fun computeIndexFloat(x: Float): Float {
+                            val visualX = if (isRtl) totalWidthPx - x else x
+                            return ((visualX - slotWidthPx / 2f) / stepPx)
+                                .coerceIn(0f, (tabCount - 1).toFloat())
+                        }
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                val idxFloat = computeIndexFloat(startOffset.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, tabCount - 1)
+                                dragIndexFloat = idxFloat
+                                hoveredIndex = idx
+                                isDragging = true
+                                if (tabs[idx] != currentSelectedTab) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val idxFloat = computeIndexFloat(change.position.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, tabCount - 1)
+                                dragIndexFloat = idxFloat
+                                if (idx != hoveredIndex) {
+                                    hoveredIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onDragEnd = {
+                                val targetTab = tabs[hoveredIndex.coerceIn(0, tabCount - 1)]
+                                isDragging = false
+                                currentOnSelectTab(targetTab)
+                            },
+                            onDragCancel = {
+                                isDragging = false
                             }
                         )
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(slotWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val currentIndex = if (isDragging) dragIndexFloat else animatedIndexState.value
+                            translationX = rtlSign * currentIndex * (slotWidthPx + gapPx)
+                            val s = pillScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CampusRadius.ChipShape)
+                        .background(pillBg)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(gapDp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val isVisuallySelected = visualSelectedTab == tab
+                        val isSemanticallySelected = selectedTab == tab
+                        val itemColor by animateColorAsState(
+                            targetValue = if (isVisuallySelected) {
+                                selectedContentColor
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = if (reduceMotion) snap() else spring(),
+                            label = "PlannerTabContent_${tab.name}"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = pillHeight)
+                                .clip(CampusRadius.ChipShape)
+                                .semantics {
+                                    selected = isSemanticallySelected
+                                    contentDescription = "Aba ${tab.label}"
+                                }
+                                .clickable(
+                                    role = Role.Tab,
+                                    onClick = { onSelectTab(tab) }
+                                )
+                                .padding(horizontal = CampusSpacing.Sm),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = itemColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
@@ -61,8 +62,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -180,63 +186,14 @@ internal fun SemesterPlannerCatalogPane(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        // Campo de busca
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = {
-                Text(
-                    text = "Buscar código, disciplina, docente ou prédio",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null
-                )
-            },
-            trailingIcon = if (searchQuery.isNotBlank()) {
-                {
-                    IconButton(
-                        onClick = { onSearchQueryChange("") },
-                        modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Limpar busca"
-                        )
-                    }
-                }
-            } else {
-                null
-            },
-            singleLine = true,
-            shape = CampusRadius.ControlShape,
-            modifier = Modifier.fillMaxWidth()
+        // Campo de busca em pílula com filtro de horário livre embutido
+        PlannerSearchPillBar(
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            slotFilter = slotFilter,
+            onClearSlotFilter = onClearSlotFilter,
+            minTouch = minTouch
         )
-
-        // Chip de filtro por horário livre (quando o usuário toca em célula vazia da grade)
-        if (slotFilter != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CampusFilterChip(
-                    label = "Livres em ${SemesterPlannerEngine.dayLabel(slotFilter.day)} · ${slotFilter.time}",
-                    selected = true,
-                    onClick = onClearSlotFilter,
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Limpar filtro de horário",
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
-            }
-        }
 
         // Seletores compactos de status e departamento
         Row(
@@ -366,6 +323,127 @@ internal fun SemesterPlannerCatalogPane(
 }
 
 @Composable
+private fun PlannerSearchPillBar(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    slotFilter: PlannerSlotFilter?,
+    onClearSlotFilter: () -> Unit,
+    minTouch: androidx.compose.ui.unit.Dp
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor = if (isFocused) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Surface(
+        shape = CampusRadius.ChipShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(if (isFocused) 1.5.dp else 1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minTouch)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = if (searchQuery.isNotBlank()) 4.dp else 14.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+
+            if (slotFilter != null) {
+                Surface(
+                    onClick = onClearSlotFilter,
+                    shape = CampusRadius.ChipShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Remover filtro de horário livre ${SemesterPlannerEngine.dayLabel(slotFilter.day)} às ${slotFilter.time}"
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${SemesterPlannerEngine.dayLabel(slotFilter.day)} · ${slotFilter.time}",
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = if (slotFilter != null) "Filtrar..." else "Buscar código, disciplina ou docente",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
+                )
+            }
+
+            if (searchQuery.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CampusRadius.ChipShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onSearchQueryChange("") }
+                        )
+                        .semantics { contentDescription = "Limpar busca" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CompactSelectorPill(
     label: String,
     onClick: () -> Unit,
@@ -373,7 +451,7 @@ private fun CompactSelectorPill(
 ) {
     Surface(
         onClick = onClick,
-        shape = CampusRadius.ControlShape,
+        shape = CampusRadius.ChipShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         border = campusCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.minimumInteractiveComponentSize()
@@ -382,7 +460,7 @@ private fun CompactSelectorPill(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 40.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -610,10 +688,8 @@ private fun CatalogOfferingCard(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        val buildingSuffix = turma.building.takeIf { it.isNotBlank() }
-                                            ?.let { " · $it" }.orEmpty()
                                         Text(
-                                            text = "Turma ${turma.displayLabel}$buildingSuffix",
+                                            text = "Turma ${turma.displayLabel}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -634,13 +710,6 @@ private fun CatalogOfferingCard(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (turma.vacanciesTotal > 0) {
-                                            Text(
-                                                text = "${turma.vacanciesRemaining} vagas livres de ${turma.vacanciesTotal}",
-                                                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         if (hasConflict) {

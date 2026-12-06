@@ -130,10 +130,6 @@ public struct SemesterPlannerCatalogPaneView: View {
         VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             searchBar
 
-            if let activeSlot = slotFilter {
-                slotFilterBanner(activeSlot)
-            }
-
             filterControlsRow
 
             let results = filteredOfferings
@@ -180,7 +176,28 @@ public struct SemesterPlannerCatalogPaneView: View {
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 .accessibilityHidden(true)
 
-            TextField("Buscar código, disciplina, docente ou prédio", text: $searchQuery)
+            if let activeSlot = slotFilter {
+                Button {
+                    slotFilter = nil
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("\(activeSlot.day.shortLabel) · \(activeSlot.time)")
+                            .font(CampusTheme.tabularFont(size: 11, weight: .bold, boldBoost: boldBoost))
+                            .lineLimit(1)
+                        Image(systemName: "xmark")
+                            .font(CampusTheme.iconFont(size: 9.5, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(onPrimaryAccent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule(style: .continuous).fill(primaryAccent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remover filtro de horário livre \(activeSlot.day.shortLabel) às \(activeSlot.time)")
+            }
+
+            TextField(slotFilter != nil ? "Filtrar..." : "Buscar código, disciplina ou docente", text: $searchQuery)
                 .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .textInputAutocapitalization(.never)
@@ -202,43 +219,7 @@ public struct SemesterPlannerCatalogPaneView: View {
         }
         .padding(.horizontal, CampusSpacing.md)
         .frame(minHeight: max(44, appearance.accessibility.compactControlHeight))
-        .liquidGlassCard(cornerRadius: CampusRadius.control, highContrast: hc)
-    }
-
-    private func slotFilterBanner(_ filter: PlannerSlotFilter) -> some View {
-        HStack(spacing: CampusSpacing.sm) {
-            Image(systemName: "clock.badge.checkmark")
-                .font(CampusTheme.iconFont(size: 13, weight: .semibold))
-                .foregroundStyle(CampusSemanticColors.info(for: colorScheme))
-                .accessibilityHidden(true)
-
-            Text(filter.label)
-                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-
-            Spacer()
-
-            Button {
-                slotFilter = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remover filtro de horário livre")
-        }
-        .padding(.horizontal, CampusSpacing.md)
-        .padding(.vertical, CampusSpacing.xs + 2)
-        .background(
-            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                .fill(CampusSemanticColors.info(for: colorScheme).opacity(colorScheme == .dark ? 0.18 : 0.10))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                .strokeBorder(CampusSemanticColors.info(for: colorScheme).opacity(0.4), lineWidth: 1)
-        )
+        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: false, highContrast: hc)
     }
 
     private var filterControlsRow: some View {
@@ -404,20 +385,6 @@ public struct SemesterPlannerCatalogPaneView: View {
                                 .font(CampusTypography.titleSmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                                 .multilineTextAlignment(.leading)
-
-                            HStack(spacing: CampusSpacing.xs) {
-                                Text(course.department)
-                                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                if let period = curriculumInfo?.periodLabel {
-                                    Text("· \(period)")
-                                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                                }
-                                Text("· \(course.turmas.count) \(course.turmas.count == 1 ? "turma" : "turmas")")
-                                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                            }
                         }
 
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -505,15 +472,10 @@ public struct SemesterPlannerCatalogPaneView: View {
 
         return HStack(alignment: .center, spacing: CampusSpacing.sm) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("Turma \(turma.label)")
-                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-                    Text("· \(turma.compactLocation)")
-                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .lineLimit(1)
-                }
+                Text("Turma \(turma.label)")
+                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                    .lineLimit(1)
 
                 Text(slotsText)
                     .font(CampusTypography.bodySmall(boldBoost: boldBoost))
@@ -525,12 +487,6 @@ public struct SemesterPlannerCatalogPaneView: View {
                         .font(CampusTheme.font(size: 11, weight: .regular, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                         .lineLimit(1)
-                }
-
-                if turma.vacanciesTotal > 0 {
-                    Text("Vagas restantes: \(turma.vacanciesRemaining)/\(turma.vacanciesTotal)")
-                        .font(CampusTheme.tabularFont(size: 10.5, weight: .medium, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 }
 
                 if hasConflict {

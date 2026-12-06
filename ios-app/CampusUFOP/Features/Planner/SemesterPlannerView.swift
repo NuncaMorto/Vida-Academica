@@ -500,8 +500,8 @@ public struct SemesterPlannerView: View {
                             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                     }
                     .padding(.horizontal, CampusSpacing.md)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .liquidGlassCard(cornerRadius: CampusRadius.control, highContrast: hc)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -514,8 +514,8 @@ public struct SemesterPlannerView: View {
                     Image(systemName: headerCollapsed ? "chevron.down" : "chevron.up")
                         .font(CampusTheme.iconFont(size: 13, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-                        .frame(width: 38, height: 38)
-                        .liquidGlassCard(cornerRadius: CampusRadius.control, highContrast: hc)
+                        .frame(width: 40, height: 40)
+                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -571,18 +571,21 @@ public struct SemesterPlannerView: View {
                 }
             }
 
-            // Tabs Grade | Catálogo
-            HStack(spacing: CampusSpacing.xs) {
-                ForEach(PlannerCompactTab.allCases) { tab in
+            // Tabs Grade | Catálogo com destaque e animação de deslize
+            let tabs = PlannerCompactTab.allCases
+            let activeIndex = CGFloat(tabs.firstIndex(of: compactTab) ?? 0)
+            let tabSpacing = CampusSpacing.xs
+            HStack(spacing: tabSpacing) {
+                ForEach(tabs) { tab in
                     let selected = compactTab == tab
                     Button {
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
                             compactTab = tab
                         }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: tab.systemImage)
-                                .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                                .font(CampusTheme.iconFont(size: 13, weight: selected ? .bold : .semibold))
                                 .accessibilityHidden(true)
                             Text(tab.title)
                                 .font(CampusTypography.labelMedium(boldBoost: boldBoost))
@@ -592,16 +595,38 @@ public struct SemesterPlannerView: View {
                                 ? onPrimaryAccent
                                 : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
                         )
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .liquidGlassCapsule(selected: selected, accent: primaryAccent, interactive: true, highContrast: hc)
+                        .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
+                        .contentShape(Capsule(style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            .background {
+                GeometryReader { geo in
+                    let count = max(tabs.count, 1)
+                    let totalSpacing = tabSpacing * CGFloat(max(count - 1, 0))
+                    let slotWidth = max(1, (geo.size.width - totalSpacing) / CGFloat(count))
+                    let centerX = slotWidth / 2 + activeIndex * (slotWidth + tabSpacing)
+
+                    Capsule(style: .continuous)
+                        .fill(primaryAccent)
+                        .frame(width: slotWidth, height: geo.size.height)
+                        .position(x: centerX, y: geo.size.height / 2)
+                        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: compactTab)
+                }
+                .allowsHitTesting(false)
+            }
             .padding(4)
-            .liquidGlassCard(cornerRadius: CampusRadius.chip, highContrast: hc)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: hc ? 2 : 1)
+            )
         }
         .padding(.horizontal, CampusSpacing.lg)
     }

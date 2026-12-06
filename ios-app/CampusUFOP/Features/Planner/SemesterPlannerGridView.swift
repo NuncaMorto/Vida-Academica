@@ -144,6 +144,10 @@ public struct SemesterPlannerGridView: View {
 
     // MARK: - Barra Superior da Grade (Filtro de Turno + Stepper de Combinações)
 
+    private var toolbarControlHeight: CGFloat {
+        max(40, appearance.accessibility.compactControlHeight)
+    }
+
     private var gridToolbar: some View {
         HStack(spacing: CampusSpacing.sm) {
             Menu {
@@ -160,28 +164,26 @@ public struct SemesterPlannerGridView: View {
                 }
             } label: {
                 HStack(spacing: CampusSpacing.xs + 2) {
-                    Image(systemName: "clock")
-                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
-                        .accessibilityHidden(true)
                     Text("Turno: \(turnoFilter.title)")
                         .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .lineLimit(1)
+                    Spacer(minLength: 4)
                     Image(systemName: "chevron.down")
                         .font(CampusTheme.iconFont(size: 10, weight: .bold))
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .padding(.horizontal, CampusSpacing.md)
-                .frame(minHeight: max(36, appearance.accessibility.compactControlHeight))
+                .frame(maxWidth: .infinity, minHeight: toolbarControlHeight, maxHeight: toolbarControlHeight)
                 .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
             }
             .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
             .minimumTouchTarget(minTouch)
             .accessibilityLabel("Filtrar turno da grade, atual \(turnoFilter.title)")
 
-            Spacer(minLength: CampusSpacing.xs)
-
             combinationStepper
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -206,13 +208,15 @@ public struct SemesterPlannerGridView: View {
                             ? CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
                             : CampusTheme.mutedText(for: colorScheme, highContrast: hc)
                     )
-                    .frame(width: 34, height: max(36, appearance.accessibility.compactControlHeight))
+                    .frame(width: 36, height: toolbarControlHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!hasCombos)
             .minimumTouchTarget(minTouch)
             .accessibilityLabel("Combinação anterior sem conflito")
+
+            Spacer(minLength: 2)
 
             Text(labelText)
                 .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
@@ -229,6 +233,8 @@ public struct SemesterPlannerGridView: View {
                         : "Nenhuma combinação sem conflito disponível"
                 )
 
+            Spacer(minLength: 2)
+
             Button {
                 onStepCombination(1)
             } label: {
@@ -239,7 +245,7 @@ public struct SemesterPlannerGridView: View {
                             ? CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
                             : CampusTheme.mutedText(for: colorScheme, highContrast: hc)
                     )
-                    .frame(width: 34, height: max(36, appearance.accessibility.compactControlHeight))
+                    .frame(width: 36, height: toolbarControlHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -248,6 +254,7 @@ public struct SemesterPlannerGridView: View {
             .accessibilityLabel("Próxima combinação sem conflito")
         }
         .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: toolbarControlHeight, maxHeight: toolbarControlHeight)
         .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: hasCombos, highContrast: hc)
     }
 

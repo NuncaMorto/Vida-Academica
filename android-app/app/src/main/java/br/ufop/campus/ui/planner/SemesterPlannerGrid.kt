@@ -4,18 +4,19 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,13 +26,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,10 +62,10 @@ import br.ufop.campus.core.planner.PlannerScenario
 import br.ufop.campus.core.planner.PlannerTimeSlotDef
 import br.ufop.campus.core.planner.PlannerTurnoFilter
 import br.ufop.campus.core.planner.SemesterPlannerEngine
-import br.ufop.campus.ui.designsystem.CampusFilterChip
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.DarkDepartmentBlueText
 import br.ufop.campus.ui.theme.DarkStatusAbsentRed
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
@@ -135,36 +141,25 @@ internal fun SemesterPlannerGridPane(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        // Barra de turno + stepper de combinações sem conflito
+        // Barra de turno (dropdown) + stepper de combinações sem conflito com mesma altura e largura equilibrada
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PlannerTurnoFilter.entries.forEach { turno ->
-                    CampusFilterChip(
-                        label = turno.label,
-                        selected = turnoFilter == turno,
-                        onClick = { onSelectTurno(turno) }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+            TurnoDropdownPill(
+                selectedTurno = turnoFilter,
+                onSelectTurno = onSelectTurno,
+                modifier = Modifier.weight(1f)
+            )
 
             CombinationStepper(
                 combinationsCount = combinationsCount,
                 currentIndex = currentCombinationIndex,
                 compact = !isLandscapePane,
                 onPrevious = { onStepCombination(-1) },
-                onNext = { onStepCombination(1) }
+                onNext = { onStepCombination(1) },
+                modifier = Modifier.weight(1f)
             )
         }
 
@@ -398,40 +393,124 @@ private fun buildDaySegments(
     return segments
 }
 
+private val GRID_TOOLBAR_PILL_HEIGHT = 40.dp
+
+@Composable
+private fun TurnoDropdownPill(
+    selectedTurno: PlannerTurnoFilter,
+    onSelectTurno: (PlannerTurnoFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val minTouch = campusTouchTargetSize()
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier.heightIn(min = minTouch),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            onClick = { expanded = true },
+            shape = CampusRadius.ChipShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GRID_TOOLBAR_PILL_HEIGHT)
+                .semantics {
+                    contentDescription = "Filtrar turno da grade, atual ${selectedTurno.label}"
+                }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Turno: ${selectedTurno.label}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            PlannerTurnoFilter.entries.forEach { turno ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = turno.label,
+                            fontWeight = if (turno == selectedTurno) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        onSelectTurno(turno)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CombinationStepper(
     combinationsCount: Int,
     currentIndex: Int,
     compact: Boolean,
     onPrevious: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val minTouch = campusTouchTargetSize()
     val label = when {
         combinationsCount <= 0 -> "0 comb."
         compact -> "${if (currentIndex >= 0) currentIndex + 1 else "–"}/$combinationsCount"
         else -> "Comb. ${if (currentIndex >= 0) currentIndex + 1 else "–"}/$combinationsCount"
     }
 
-    Surface(
-        shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Box(
+        modifier = modifier.heightIn(min = minTouch),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        Surface(
+            shape = CampusRadius.ChipShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GRID_TOOLBAR_PILL_HEIGHT)
         ) {
-            Surface(
-                onClick = onPrevious,
-                enabled = combinationsCount > 0,
-                color = Color.Transparent,
-                shape = CampusRadius.ChipShape,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .semantics { contentDescription = "Combinação anterior" }
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(40.dp)
+                        .clip(CampusRadius.ChipShape)
+                        .clickable(
+                            enabled = combinationsCount > 0,
+                            role = Role.Button,
+                            onClick = onPrevious
+                        )
+                        .semantics { contentDescription = "Combinação anterior" },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -445,27 +524,27 @@ private fun CombinationStepper(
                         }
                     )
                 }
-            }
 
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.tabularNums(),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Surface(
-                onClick = onNext,
-                enabled = combinationsCount > 0,
-                color = Color.Transparent,
-                shape = CampusRadius.ChipShape,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .semantics { contentDescription = "Próxima combinação" }
-            ) {
                 Box(
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(40.dp)
+                        .clip(CampusRadius.ChipShape)
+                        .clickable(
+                            enabled = combinationsCount > 0,
+                            role = Role.Button,
+                            onClick = onNext
+                        )
+                        .semantics { contentDescription = "Próxima combinação" },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
