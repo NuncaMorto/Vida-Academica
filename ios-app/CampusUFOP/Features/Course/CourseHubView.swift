@@ -1,10 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Pilar 4: Curso (Progresso & CRE, Grade Dinâmica em Tela Cheia, Matriz Curricular & Calendário)
+// MARK: - Pilar 4: Curso (Progresso & CRE, Planejador, Grade Dinâmica, Matriz, Documentos PDF & Calendário)
 
 private enum CourseHubRoute: Hashable {
     case calendar
+    case documentsPdf
 }
 
 private struct CourseHubCacheKey: Equatable {
@@ -22,11 +23,9 @@ public struct CourseHubView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var navigationPath: [CourseHubRoute] = []
+    @State private var isSemesterPlannerPresented: Bool = false
     @State private var isDynamicGridPresented: Bool = false
     @State private var isMatrixPresented: Bool = false
-    @State private var showTranscriptPicker: Bool = false
-    @State private var transcriptMessage: String?
-    @State private var transcriptError: String?
 
     @State private var selectedCalendarSemester: String = "2026.2"
     @State private var selectedCalendarCategory: String = "Todos"
@@ -129,11 +128,32 @@ public struct CourseHubView: View {
                     #if os(iOS)
                     .navigationBarHidden(true)
                     #endif
+                case .documentsPdf:
+                    CourseDocumentsDestinationView(
+                        store: store,
+                        accentColor: appearance.accentColor,
+                        primaryAccent: primaryAccent,
+                        onPrimaryAccent: onPrimaryAccent,
+                        highContrast: hc,
+                        minTouch: minTouch,
+                        boldBoost: boldBoost,
+                        isRegular: isRegular,
+                        onMetricsUpdated: { recomputeCachedMetrics() },
+                        onBack: { navigationPath.removeAll() }
+                    )
+                    #if os(iOS)
+                    .navigationBarHidden(true)
+                    #endif
                 }
             }
         }
         .task(id: cacheKey) {
             recomputeCachedMetrics()
+        }
+        .fullScreenCover(isPresented: $isSemesterPlannerPresented) {
+            SemesterPlannerView(store: store) {
+                isSemesterPlannerPresented = false
+            }
         }
         .fullScreenCover(isPresented: $isDynamicGridPresented) {
             fullScreenDynamicGridView
@@ -146,13 +166,6 @@ public struct CourseHubView: View {
                 isMatrixPresented = false
             }
             .presentationCornerRadius(CampusRadius.sheet)
-        }
-        .fileImporter(
-            isPresented: $showTranscriptPicker,
-            allowedContentTypes: [.pdf],
-            allowsMultipleSelection: false
-        ) { result in
-            handleTranscriptImport(result)
         }
     }
 
@@ -192,102 +205,60 @@ public struct CourseHubView: View {
         }
     }
 
-    // MARK: - Progresso, CRE & Histórico PDF
+    // MARK: - Resumo Enxuto de Progresso (Primeira Dobra Limpa)
 
     private var creAndTranscriptCard: some View {
         let isAllInProgressWithoutGrades = cachedCreReport.overallCre == 0
             && !cachedCreReport.semesters.isEmpty
             && cachedCreReport.semesters.allSatisfy { $0.approvedCount == 0 && $0.failedCount == 0 && $0.inProgressCount > 0 }
+        let completedHrs = cachedCreReport.completedHours > 0 ? cachedCreReport.completedHours : cachedGridSummary.completedHours
+        let requiredHrs = cachedCreReport.completedHours > 0 ? max(1, cachedCreReport.totalRequiredHours) : max(1, cachedGridSummary.totalGridHours)
+        let progressFraction = min(1.0, max(0.0, Double(completedHrs) / Double(requiredHrs)))
+        let semesterAbsences = store.totalAbsencesInSemester
+        let semesterMaxAbsences = store.totalMaxAbsencesInSemester
 
         return CampusSurfaceCard(tint: primaryAccent) {
-            VStack(alignment: .leading, spacing: CampusSpacing.md) {
-                VStack(alignment: .leading, spacing: CampusSpacing.xs) {
-                    Text("Progresso e Histórico Escolar")
+            VStack(alignment: .leading, spacing: CampusSpacing.sm + 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Progresso do Curso")
                         .font(CampusTypography.titleMedium(boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                         .accessibilityAddTraits(.isHeader)
 
-                    Text("Integralizado: \(cachedCreReport.completedHours)h / \(cachedCreReport.totalRequiredHours)h · Aprovadas: \(cachedCreReport.totalApproved)")
-                        .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    Spacer(minLength: CampusSpacing.xs)
+
+                    Text("\(Int((progressFraction * 100.0).rounded()))%")
+                        .font(CampusTheme.tabularFont(size: 13, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor))
                 }
+
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                        Capsule(style: .continuous)
+                            .fill(primaryAccent)
+                            .frame(width: max(completedHrs > 0 ? 8 : 0, proxy.size.width * progressFraction))
+                    }
+                }
+                .frame(height: 7)
+                .accessibilityHidden(true)
+
+                Text("Integralizado: \(completedHrs)h / \(requiredHrs)h · Aprovadas: \(cachedCreReport.totalApproved) · Faltas no semestre: \(semesterAbsences)/\(semesterMaxAbsences)")
+                    .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if isAllInProgressWithoutGrades {
-                    Text("Semestre atual sem notas lançadas. Abra o simulador para projetar seu CRE.")
+                    Text("Semestre atual sem notas lançadas. Use a Matriz Curricular para simular seu CRE.")
                         .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                }
-
-                CampusBannerHost(
-                    items: transcriptBannerItems,
-                    onDismiss: { _ in
-                        transcriptMessage = nil
-                        transcriptError = nil
-                    }
-                )
-
-                HStack(spacing: CampusSpacing.sm + 2) {
-                    Button {
-                        transcriptError = nil
-                        showTranscriptPicker = true
-                    } label: {
-                        Label("Histórico PDF", systemImage: "doc.badge.plus")
-                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor))
-                            .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                            .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .campusHoverLift()
-                    .accessibilityLabel("Importar Histórico Escolar em PDF")
-
-                    Button {
-                        isMatrixPresented = true
-                    } label: {
-                        Label("Simular CRE", systemImage: "slider.horizontal.3")
-                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                            .foregroundStyle(onPrimaryAccent)
-                            .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                            .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .campusHoverLift()
-                    .accessibilityLabel("Abrir Matriz Curricular e Simulador de CRE")
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 }
             }
         }
     }
 
-    private var transcriptBannerItems: [CampusBannerItem] {
-        var items: [CampusBannerItem] = []
-        if let transcriptError, !transcriptError.isEmpty {
-            items.append(
-                CampusBannerItem(
-                    id: "transcript-error",
-                    priority: .error,
-                    title: "Erro ao importar histórico",
-                    message: transcriptError,
-                    dismissible: true
-                )
-            )
-        }
-        if let transcriptMessage, !transcriptMessage.isEmpty {
-            items.append(
-                CampusBannerItem(
-                    id: "transcript-success",
-                    priority: .info,
-                    title: transcriptMessage,
-                    systemImage: "checkmark.seal.fill",
-                    dismissible: true
-                )
-            )
-        }
-        return items
-    }
-
-    // MARK: - Canonical Academic Entries (Grade Dinâmica, Matriz Curricular, Calendário Acadêmico)
+    // MARK: - Canonical Academic Entries (Planejador, Grade Dinâmica, Matriz Curricular, Documentos PDF & Calendário)
 
     private var canonicalEntriesSection: some View {
         let matrix = cachedResolution.matrix
@@ -303,6 +274,17 @@ public struct CourseHubView: View {
         }()
 
         return CampusGroupedList(spacing: CampusSpacing.md) {
+            courseActionRow(
+                icon: "calendar.badge.plus",
+                title: "Planejador de Semestre",
+                subtitle: "Monte sua grade 2026/2, resolva conflitos e aplique nas matérias"
+            ) {
+                isSemesterPlannerPresented = true
+            }
+
+            Divider()
+                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+
             courseActionRow(
                 icon: "square.grid.3x3.topleft.filled",
                 title: "Grade Dinâmica",
@@ -322,6 +304,17 @@ public struct CourseHubView: View {
                 subtitle: "\(UfopCurriculumCatalog.allCourses.count) cursos da UFOP · Simulador de CRE"
             ) {
                 isMatrixPresented = true
+            }
+
+            Divider()
+                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+
+            courseActionRow(
+                icon: "doc.badge.plus",
+                title: "Importar Documentos (PDF)",
+                subtitle: "Histórico Escolar e Atestado de Matrícula · leitura local em memória"
+            ) {
+                navigationPath.append(.documentsPdf)
             }
 
             Divider()
@@ -465,22 +458,237 @@ public struct CourseHubView: View {
             alreadySanitized: true
         )
     }
+}
+
+// MARK: - Importar Documentos (PDF) Destination View
+
+private struct CourseDocumentsDestinationView: View {
+    let store: CampusStore
+    let accentColor: CampusAccentColor
+    let primaryAccent: Color
+    let onPrimaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    let boldBoost: Bool
+    let isRegular: Bool
+    let onMetricsUpdated: () -> Void
+    let onBack: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showTranscriptPicker: Bool = false
+    @State private var showCertificatePicker: Bool = false
+    @State private var statusMessage: String? = nil
+    @State private var errorMessage: String? = nil
+
+    private var bannerItems: [CampusBannerItem] {
+        var items: [CampusBannerItem] = []
+        if let errorMessage, !errorMessage.isEmpty {
+            items.append(
+                CampusBannerItem(
+                    id: "docs-pdf-error",
+                    priority: .error,
+                    title: "Erro ao importar documento",
+                    message: errorMessage,
+                    dismissible: true
+                )
+            )
+        }
+        if let statusMessage, !statusMessage.isEmpty {
+            items.append(
+                CampusBannerItem(
+                    id: "docs-pdf-success",
+                    priority: .info,
+                    title: statusMessage,
+                    systemImage: "checkmark.seal.fill",
+                    dismissible: true
+                )
+            )
+        }
+        return items
+    }
+
+    var body: some View {
+        ZStack {
+            LiquidGlassBackdrop(accent: accentColor, highContrast: highContrast)
+
+            VStack(spacing: 0) {
+                HStack(spacing: CampusSpacing.md) {
+                    Button(action: onBack) {
+                        Image(systemName: "arrow.left")
+                            .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
+                            .frame(width: 40, height: 40)
+                            .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                    }
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .campusHoverLift()
+                    .accessibilityLabel("Voltar para Curso")
+
+                    Text("Importar Documentos (PDF)")
+                        .font(CampusTypography.titleLarge(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
+                        .accessibilityAddTraits(.isHeader)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, CampusSpacing.xl)
+                .padding(.top, CampusSpacing.md)
+                .padding(.bottom, CampusSpacing.sm)
+                .campusReadableWidth(isRegular ? 960 : .infinity)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                        CampusBannerHost(
+                            items: bannerItems,
+                            onDismiss: { _ in
+                                statusMessage = nil
+                                errorMessage = nil
+                            }
+                        )
+
+                        CampusSurfaceCard(tint: primaryAccent) {
+                            VStack(alignment: .leading, spacing: CampusSpacing.sm + 2) {
+                                HStack(spacing: CampusSpacing.sm) {
+                                    Image(systemName: "doc.text.fill")
+                                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
+                                        .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor))
+                                        .accessibilityHidden(true)
+                                    Text("Histórico Escolar (PDF)")
+                                        .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
+                                        .accessibilityAddTraits(.isHeader)
+                                }
+
+                                Text("Atualiza seu CRE geral, carga horária integralizada e disciplinas aprovadas na Grade Dinâmica e no Planejador de Semestre.")
+                                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                                LiquidGlassPrimaryButton(
+                                    tint: primaryAccent,
+                                    foreground: onPrimaryAccent,
+                                    minHeight: minTouch
+                                ) {
+                                    errorMessage = nil
+                                    showTranscriptPicker = true
+                                } label: {
+                                    Label("Importar Histórico Escolar (PDF)", systemImage: "doc.badge.plus")
+                                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                                }
+                                .accessibilityLabel("Selecionar arquivo PDF do Histórico Escolar")
+                            }
+                        }
+
+                        CampusSurfaceCard(tint: CampusSemanticColors.info(for: colorScheme)) {
+                            VStack(alignment: .leading, spacing: CampusSpacing.sm + 2) {
+                                HStack(spacing: CampusSpacing.sm) {
+                                    Image(systemName: "person.text.rectangle.fill")
+                                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
+                                        .foregroundStyle(CampusSemanticColors.info(for: colorScheme))
+                                        .accessibilityHidden(true)
+                                    Text("Atestado de Matrícula (PDF)")
+                                        .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
+                                        .accessibilityAddTraits(.isHeader)
+                                }
+
+                                Text("Importa automaticamente suas disciplinas matriculadas, horários semanais, salas e dados do semestre ativo na aba Estudos.")
+                                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                                Button {
+                                    errorMessage = nil
+                                    showCertificatePicker = true
+                                } label: {
+                                    Label("Importar Atestado de Matrícula (PDF)", systemImage: "arrow.down.doc.fill")
+                                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor))
+                                        .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                                .campusHoverLift()
+                                .accessibilityLabel("Selecionar arquivo PDF do Atestado de Matrícula")
+                            }
+                        }
+
+                        CampusSurfaceCard(useSurface2: true) {
+                            HStack(alignment: .top, spacing: CampusSpacing.md) {
+                                Image(systemName: "lock.shield.fill")
+                                    .font(CampusTheme.iconFont(size: 18, weight: .semibold))
+                                    .foregroundStyle(CampusSemanticColors.success(for: colorScheme))
+                                    .accessibilityHidden(true)
+
+                                VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+                                    Text("Privacidade em memória")
+                                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
+                                    Text("Os documentos PDF são lidos exclusivamente no seu dispositivo em memória, com remoção imediata dos dados temporários. Nenhum arquivo é enviado para servidores externos.")
+                                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CampusSpacing.xl)
+                    .padding(.top, CampusSpacing.sm)
+                    .padding(.bottom, isRegular ? 32 : 108)
+                    .campusReadableWidth(isRegular ? 960 : .infinity)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $showTranscriptPicker,
+            allowedContentTypes: [.pdf],
+            allowsMultipleSelection: false
+        ) { result in
+            handleTranscriptImport(result)
+        }
+        .fileImporter(
+            isPresented: $showCertificatePicker,
+            allowedContentTypes: [.pdf],
+            allowsMultipleSelection: false
+        ) { result in
+            handleCertificateImport(result)
+        }
+    }
 
     private func handleTranscriptImport(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let err):
-            transcriptError = err.localizedDescription
+            errorMessage = err.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
             do {
                 let text = try SecurePdfProcessor.extractTextAndDeleteTemp(from: url)
                 let parsed = try UfopPdfParsers.parseTranscript(text: text)
                 let report = store.applyTranscriptImport(parsed)
-                transcriptMessage = "Histórico processado! CRE: \(String(format: "%.2f", report.overallCre)) · \(report.totalApproved) aprovadas."
-                transcriptError = nil
-                recomputeCachedMetrics()
+                statusMessage = "Histórico processado! CRE: \(String(format: "%.2f", report.overallCre)) · \(report.totalApproved) aprovadas."
+                errorMessage = nil
+                onMetricsUpdated()
             } catch {
-                transcriptError = error.localizedDescription
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func handleCertificateImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let err):
+            errorMessage = err.localizedDescription
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                let text = try SecurePdfProcessor.extractTextAndDeleteTemp(from: url)
+                let parsed = try UfopPdfParsers.parseEnrollmentCertificate(text: text)
+                let created = store.applyCertificateImport(parsed, completeOnboarding: store.studentProfile.onboardingCompleted)
+                statusMessage = "Atestado importado! \(created.count) \(created.count == 1 ? "disciplina carregada" : "disciplinas carregadas") em \(parsed.semester)."
+                errorMessage = nil
+                onMetricsUpdated()
+            } catch {
+                errorMessage = error.localizedDescription
             }
         }
     }
