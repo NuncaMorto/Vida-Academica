@@ -8,6 +8,7 @@ public struct CampusMapCanvasView: View {
     public let topHudInsetPt: CGFloat
     public let bottomHudInsetPt: CGFloat
     public let leadingHudInsetPt: CGFloat
+    public let isActive: Bool
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -17,13 +18,15 @@ public struct CampusMapCanvasView: View {
         showBuiltInHud: Bool = true,
         topHudInsetPt: CGFloat = 0,
         bottomHudInsetPt: CGFloat = 0,
-        leadingHudInsetPt: CGFloat = 0
+        leadingHudInsetPt: CGFloat = 0,
+        isActive: Bool = true
     ) {
         self.bridge = bridge
         self.showBuiltInHud = showBuiltInHud
         self.topHudInsetPt = topHudInsetPt
         self.bottomHudInsetPt = bottomHudInsetPt
         self.leadingHudInsetPt = leadingHudInsetPt
+        self.isActive = isActive
     }
 
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
@@ -52,6 +55,7 @@ public struct CampusMapCanvasView: View {
                 topHudInsetPt: topHudInsetPt,
                 bottomHudInsetPt: bottomHudInsetPt,
                 leadingHudInsetPt: leadingHudInsetPt,
+                isActive: isActive,
                 onTapMap: { mapX, mapY, zoom in
                     bridge.onMapTap(mapX: mapX, mapY: mapY, zoom: zoom)
                 },
@@ -95,6 +99,7 @@ private struct CampusMapInteractiveCanvasView: View {
     let topHudInsetPt: CGFloat
     let bottomHudInsetPt: CGFloat
     let leadingHudInsetPt: CGFloat
+    let isActive: Bool
     let onTapMap: (Float, Float, Float) -> Void
     let onConsumePendingFocus: () -> Void
 
@@ -104,8 +109,10 @@ private struct CampusMapInteractiveCanvasView: View {
     @State private var viewportSize: CGSize = CGSize(width: 390, height: 640)
     @State private var cachedGeometryRevision: Int = -1
     @State private var cachedGeometry: CampusMapGeometryCache? = nil
+    @State private var geometryBuildTask: Task<Void, Never>? = nil
     @State private var cachedLabelRevision: Int = -1
     @State private var cachedLabelIsDark: Bool? = nil
+    @State private var cachedLabelHighContrast: Bool? = nil
     @State private var cachedLabels: CampusMapLabelCache? = nil
     @State private var hasAppliedInitialFit: Bool = false
 
@@ -145,8 +152,11 @@ private struct CampusMapInteractiveCanvasView: View {
             .onAppear {
                 viewportSize = geo.size
                 rebuildGeometryCacheIfNeeded()
-                rebuildLabelCacheIfNeeded()
                 applyInitialFitOrPendingFocus()
+            }
+            .onDisappear {
+                geometryBuildTask?.cancel()
+                geometryBuildTask = nil
             }
             .onChange(of: geo.size) { _, newSize in
                 viewportSize = newSize
@@ -154,10 +164,12 @@ private struct CampusMapInteractiveCanvasView: View {
             }
             .onChange(of: geometryRevision) { _, _ in
                 rebuildGeometryCacheIfNeeded()
-                rebuildLabelCacheIfNeeded()
                 applyInitialFitOrPendingFocus()
             }
             .onChange(of: isDark) { _, _ in
+                rebuildLabelCacheIfNeeded()
+            }
+            .onChange(of: highContrast) { _, _ in
                 rebuildLabelCacheIfNeeded()
             }
             .onChange(of: pendingFocus) { _, newFocus in
@@ -256,30 +268,56 @@ private struct CampusMapInteractiveCanvasView: View {
 
     private func rebuildGeometryCacheIfNeeded() {
         guard cachedGeometryRevision != geometryRevision || (renderBatch != nil && cachedGeometry == nil) else {
+            rebuildLabelCacheIfNeeded()
             return
         }
-        cachedGeometryRevision = geometryRevision
+        geometryBuildTask?.cancel()
+        let targetRevision = geometryRevision
         guard let batch = renderBatch else {
+            cachedGeometryRevision = targetRevision
             cachedGeometry = nil
-            return
-        }
-        cachedGeometry = CampusMapGeometryCache.build(from: batch)
-    }
-
-    private func rebuildLabelCacheIfNeeded() {
-        guard cachedLabelRevision != geometryRevision || cachedLabelIsDark != isDark || (renderBatch != nil && cachedLabels == nil) else {
-            return
-        }
-        cachedLabelRevision = geometryRevision
-        cachedLabelIsDark = isDark
-        guard let batch = renderBatch else {
             cachedLabels = nil
             return
         }
-        cachedLabels = CampusMapLabelCache.build(from: batch, palette: palette)
+        let targetPalette = palette
+        let targetIsDark = isDark
+        let targetHighContrast = highContrast
+        geometryBuildTask = Task {
+            let built = await Task.detached(priority: .userInitiated) {
+                CampusMapGeometryCache.build(from: batch)
+            }.value
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard self.geometryRevision == targetRevision else { return }
+                self.cachedGeometryRevision = targetRevision
+                self.cachedGeometry = built
+                self.cachedLabelRevision = targetRevision
+                self.cachedLabelIsDark = targetIsDark
+                self.cachedLabelHighContrast = targetHighContrast
+                self.cachedLabels = CampusMapLabelCache(geometryCache: built, palette: targetPalette)
+            }
+        }
+    }
+
+    private func rebuildLabelCacheIfNeeded() {
+        guard let geometry = cachedGeometry else {
+            cachedLabels = nil
+            return
+        }
+        guard cachedLabelRevision != cachedGeometryRevision
+            || cachedLabelIsDark != isDark
+            || cachedLabelHighContrast != highContrast
+            || cachedLabels == nil else {
+            return
+        }
+        cachedLabelRevision = cachedGeometryRevision
+        cachedLabelIsDark = isDark
+        cachedLabelHighContrast = highContrast
+        cachedLabels = CampusMapLabelCache(geometryCache: geometry, palette: palette)
     }
 
     private func drawBatch(in context: GraphicsContext, size: CGSize) {
+        guard isActive else { return }
         guard let geometry = cachedGeometry else { return }
         let zoom = CampusMapTransformMath.clampZoom(transform.zoomPtPerMeter)
         let visibleRect = CampusMapTransformMath.visibleMapRect(
@@ -295,7 +333,14 @@ private struct CampusMapInteractiveCanvasView: View {
             tx: transform.offsetX,
             ty: transform.offsetY
         )
-        let batchItems = renderBatch?.items
+        let batchItems: [CampusRenderFeature]? = {
+            if let live = renderBatch,
+               live.campusId == geometry.sourceBatch.campusId,
+               live.activeFloor == geometry.sourceBatch.activeFloor {
+                return live.items
+            }
+            return geometry.sourceBatch.items
+        }()
 
         var layerCtx = context
         layerCtx.concatenate(matrix)
@@ -609,9 +654,10 @@ private struct CampusMapInteractiveCanvasView: View {
     ) {
         var collisionChecker = CampusLabelCollisionChecker()
 
-        if let selectedFeatureId, let selectedEntry = labelCache.byId[selectedFeatureId] {
+        if let selectedFeatureId, let selectedSpec = labelCache.specsById[selectedFeatureId] {
             tryDrawLabel(
-                selectedEntry,
+                selectedSpec,
+                labelCache: labelCache,
                 in: context,
                 viewportSize: viewportSize,
                 visibleRect: visibleRect,
@@ -620,10 +666,11 @@ private struct CampusMapInteractiveCanvasView: View {
             )
         }
 
-        for entry in labelCache.orderedLabels {
-            if entry.featureId == selectedFeatureId { continue }
+        for spec in labelCache.orderedSpecs {
+            if spec.featureId == selectedFeatureId { continue }
             tryDrawLabel(
-                entry,
+                spec,
+                labelCache: labelCache,
                 in: context,
                 viewportSize: viewportSize,
                 visibleRect: visibleRect,
@@ -634,42 +681,45 @@ private struct CampusMapInteractiveCanvasView: View {
     }
 
     private func tryDrawLabel(
-        _ entry: CampusCachedLabelItem,
+        _ spec: CampusCachedLabelSpec,
+        labelCache: CampusMapLabelCache,
         in context: GraphicsContext,
         viewportSize: CGSize,
         visibleRect: CampusMapRect2D,
         zoom: CGFloat,
         collisionChecker: inout CampusLabelCollisionChecker
     ) {
-        guard Float(zoom) >= entry.minZoom else { return }
-        guard CampusMapTransformMath.pointInRect(x: entry.labelX, y: entry.labelY, rect: visibleRect) else {
+        guard Float(zoom) >= spec.minZoom else { return }
+        guard CampusMapTransformMath.pointInRect(x: spec.labelX, y: spec.labelY, rect: visibleRect) else {
             return
         }
 
-        if entry.layer == .room {
+        let measured = labelCache.getOrMeasure(spec)
+
+        if spec.layer == .room {
             let fits = CampusMapTransformMath.shouldShowSecondaryLabel(
-                bboxMinX: entry.bboxMinX,
-                bboxMaxX: entry.bboxMaxX,
+                bboxMinX: spec.bboxMinX,
+                bboxMaxX: spec.bboxMaxX,
                 zoomPtPerMeter: zoom,
-                textWidthPt: entry.primarySize.width
+                textWidthPt: measured.primarySize.width
             )
             if !fits { return }
         }
 
         let pt = CampusMapTransformMath.mapToScreen(
-            mapX: CGFloat(entry.labelX),
-            mapY: CGFloat(entry.labelY),
+            mapX: CGFloat(spec.labelX),
+            mapY: CGFloat(spec.labelY),
             transform: transform
         )
-        let labelTopY: CGFloat = entry.layer == .poi
+        let labelTopY: CGFloat = spec.layer == .poi
             ? pt.y + 14.0
-            : pt.y - entry.primarySize.height * 0.5
-        let labelCenter = CGPoint(x: pt.x, y: labelTopY + entry.primarySize.height * 0.5)
+            : pt.y - measured.primarySize.height * 0.5
+        let labelCenter = CGPoint(x: pt.x, y: labelTopY + measured.primarySize.height * 0.5)
         let primaryRect = CGRect(
-            x: pt.x - entry.primarySize.width * 0.5,
+            x: pt.x - measured.primarySize.width * 0.5,
             y: labelTopY,
-            width: entry.primarySize.width,
-            height: entry.primarySize.height
+            width: measured.primarySize.width,
+            height: measured.primarySize.height
         )
         guard primaryRect.maxX >= 0,
               primaryRect.minX <= viewportSize.width,
@@ -679,24 +729,24 @@ private struct CampusMapInteractiveCanvasView: View {
         }
         guard collisionChecker.tryPlace(primaryRect, padding: 8) else { return }
 
-        let resolvedPrimary = context.resolve(entry.primaryText)
+        let resolvedPrimary = context.resolve(measured.primaryText)
         context.draw(resolvedPrimary, at: labelCenter, anchor: .center)
 
-        if entry.layer == .building,
-           let secText = entry.secondaryText,
+        if spec.layer == .building,
+           let secText = measured.secondaryText,
            CampusMapTransformMath.shouldShowSecondaryLabel(
-               bboxMinX: entry.bboxMinX,
-               bboxMaxX: entry.bboxMaxX,
+               bboxMinX: spec.bboxMinX,
+               bboxMaxX: spec.bboxMaxX,
                zoomPtPerMeter: zoom,
-               textWidthPt: entry.secondarySize.width
+               textWidthPt: measured.secondarySize.width
            ) {
             let secTop = primaryRect.maxY + 2
-            let secCenter = CGPoint(x: pt.x, y: secTop + entry.secondarySize.height * 0.5)
+            let secCenter = CGPoint(x: pt.x, y: secTop + measured.secondarySize.height * 0.5)
             let secRect = CGRect(
-                x: secCenter.x - entry.secondarySize.width * 0.5,
+                x: secCenter.x - measured.secondarySize.width * 0.5,
                 y: secTop,
-                width: entry.secondarySize.width,
-                height: entry.secondarySize.height
+                width: measured.secondarySize.width,
+                height: measured.secondarySize.height
             )
             if secRect.maxX >= 0,
                secRect.minX <= viewportSize.width,

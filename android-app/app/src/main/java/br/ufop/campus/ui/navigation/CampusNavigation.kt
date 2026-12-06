@@ -1,6 +1,14 @@
 package br.ufop.campus.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -226,9 +234,18 @@ fun CampusNavigation(
         selectedTab = CampusTab.CAMPUS
     }
 
-    val renderActiveTabContent: @Composable () -> Unit = {
+    val isMapActive = selectedTab == CampusTab.CAMPUS
+    var lastNonMapTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
+    if (!isMapActive) {
+        lastNonMapTab = selectedTab
+    }
+    val nonMapLayerVisibility = remember { MutableTransitionState(!isMapActive) }
+    nonMapLayerVisibility.targetState = !isMapActive
+    val isMapRenderVisible = isMapActive || !nonMapLayerVisibility.isIdle || !nonMapLayerVisibility.currentState
+
+    val renderNonMapTabContent: @Composable () -> Unit = {
         AnimatedContent(
-            targetState = selectedTab,
+            targetState = lastNonMapTab,
             transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
             label = "CampusMainTabTransition"
         ) { activeTab ->
@@ -251,23 +268,6 @@ fun CampusNavigation(
                         onConsumeTimetableFriend = { pendingTimetableFriendId = null },
                         onOpenLocationInMap = openMeetingInMap
                     )
-                }
-                CampusTab.CAMPUS -> {
-                    val activeMapController = mapController
-                    if (activeMapController != null) {
-                        CampusMapScreen(
-                            controller = activeMapController,
-                            bottomBarClearanceDp = if (adaptive.useNavigationRail) 16.dp else 82.dp,
-                            startBarClearanceDp = adaptive.verticalIslandClearanceDp.dp,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
-                        )
-                    }
                 }
                 CampusTab.COURSE -> {
                     val activeProfileVm = ensureProfileViewModel()
@@ -296,7 +296,28 @@ fun CampusNavigation(
                         viewModel = activeProfileVm
                     )
                 }
+                CampusTab.CAMPUS -> Unit
             }
+        }
+    }
+
+    val renderWarmMapLayer: @Composable () -> Unit = {
+        val activeMapController = mapController
+        if (activeMapController != null) {
+            CampusMapScreen(
+                controller = activeMapController,
+                bottomBarClearanceDp = if (adaptive.useNavigationRail) 16.dp else 82.dp,
+                startBarClearanceDp = adaptive.verticalIslandClearanceDp.dp,
+                isActive = isMapActive,
+                isRenderVisible = isMapRenderVisible,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (isMapActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            )
         }
     }
 
@@ -365,20 +386,31 @@ fun CampusNavigation(
         ) {
             if (adaptive.useNavigationRail) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (selectedTab == CampusTab.CAMPUS) {
-                                    Modifier
-                                } else {
-                                    Modifier
-                                        .padding(start = adaptive.verticalIslandClearanceDp.dp)
-                                        .statusBarsPadding()
-                                }
-                            )
+                    renderWarmMapLayer()
+
+                    AnimatedVisibility(
+                        visibleState = nonMapLayerVisibility,
+                        enter = if (a11y.reduceMotion) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(110, easing = LinearOutSlowInEasing))
+                        },
+                        exit = if (a11y.reduceMotion) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(90))
+                        },
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        renderActiveTabContent()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(start = adaptive.verticalIslandClearanceDp.dp)
+                                .statusBarsPadding()
+                        ) {
+                            renderNonMapTabContent()
+                        }
                     }
 
                     FloatingVerticalCampusNavigationIsland(
@@ -403,34 +435,53 @@ fun CampusNavigation(
                     )
                 }
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (selectedTab == CampusTab.CAMPUS) Modifier else Modifier.statusBarsPadding()
-                        )
-                ) {
-                    renderActiveTabContent()
-                }
+                renderWarmMapLayer()
 
-                if (selectedTab != CampusTab.CAMPUS) {
-                    // Scrim Inferior contínuo na cor exata do Canvas para evitar vazamento de texto sob a barra flutuante
+                AnimatedVisibility(
+                    visibleState = nonMapLayerVisibility,
+                    enter = if (a11y.reduceMotion) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(110, easing = LinearOutSlowInEasing))
+                    },
+                    exit = if (a11y.reduceMotion) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(90))
+                    },
+                    modifier = Modifier.fillMaxSize()
+                ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(124.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                                        MaterialTheme.colorScheme.background,
-                                        MaterialTheme.colorScheme.background
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                        ) {
+                            renderNonMapTabContent()
+                        }
+
+                        // Scrim Inferior contínuo na cor exata do Canvas para evitar vazamento de texto sob a barra flutuante
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(124.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                            MaterialTheme.colorScheme.background,
+                                            MaterialTheme.colorScheme.background
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
                 }
 
                 FloatingCampusNavigationBar(

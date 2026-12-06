@@ -87,16 +87,23 @@ public struct MainTabView: View {
         let onPrimary = accentObj.onPrimary(for: colorScheme)
         let studentName = store.studentProfile.fullName
 
+        let activeTab = activeTabBinding.wrappedValue
+        let isCampusActive = activeTab == .campus
+
         Group {
             if horizontalSizeClass == .regular {
                 ZStack(alignment: .leading) {
-                    if activeTabBinding.wrappedValue != .campus {
-                        LiquidGlassBackdrop(accent: accentObj, highContrast: hc)
-                    }
+                    warmMapLayer(isActive: isCampusActive, accentObj: accentObj)
 
-                    tabDetailContent(for: activeTabBinding.wrappedValue)
+                    if !isCampusActive {
+                        ZStack(alignment: .leading) {
+                            LiquidGlassBackdrop(accent: accentObj, highContrast: hc)
+                            nonCampusTabContent(for: activeTab)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .padding(.leading, 96)
+                        }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.leading, activeTabBinding.wrappedValue == .campus ? 0 : 96)
+                    }
 
                     FloatingCampusTabBarView(
                         selectedTab: activeTabBinding,
@@ -115,22 +122,30 @@ public struct MainTabView: View {
                 }
             } else {
                 ZStack(alignment: .bottom) {
-                    tabDetailContent(for: activeTabBinding.wrappedValue)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    warmMapLayer(isActive: isCampusActive, accentObj: accentObj)
 
-                    if activeTabBinding.wrappedValue != .campus {
-                        LinearGradient(
-                            colors: [
-                                .clear,
-                                CampusTheme.appBackground(for: colorScheme, highContrast: hc, accent: accentObj).opacity(0.88),
-                                CampusTheme.appBackground(for: colorScheme, highContrast: hc, accent: accentObj)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 112)
-                        .allowsHitTesting(false)
-                        .ignoresSafeArea(edges: .bottom)
+                    if !isCampusActive {
+                        ZStack(alignment: .bottom) {
+                            CampusTheme.appBackground(for: colorScheme, highContrast: hc, accent: accentObj)
+                                .ignoresSafeArea()
+
+                            nonCampusTabContent(for: activeTab)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                            LinearGradient(
+                                colors: [
+                                    .clear,
+                                    CampusTheme.appBackground(for: colorScheme, highContrast: hc, accent: accentObj).opacity(0.88),
+                                    CampusTheme.appBackground(for: colorScheme, highContrast: hc, accent: accentObj)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 112)
+                            .allowsHitTesting(false)
+                            .ignoresSafeArea(edges: .bottom)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
 
                     FloatingCampusTabBarView(
@@ -195,7 +210,20 @@ public struct MainTabView: View {
     }
 
     @ViewBuilder
-    private func tabDetailContent(for tab: CampusTab) -> some View {
+    private func warmMapLayer(isActive: Bool, accentObj: CampusAccentColor) -> some View {
+        if let mapBridge {
+            CampusMapScreenView(bridge: mapBridge, isActive: isActive)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(isActive ? 1 : 0)
+                .allowsHitTesting(isActive)
+                .accessibilityHidden(!isActive)
+        } else if isActive {
+            LiquidGlassBackdrop(accent: accentObj, highContrast: hc)
+        }
+    }
+
+    @ViewBuilder
+    private func nonCampusTabContent(for tab: CampusTab) -> some View {
         switch tab {
         case .today:
             AgendaView(
@@ -208,16 +236,12 @@ public struct MainTabView: View {
                 disciplinesViewModel: disciplinesViewModel ?? DisciplinesViewModel(store: store),
                 onOpenLocationInMap: openMeetingInMap
             )
-        case .campus:
-            if let mapBridge {
-                CampusMapScreenView(bridge: mapBridge)
-            } else {
-                LiquidGlassBackdrop(accent: appearance?.accentColor ?? .red, highContrast: hc)
-            }
         case .course:
             CourseHubView()
         case .profile:
             ProfileView()
+        case .campus:
+            EmptyView()
         }
     }
 

@@ -3,8 +3,11 @@ package br.ufop.campus.ui.designsystem
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -29,22 +32,31 @@ import androidx.compose.animation.togetherWith
  * ativa "Reduzir movimento".
  */
 object CampusMotion {
-    const val DurationFastMs: Int = 150
-    const val DurationStandardMs: Int = 220
-    const val DurationEmphasizedMs: Int = 280
-    const val DurationCameraMs: Int = 320
+    const val DurationFastMs: Int = 130
+    const val DurationStandardMs: Int = 190
+    const val DurationEmphasizedMs: Int = 240
+    const val DurationCameraMs: Int = 260
+
+    /** Curva Emphasized Decelerate (M3): arranca imediatamente no 1º frame e desacelera suave. */
+    val DecelerateEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+
+    /** Curva Emphasized Accelerate (M3): saída ágil sem sensação de arrasto. */
+    val AccelerateEasing: Easing = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 
     fun <T> fastTween(reduceMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reduceMotion) snap() else tween(durationMillis = DurationFastMs, easing = FastOutSlowInEasing)
+        if (reduceMotion) snap() else tween(durationMillis = DurationFastMs, easing = DecelerateEasing)
 
     fun <T> standardTween(reduceMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reduceMotion) snap() else tween(durationMillis = DurationStandardMs, easing = FastOutSlowInEasing)
+        if (reduceMotion) snap() else tween(durationMillis = DurationStandardMs, easing = DecelerateEasing)
 
     fun <T> emphasizedTween(reduceMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reduceMotion) snap() else tween(durationMillis = DurationEmphasizedMs, easing = FastOutSlowInEasing)
+        if (reduceMotion) snap() else tween(durationMillis = DurationEmphasizedMs, easing = DecelerateEasing)
+
+    fun <T> cameraTween(reduceMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else tween(durationMillis = DurationCameraMs, easing = DecelerateEasing)
 
     fun <T> snappySpring(reduceMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reduceMotion) snap() else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+        if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
 
     fun <T> pressSpring(reduceMotion: Boolean): FiniteAnimationSpec<T> =
         if (reduceMotion) snap() else spring(dampingRatio = 0.75f, stiffness = 600f)
@@ -53,39 +65,55 @@ object CampusMotion {
         if (reduceMotion) {
             EnterTransition.None
         } else {
-            expandVertically(tween(DurationStandardMs, easing = FastOutSlowInEasing)) +
-                fadeIn(tween(DurationFastMs))
+            expandVertically(tween(DurationStandardMs, easing = DecelerateEasing)) +
+                fadeIn(tween(DurationFastMs, easing = LinearOutSlowInEasing))
         }
 
     fun shrinkFadeExit(reduceMotion: Boolean): ExitTransition =
         if (reduceMotion) {
             ExitTransition.None
         } else {
-            shrinkVertically(tween(180, easing = FastOutSlowInEasing)) +
-                fadeOut(tween(130))
+            shrinkVertically(tween(140, easing = AccelerateEasing)) +
+                fadeOut(tween(100))
+        }
+
+    fun topHudEnter(reduceMotion: Boolean): EnterTransition =
+        if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            slideInVertically(tween(DurationStandardMs, easing = DecelerateEasing)) { -it / 3 } +
+                fadeIn(tween(DurationFastMs, easing = LinearOutSlowInEasing))
+        }
+
+    fun topHudExit(reduceMotion: Boolean): ExitTransition =
+        if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            slideOutVertically(tween(140, easing = AccelerateEasing)) { -it / 3 } +
+                fadeOut(tween(100))
         }
 
     fun bottomSheetEnter(reduceMotion: Boolean): EnterTransition =
         if (reduceMotion) {
             EnterTransition.None
         } else {
-            slideInVertically(tween(DurationStandardMs, easing = FastOutSlowInEasing)) { it / 2 } +
-                fadeIn(tween(DurationFastMs))
+            slideInVertically(tween(DurationStandardMs, easing = DecelerateEasing)) { it / 3 } +
+                fadeIn(tween(DurationFastMs, easing = LinearOutSlowInEasing))
         }
 
     fun bottomSheetExit(reduceMotion: Boolean): ExitTransition =
         if (reduceMotion) {
             ExitTransition.None
         } else {
-            slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } +
-                fadeOut(tween(130))
+            slideOutVertically(tween(140, easing = AccelerateEasing)) { it / 3 } +
+                fadeOut(tween(100))
         }
 
     fun crossfadeTransform(reduceMotion: Boolean): ContentTransform =
         if (reduceMotion) {
             EnterTransition.None togetherWith ExitTransition.None
         } else {
-            fadeIn(tween(DurationFastMs)) togetherWith fadeOut(tween(110))
+            fadeIn(tween(110, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(80))
         }
 
     fun directionalTabTransform(reduceMotion: Boolean, forward: Boolean): ContentTransform =
@@ -93,17 +121,17 @@ object CampusMotion {
             EnterTransition.None togetherWith ExitTransition.None
         } else {
             val dir = if (forward) 1 else -1
-            (fadeIn(tween(DurationFastMs)) +
-                slideInHorizontally(tween(DurationStandardMs, easing = FastOutSlowInEasing)) { dir * it / 12 }) togetherWith
-                (fadeOut(tween(120)) +
-                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -dir * it / 16 })
+            (fadeIn(tween(DurationFastMs, easing = LinearOutSlowInEasing)) +
+                slideInHorizontally(tween(DurationStandardMs, easing = DecelerateEasing)) { dir * it / 12 }) togetherWith
+                (fadeOut(tween(100)) +
+                    slideOutHorizontally(tween(140, easing = FastOutSlowInEasing)) { -dir * it / 16 })
         }
 
     fun iconPopTransform(reduceMotion: Boolean): ContentTransform =
         if (reduceMotion) {
             EnterTransition.None togetherWith ExitTransition.None
         } else {
-            (fadeIn(tween(160)) + scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.82f)) togetherWith
-                (fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.86f))
+            (fadeIn(tween(130, easing = LinearOutSlowInEasing)) + scaleIn(tween(150, easing = DecelerateEasing), initialScale = 0.84f)) togetherWith
+                (fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.88f))
         }
 }

@@ -102,13 +102,29 @@ internal fun resolveRenderCacheBucket(item: RenderFeature): RenderCacheBucket = 
     }
 }
 
+internal data class CachedLabelSpec(
+    val featureId: String,
+    val layer: MapLayer,
+    val poiType: PoiType?,
+    val categoryLower: String,
+    val labelX: Float,
+    val labelY: Float,
+    val bboxMinX: Float,
+    val bboxMaxX: Float,
+    val minZoom: Float,
+    val primaryText: String,
+    val secondaryText: String?
+)
+
 /**
  * Cache geométrico imutável de um [RenderBatch], desacoplado de ocupação/seleção/filtros.
  * Preserva estritamente o z-order oficial das camadas (`0..9`) agrupando polígonos estáticos
  * single-ring e todas as vias (`WALKWAY`) em paths compostos por camada, mantendo trajetos
  * de ônibus (`BUS_ROUTE`) com seus IDs preservados para destaque individual ou por filtro.
+ * Também pré-indexa âncoras e metadados de rótulos fora da Main Thread (sem medir fontes).
  */
 internal class CampusMapGeometryCache(
+    val sourceBatch: RenderBatch,
     val groundBatch: StaticPolygonLayerBatch?,
     val groundOverflow: List<CachedDynamicGeometry>,
     val campusZones: List<CachedDynamicGeometry>,
@@ -119,7 +135,10 @@ internal class CampusMapGeometryCache(
     val walkwayOverflow: List<CachedDynamicGeometry>,
     val busRouteItems: List<CachedDynamicGeometry>,
     val foregroundItems: List<CachedDynamicGeometry>,
-    val pointItems: List<CachedDynamicGeometry>
+    val pointItems: List<CachedDynamicGeometry>,
+    val labelAnchorsById: Map<String, Pair<Float, Float>>,
+    val orderedLabelSpecs: List<CachedLabelSpec>,
+    val labelSpecsById: Map<String, CachedLabelSpec>
 ) {
     companion object {
         fun build(batch: RenderBatch): CampusMapGeometryCache {
@@ -134,8 +153,39 @@ internal class CampusMapGeometryCache(
             val busRouteItems = ArrayList<CachedDynamicGeometry>()
             val foregroundItems = ArrayList<CachedDynamicGeometry>()
             val pointItems = ArrayList<CachedDynamicGeometry>()
+            val labelAnchorsById = HashMap<String, Pair<Float, Float>>(batch.items.size)
+            val orderedLabelSpecs = ArrayList<CachedLabelSpec>()
+            val labelSpecsById = HashMap<String, CachedLabelSpec>()
 
             batch.items.forEachIndexed { index, item ->
+                labelAnchorsById[item.id] = item.labelX to item.labelY
+
+                val isLabeledLayer = item.layer == MapLayer.BUILDING ||
+                    item.layer == MapLayer.CAMPUS_ZONE ||
+                    item.layer == MapLayer.ROOM ||
+                    item.layer == MapLayer.POI
+                if (isLabeledLayer && item.primaryLabel.isNotBlank()) {
+                    val spec = CachedLabelSpec(
+                        featureId = item.id,
+                        layer = item.layer,
+                        poiType = item.poiType,
+                        categoryLower = item.category.lowercase(),
+                        labelX = item.labelX,
+                        labelY = item.labelY,
+                        bboxMinX = item.bboxMinX,
+                        bboxMaxX = item.bboxMaxX,
+                        minZoom = item.minZoom,
+                        primaryText = item.primaryLabel,
+                        secondaryText = if (item.layer == MapLayer.BUILDING && item.secondaryLabel.isNotBlank()) {
+                            item.secondaryLabel
+                        } else {
+                            null
+                        }
+                    )
+                    orderedLabelSpecs.add(spec)
+                    labelSpecsById[item.id] = spec
+                }
+
                 when (resolveRenderCacheBucket(item)) {
                     RenderCacheBucket.GROUND_STATIC,
                     RenderCacheBucket.OVERLAY_STATIC -> {
@@ -244,7 +294,10 @@ internal class CampusMapGeometryCache(
                 }
             }
 
+            orderedLabelSpecs.sortBy { labelPriority(it.layer) }
+
             return CampusMapGeometryCache(
+                sourceBatch = batch,
                 groundBatch = groundBatch,
                 groundOverflow = groundOverflow,
                 campusZones = campusZones,
@@ -255,8 +308,19 @@ internal class CampusMapGeometryCache(
                 walkwayOverflow = walkwayOverflow,
                 busRouteItems = busRouteItems,
                 foregroundItems = foregroundItems,
-                pointItems = pointItems
+                pointItems = pointItems,
+                labelAnchorsById = labelAnchorsById,
+                orderedLabelSpecs = orderedLabelSpecs,
+                labelSpecsById = labelSpecsById
             )
+        }
+
+        private fun labelPriority(layer: MapLayer): Int = when (layer) {
+            MapLayer.POI -> 0
+            MapLayer.ROOM -> 1
+            MapLayer.BUILDING -> 2
+            MapLayer.CAMPUS_ZONE -> 3
+            else -> 4
         }
 
         private fun toDynamicGeometry(
@@ -316,92 +380,55 @@ internal class CampusMapGeometryCache(
     }
 }
 
-internal data class CachedMapLabel(
-    val featureId: String,
-    val layer: MapLayer,
-    val poiType: PoiType?,
-    val categoryLower: String,
-    val labelX: Float,
-    val labelY: Float,
-    val bboxMinX: Float,
-    val bboxMaxX: Float,
-    val minZoom: Float,
+internal data class MeasuredMapLabel(
     val primaryLayout: TextLayoutResult,
     val secondaryLayout: TextLayoutResult?
 )
 
+/**
+ * Cache lazy de medição de rótulos: mede cada texto sob demanda apenas quando entra
+ * no viewport e satisfaz o `minZoom` atual, evitando bloquear a Main Thread medindo
+ * centenas de salas invisíveis durante a composição/entrada na aba.
+ */
 internal class CampusMapLabelCache(
-    val orderedLabels: List<CachedMapLabel>,
-    val byId: Map<String, CachedMapLabel>
+    geometryCache: CampusMapGeometryCache,
+    palette: MapCanvasPalette,
+    private val textMeasurer: TextMeasurer
 ) {
-    companion object {
-        fun build(
-            batch: RenderBatch,
-            palette: MapCanvasPalette,
-            textMeasurer: TextMeasurer
-        ): CampusMapLabelCache {
-            val buildingStyle = TextStyle(
-                color = palette.labelColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            val roomStyle = TextStyle(
-                color = palette.labelColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            val secondaryStyle = TextStyle(
-                color = palette.secondaryLabelColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Normal
-            )
+    val orderedSpecs: List<CachedLabelSpec> = geometryCache.orderedLabelSpecs
+    val specsById: Map<String, CachedLabelSpec> = geometryCache.labelSpecsById
 
-            val items = ArrayList<CachedMapLabel>()
-            val byId = HashMap<String, CachedMapLabel>()
+    private val buildingStyle = TextStyle(
+        color = palette.labelColor,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+    private val roomStyle = TextStyle(
+        color = palette.labelColor,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+    private val secondaryStyle = TextStyle(
+        color = palette.secondaryLabelColor,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Normal
+    )
 
-            for (item in batch.items) {
-                val isLabeledLayer = item.layer == MapLayer.BUILDING ||
-                    item.layer == MapLayer.CAMPUS_ZONE ||
-                    item.layer == MapLayer.ROOM ||
-                    item.layer == MapLayer.POI
-                if (!isLabeledLayer || item.primaryLabel.isBlank()) continue
+    private val measuredById = HashMap<String, MeasuredMapLabel>(32)
 
-                val style = if (item.layer == MapLayer.ROOM) roomStyle else buildingStyle
-                val primaryLayout = textMeasurer.measure(text = item.primaryLabel, style = style)
-                val secondaryLayout = if (item.layer == MapLayer.BUILDING && item.secondaryLabel.isNotBlank()) {
-                    textMeasurer.measure(text = item.secondaryLabel, style = secondaryStyle)
-                } else {
-                    null
-                }
-
-                val entry = CachedMapLabel(
-                    featureId = item.id,
-                    layer = item.layer,
-                    poiType = item.poiType,
-                    categoryLower = item.category.lowercase(),
-                    labelX = item.labelX,
-                    labelY = item.labelY,
-                    bboxMinX = item.bboxMinX,
-                    bboxMaxX = item.bboxMaxX,
-                    minZoom = item.minZoom,
-                    primaryLayout = primaryLayout,
-                    secondaryLayout = secondaryLayout
-                )
-                items.add(entry)
-                byId[item.id] = entry
-            }
-
-            items.sortBy { labelPriority(it.layer) }
-            return CampusMapLabelCache(orderedLabels = items, byId = byId)
+    fun getOrMeasure(spec: CachedLabelSpec): MeasuredMapLabel {
+        measuredById[spec.featureId]?.let { return it }
+        val style = if (spec.layer == MapLayer.ROOM) roomStyle else buildingStyle
+        val primaryLayout = textMeasurer.measure(text = spec.primaryText, style = style)
+        val secondaryLayout = spec.secondaryText?.let { sec ->
+            textMeasurer.measure(text = sec, style = secondaryStyle)
         }
-
-        private fun labelPriority(layer: MapLayer): Int = when (layer) {
-            MapLayer.POI -> 0
-            MapLayer.ROOM -> 1
-            MapLayer.BUILDING -> 2
-            MapLayer.CAMPUS_ZONE -> 3
-            else -> 4
-        }
+        val measured = MeasuredMapLabel(
+            primaryLayout = primaryLayout,
+            secondaryLayout = secondaryLayout
+        )
+        measuredById[spec.featureId] = measured
+        return measured
     }
 }
 

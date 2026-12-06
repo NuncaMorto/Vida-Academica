@@ -1,12 +1,6 @@
 package br.ufop.campus.ui.map
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,6 +41,10 @@ import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.map.CampusMapBottomHudState
 import br.ufop.campus.core.map.CampusMapController
 import br.ufop.campus.core.map.sanitizeMapAttributionText
+import br.ufop.campus.core.uniffi.FeatureInfo
+import br.ufop.campus.core.uniffi.FloorLabel
+import br.ufop.campus.core.uniffi.OccupancyStatus
+import br.ufop.campus.core.uniffi.RoomOccupancyItem
 import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
@@ -55,11 +55,20 @@ import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 
+private data class DetailSheetSnapshot(
+    val feature: FeatureInfo,
+    val occupancy: OccupancyStatus?,
+    val buildingOccupancy: List<RoomOccupancyItem>,
+    val floorLabels: List<FloorLabel>
+)
+
 @Composable
 fun CampusMapScreen(
     controller: CampusMapController,
     bottomBarClearanceDp: Dp,
     startBarClearanceDp: Dp = 0.dp,
+    isActive: Boolean = true,
+    isRenderVisible: Boolean = isActive,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalCampusThemeController.current.isDark
@@ -69,20 +78,27 @@ fun CampusMapScreen(
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
     var showBusSchedulesSheet by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .focusProperties { canFocus = isActive }
+            .then(if (!isActive) Modifier.clearAndSetSemantics {} else Modifier)
+    ) {
         CampusMapCanvas(
             controller = controller,
             showBuiltInHud = false,
             topHudInsetDp = if (isPlaceDetailOpen) 16.dp else 112.dp,
             bottomHudInsetDp = bottomBarClearanceDp + 52.dp,
             startHudInsetDp = startBarClearanceDp,
+            isActive = isActive,
+            isRenderVisible = isRenderVisible,
             modifier = Modifier.fillMaxSize()
         )
 
         AnimatedVisibility(
             visible = !isPlaceDetailOpen,
-            enter = if (a11y.reduceMotion) EnterTransition.None else slideInVertically { -it / 2 } + fadeIn(),
-            exit = if (a11y.reduceMotion) ExitTransition.None else slideOutVertically { -it / 2 } + fadeOut(),
+            enter = CampusMotion.topHudEnter(a11y.reduceMotion),
+            exit = CampusMotion.topHudExit(a11y.reduceMotion),
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             CampusMapTopHud(
@@ -105,7 +121,7 @@ fun CampusMapScreen(
         )
     }
 
-    if (showBusSchedulesSheet) {
+    if (showBusSchedulesSheet && isActive) {
         CampusBusScheduleSheet(
             onDismiss = { showBusSchedulesSheet = false }
         )
@@ -245,9 +261,14 @@ private fun CampusMapBottomHud(
     ) {
         val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
         val selected = bottomState.selectedFeature
-        var lastSelected by remember { mutableStateOf(selected) }
+        var lastSnapshot by remember { mutableStateOf<DetailSheetSnapshot?>(null) }
         if (selected != null) {
-            lastSelected = selected
+            lastSnapshot = DetailSheetSnapshot(
+                feature = selected,
+                occupancy = bottomState.selectedOccupancy,
+                buildingOccupancy = bottomState.selectedBuildingOccupancy,
+                floorLabels = bottomState.availableFloors
+            )
         }
 
         AnimatedVisibility(
@@ -255,12 +276,12 @@ private fun CampusMapBottomHud(
             enter = CampusMotion.bottomSheetEnter(reduceMotion),
             exit = CampusMotion.bottomSheetExit(reduceMotion)
         ) {
-            lastSelected?.let { sheetFeature ->
+            lastSnapshot?.let { snap ->
                 CampusMapDetailSheet(
-                    feature = sheetFeature,
-                    occupancy = bottomState.selectedOccupancy,
-                    buildingOccupancy = bottomState.selectedBuildingOccupancy,
-                    floorLabels = bottomState.availableFloors,
+                    feature = snap.feature,
+                    occupancy = snap.occupancy,
+                    buildingOccupancy = snap.buildingOccupancy,
+                    floorLabels = snap.floorLabels,
                     isDark = isDark,
                     onSelectRoomId = controller::focusFeature,
                     onOpenBusSchedules = onOpenBusSchedules,

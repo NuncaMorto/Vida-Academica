@@ -1,7 +1,6 @@
 package br.ufop.campus.ui.map
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,15 +20,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,7 +75,9 @@ fun CampusMapCanvas(
     showBuiltInHud: Boolean = true,
     topHudInsetDp: Dp = 0.dp,
     bottomHudInsetDp: Dp = 0.dp,
-    startHudInsetDp: Dp = 0.dp
+    startHudInsetDp: Dp = 0.dp,
+    isActive: Boolean = true,
+    isRenderVisible: Boolean = isActive
 ) {
     val canvasState by controller.canvasState.collectAsState()
     val isDark = LocalCampusThemeController.current.isDark
@@ -109,20 +111,20 @@ fun CampusMapCanvas(
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var transform by remember { mutableStateOf(MapViewportTransform()) }
     var hasInitialFit by remember { mutableStateOf(false) }
-    var gestureInterruptToken by remember { mutableIntStateOf(0) }
+    var focusAnimationJob by remember { mutableStateOf<Job?>(null) }
 
     val focusAnimProgress = remember { Animatable(0f) }
     val selectionPulseProgress = remember { Animatable(1f) }
     val canvasScope = rememberCoroutineScope()
 
-    LaunchedEffect(canvasState.selectedFeatureId, a11y.reduceMotion) {
-        if (canvasState.selectedFeatureId == null || a11y.reduceMotion) {
+    LaunchedEffect(canvasState.selectedFeatureId, a11y.reduceMotion, isActive) {
+        if (!isActive || canvasState.selectedFeatureId == null || a11y.reduceMotion) {
             selectionPulseProgress.snapTo(1f)
         } else {
             selectionPulseProgress.snapTo(0f)
             selectionPulseProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 420, easing = CampusMotion.DecelerateEasing)
             )
         }
     }
@@ -142,10 +144,8 @@ fun CampusMapCanvas(
         }
     }
     val labelCache = remember(geometryCache, palette, density, fontScale) {
-        if (geometryCache != null && batch != null) {
-            CampusMapLabelCache.build(batch = batch, palette = palette, textMeasurer = textMeasurer)
-        } else {
-            null
+        geometryCache?.let { geo ->
+            CampusMapLabelCache(geometryCache = geo, palette = palette, textMeasurer = textMeasurer)
         }
     }
 
@@ -169,7 +169,7 @@ fun CampusMapCanvas(
         }
     }
 
-    LaunchedEffect(canvasState.pendingFocus, viewportSize, gestureInterruptToken) {
+    LaunchedEffect(canvasState.pendingFocus, viewportSize) {
         val focus = canvasState.pendingFocus ?: return@LaunchedEffect
         if (viewportSize.width <= 0 || viewportSize.height <= 0) return@LaunchedEffect
 
@@ -188,29 +188,29 @@ fun CampusMapCanvas(
             startInsetDp = startHudInsetDp.value
         )
         hasInitialFit = true
-        val tokenAtStart = gestureInterruptToken
-        if (a11y.reduceMotion) {
+        focusAnimationJob?.cancel()
+        focusAnimationJob = null
+        controller.consumePendingFocus()
+        if (a11y.reduceMotion || !isActive) {
             transform = target
         } else {
             val start = transform
-            focusAnimProgress.snapTo(0f)
-            focusAnimProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
-            ) {
-                if (gestureInterruptToken != tokenAtStart) return@animateTo
-                val t = value
-                transform = MapViewportTransform(
-                    offsetX = start.offsetX + (target.offsetX - start.offsetX) * t,
-                    offsetY = start.offsetY + (target.offsetY - start.offsetY) * t,
-                    zoomDpPerMeter = start.zoomDpPerMeter + (target.zoomDpPerMeter - start.zoomDpPerMeter) * t
-                )
-            }
-            if (gestureInterruptToken == tokenAtStart) {
+            focusAnimationJob = canvasScope.launch {
+                focusAnimProgress.snapTo(0f)
+                focusAnimProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = CampusMotion.cameraTween(false)
+                ) {
+                    val t = value
+                    transform = MapViewportTransform(
+                        offsetX = start.offsetX + (target.offsetX - start.offsetX) * t,
+                        offsetY = start.offsetY + (target.offsetY - start.offsetY) * t,
+                        zoomDpPerMeter = start.zoomDpPerMeter + (target.zoomDpPerMeter - start.zoomDpPerMeter) * t
+                    )
+                }
                 transform = target
             }
         }
-        controller.consumePendingFocus()
     }
 
     Box(
@@ -222,77 +222,60 @@ fun CampusMapCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { viewportSize = it }
-                .pointerInput(density) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        if (focusAnimProgress.isRunning) {
-                            gestureInterruptToken += 1
-                        }
-                        transform = CampusMapMath.applyPanAndZoom(
-                            current = transform,
-                            panDeltaX = pan.x,
-                            panDeltaY = pan.y,
-                            zoomFactor = zoom,
-                            centroidX = centroid.x,
-                            centroidY = centroid.y,
-                            density = density
-                        )
-                    }
-                }
-                .pointerInput(density, a11y.reduceMotion) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            val mapPt = CampusMapMath.screenToMap(
-                                screenX = offset.x,
-                                screenY = offset.y,
-                                transform = transform,
-                                density = density
-                            )
-                            controller.onMapTap(
-                                mapX = mapPt.x,
-                                mapY = mapPt.y,
-                                zoom = transform.zoomDpPerMeter
-                            )
-                        },
-                        onDoubleTap = { offset ->
-                            val start = transform
-                            val target = CampusMapMath.applyPanAndZoom(
-                                current = start,
-                                panDeltaX = 0f,
-                                panDeltaY = 0f,
-                                zoomFactor = 1.75f,
-                                centroidX = offset.x,
-                                centroidY = offset.y,
-                                density = density
-                            )
-                            if (a11y.reduceMotion) {
-                                transform = target
-                            } else {
-                                gestureInterruptToken += 1
-                                val tokenAtStart = gestureInterruptToken
-                                canvasScope.launch {
-                                    focusAnimProgress.snapTo(0f)
-                                    focusAnimProgress.animateTo(
-                                        targetValue = 1f,
-                                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
-                                    ) {
-                                        if (gestureInterruptToken != tokenAtStart) return@animateTo
-                                        val t = value
-                                        transform = MapViewportTransform(
-                                            offsetX = start.offsetX + (target.offsetX - start.offsetX) * t,
-                                            offsetY = start.offsetY + (target.offsetY - start.offsetY) * t,
-                                            zoomDpPerMeter = start.zoomDpPerMeter + (target.zoomDpPerMeter - start.zoomDpPerMeter) * t
-                                        )
+                .then(
+                    if (isActive) {
+                        Modifier
+                            .pointerInput(density) {
+                                detectTransformGestures { centroid, pan, zoom, _ ->
+                                    if (focusAnimationJob != null) {
+                                        focusAnimationJob?.cancel()
+                                        focusAnimationJob = null
                                     }
-                                    if (gestureInterruptToken == tokenAtStart) {
-                                        transform = target
-                                    }
+                                    transform = CampusMapMath.applyPanAndZoom(
+                                        current = transform,
+                                        panDeltaX = pan.x,
+                                        panDeltaY = pan.y,
+                                        zoomFactor = zoom,
+                                        centroidX = centroid.x,
+                                        centroidY = centroid.y,
+                                        density = density
+                                    )
                                 }
                             }
-                        }
-                    )
-                }
+                            .pointerInput(density) {
+                                // Apenas onTap (sem onDoubleTap) garante resposta instantânea (0ms de delay)
+                                // em toques simples no mapa, mantendo pinça fluida e paridade com iOS.
+                                detectTapGestures(
+                                    onTap = { offset ->
+                                        val mapPt = CampusMapMath.screenToMap(
+                                            screenX = offset.x,
+                                            screenY = offset.y,
+                                            transform = transform,
+                                            density = density
+                                        )
+                                        controller.onMapTap(
+                                            mapX = mapPt.x,
+                                            mapY = mapPt.y,
+                                            zoom = transform.zoomDpPerMeter
+                                        )
+                                    }
+                                )
+                            }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
+            if (!isRenderVisible) return@Canvas
             val geo = geometryCache ?: return@Canvas
+            val drawBatch = if (batch != null &&
+                batch.campusId == geo.sourceBatch.campusId &&
+                batch.activeFloor == geo.sourceBatch.activeFloor
+            ) {
+                batch
+            } else {
+                geo.sourceBatch
+            }
             val zoomDpPerM = CampusMapMath.clampZoom(transform.zoomDpPerMeter)
             val pxPerMeter = zoomDpPerM * density
             val selectedId = canvasState.selectedFeatureId
@@ -324,7 +307,7 @@ fun CampusMapCanvas(
                 }
                 drawDynamicList(
                     items = geo.groundOverflow,
-                    renderBatch = batch,
+                    renderBatch = drawBatch,
                     visibleRect = visibleRect,
                     zoomDpPerM = zoomDpPerM,
                     pxPerMeter = pxPerMeter,
@@ -339,7 +322,7 @@ fun CampusMapCanvas(
 
                 drawDynamicList(
                     items = geo.campusZones,
-                    renderBatch = batch,
+                    renderBatch = drawBatch,
                     visibleRect = visibleRect,
                     zoomDpPerM = zoomDpPerM,
                     pxPerMeter = pxPerMeter,
@@ -364,7 +347,7 @@ fun CampusMapCanvas(
                 }
                 drawDynamicList(
                     items = geo.overlayStaticOverflow,
-                    renderBatch = batch,
+                    renderBatch = drawBatch,
                     visibleRect = visibleRect,
                     zoomDpPerM = zoomDpPerM,
                     pxPerMeter = pxPerMeter,
@@ -391,7 +374,7 @@ fun CampusMapCanvas(
                 }
                 drawDynamicList(
                     items = geo.walkwayOverflow,
-                    renderBatch = batch,
+                    renderBatch = drawBatch,
                     visibleRect = visibleRect,
                     zoomDpPerM = zoomDpPerM,
                     pxPerMeter = pxPerMeter,
@@ -416,7 +399,7 @@ fun CampusMapCanvas(
 
                 drawDynamicList(
                     items = geo.foregroundItems,
-                    renderBatch = batch,
+                    renderBatch = drawBatch,
                     visibleRect = visibleRect,
                     zoomDpPerM = zoomDpPerM,
                     pxPerMeter = pxPerMeter,
@@ -450,15 +433,15 @@ fun CampusMapCanvas(
                 poiPainters = poiPainters
             )
 
-            // Pulso expansivo breve (1 onda, sem loop infinito) no local selecionado.
+            // Pulso expansivo breve (1 onda, lookup O(1) via labelAnchorsById) no local selecionado.
             val pulseT = selectionPulseProgress.value
             if (selectedId != null && pulseT < 0.99f && !a11y.reduceMotion) {
-                val pulseTarget = batch?.items?.firstOrNull { it.id == selectedId }
-                if (pulseTarget != null) {
-                    val sx = pulseTarget.labelX * pxPerMeter + transform.offsetX
-                    val sy = pulseTarget.labelY * pxPerMeter + transform.offsetY
+                val anchor = geo.labelAnchorsById[selectedId]
+                if (anchor != null) {
+                    val sx = anchor.first * pxPerMeter + transform.offsetX
+                    val sy = anchor.second * pxPerMeter + transform.offsetY
                     val baseRadiusPx = 14f * density
-                    val expandedRadiusPx = baseRadiusPx + (34f * density) * pulseT
+                    val expandedRadiusPx = baseRadiusPx + (32f * density) * pulseT
                     val pulseAlpha = ((1f - pulseT) * 0.42f).coerceIn(0f, 0.42f)
                     drawCircle(
                         color = accentColor.copy(alpha = pulseAlpha),
@@ -697,9 +680,10 @@ private fun DrawScope.drawCachedLabels(
     val marginPx = 8f * density
 
     if (selectedId != null) {
-        labelCache.byId[selectedId]?.let { selectedLabel ->
+        labelCache.specsById[selectedId]?.let { selectedSpec ->
             tryDrawCachedLabel(
-                entry = selectedLabel,
+                spec = selectedSpec,
+                labelCache = labelCache,
                 collisionBuffer = collisionBuffer,
                 visibleRect = visibleRect,
                 transform = transform,
@@ -711,16 +695,17 @@ private fun DrawScope.drawCachedLabels(
         }
     }
 
-    for (entry in labelCache.orderedLabels) {
-        if (entry.featureId == selectedId) continue
+    for (spec in labelCache.orderedSpecs) {
+        if (spec.featureId == selectedId) continue
         if (activePoiFilter != null &&
-            entry.layer == MapLayer.POI &&
-            !matchesRenderPoiFilter(entry.layer, entry.poiType, entry.categoryLower, activePoiFilter)
+            spec.layer == MapLayer.POI &&
+            !matchesRenderPoiFilter(spec.layer, spec.poiType, spec.categoryLower, activePoiFilter)
         ) {
             continue
         }
         tryDrawCachedLabel(
-            entry = entry,
+            spec = spec,
+            labelCache = labelCache,
             collisionBuffer = collisionBuffer,
             visibleRect = visibleRect,
             transform = transform,
@@ -733,7 +718,8 @@ private fun DrawScope.drawCachedLabels(
 }
 
 private fun DrawScope.tryDrawCachedLabel(
-    entry: CachedMapLabel,
+    spec: CachedLabelSpec,
+    labelCache: CampusMapLabelCache,
     collisionBuffer: LabelCollisionBuffer,
     visibleRect: MapRect2D,
     transform: MapViewportTransform,
@@ -742,15 +728,16 @@ private fun DrawScope.tryDrawCachedLabel(
     density: Float,
     paddingPx: Float
 ) {
-    if (zoomDpPerM < entry.minZoom) return
-    if (!CampusMapMath.pointInRect(entry.labelX, entry.labelY, visibleRect)) return
+    if (zoomDpPerM < spec.minZoom) return
+    if (!CampusMapMath.pointInRect(spec.labelX, spec.labelY, visibleRect)) return
 
-    val primaryW = entry.primaryLayout.size.width.toFloat()
-    val primaryH = entry.primaryLayout.size.height.toFloat()
-    if (entry.layer == MapLayer.ROOM) {
+    val measured = labelCache.getOrMeasure(spec)
+    val primaryW = measured.primaryLayout.size.width.toFloat()
+    val primaryH = measured.primaryLayout.size.height.toFloat()
+    if (spec.layer == MapLayer.ROOM) {
         val fits = CampusMapMath.shouldShowSecondaryLabel(
-            bboxMinX = entry.bboxMinX,
-            bboxMaxX = entry.bboxMaxX,
+            bboxMinX = spec.bboxMinX,
+            bboxMaxX = spec.bboxMaxX,
             zoomDpPerMeter = zoomDpPerM,
             density = density,
             textWidthPx = primaryW
@@ -758,10 +745,10 @@ private fun DrawScope.tryDrawCachedLabel(
         if (!fits) return
     }
 
-    val screenX = entry.labelX * pxPerMeter + transform.offsetX
-    val screenY = entry.labelY * pxPerMeter + transform.offsetY
+    val screenX = spec.labelX * pxPerMeter + transform.offsetX
+    val screenY = spec.labelY * pxPerMeter + transform.offsetY
     val left = screenX - primaryW * 0.5f
-    val top = if (entry.layer == MapLayer.POI) {
+    val top = if (spec.layer == MapLayer.POI) {
         screenY + (POI_BADGE_BASE_RADIUS_DP + 3f) * density
     } else {
         screenY - primaryH * 0.5f
@@ -773,16 +760,16 @@ private fun DrawScope.tryDrawCachedLabel(
     if (!collisionBuffer.tryPlace(left, top, right, bottom, paddingPx = paddingPx)) return
 
     drawText(
-        textLayoutResult = entry.primaryLayout,
+        textLayoutResult = measured.primaryLayout,
         topLeft = Offset(x = left, y = top)
     )
 
-    val secLayout = entry.secondaryLayout ?: return
+    val secLayout = measured.secondaryLayout ?: return
     val secW = secLayout.size.width.toFloat()
     val secH = secLayout.size.height.toFloat()
     if (CampusMapMath.shouldShowSecondaryLabel(
-            bboxMinX = entry.bboxMinX,
-            bboxMaxX = entry.bboxMaxX,
+            bboxMinX = spec.bboxMinX,
+            bboxMaxX = spec.bboxMaxX,
             zoomDpPerMeter = zoomDpPerM,
             density = density,
             textWidthPx = secW

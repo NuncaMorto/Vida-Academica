@@ -320,22 +320,31 @@ class CampusMapController private constructor(
             selectFloorLocked(floor)
             return
         }
+        val previousFloor = _state.value.activeFloor
+        if (previousFloor == floor) return
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
         mapActionJob?.cancel()
+        // Atualização otimista imediata da pílula de andar (paridade com iOS, 0ms de delay).
+        commitState { prev -> prev.copy(activeFloor = floor, errorMessage = null) }
         mapActionJob = scope.launch {
             loadJob?.join()
             if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            selectFloorLocked(floor, expectedGeneration = gen)
+            selectFloorLocked(floor, expectedGeneration = gen, rollbackFloor = previousFloor)
         }
     }
 
-    private fun selectFloorLocked(floor: Int, expectedGeneration: Long? = null) {
+    private fun selectFloorLocked(
+        floor: Int,
+        expectedGeneration: Long? = null,
+        rollbackFloor: Int? = null
+    ) {
         synchronized(engineLock) {
             if (closed) return
             if (expectedGeneration != null && navigationGeneration.get() != expectedGeneration) return
             val current = _state.value
-            if (current.activeFloor == floor) return
+            if (rollbackFloor == null && current.activeFloor == floor) return
+            if (current.renderBatch?.activeFloor == floor && current.activeFloor == floor) return
             val engine = nativeEngine ?: return
             try {
                 val effectiveTs = effectiveTimestampIso(current.timestampIso)
@@ -366,7 +375,12 @@ class CampusMapController private constructor(
                     )
                 }
             } catch (err: Throwable) {
-                commitState { it.copy(errorMessage = err.message) }
+                commitState { prev ->
+                    prev.copy(
+                        activeFloor = rollbackFloor ?: prev.activeFloor,
+                        errorMessage = err.message
+                    )
+                }
             }
         }
     }
@@ -770,14 +784,26 @@ class CampusMapController private constructor(
         val engine = nativeEngine ?: return
         try {
             val focus = engine.getCameraFocus(featureId) ?: return
-            val batch = applyCameraFocusLocked(engine, focus)
+            val prepared = prepareCameraFocusLocked(engine, focus)
+            val batch = prepared?.batch
             val feat = runCatching { engine.getFeature(focus.featureId) }.getOrNull()
             val effectiveTs = effectiveTimestampIso(_state.value.timestampIso)
             val occ = resolveOccupancyLocked(engine, feat, effectiveTs)
             val buildingOcc = resolveBuildingOccupancyLocked(engine, feat, effectiveTs)
             val floors = resolveAvailableFloorsLocked(engine, feat, batch ?: _state.value.renderBatch)
             commitState { prev ->
+                val targetBatch = batch ?: prev.renderBatch
+                val nextGeoRev = if (batch != null) {
+                    nextGeometryRevision(prev.renderBatch, batch, prev.geometryRevision)
+                } else {
+                    prev.geometryRevision
+                }
                 prev.copy(
+                    activeCampusId = prepared?.focus?.campusId ?: prev.activeCampusId,
+                    activeFloor = prepared?.focus?.targetFloor ?: prev.activeFloor,
+                    renderBatch = targetBatch,
+                    geometryRevision = nextGeoRev,
+                    pendingFocus = prepared?.focus ?: prev.pendingFocus,
                     selectedFeature = feat,
                     selectedOccupancy = occ,
                     selectedBuildingOccupancy = buildingOcc,
@@ -839,7 +865,8 @@ class CampusMapController private constructor(
             val effectiveTs = effectiveTimestampIso(_state.value.timestampIso)
             when (res) {
                 is Resolution.ExactRoom -> {
-                    val batch = applyCameraFocusLocked(engine, res.cameraFocus)
+                    val prepared = prepareCameraFocusLocked(engine, res.cameraFocus)
+                    val batch = prepared?.batch
                     val isBuildingFallbackFocus = res.cameraFocus.featureId != res.roomId
                     val feat = if (isBuildingFallbackFocus) {
                         runCatching { engine.getFeature(res.cameraFocus.featureId) }.getOrNull()
@@ -859,8 +886,19 @@ class CampusMapController private constructor(
                         emptyList()
                     }
                     val floors = resolveAvailableFloorsLocked(engine, feat, batch ?: _state.value.renderBatch)
-                    commitState {
-                        it.copy(
+                    commitState { prev ->
+                        val targetBatch = batch ?: prev.renderBatch
+                        val nextGeoRev = if (batch != null) {
+                            nextGeometryRevision(prev.renderBatch, batch, prev.geometryRevision)
+                        } else {
+                            prev.geometryRevision
+                        }
+                        prev.copy(
+                            activeCampusId = prepared?.focus?.campusId ?: prev.activeCampusId,
+                            activeFloor = prepared?.focus?.targetFloor ?: prev.activeFloor,
+                            renderBatch = targetBatch,
+                            geometryRevision = nextGeoRev,
+                            pendingFocus = prepared?.focus ?: prev.pendingFocus,
                             selectedFeature = feat,
                             selectedOccupancy = occ,
                             selectedBuildingOccupancy = buildingOcc,
@@ -875,7 +913,8 @@ class CampusMapController private constructor(
                     }
                 }
                 is Resolution.BuildingFallback -> {
-                    val batch = applyCameraFocusLocked(engine, res.cameraFocus)
+                    val prepared = prepareCameraFocusLocked(engine, res.cameraFocus)
+                    val batch = prepared?.batch
                     val feat = runCatching { engine.getFeature(res.buildingId) }.getOrNull()
                     val buildingOcc = if (feat != null) {
                         resolveBuildingOccupancyLocked(engine, feat, effectiveTs)
@@ -884,8 +923,19 @@ class CampusMapController private constructor(
                             .getOrDefault(emptyList())
                     }
                     val floors = resolveAvailableFloorsLocked(engine, feat, batch ?: _state.value.renderBatch)
-                    commitState {
-                        it.copy(
+                    commitState { prev ->
+                        val targetBatch = batch ?: prev.renderBatch
+                        val nextGeoRev = if (batch != null) {
+                            nextGeometryRevision(prev.renderBatch, batch, prev.geometryRevision)
+                        } else {
+                            prev.geometryRevision
+                        }
+                        prev.copy(
+                            activeCampusId = prepared?.focus?.campusId ?: prev.activeCampusId,
+                            activeFloor = prepared?.focus?.targetFloor ?: prev.activeFloor,
+                            renderBatch = targetBatch,
+                            geometryRevision = nextGeoRev,
+                            pendingFocus = prepared?.focus ?: prev.pendingFocus,
                             selectedFeature = feat,
                             selectedOccupancy = null,
                             selectedBuildingOccupancy = buildingOcc,
@@ -944,10 +994,15 @@ class CampusMapController private constructor(
         return batch?.floorLabels.orEmpty()
     }
 
-    private fun applyCameraFocusLocked(
+    private data class PreparedCameraFocus(
+        val focus: CameraFocus,
+        val batch: RenderBatch?
+    )
+
+    private fun prepareCameraFocusLocked(
         engine: CampusMapEngineGateway,
         focus: CameraFocus
-    ): RenderBatch? {
+    ): PreparedCameraFocus? {
         if (focus.campusId != _state.value.activeCampusId) {
             val switched = runCatching { engine.setActiveCampus(focus.campusId) }.isSuccess
             if (!switched) return null
@@ -955,22 +1010,7 @@ class CampusMapController private constructor(
         val batch = runCatching {
             engine.getRenderBatch(focus.targetFloor, effectiveTimestampIso(_state.value.timestampIso))
         }.getOrNull()
-        commitState { prev ->
-            val targetBatch = batch ?: prev.renderBatch
-            val nextGeoRev = if (batch != null) {
-                nextGeometryRevision(prev.renderBatch, batch, prev.geometryRevision)
-            } else {
-                prev.geometryRevision
-            }
-            prev.copy(
-                activeCampusId = focus.campusId,
-                activeFloor = focus.targetFloor,
-                renderBatch = targetBatch,
-                geometryRevision = nextGeoRev,
-                pendingFocus = focus
-            )
-        }
-        return batch
+        return PreparedCameraFocus(focus = focus, batch = batch)
     }
 
     private fun nextGeometryRevision(
@@ -1034,7 +1074,7 @@ class CampusMapController private constructor(
     }
 
     private companion object {
-        const val DEFAULT_SEARCH_DEBOUNCE_MS = 135L
+        const val DEFAULT_SEARCH_DEBOUNCE_MS = 75L
         val SAO_PAULO_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
     }
 }

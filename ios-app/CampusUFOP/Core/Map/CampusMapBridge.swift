@@ -467,7 +467,7 @@ public final class CampusMapBridge {
 
         searchDebounceTask = Task { [weak self] in
             do {
-                try await Task.sleep(nanoseconds: 135_000_000)
+                try await Task.sleep(nanoseconds: 75_000_000)
             } catch {
                 return
             }

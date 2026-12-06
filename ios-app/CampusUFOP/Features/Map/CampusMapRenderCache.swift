@@ -6,13 +6,13 @@ import UIKit
 
 // MARK: - Cache Geométrico e de Rótulos para Canvas 2D Offline (iOS)
 
-internal struct CampusStaticLayerBatch {
+internal struct CampusStaticLayerBatch: @unchecked Sendable {
     let layer: CampusMapLayer
     let path: Path
     let bounds: CampusMapRect2D
 }
 
-internal struct CampusCachedDynamicItem: Identifiable {
+internal struct CampusCachedDynamicItem: Identifiable, @unchecked Sendable {
     let featureIndex: Int
     let id: String
     let layer: CampusMapLayer
@@ -32,7 +32,20 @@ internal struct CampusCachedDynamicItem: Identifiable {
     let categoryLower: String
 }
 
-internal struct CampusMapGeometryCache {
+internal struct CampusCachedLabelSpec: Sendable {
+    let featureId: String
+    let layer: CampusMapLayer
+    let labelX: Float
+    let labelY: Float
+    let bboxMinX: Float
+    let bboxMaxX: Float
+    let minZoom: Float
+    let primaryLabel: String
+    let secondaryLabel: String?
+}
+
+internal struct CampusMapGeometryCache: @unchecked Sendable {
+    let sourceBatch: CampusRenderBatch
     let groundBatch: CampusStaticLayerBatch?
     let groundOverflow: [CampusCachedDynamicItem]
     let campusZones: [CampusCachedDynamicItem]
@@ -43,6 +56,8 @@ internal struct CampusMapGeometryCache {
     let walkwayOverflow: [CampusCachedDynamicItem]
     let busRoutes: [CampusCachedDynamicItem]
     let foregroundItems: [CampusCachedDynamicItem]
+    let orderedLabelSpecs: [CampusCachedLabelSpec]
+    let labelSpecsById: [String: CampusCachedLabelSpec]
 
     static func build(from batch: CampusRenderBatch) -> CampusMapGeometryCache {
         var staticPaths: [CampusMapLayer: Path] = [:]
@@ -55,8 +70,26 @@ internal struct CampusMapGeometryCache {
         var walkwayOverflow: [CampusCachedDynamicItem] = []
         var busRoutes: [CampusCachedDynamicItem] = []
         var foregroundItems: [CampusCachedDynamicItem] = []
+        var orderedLabelSpecs: [CampusCachedLabelSpec] = []
+        var labelSpecsById: [String: CampusCachedLabelSpec] = [:]
 
         for (index, item) in batch.items.enumerated() {
+            if (item.layer == .building || item.layer == .campusZone || item.layer == .room || item.layer == .poi) && !item.primaryLabel.isEmpty {
+                let spec = CampusCachedLabelSpec(
+                    featureId: item.id,
+                    layer: item.layer,
+                    labelX: item.labelX,
+                    labelY: item.labelY,
+                    bboxMinX: item.bboxMinX,
+                    bboxMaxX: item.bboxMaxX,
+                    minZoom: item.minZoom,
+                    primaryLabel: item.primaryLabel,
+                    secondaryLabel: (item.layer == .building && !item.secondaryLabel.isEmpty) ? item.secondaryLabel : nil
+                )
+                orderedLabelSpecs.append(spec)
+                labelSpecsById[item.id] = spec
+            }
+
             switch item.layer {
             case .campusGround, .greenArea, .parking, .sports:
                 if item.geomKind == .polygon && item.ringCount == 1 && item.minZoom <= 0 {
@@ -142,7 +175,10 @@ internal struct CampusMapGeometryCache {
             }
         }
 
+        orderedLabelSpecs.sort { labelPriority($0.layer) < labelPriority($1.layer) }
+
         return CampusMapGeometryCache(
+            sourceBatch: batch,
             groundBatch: groundBatch,
             groundOverflow: groundOverflow,
             campusZones: campusZones,
@@ -152,8 +188,20 @@ internal struct CampusMapGeometryCache {
             walkwayBounds: walkwayBounds,
             walkwayOverflow: walkwayOverflow,
             busRoutes: busRoutes,
-            foregroundItems: foregroundItems
+            foregroundItems: foregroundItems,
+            orderedLabelSpecs: orderedLabelSpecs,
+            labelSpecsById: labelSpecsById
         )
+    }
+
+    private static func labelPriority(_ layer: CampusMapLayer) -> Int {
+        switch layer {
+        case .poi: return 0
+        case .room: return 1
+        case .building: return 2
+        case .campusZone: return 3
+        default: return 4
+        }
     }
 
     private static func makeDynamicItem(
@@ -219,85 +267,61 @@ internal struct CampusMapGeometryCache {
     }
 }
 
-internal struct CampusCachedLabelItem {
-    let featureId: String
-    let layer: CampusMapLayer
-    let labelX: Float
-    let labelY: Float
-    let bboxMinX: Float
-    let bboxMaxX: Float
-    let minZoom: Float
+internal struct CampusMeasuredLabel {
     let primaryText: Text
     let primarySize: CGSize
     let secondaryText: Text?
     let secondarySize: CGSize
 }
 
-internal struct CampusMapLabelCache {
-    let orderedLabels: [CampusCachedLabelItem]
-    let byId: [String: CampusCachedLabelItem]
+/// Cache lazy de rótulos (paridade com Android): mede e constrói `Text` apenas quando
+/// o rótulo passa no culling de viewport e `minZoom`, evitando bloqueio da Main Thread.
+internal final class CampusMapLabelCache {
+    let orderedSpecs: [CampusCachedLabelSpec]
+    let specsById: [String: CampusCachedLabelSpec]
+    private let palette: MapCanvasPalette
+    private var measuredById: [String: CampusMeasuredLabel] = [:]
 
-    static func build(from batch: CampusRenderBatch, palette: MapCanvasPalette) -> CampusMapLabelCache {
-        var ordered: [CampusCachedLabelItem] = []
-        var byId: [String: CampusCachedLabelItem] = [:]
-
-        for item in batch.items {
-            guard item.layer == .building || item.layer == .campusZone || item.layer == .room || item.layer == .poi else {
-                continue
-            }
-            guard !item.primaryLabel.isEmpty else { continue }
-
-            let primaryFontSize: CGFloat = item.layer == .room ? 10 : 12
-            let primaryText = Text(item.primaryLabel)
-                .font(CampusTheme.font(size: primaryFontSize, weight: .semibold))
-                .foregroundStyle(palette.labelColor)
-            let primarySize = estimateTextSize(
-                item.primaryLabel,
-                fontSize: primaryFontSize,
-                isBold: true
-            )
-
-            let secText: Text?
-            let secSize: CGSize
-            if item.layer == .building && !item.secondaryLabel.isEmpty {
-                secText = Text(item.secondaryLabel)
-                    .font(CampusTheme.font(size: 10, weight: .regular))
-                    .foregroundStyle(palette.secondaryLabelColor)
-                secSize = estimateTextSize(item.secondaryLabel, fontSize: 10, isBold: false)
-            } else {
-                secText = nil
-                secSize = .zero
-            }
-
-            let entry = CampusCachedLabelItem(
-                featureId: item.id,
-                layer: item.layer,
-                labelX: item.labelX,
-                labelY: item.labelY,
-                bboxMinX: item.bboxMinX,
-                bboxMaxX: item.bboxMaxX,
-                minZoom: item.minZoom,
-                primaryText: primaryText,
-                primarySize: primarySize,
-                secondaryText: secText,
-                secondarySize: secSize
-            )
-            ordered.append(entry)
-            byId[item.id] = entry
-        }
-
-        ordered.sort { labelPriority($0.layer) < labelPriority($1.layer) }
-        return CampusMapLabelCache(orderedLabels: ordered, byId: byId)
+    init(geometryCache: CampusMapGeometryCache, palette: MapCanvasPalette) {
+        self.orderedSpecs = geometryCache.orderedLabelSpecs
+        self.specsById = geometryCache.labelSpecsById
+        self.palette = palette
     }
 
-    private static func labelPriority(_ layer: CampusMapLayer) -> Int {
-        switch layer {
-        case .poi: return 0
-        case .room: return 1
-        case .building: return 2
-        case .campusZone: return 3
-        default: return 4
+    func getOrMeasure(_ spec: CampusCachedLabelSpec) -> CampusMeasuredLabel {
+        if let cached = measuredById[spec.featureId] {
+            return cached
         }
+        let primaryFontSize: CGFloat = spec.layer == .room ? 10 : 12
+        let primaryText = Text(spec.primaryLabel)
+            .font(CampusTheme.font(size: primaryFontSize, weight: .semibold))
+            .foregroundStyle(palette.labelColor)
+        let primarySize = Self.estimateTextSize(
+            spec.primaryLabel,
+            fontSize: primaryFontSize,
+            isBold: true
+        )
+
+        let secText: Text?
+        let secSize: CGSize
+        if let secondary = spec.secondaryLabel {
+            secText = Text(secondary)
+                .font(CampusTheme.font(size: 10, weight: .regular))
+                .foregroundStyle(palette.secondaryLabelColor)
+            secSize = Self.estimateTextSize(secondary, fontSize: 10, isBold: false)
+        } else {
+            secText = nil
+            secSize = .zero
+        }
+
+        let measured = CampusMeasuredLabel(
+            primaryText: primaryText,
+            primarySize: primarySize,
+            secondaryText: secText,
+            secondarySize: secSize
+        )
+        measuredById[spec.featureId] = measured
+        return measured
     }
 
     private static func estimateTextSize(

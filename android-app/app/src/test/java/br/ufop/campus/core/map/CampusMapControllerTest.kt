@@ -856,6 +856,58 @@ class CampusMapControllerTest {
         controller.close()
     }
 
+    @Test
+    fun asyncSelectFloorUpdatesOptimisticallyAndRollsBackOnError() {
+        val fake = FakeCampusMapEngineGateway()
+        val controller = CampusMapController(
+            initialTimestampIso = "2026-09-01T10:00:00-03:00",
+            engineFactory = { fake },
+            workDispatcher = Dispatchers.Default,
+            searchDebounceMs = 0L
+        )
+
+        waitUntil(timeoutMs = 3000L) {
+            !controller.state.value.isLoading && controller.state.value.isNativeAvailable
+        }
+        assertEquals(0, controller.bottomHudState.value.activeFloor)
+
+        // Atualização otimista imediata antes mesmo do FFI completar
+        controller.selectFloor(1)
+        assertEquals(1, controller.bottomHudState.value.activeFloor)
+        waitUntil(timeoutMs = 3000L) {
+            controller.canvasState.value.renderBatch?.activeFloor == 1
+        }
+        assertEquals(1, controller.bottomHudState.value.activeFloor)
+
+        // Em caso de erro no FFI, restaura o andar anterior de forma consistente
+        fake.throwOnGetRenderBatch = IllegalStateException("floor load failed")
+        controller.selectFloor(0)
+        waitUntil(timeoutMs = 3000L) {
+            controller.state.value.errorMessage == "floor load failed"
+        }
+        assertEquals(1, controller.bottomHudState.value.activeFloor)
+
+        fake.throwOnGetRenderBatch = null
+        controller.close()
+    }
+
+    @Test
+    fun focusFeatureCommitsCameraFocusAndSelectedFeatureAtomically() {
+        val fake = FakeCampusMapEngineGateway()
+        val controller = CampusMapController(
+            initialTimestampIso = "2026-09-01T10:00:00-03:00",
+            engineFactory = { fake }
+        )
+
+        controller.focusFeature(fake.toiletFloor1Feature.id)
+        val snap = controller.state.value
+        assertEquals(fake.toiletFloor1Feature.id, snap.selectedFeature?.id)
+        assertEquals(fake.toiletFloor1Feature.id, snap.pendingFocus?.featureId)
+        assertEquals(1, snap.activeFloor)
+        assertEquals(1, snap.renderBatch?.activeFloor)
+        controller.close()
+    }
+
     private fun waitUntil(timeoutMs: Long, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!condition()) {

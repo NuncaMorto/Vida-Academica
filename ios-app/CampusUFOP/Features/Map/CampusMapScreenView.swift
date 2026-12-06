@@ -4,6 +4,7 @@ import SwiftUI
 
 public struct CampusMapScreenView: View {
     @Bindable public var bridge: CampusMapBridge
+    public let isActive: Bool
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -13,8 +14,9 @@ public struct CampusMapScreenView: View {
     @State private var isCreditsAlertPresented: Bool = false
     @State private var isBusSchedulesPresented: Bool = false
 
-    public init(bridge: CampusMapBridge) {
+    public init(bridge: CampusMapBridge, isActive: Bool = true) {
         self.bridge = bridge
+        self.isActive = isActive
     }
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
@@ -41,7 +43,8 @@ public struct CampusMapScreenView: View {
                 showBuiltInHud: false,
                 topHudInsetPt: isDetailOpen ? 16 : 112,
                 bottomHudInsetPt: bottomBarInset + 52,
-                leadingHudInsetPt: isRegular ? leadingBarInset : 0
+                leadingHudInsetPt: isRegular ? leadingBarInset : 0,
+                isActive: isActive
             )
             .ignoresSafeArea()
 
@@ -68,7 +71,12 @@ public struct CampusMapScreenView: View {
             .padding(.trailing, CampusSpacing.md)
             .padding(.bottom, bottomBarInset)
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.86), value: isDetailOpen)
+        .animation(CampusMotion.snappySpring(reduceMotion), value: isDetailOpen)
+        .onChange(of: isActive) { _, active in
+            if !active {
+                bridge.cancelPendingBackgroundWork()
+            }
+        }
         .onDisappear {
             bridge.cancelPendingBackgroundWork()
         }
