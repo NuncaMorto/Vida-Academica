@@ -1,19 +1,26 @@
 package br.ufop.campus.ui.studies
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -25,13 +32,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -40,7 +56,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.ui.activities.ActivitiesPlaceholderScreen
@@ -231,6 +249,8 @@ private fun StudiesAddActionButton(
     }
 }
 
+private val STUDIES_SEGMENT_SPRING_SPEC = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
+
 @Composable
 private fun StudiesSegmentedSelector(
     selectedSegment: StudiesSegment,
@@ -238,59 +258,179 @@ private fun StudiesSegmentedSelector(
     onSelectSegment: (StudiesSegment) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val segments = StudiesSegment.entries
+    val segmentCount = segments.size
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val a11y = LocalCampusAccessibility.current.settings
+    val reduceMotion = a11y.reduceMotion
+    val highContrast = a11y.highContrastMode
+
+    val trackBg = if (highContrast) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val pillBg = if (highContrast) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val selectedContentColor = if (highContrast) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val selectedIndex = segments.indexOf(selectedSegment).coerceAtLeast(0)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragIndexFloat by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var hoveredIndex by remember { mutableIntStateOf(selectedIndex) }
+    val currentSelectedSegment by rememberUpdatedState(selectedSegment)
+    val currentOnSelectSegment by rememberUpdatedState(onSelectSegment)
+    val visualSelectedSegment = if (isDragging) {
+        segments[hoveredIndex.coerceIn(0, segmentCount - 1)]
+    } else {
+        selectedSegment
+    }
+
+    val animatedIndexState = animateFloatAsState(
+        targetValue = if (isDragging) dragIndexFloat else selectedIndex.toFloat(),
+        animationSpec = if (reduceMotion || isDragging) snap() else STUDIES_SEGMENT_SPRING_SPEC,
+        label = "StudiesSegmentPillSlideIndex"
+    )
+    val targetPillScale = if (isDragging && !reduceMotion) 1.04f else 1f
+    val pillScaleState = animateFloatAsState(
+        targetValue = targetPillScale,
+        animationSpec = if (reduceMotion) snap() else STUDIES_SEGMENT_SPRING_SPEC,
+        label = "StudiesSegmentPillScale"
+    )
+
+    val pillHeight = minTouchTarget.coerceAtLeast(48.dp)
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = campusCardBorder()
+        color = trackBg,
+        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(CampusSpacing.Xs),
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Xs),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(CampusSpacing.Xs)
         ) {
-            StudiesSegment.entries.forEach { segment ->
-                val isSelected = segment == selectedSegment
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = minTouchTarget)
-                        .clip(CampusRadius.ChipShape)
-                        .semantics {
-                            selected = isSelected
-                            role = Role.Tab
-                            contentDescription = "Seção ${segment.label}"
+            val gapDp = CampusSpacing.Xs
+            val gapPx = with(density) { gapDp.toPx() }
+            val totalWidthPx = constraints.maxWidth.toFloat()
+            val slotWidthPx = ((totalWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
+            val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val rtlSign = if (isRtl) -1f else 1f
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(pillHeight)
+                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
+                        val stepPx = slotWidthPx + gapPx
+                        if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
+                        fun computeIndexFloat(x: Float): Float {
+                            val visualX = if (isRtl) totalWidthPx - x else x
+                            return ((visualX - slotWidthPx / 2f) / stepPx)
+                                .coerceIn(0f, (segmentCount - 1).toFloat())
                         }
-                        .clickable { onSelectSegment(segment) },
-                    shape = CampusRadius.ChipShape,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0f)
-                    },
-                    contentColor = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(minTouchTarget)
-                            .padding(horizontal = CampusSpacing.Sm),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = segment.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                val idxFloat = computeIndexFloat(startOffset.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                                dragIndexFloat = idxFloat
+                                hoveredIndex = idx
+                                isDragging = true
+                                if (segments[idx] != currentSelectedSegment) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val idxFloat = computeIndexFloat(change.position.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                                dragIndexFloat = idxFloat
+                                if (idx != hoveredIndex) {
+                                    hoveredIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onDragEnd = {
+                                val targetSegment = segments[hoveredIndex.coerceIn(0, segmentCount - 1)]
+                                isDragging = false
+                                currentOnSelectSegment(targetSegment)
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                            }
                         )
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(slotWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val currentIndex = if (isDragging) dragIndexFloat else animatedIndexState.value
+                            translationX = rtlSign * currentIndex * (slotWidthPx + gapPx)
+                            val s = pillScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CampusRadius.ChipShape)
+                        .background(pillBg)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(gapDp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    segments.forEach { segment ->
+                        val isVisuallySelected = visualSelectedSegment == segment
+                        val isSemanticallySelected = selectedSegment == segment
+                        val itemColor by animateColorAsState(
+                            targetValue = if (isVisuallySelected) {
+                                selectedContentColor
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = if (reduceMotion) snap() else spring(),
+                            label = "StudiesSegmentContent_${segment.name}"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = pillHeight)
+                                .clip(CampusRadius.ChipShape)
+                                .semantics {
+                                    selected = isSemanticallySelected
+                                    contentDescription = "Seção ${segment.label}"
+                                }
+                                .clickable(
+                                    role = Role.Tab,
+                                    onClick = { onSelectSegment(segment) }
+                                )
+                                .padding(horizontal = CampusSpacing.Sm),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = segment.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = itemColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

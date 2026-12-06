@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -330,21 +329,10 @@ internal fun ProfileSettingsTab(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 )
                 SettingsMenuRow(
-                    icon = Icons.Outlined.SupportAgent,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Feedback & Suporte",
-                    subtitle = "Relatar bug, sugestão ou enviar prints de tela",
-                    onClick = { onSelectSection(SettingsSection.FEEDBACK) }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                )
-                SettingsMenuRow(
                     icon = Icons.Outlined.Explore,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Refazer Tour Guiado",
-                    subtitle = "Rever a apresentação inicial dos 5 pilares do app",
+                    subtitle = "Rever a apresentação interativa dos recursos do app (10 etapas)",
                     onClick = onReplayGuidedTour
                 )
             }
@@ -624,12 +612,6 @@ internal fun ProfileSettingsTab(
                         activeSemester = activeSemester,
                         backupStatusMessage = backupStatusMessage,
                         onExportLocalBackup = onExportLocalBackup
-                    )
-                }
-
-                SettingsSection.FEEDBACK -> {
-                    FeedbackSupportCard(
-                        campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
                     )
                 }
             }

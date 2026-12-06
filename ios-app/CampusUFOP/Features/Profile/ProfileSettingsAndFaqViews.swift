@@ -283,7 +283,7 @@ internal struct ProfileTourAndMaintenanceSectionView: View {
                     .font(CampusTheme.font(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
-                Text("Reveja a apresentação inicial com os 5 pilares do Vida Acadêmica.")
+                Text("Reveja a apresentação interativa com as 10 etapas do Vida Acadêmica.")
                     .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
@@ -317,7 +317,98 @@ internal struct ProfileTourAndMaintenanceSectionView: View {
     }
 }
 
-// MARK: - 5. FAQ & Feedback (Sign Out vive no rodapé raiz do Perfil)
+// MARK: - 5. Feedback e Suporte & FAQ e Sobre (Sign Out vive no rodapé raiz do Perfil)
+
+internal struct ProfileFeedbackSectionView: View {
+    let campusLabel: String
+    let primaryAccent: Color
+    let onPrimaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme)
+
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "bubble.left.and.exclamationmark.bubble.right.fill")
+                    .font(CampusTheme.iconFont(size: 18, weight: .bold))
+                    .foregroundStyle(accessibleAccent)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Feedback e Suporte")
+                        .font(CampusTheme.font(size: 16, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .accessibilityAddTraits(.isHeader)
+
+                    Text("Relate um erro, envie uma sugestão ou acompanhe melhorias no repositório aberto.")
+                        .font(CampusTheme.font(size: 12))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    .foregroundStyle(accessibleAccent)
+                    .accessibilityHidden(true)
+
+                Text(campusLabel)
+                    .font(CampusTheme.font(size: 12, weight: .medium))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .liquidGlassCard(cornerRadius: 14, highContrast: highContrast, useSurface2: true)
+
+            Button {
+                if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues/new") {
+                    openURL(url)
+                }
+            } label: {
+                Label("Abrir sugestão ou relato no GitHub", systemImage: "arrow.up.right.square.fill")
+                    .font(CampusTheme.font(size: 13, weight: .bold))
+                    .foregroundStyle(onPrimaryAccent)
+                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                    .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: highContrast)
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .accessibilityLabel("Abrir sugestão ou relato de problema no GitHub")
+
+            Button {
+                if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues") {
+                    openURL(url)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    GitHubOctocatShape()
+                        .fill(accessibleAccent)
+                        .frame(width: 16, height: 16)
+                        .accessibilityHidden(true)
+                    Text("Acompanhar issues e sugestões")
+                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .foregroundStyle(accessibleAccent)
+                }
+                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .accessibilityLabel("Acompanhar issues e sugestões no GitHub")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+    }
+}
 
 private struct ProfileFaqEntry: Identifiable {
     let id: String
@@ -358,7 +449,7 @@ internal struct ProfileFaqSectionView: View {
         ProfileFaqEntry(
             id: "backup",
             question: "Como transferir meus dados para outro aparelho?",
-            answer: "Vá em Perfil → Backup e Armazenamento (.ufopbackup), defina uma senha forte e exporte o arquivo criptografado."
+            answer: "Vá em Perfil → Ajustes e Aparência → Backup e Armazenamento (.ufopbackup), defina uma senha forte e exporte o arquivo criptografado."
         )
     ]
 
@@ -386,43 +477,26 @@ internal struct ProfileFaqSectionView: View {
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 10) {
-                Button {
-                    if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {
-                        openURL(url)
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        GitHubOctocatShape()
-                            .fill(accessibleAccent)
-                            .frame(width: 16, height: 16)
-                            .accessibilityHidden(true)
-                        Text("GitHub")
-                            .font(CampusTheme.font(size: 13, weight: .bold))
-                            .foregroundStyle(accessibleAccent)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+            Button {
+                if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {
+                    openURL(url)
                 }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Acessar repositório no GitHub")
-
-                Button {
-                    if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues") {
-                        openURL(url)
-                    }
-                } label: {
-                    Label("Feedback", systemImage: "bubble.left.and.exclamationmark.bubble.right")
+            } label: {
+                HStack(spacing: 8) {
+                    GitHubOctocatShape()
+                        .fill(accessibleAccent)
+                        .frame(width: 16, height: 16)
+                        .accessibilityHidden(true)
+                    Text("Ver código no GitHub")
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(accessibleAccent)
-                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
                 }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Enviar sugestão ou relatar problema no GitHub")
+                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
             }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .accessibilityLabel("Acessar repositório no GitHub")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

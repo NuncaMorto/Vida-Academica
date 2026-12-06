@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 // MARK: - Pilar 2: Estudos (Matérias + Atividades + Grade Semanal)
 
@@ -25,9 +28,16 @@ public struct StudiesView: View {
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var selectedSegment: StudiesSegment = .subjects
     @State private var isAddAssessmentSheetPresented: Bool = false
+    @State private var isDraggingSegment: Bool = false
+    @State private var dragFractionIndex: CGFloat?
+    @State private var hoveredSegment: StudiesSegment?
+    @State private var segmentTrackSize: CGSize = .zero
+
+    private let segmentSpacing: CGFloat = CampusSpacing.xs
 
     public init(
         disciplinesViewModel: DisciplinesViewModel,
@@ -46,6 +56,19 @@ public struct StudiesView: View {
     private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
     private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
     private var isRegular: Bool { horizontalSizeClass == .regular }
+    private var segments: [StudiesSegment] { StudiesSegment.allCases }
+    private var displayedSegment: StudiesSegment {
+        isDraggingSegment ? (hoveredSegment ?? selectedSegment) : selectedSegment
+    }
+    private var selectedSegmentIndex: Int {
+        segments.firstIndex(of: selectedSegment) ?? 0
+    }
+    private var activeFractionalIndex: CGFloat {
+        if isDraggingSegment, let dragFractionIndex {
+            return dragFractionIndex
+        }
+        return CGFloat(selectedSegmentIndex)
+    }
 
     private var headerSubtitle: String {
         switch selectedSegment {
@@ -142,41 +165,42 @@ public struct StudiesView: View {
     }
 
     private var segmentPickerBar: some View {
-        HStack(spacing: CampusSpacing.xs) {
-            ForEach(StudiesSegment.allCases) { segment in
+        let itemHeight = max(48, minTouch)
+        return HStack(spacing: segmentSpacing) {
+            ForEach(segments) { segment in
+                let isDisplayed = displayedSegment == segment
                 let isSelected = selectedSegment == segment
                 Button {
-                    applySegmentChange {
-                        selectedSegment = segment
-                    }
+                    selectSegment(segment)
                 } label: {
                     HStack(spacing: CampusSpacing.xs + 2) {
                         Image(systemName: segment.systemImage)
-                            .font(CampusTheme.iconFont(size: 12, weight: isSelected ? .bold : .semibold))
+                            .font(CampusTheme.iconFont(size: 12, weight: isDisplayed ? .bold : .semibold))
+                            .scaleEffect(isDisplayed && !reduceMotion ? 1.06 : 1.0)
+                            .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isDisplayed)
                         Text(segment.rawValue)
-                            .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
+                            .font(CampusTheme.font(size: 13, weight: isDisplayed ? .bold : .semibold, boldBoost: boldBoost))
                             .lineLimit(1)
                     }
                     .foregroundStyle(
-                        isSelected
+                        isDisplayed
                             ? onPrimaryAccent
                             : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: resolvedAccent)
                     )
-                    .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
-                    .liquidGlassCapsule(
-                        selected: isSelected,
-                        accent: primaryAccent,
-                        interactive: true,
-                        highContrast: hc
-                    )
+                    .frame(maxWidth: .infinity, minHeight: itemHeight)
+                    .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
                 .campusHoverLift()
-                .accessibilityLabel(segment.rawValue)
+                .accessibilityLabel("Seção \(segment.rawValue)")
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
+        .background {
+            segmentSelectionPill
+        }
+        .simultaneousGesture(segmentScrubGesture)
         .padding(CampusSpacing.xs)
         .background(
             RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
@@ -187,6 +211,110 @@ public struct StudiesView: View {
                 .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: hc ? 2 : 1)
         )
         .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var segmentSelectionPill: some View {
+        GeometryReader { geo in
+            let count = max(segments.count, 1)
+            let totalSpacing = segmentSpacing * CGFloat(max(count - 1, 0))
+            let slotWidth = max(1, (geo.size.width - totalSpacing) / CGFloat(count))
+            let step = slotWidth + segmentSpacing
+            let visualIndex = layoutDirection == .rightToLeft
+                ? (CGFloat(count - 1) - activeFractionalIndex)
+                : activeFractionalIndex
+            let centerX = slotWidth / 2 + visualIndex * step
+
+            Capsule(style: .continuous)
+                .fill(primaryAccent)
+                .frame(width: slotWidth, height: geo.size.height)
+                .scaleEffect(isDraggingSegment && !reduceMotion ? 1.04 : 1.0)
+                .position(x: centerX, y: geo.size.height / 2)
+                .animation(
+                    isDraggingSegment || reduceMotion
+                        ? nil
+                        : .spring(response: 0.30, dampingFraction: 0.80),
+                    value: activeFractionalIndex
+                )
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78),
+                    value: isDraggingSegment
+                )
+                .onAppear {
+                    segmentTrackSize = geo.size
+                }
+                .onChange(of: geo.size) { _, newSize in
+                    segmentTrackSize = newSize
+                }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var segmentScrubGesture: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .local)
+            .onChanged { value in
+                guard let fraction = fractionalSegmentIndex(for: value.location) else { return }
+                let targetSegment = segment(forFraction: fraction)
+
+                if !isDraggingSegment {
+                    isDraggingSegment = true
+                }
+                dragFractionIndex = fraction
+
+                if hoveredSegment != targetSegment {
+                    let shouldFireHaptic = hoveredSegment != nil || targetSegment != selectedSegment
+                    hoveredSegment = targetSegment
+                    if shouldFireHaptic {
+                        triggerSegmentSelectionHaptic()
+                    }
+                }
+            }
+            .onEnded { value in
+                let targetSegment: StudiesSegment
+                if let fraction = fractionalSegmentIndex(for: value.location) {
+                    targetSegment = segment(forFraction: fraction)
+                } else {
+                    targetSegment = hoveredSegment ?? selectedSegment
+                }
+
+                isDraggingSegment = false
+                dragFractionIndex = nil
+                hoveredSegment = nil
+                selectSegment(targetSegment)
+            }
+    }
+
+    private func fractionalSegmentIndex(for location: CGPoint) -> CGFloat? {
+        let count = segments.count
+        guard count > 0 else { return nil }
+        let maxIndex = CGFloat(count - 1)
+        let width = segmentTrackSize.width
+        guard width > 0 else { return nil }
+        let totalSpacing = segmentSpacing * maxIndex
+        let slotWidth = max(1, (width - totalSpacing) / CGFloat(count))
+        let step = slotWidth + segmentSpacing
+        let rawFromLeft = (location.x - slotWidth / 2) / step
+        let clampedFromLeft = min(max(rawFromLeft, 0), maxIndex)
+        return layoutDirection == .rightToLeft
+            ? (maxIndex - clampedFromLeft)
+            : clampedFromLeft
+    }
+
+    private func segment(forFraction fraction: CGFloat) -> StudiesSegment {
+        let index = min(max(Int(fraction.rounded()), 0), max(segments.count - 1, 0))
+        return segments[index]
+    }
+
+    private func triggerSegmentSelectionHaptic() {
+        #if os(iOS)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+
+    private func selectSegment(_ segment: StudiesSegment) {
+        applySegmentChange {
+            selectedSegment = segment
+        }
     }
 
     // MARK: - Segment Content
@@ -236,7 +364,7 @@ public struct StudiesView: View {
         if reduceMotion {
             updates()
         } else {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
                 updates()
             }
         }

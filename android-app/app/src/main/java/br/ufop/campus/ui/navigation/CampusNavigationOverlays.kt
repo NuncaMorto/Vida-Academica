@@ -35,6 +35,7 @@ import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.profile.ReleaseNotesDialog
+import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.update.AppUpdateDialog
 import br.ufop.campus.ui.update.InAppUpdateBanner
 
@@ -53,7 +54,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     largeTouchTargets: Boolean,
     tabBounds: Map<CampusTab, Rect>,
     onDismissDynamicGridModal: () -> Unit,
-    onSelectTab: (CampusTab) -> Unit,
+    onSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit,
     onFinishGuidedTour: () -> Unit,
     onOnboardingCompleted: () -> Unit,
     onDismissReleaseNotes: () -> Unit,
@@ -71,7 +72,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     if (shouldShowGuidedTour) {
         GuidedTourOverlay(
             tabBounds = tabBounds,
-            onSelectTab = onSelectTab,
+            onSelectTabWithSegment = onSelectTabWithSegment,
             onFinish = onFinishGuidedTour
         )
     }

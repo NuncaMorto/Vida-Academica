@@ -5,25 +5,25 @@ import UniformTypeIdentifiers
 
 internal enum ProfileDestination: String, CaseIterable, Identifiable, Hashable {
     case settings = "Ajustes e Aparência"
-    case backup = "Backup e Armazenamento"
+    case feedback = "Feedback e Suporte"
     case updates = "Atualizações"
-    case faq = "FAQ e Feedback"
+    case faq = "FAQ e Sobre"
 
     var id: String { rawValue }
 
     var subtitle: String {
         switch self {
-        case .settings: return "Tema, notificações, acessibilidade e bloqueio"
-        case .backup: return "Exportar ou restaurar arquivo .ufopbackup"
+        case .settings: return "Tema, notificações, acessibilidade, segurança, campus e backup"
+        case .feedback: return "Enviar sugestão, relatar problema ou abrir issue no GitHub"
         case .updates: return "Versão atual e histórico de melhorias"
-        case .faq: return "Dúvidas frequentes, projeto aberto e suporte"
+        case .faq: return "Dúvidas frequentes, privacidade e projeto aberto"
         }
     }
 
     var systemImage: String {
         switch self {
         case .settings: return "slider.horizontal.3"
-        case .backup: return "externaldrive.badge.checkmark"
+        case .feedback: return "bubble.left.and.exclamationmark.bubble.right"
         case .updates: return "sparkles"
         case .faq: return "questionmark.circle"
         }
@@ -35,6 +35,8 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
     case notifications = "Notificações"
     case accessibility = "Acessibilidade"
     case security = "Segurança e Privacidade"
+    case campus = "Campus e Clima"
+    case backupStorage = "Backup e Armazenamento"
     case tourAndMaintenance = "Tour Guiado e Manutenção"
 
     var id: String { rawValue }
@@ -45,6 +47,8 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: return "Lembretes de aulas, prazos e faltas (100% offline)"
         case .accessibility: return "Tamanho de texto, alto contraste e movimento"
         case .security: return "Senha local, Face ID e criptografia AES-256-GCM"
+        case .campus: return "Unidade padrão e previsão do tempo do campus"
+        case .backupStorage: return "Exportar ou restaurar arquivo criptografado (.ufopbackup)"
         case .tourAndMaintenance: return "Refazer tour guiado ou restaurar grade padrão"
         }
     }
@@ -55,6 +59,8 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: return "bell.badge.fill"
         case .accessibility: return "accessibility"
         case .security: return "lock.shield.fill"
+        case .campus: return "mappin.and.ellipse"
+        case .backupStorage: return "externaldrive.badge.checkmark"
         case .tourAndMaintenance: return "map.fill"
         }
     }
@@ -157,8 +163,8 @@ public struct ProfileView: View {
         .alert("Deseja baixar backup antes de sair?", isPresented: $showSignOutFirstAlert) {
             Button("Fazer backup antes") {
                 applyProfileTransition {
-                    selectedDestination = .backup
-                    selectedSettingsSection = nil
+                    selectedDestination = .settings
+                    selectedSettingsSection = .backupStorage
                     backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
                 }
             }
@@ -201,15 +207,6 @@ public struct ProfileView: View {
                         }
                     )
 
-                    ProfileCampusSelectorCard(
-                        store: store,
-                        summary: summary,
-                        primaryAccent: primaryAccent,
-                        onPrimaryAccent: onPrimaryAccent,
-                        highContrast: hc,
-                        minTouch: minTouch
-                    )
-
                     destinationsGroupedList(selected: activeDestination)
 
                     signOutRootFooterButton
@@ -229,13 +226,13 @@ public struct ProfileView: View {
                         ) {
                             selectedSettingsSection = nil
                         }
-                        settingsSubSectionContent(subSection)
+                        settingsSubSectionContent(subSection, summary: summary)
                     } else {
                         CampusPageHeader(
                             title: activeDestination.rawValue,
                             subtitle: activeDestination.subtitle
                         )
-                        destinationContent(activeDestination)
+                        destinationContent(activeDestination, summary: summary)
                     }
                 }
                 .padding(.trailing, CampusSpacing.xl)
@@ -260,7 +257,7 @@ public struct ProfileView: View {
                         ) {
                             selectedSettingsSection = nil
                         }
-                        settingsSubSectionContent(subSection)
+                        settingsSubSectionContent(subSection, summary: summary)
                     } else {
                         hierarchicalBackBar(
                             title: destination.rawValue,
@@ -269,7 +266,7 @@ public struct ProfileView: View {
                             selectedSettingsSection = nil
                             selectedDestination = nil
                         }
-                        destinationContent(destination)
+                        destinationContent(destination, summary: summary)
                     }
                 } else {
                     headerSection
@@ -284,15 +281,6 @@ public struct ProfileView: View {
                         onEditProfile: {
                             isEditProfilePresented = true
                         }
-                    )
-
-                    ProfileCampusSelectorCard(
-                        store: store,
-                        summary: summary,
-                        primaryAccent: primaryAccent,
-                        onPrimaryAccent: onPrimaryAccent,
-                        highContrast: hc,
-                        minTouch: minTouch
                     )
 
                     destinationsGroupedList(selected: nil)
@@ -441,23 +429,17 @@ public struct ProfileView: View {
     }
 
     @ViewBuilder
-    private func destinationContent(_ destination: ProfileDestination) -> some View {
+    private func destinationContent(_ destination: ProfileDestination, summary: AcademicProfileSummary) -> some View {
         switch destination {
         case .settings:
             settingsMenuList
-        case .backup:
-            ProfileBackupSectionView(
-                store: store,
+        case .feedback:
+            ProfileFeedbackSectionView(
+                campusLabel: "\(summary.activeCampus.city) · \(summary.activeCampus.name) · Semestre \(store.selectedSemesterFilter)",
                 primaryAccent: primaryAccent,
                 onPrimaryAccent: onPrimaryAccent,
                 highContrast: hc,
-                minTouch: minTouch,
-                backupPassword: $backupPassword,
-                backupDocument: $backupDocument,
-                showBackupExporter: $showBackupExporter,
-                showBackupImporter: $showBackupImporter,
-                backupFeedback: $backupFeedback,
-                backupError: $backupError
+                minTouch: minTouch
             )
         case .updates:
             ProfileUpdatesSectionView(
@@ -528,7 +510,7 @@ public struct ProfileView: View {
     }
 
     @ViewBuilder
-    private func settingsSubSectionContent(_ subSection: SettingsSubSection) -> some View {
+    private func settingsSubSectionContent(_ subSection: SettingsSubSection, summary: AcademicProfileSummary) -> some View {
         switch subSection {
         case .personalization:
             ProfilePersonalizationSectionView(
@@ -559,6 +541,29 @@ public struct ProfileView: View {
                 newPinPassword: $newPinPassword,
                 disablePinPassword: $disablePinPassword,
                 lockFeedback: $lockFeedback
+            )
+        case .campus:
+            ProfileCampusSelectorCard(
+                store: store,
+                summary: summary,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: hc,
+                minTouch: minTouch
+            )
+        case .backupStorage:
+            ProfileBackupSectionView(
+                store: store,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: hc,
+                minTouch: minTouch,
+                backupPassword: $backupPassword,
+                backupDocument: $backupDocument,
+                showBackupExporter: $showBackupExporter,
+                showBackupImporter: $showBackupImporter,
+                backupFeedback: $backupFeedback,
+                backupError: $backupError
             )
         case .tourAndMaintenance:
             ProfileTourAndMaintenanceSectionView(

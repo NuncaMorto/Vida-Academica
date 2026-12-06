@@ -78,7 +78,12 @@ private struct CampusRootCoordinatorView: View {
                 MainTabView(selectedTab: $selectedTab)
                     .overlay {
                         if !store.guidedTourCompleted {
-                            GuidedTourOverlayView(selectedTab: $selectedTab) {
+                            GuidedTourOverlayView(
+                                selectedTab: $selectedTab,
+                                onSelectStudiesSegment: { segment in
+                                    store.requestedStudiesSegment = segment
+                                }
+                            ) {
                                 store.guidedTourCompleted = true
                             }
                         }

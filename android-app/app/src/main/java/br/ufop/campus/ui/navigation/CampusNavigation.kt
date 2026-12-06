@@ -460,7 +460,7 @@ fun CampusNavigation(
                 largeTouchTargets = a11y.largeTouchTargets,
                 tabBounds = tabBounds,
                 onDismissDynamicGridModal = { showDynamicGridModal = false },
-                onSelectTab = handleSelectTab,
+                onSelectTabWithSegment = handleSelectTabWithSegment,
                 onFinishGuidedTour = {
                     CampusRepositoryHolder.setGuidedTourCompleted(context, repository, true)
                     tourDismissTick += 1

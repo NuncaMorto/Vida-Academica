@@ -86,9 +86,9 @@ import java.util.Locale
 internal enum class ProfileDestination(val title: String) {
     METRICS_CRE("Métricas & CRE"),
     SETTINGS("Configurações"),
-    BACKUP_STORAGE("Backup e Armazenamento"),
+    FEEDBACK("Feedback & Suporte"),
     UPDATES("Atualizações"),
-    FAQ("FAQ e Feedback")
+    FAQ("FAQ & Sobre")
 }
 internal enum class LogoutStep {
     NONE,
@@ -135,8 +135,7 @@ internal enum class SettingsSection(val title: String) {
     CAMPUS_WEATHER("Campus & Clima Online"),
     DOCUMENTS_PDF("Documentos Acadêmicos (PDF)"),
     ACADEMIC_CALENDAR("Calendário Acadêmico"),
-    STORAGE_SHARE("Armazenamento & Compartilhamento"),
-    FEEDBACK("Feedback & Suporte")
+    STORAGE_SHARE("Backup e Armazenamento")
 }
 internal fun shareBackupUri(context: Context, uri: Uri, filename: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {

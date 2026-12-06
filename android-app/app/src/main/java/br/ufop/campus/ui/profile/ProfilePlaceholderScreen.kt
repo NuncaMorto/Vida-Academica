@@ -196,10 +196,6 @@ fun ProfilePlaceholderScreen(
             useTwoPaneLayout = adaptive.useTwoPaneLayout,
             activeDestination = activeDestination,
             onEditProfile = { showEditProfileSheet = true },
-            onSelectCampus = { campusId ->
-                repository.setActiveCampus(campusId)
-                repository.refreshWeatherIfNeeded(force = false)
-            },
             onSelectDestination = { activeDestination = it },
             onRequestLogout = {
                 logoutBackupPassword = ""
@@ -227,16 +223,9 @@ fun ProfilePlaceholderScreen(
                 )
             }
 
-            ProfileDestination.BACKUP_STORAGE -> {
-                BackupAndStorageSubView(
-                    repository = repository,
-                    activeSemester = activeSemester,
-                    backupStatusMessage = backupStatusMessage,
-                    onExportLocalBackup = {
-                        repository.flush()
-                        backupStatusMessage =
-                            "Cópia local dos dados do semestre $activeSemester atualizada neste aparelho."
-                    }
+            ProfileDestination.FEEDBACK -> {
+                FeedbackSupportCard(
+                    campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
                 )
             }
 
@@ -329,9 +318,6 @@ fun ProfilePlaceholderScreen(
 
             ProfileDestination.FAQ -> {
                 ProfileFaqSubView()
-                FeedbackSupportCard(
-                    campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
-                )
             }
         }
     }

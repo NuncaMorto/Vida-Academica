@@ -129,9 +129,9 @@ internal fun ProfileAdaptiveScaffold(
                         onBack = { onSelectSettingsSection(null) }
                     )
                 }
-                activeDestination == ProfileDestination.BACKUP_STORAGE -> {
+                activeDestination == ProfileDestination.FEEDBACK -> {
                     SettingsSubViewHeader(
-                        title = ProfileDestination.BACKUP_STORAGE.title,
+                        title = ProfileDestination.FEEDBACK.title,
                         backLabel = "Voltar para Perfil",
                         onBack = { onSelectDestination(null) }
                     )

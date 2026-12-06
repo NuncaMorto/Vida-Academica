@@ -40,12 +40,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +91,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
 enum class TourSpotlightMode {
@@ -95,6 +101,7 @@ enum class TourSpotlightMode {
 
 private data class GuidedTourStep(
     val targetTab: CampusTab,
+    val targetStudiesSegment: StudiesSegment? = null,
     val title: String,
     val description: String,
     val icon: ImageVector,
@@ -104,36 +111,74 @@ private data class GuidedTourStep(
 private val GUIDED_TOUR_STEPS = listOf(
     GuidedTourStep(
         targetTab = CampusTab.TODAY,
-        title = "Hoje",
-        description = "Acompanhe suas aulas de hoje, horários, clima do campus, radar de prazos urgentes e faça check-in rápido de presença.",
+        title = "Hoje · Sua Agenda do Dia",
+        description = "Acompanhe suas aulas de hoje, horários, salas, clima do campus, radar de prazos urgentes e faça check-in rápido de presença, falta ou aula cancelada.",
         icon = Icons.Default.DateRange,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
         targetTab = CampusTab.STUDIES,
-        title = "Estudos",
-        description = "Reúne suas Matérias, Atividades e Prazos, e sua Grade Semanal completa com compartilhamento por QR Code e .ufopgrade.",
+        targetStudiesSegment = StudiesSegment.SUBJECTS,
+        title = "Estudos · Matérias & Faltas",
+        description = "Gerencie suas disciplinas matriculadas no semestre, acompanhe o limite de 25% de faltas, registre notas e consulte os planos de ensino.",
         icon = Icons.AutoMirrored.Outlined.MenuBook,
-        spotlightMode = TourSpotlightMode.TAB
+        spotlightMode = TourSpotlightMode.TOP_BANNER
+    ),
+    GuidedTourStep(
+        targetTab = CampusTab.STUDIES,
+        targetStudiesSegment = StudiesSegment.ACTIVITIES,
+        title = "Estudos · Atividades e Prazos",
+        description = "Centralize provas, trabalhos e entregas com datas de vencimento, filtros rápidos e lembretes automáticos antes dos prazos.",
+        icon = Icons.Outlined.Checklist,
+        spotlightMode = TourSpotlightMode.TOP_BANNER
+    ),
+    GuidedTourStep(
+        targetTab = CampusTab.STUDIES,
+        targetStudiesSegment = StudiesSegment.TIMETABLE,
+        title = "Estudos · Grade Semanal & QR Code",
+        description = "Visualize sua grade semanal completa, compare horários com colegas e compartilhe sua turma por QR Code ou arquivo .ufopgrade.",
+        icon = Icons.Outlined.ViewWeek,
+        spotlightMode = TourSpotlightMode.TOP_BANNER
     ),
     GuidedTourStep(
         targetTab = CampusTab.CAMPUS,
-        title = "Campus",
-        description = "Explore o mapa vetorial 2D offline da UFOP, consulte salas livres em tempo real e confira os horários de ônibus.",
+        title = "Campus · Mapa 2D, Salas & Ônibus",
+        description = "Explore o mapa vetorial 2D offline da UFOP, consulte salas livres em tempo real, filtre pontos de interesse e confira os horários de ônibus.",
         icon = Icons.Outlined.Map,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
         targetTab = CampusTab.COURSE,
-        title = "Curso",
-        description = "Acompanhe seu CRE, integralização, Histórico Escolar em PDF, Grade Dinâmica, Matriz Curricular e Calendário Acadêmico.",
+        title = "Curso · Progresso & Documentos PDF",
+        description = "Acompanhe seu CRE e integralização de horas e importe o Histórico Escolar e o Atestado de Matrícula em PDF na seção Importar Documentos.",
         icon = Icons.Outlined.School,
         spotlightMode = TourSpotlightMode.TAB
     ),
     GuidedTourStep(
+        targetTab = CampusTab.COURSE,
+        title = "Curso · Grade Dinâmica & Matriz",
+        description = "Visualize toda a cadeia de pré-requisitos na Grade Dinâmica interativa e consulte as 54 matrizes curriculares oficiais da UFOP.",
+        icon = Icons.Outlined.AccountTree,
+        spotlightMode = TourSpotlightMode.TAB
+    ),
+    GuidedTourStep(
+        targetTab = CampusTab.COURSE,
+        title = "Curso · Planejador de Semestre",
+        description = "Monte cenários com as ofertas reais de disciplinas, resolva choques de horário, gere combinações sem conflito e aplique tudo nas suas matérias.",
+        icon = Icons.AutoMirrored.Outlined.EventNote,
+        spotlightMode = TourSpotlightMode.TAB
+    ),
+    GuidedTourStep(
+        targetTab = CampusTab.COURSE,
+        title = "Curso · Calendário Acadêmico",
+        description = "Consulte datas oficiais do semestre letivo, recessos, feriados, períodos de matrícula e prazos acadêmicos sempre offline.",
+        icon = Icons.Outlined.CalendarMonth,
+        spotlightMode = TourSpotlightMode.TAB
+    ),
+    GuidedTourStep(
         targetTab = CampusTab.PROFILE,
-        title = "Perfil",
-        description = "Gerencie sua identidade acadêmica, campus padrão, aparência, acessibilidade, notificações, segurança e backup offline.",
+        title = "Perfil · Configurações, Backup & Feedback",
+        description = "Personalize tema e cores, configure campus padrão, notificações, acessibilidade, bloqueio, backup criptografado (.ufopbackup) e envie sugestões em Feedback.",
         icon = Icons.Default.Person,
         spotlightMode = TourSpotlightMode.TAB
     )
@@ -142,7 +187,7 @@ private val GUIDED_TOUR_STEPS = listOf(
 @Composable
 fun GuidedTourOverlay(
     tabBounds: Map<CampusTab, Rect>,
-    onSelectTab: (CampusTab) -> Unit,
+    onSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -159,7 +204,7 @@ fun GuidedTourOverlay(
     val isLastStep = safeStepIndex == GUIDED_TOUR_STEPS.lastIndex
 
     LaunchedEffect(safeStepIndex) {
-        onSelectTab(currentStep.targetTab)
+        onSelectTabWithSegment(currentStep.targetTab, currentStep.targetStudiesSegment)
     }
 
     BackHandler(enabled = true) {
@@ -182,8 +227,8 @@ fun GuidedTourOverlay(
                 val width = rootCanvasSize.width.toFloat()
                 if (width > 0f) {
                     val padPx = with(density) { 20.dp.toPx() }
-                    val topPx = statusBarPx + with(density) { 18.dp.toPx() }
-                    val bottomPx = statusBarPx + with(density) { 132.dp.toPx() }
+                    val topPx = statusBarPx + with(density) { 14.dp.toPx() }
+                    val bottomPx = statusBarPx + with(density) { 142.dp.toPx() }
                     Rect(
                         left = padPx,
                         top = topPx,
@@ -319,49 +364,23 @@ fun GuidedTourOverlay(
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Linha superior: indicador de etapa + botão Pular
+                    // Linha superior: contador de etapa + botão Pular
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = "${safeStepIndex + 1} de $totalSteps",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                repeat(totalSteps) { index ->
-                                    val active = index == safeStepIndex
-                                    Box(
-                                        modifier = Modifier
-                                            .size(
-                                                width = if (active) 16.dp else 6.dp,
-                                                height = 6.dp
-                                            )
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (active) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outlineVariant
-                                                }
-                                            )
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Etapa ${safeStepIndex + 1} de $totalSteps",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
 
                         TextButton(
@@ -376,6 +395,31 @@ fun GuidedTourOverlay(
                                 text = "Pular",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Barra segmentada de progresso das 10 etapas
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(totalSteps) { index ->
+                            val isActive = index == safeStepIndex
+                            val isCompleted = index < safeStepIndex
+                            Box(
+                                modifier = Modifier
+                                    .weight(if (isActive) 2.2f else 1f)
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            isActive -> MaterialTheme.colorScheme.primary
+                                            isCompleted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                            else -> MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    )
                             )
                         }
                     }
