@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.29",
-            title = "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
+            version = "v1.9.30",
+            title = "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Troca de aba instantânea no Mapa 2D: o mapa permanece pronto em memória após a primeira abertura (preservando posição, zoom e medição sob demanda dos rótulos), eliminando travadas e saltos visuais ao entrar ou sair da aba Campus.",
+                "Toque e animações sem atraso: resposta imediata ao tocar em prédios, salas, pontos de interesse ou no seletor de andares, com animações mais ágeis e sincronizadas entre a barra superior e o cartão de detalhes.",
+                "Câmera mais obediente ao gesto: arrastar ou dar zoom com os dedos durante uma aproximação automática interrompe a animação na hora, sem puxar a câmera de volta."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.29",
+            title = "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Mapa 2D muito mais rápido e responsivo: renderização vetorial otimizada fora da tela principal, busca instantânea pré-indexada (incluindo estacionamentos, quadras e áreas verdes), toque mais preciso em ícones no zoom geral e foco inteligente respeitando a barra superior e o cartão de detalhes.",
                 "Animações fluidas com suporte a Reduzir Movimento: transições suaves entre abas e modos, entrada macia nos cartões do mapa e banners, zoom suave com toque duplo e pulso breve no local selecionado, barras de progresso animadas, cascata visual na Grade Dinâmica e indicador de aula em andamento.",

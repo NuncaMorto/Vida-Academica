@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.29"
+    public static let currentVersionString = "1.9.30"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.29",
-            title: "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
+            version: "v1.9.30",
+            title: "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Troca de aba instantânea no Mapa 2D: o mapa permanece pronto em memória após a primeira abertura (preservando posição, zoom e leitura dos rótulos sob demanda), eliminando travadas ao entrar ou sair da aba Campus.",
+                "Animações mais ágeis e sincronizadas: resposta mais rápida na barra superior, nos cartões de detalhes e na câmera do mapa, respeitando Reduzir Movimento.",
+                "Busca mais ágil no mapa e carregamento da geometria fora da tela principal para abertura e troca de andares ainda mais suaves."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.29",
+            title: "Performance do Mapa 2D, Estabilidade & Animações Fluidas",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Mapa 2D mais rápido e responsivo: busca instantânea pré-indexada (incluindo estacionamentos, quadras e áreas verdes), toque mais preciso em ícones no zoom geral e foco inteligente respeitando a barra superior e o cartão de detalhes.",
                 "Animações fluidas com suporte a Reduzir Movimento: transições suaves nos cartões do mapa, filtros e banners respeitando a acessibilidade do sistema e do app.",

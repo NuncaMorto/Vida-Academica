@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.30 — Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea
+
+- **Android (`1.9.30` · Beta) & iOS (`1.9.30`):**
+  - **Troca de aba instantânea no Mapa 2D:** o mapa permanece pronto em memória após a primeira abertura (preservando posição, zoom e leitura dos rótulos sob demanda), eliminando travadas, flashes vazios e saltos visuais ao entrar ou sair da aba Campus.
+  - **Toque e animações sem atraso:** resposta imediata ao tocar em prédios, salas, pontos de interesse ou no seletor de andares, curvas de animação mais ágeis e sincronizadas entre a barra superior e o cartão de detalhes, além de fechamento estável do cartão sem encolher durante a saída.
+  - **Câmera mais obediente ao gesto:** deslizar ou dar zoom com os dedos durante uma aproximação automática interrompe a animação no mesmo instante, sem puxar a câmera de volta.
+
+<!-- versionCode: 47 -->
+
+---
+
 ## v1.9.29 — Performance do Mapa 2D, Estabilidade & Animações Fluidas
 
 - **Android (`1.9.29` · Beta) & iOS (`1.9.29`):**
