@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,6 +57,7 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
 import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.ui.curriculum.CurriculumMatrixModal
+import br.ufop.campus.ui.planner.SemesterPlannerScreen
 import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
@@ -88,7 +91,8 @@ import br.ufop.campus.ui.theme.tabularNums
 
 internal enum class CourseSubView(val title: String) {
     CRE_METRICS("Métricas & CRE"),
-    CALENDAR("Calendário Acadêmico")
+    CALENDAR("Calendário Acadêmico"),
+    DOCUMENTS_PDF("Importar Documentos (PDF)")
 }
 
 private data class CourseCanonicalEntry(
@@ -145,6 +149,7 @@ fun CourseHubScreen(
 
     var activeSubView by rememberSaveable { mutableStateOf<CourseSubView?>(null) }
     var showCurriculumMatrixModal by rememberSaveable { mutableStateOf(false) }
+    var showSemesterPlannerModal by rememberSaveable { mutableStateOf(false) }
     var editingTranscriptEntry by remember { mutableStateOf<TranscriptCourseEntry?>(null) }
     var calendarUpdateAppliedMessage by remember { mutableStateOf<String?>(null) }
     var adminPinInput by remember { mutableStateOf("") }
@@ -270,6 +275,14 @@ fun CourseHubScreen(
 
     val canonicalEntries = listOf(
         CourseCanonicalEntry(
+            id = "course_semester_planner",
+            icon = Icons.AutoMirrored.Outlined.EventNote,
+            title = "Planejador de Semestre",
+            subtitle = "Monte horários de ${activeSemester.replace('.', '/')} sem conflitos e aplique em Estudos",
+            isSelected = false,
+            onClick = { showSemesterPlannerModal = true }
+        ),
+        CourseCanonicalEntry(
             id = "course_dynamic_grid",
             icon = Icons.Outlined.AccountTree,
             title = "Grade Dinâmica",
@@ -284,6 +297,14 @@ fun CourseHubScreen(
             subtitle = matrixSubtitle,
             isSelected = false,
             onClick = { showCurriculumMatrixModal = true }
+        ),
+        CourseCanonicalEntry(
+            id = "course_documents_pdf",
+            icon = Icons.Outlined.PictureAsPdf,
+            title = "Importar Documentos (PDF)",
+            subtitle = "Histórico Escolar e Atestado de Matrícula · leitura local em memória",
+            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.DOCUMENTS_PDF,
+            onClick = { activeSubView = CourseSubView.DOCUMENTS_PDF }
         ),
         CourseCanonicalEntry(
             id = "course_academic_calendar",
@@ -360,9 +381,9 @@ fun CourseHubScreen(
         }
 
         CampusSurfaceCard {
-            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
+            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
                 Text(
-                    text = "Resumo de Progresso & Documentos",
+                    text = "Resumo de Progresso",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -383,89 +404,6 @@ fun CourseHubScreen(
                     style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                Button(
-                    onClick = launchers.launchTranscriptPdfPicker,
-                    enabled = !launchers.isImportingTranscript,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = minTouchTarget),
-                    shape = CampusRadius.ChipShape
-                ) {
-                    if (launchers.isImportingTranscript) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                        Text(
-                            text = "Processando Histórico...",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.PictureAsPdf,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                        Text(
-                            text = "Importar Histórico Escolar (PDF)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = launchers.launchEnrollmentPdfPicker,
-                    enabled = !launchers.isImportingPdf,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = minTouchTarget),
-                    shape = CampusRadius.ChipShape
-                ) {
-                    if (launchers.isImportingPdf) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                        Text(
-                            text = "Processando Atestado...",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.PictureAsPdf,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                        Text(
-                            text = "Importar Atestado de Matrícula (PDF)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                launchers.transcriptFeedbackMessage?.let { msg ->
-                    StatusFeedbackBanner(
-                        message = msg,
-                        isError = launchers.transcriptFeedbackIsError
-                    )
-                }
-
-                launchers.pdfFeedbackMessage?.let { msg ->
-                    StatusFeedbackBanner(
-                        message = msg,
-                        isError = launchers.pdfFeedbackIsError
-                    )
-                }
             }
         }
 
@@ -533,6 +471,133 @@ fun CourseHubScreen(
                     adminFeedbackMessage = launchers.adminFeedbackMessage,
                     adminFeedbackIsError = launchers.adminFeedbackIsError
                 )
+            }
+            CourseSubView.DOCUMENTS_PDF -> {
+                CampusSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
+                        Text(
+                            text = "Documentos Oficiais da UFOP",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Importe o Histórico Escolar para atualizar CRE, horas concluídas e Grade Dinâmica, ou o Atestado de Matrícula para preencher sua grade semanal do semestre $activeSemester.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Button(
+                            onClick = launchers.launchTranscriptPdfPicker,
+                            enabled = !launchers.isImportingTranscript,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouchTarget),
+                            shape = CampusRadius.ChipShape
+                        ) {
+                            if (launchers.isImportingTranscript) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                                Text(
+                                    text = "Processando Histórico...",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                                Text(
+                                    text = "Importar Histórico Escolar (PDF)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = launchers.launchEnrollmentPdfPicker,
+                            enabled = !launchers.isImportingPdf,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouchTarget),
+                            shape = CampusRadius.ChipShape
+                        ) {
+                            if (launchers.isImportingPdf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                                Text(
+                                    text = "Processando Atestado...",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                                Text(
+                                    text = "Importar Atestado de Matrícula (PDF)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        launchers.transcriptFeedbackMessage?.let { msg ->
+                            StatusFeedbackBanner(
+                                message = msg,
+                                isError = launchers.transcriptFeedbackIsError
+                            )
+                        }
+
+                        launchers.pdfFeedbackMessage?.let { msg ->
+                            StatusFeedbackBanner(
+                                message = msg,
+                                isError = launchers.pdfFeedbackIsError
+                            )
+                        }
+                    }
+                }
+
+                CampusSurfaceCard(useSurface2 = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Shield,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)) {
+                            Text(
+                                text = "Privacidade garantida",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Os documentos PDF são lidos exclusivamente em memória no seu dispositivo e descartados logo após a extração. Nenhum arquivo é enviado para servidores externos.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -627,6 +692,21 @@ fun CourseHubScreen(
                     renderSubViewContent(activeSubView!!)
                 }
             }
+        }
+    }
+
+    if (showSemesterPlannerModal) {
+        Dialog(
+            onDismissRequest = { showSemesterPlannerModal = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            SemesterPlannerScreen(
+                repository = repository,
+                onDismiss = { showSemesterPlannerModal = false }
+            )
         }
     }
 
