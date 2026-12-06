@@ -33,6 +33,8 @@ targets:
         buildPhase: resources
       - path: CampusUFOP/Resources/Data/ufop_bus_schedules.json
         buildPhase: resources
+      - path: CampusUFOP/Resources/Data/ufop_ofertas_2026_2.json
+        buildPhase: resources
     dependencies:
       - target: CampusCoreFFI
         embed: false

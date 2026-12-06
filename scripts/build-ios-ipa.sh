@@ -37,7 +37,7 @@ fi
 
 echo "==> Sincronizando catálogos UFOP JSON para Resources/Data"
 mkdir -p "${IOS_DATA_DIR}"
-for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json" "ufop_bus_schedules.json"; do
+for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json" "ufop_bus_schedules.json" "ufop_ofertas_2026_2.json"; do
   if [[ ! -f "${ASSETS_DIR}/${json_asset}" ]]; then
     echo "Erro: catálogo UFOP obrigatório não encontrado em '${ASSETS_DIR}/${json_asset}'." >&2
     exit 1
