@@ -109,20 +109,34 @@ internal fun InMemoryCampusRepository.exportSchedulePayloadImpl(semester: String
         buildScheduleJsonObjectLocked(cleanSemester).toString(2)
     }
 
-internal fun InMemoryCampusRepository.exportMyGradeBundleJsonImpl(semester: String): String =
-    synchronized(lock) {
+internal fun InMemoryCampusRepository.exportMyGradeBundleJsonImpl(semester: String): String {
+    val (base, avatarPath, friendName, courseName) = synchronized(lock) {
         val cleanSemester = semester.ifBlank { studentProfile.activeSemester.ifBlank { "2026.2" } }
-        val base = buildScheduleJsonObjectLocked(cleanSemester)
-        val avatarBase64 = encodeProfileAvatarBase64(studentProfile.avatarPath)
-        base.apply {
-            put("format", "ufopgrade-v1")
-            put("friendName", studentProfile.fullName.trim().ifBlank { "Estudante UFOP" })
-            put("courseName", studentProfile.courseName.trim())
-            if (!avatarBase64.isNullOrBlank()) {
-                put("avatarBase64", avatarBase64)
-            }
-        }.toString(2)
+        val scheduleJson = buildScheduleJsonObjectLocked(cleanSemester)
+        QuadExportData(
+            base = scheduleJson,
+            avatarPath = studentProfile.avatarPath,
+            friendName = studentProfile.fullName.trim().ifBlank { "Estudante UFOP" },
+            courseName = studentProfile.courseName.trim()
+        )
     }
+    val avatarBase64 = encodeProfileAvatarBase64(avatarPath)
+    return base.apply {
+        put("format", "ufopgrade-v1")
+        put("friendName", friendName)
+        put("courseName", courseName)
+        if (!avatarBase64.isNullOrBlank()) {
+            put("avatarBase64", avatarBase64)
+        }
+    }.toString(2)
+}
+
+private data class QuadExportData(
+    val base: JSONObject,
+    val avatarPath: String?,
+    val friendName: String,
+    val courseName: String
+)
 
 private fun InMemoryCampusRepository.buildScheduleJsonObjectLocked(cleanSemester: String): JSONObject {
     val semesterCourses = courses.values.filter { it.semester == cleanSemester }
@@ -180,7 +194,17 @@ private fun encodeProfileAvatarBase64(avatarPath: String?): String? {
     return try {
         val file = File(path)
         if (!file.exists() || file.length() <= 0L) return null
-        val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
+        if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+        var sampleSize = 1
+        while (boundsOpts.outWidth / (sampleSize * 2) >= 240 &&
+            boundsOpts.outHeight / (sampleSize * 2) >= 240
+        ) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOpts) ?: return null
         val squareSize = minOf(decoded.width, decoded.height)
         val cropX = (decoded.width - squareSize) / 2
         val cropY = (decoded.height - squareSize) / 2
@@ -333,7 +357,6 @@ internal fun InMemoryCampusRepository.importSchedulePayloadImpl(jsonPayload: Str
         }
 
         persistStateLocked()
-        _mutationVersion.value += 1L
         importedCount
     }
 

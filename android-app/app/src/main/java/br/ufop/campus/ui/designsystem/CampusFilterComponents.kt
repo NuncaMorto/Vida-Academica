@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.designsystem
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -98,23 +100,37 @@ fun CampusFilterChip(
         modifier.minimumInteractiveComponentSize()
     }
 
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val border = campusCardBorder() ?: BorderStroke(
-        width = 1.dp,
-        color = if (selected) {
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusFilterChipBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusFilterChipContent"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
         } else {
             MaterialTheme.colorScheme.outlineVariant
-        }
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusFilterChipBorder"
+    )
+    val border = campusCardBorder() ?: BorderStroke(
+        width = 1.dp,
+        color = borderColor
     )
 
     Surface(

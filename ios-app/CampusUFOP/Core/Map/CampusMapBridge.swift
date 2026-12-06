@@ -653,7 +653,7 @@ public final class CampusMapBridge {
                     fallbackBuildingRaw: fallbackBuildingRaw
                 )
                 switch res {
-                case .exactRoom(_, _, let roomId, _, let focus):
+                case .exactRoom(_, let buildingId, let roomId, _, let focus):
                     if focus.campusId != currentCampus {
                         _ = try? nativeAdapter.setActiveCampus(focus.campusId)
                     }
@@ -661,7 +661,15 @@ public final class CampusMapBridge {
                         activeFloor: focus.targetFloor,
                         timestampIso: effectiveTs
                     )
-                    let feat = nativeAdapter.getFeature(featureId: roomId)
+                    let isBuildingFallbackFocus = focus.featureId != roomId
+                    let feat: CampusFeatureInfo?
+                    if isBuildingFallbackFocus {
+                        feat = nativeAdapter.getFeature(featureId: focus.featureId)
+                            ?? nativeAdapter.getFeature(featureId: buildingId)
+                    } else {
+                        feat = nativeAdapter.getFeature(featureId: roomId)
+                            ?? nativeAdapter.getFeature(featureId: buildingId)
+                    }
                     let (occ, buildingOcc) = Self.resolveOccupancy(
                         adapter: nativeAdapter,
                         feature: feat,
@@ -767,10 +775,20 @@ public final class CampusMapBridge {
         )
         let effectiveTs = effectiveTimestampIso()
         switch res {
-        case .exactRoom(_, _, let roomId, _, let focus):
-            resolutionNotice = nil
+        case .exactRoom(_, let buildingId, let roomId, _, let focus):
+            let isBuildingFallbackFocus = focus.featureId != roomId
+            resolutionNotice = isBuildingFallbackFocus
+                ? "Sala \(roomId) sem planta interna — exibindo o prédio."
+                : nil
             applyCameraFocusSync(focus, timestampIso: effectiveTs)
-            let feat = adapter.getFeature(featureId: roomId)
+            let feat: CampusFeatureInfo?
+            if isBuildingFallbackFocus {
+                feat = adapter.getFeature(featureId: focus.featureId)
+                    ?? adapter.getFeature(featureId: buildingId)
+            } else {
+                feat = adapter.getFeature(featureId: roomId)
+                    ?? adapter.getFeature(featureId: buildingId)
+            }
             selectedFeature = feat
             let (occ, buildingOcc) = Self.resolveOccupancy(
                 adapter: adapter,

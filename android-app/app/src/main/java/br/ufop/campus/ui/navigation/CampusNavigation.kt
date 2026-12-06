@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.navigation
 
+import androidx.compose.animation.AnimatedContent
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -225,69 +227,75 @@ fun CampusNavigation(
     }
 
     val renderActiveTabContent: @Composable () -> Unit = {
-        when (selectedTab) {
-            CampusTab.TODAY -> {
-                AgendaScreen(
-                    repository = repository,
-                    onOpenLocationInMap = openMeetingInMap,
-                    onOpenUrgentDeadlines = {
-                        handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
-                    }
-                )
-            }
-            CampusTab.STUDIES -> {
-                StudiesScreen(
-                    repository = repository,
-                    selectedSegment = selectedStudiesSegment,
-                    onSelectSegment = { selectedStudiesSegment = it },
-                    pendingTimetableFriendId = pendingTimetableFriendId,
-                    onConsumeTimetableFriend = { pendingTimetableFriendId = null },
-                    onOpenLocationInMap = openMeetingInMap
-                )
-            }
-            CampusTab.CAMPUS -> {
-                val activeMapController = mapController
-                if (activeMapController != null) {
-                    CampusMapScreen(
-                        controller = activeMapController,
-                        bottomBarClearanceDp = if (adaptive.useNavigationRail) 16.dp else 82.dp,
-                        startBarClearanceDp = adaptive.verticalIslandClearanceDp.dp,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
+            label = "CampusMainTabTransition"
+        ) { activeTab ->
+            when (activeTab) {
+                CampusTab.TODAY -> {
+                    AgendaScreen(
+                        repository = repository,
+                        onOpenLocationInMap = openMeetingInMap,
+                        onOpenUrgentDeadlines = {
+                            handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
+                        }
                     )
                 }
-            }
-            CampusTab.COURSE -> {
-                val activeProfileVm = ensureProfileViewModel()
-                CourseHubScreen(
-                    repository = repository,
-                    onOpenDynamicGrid = { showDynamicGridModal = true },
-                    viewModel = activeProfileVm
-                )
-            }
-            CampusTab.PROFILE -> {
-                val activeProfileVm = ensureProfileViewModel()
-                br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
-                    repository = repository,
-                    onOpenDynamicGrid = { showDynamicGridModal = true },
-                    onReplayGuidedTour = {
-                        CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
-                        selectedTab = CampusTab.TODAY
-                        tourReplayTrigger += 1
-                    },
-                    onCheckForUpdates = {
-                        AppUpdateManager.checkForUpdates(context, force = true)
-                        AppUpdateManager.openUpdateDialog()
-                    },
-                    onAppSecurityChanged = onAppSecurityChanged,
-                    onExitApp = onExitApp,
-                    viewModel = activeProfileVm
-                )
+                CampusTab.STUDIES -> {
+                    StudiesScreen(
+                        repository = repository,
+                        selectedSegment = selectedStudiesSegment,
+                        onSelectSegment = { selectedStudiesSegment = it },
+                        pendingTimetableFriendId = pendingTimetableFriendId,
+                        onConsumeTimetableFriend = { pendingTimetableFriendId = null },
+                        onOpenLocationInMap = openMeetingInMap
+                    )
+                }
+                CampusTab.CAMPUS -> {
+                    val activeMapController = mapController
+                    if (activeMapController != null) {
+                        CampusMapScreen(
+                            controller = activeMapController,
+                            bottomBarClearanceDp = if (adaptive.useNavigationRail) 16.dp else 82.dp,
+                            startBarClearanceDp = adaptive.verticalIslandClearanceDp.dp,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                        )
+                    }
+                }
+                CampusTab.COURSE -> {
+                    val activeProfileVm = ensureProfileViewModel()
+                    CourseHubScreen(
+                        repository = repository,
+                        onOpenDynamicGrid = { showDynamicGridModal = true },
+                        viewModel = activeProfileVm
+                    )
+                }
+                CampusTab.PROFILE -> {
+                    val activeProfileVm = ensureProfileViewModel()
+                    br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
+                        repository = repository,
+                        onOpenDynamicGrid = { showDynamicGridModal = true },
+                        onReplayGuidedTour = {
+                            CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
+                            selectedTab = CampusTab.TODAY
+                            tourReplayTrigger += 1
+                        },
+                        onCheckForUpdates = {
+                            AppUpdateManager.checkForUpdates(context, force = true)
+                            AppUpdateManager.openUpdateDialog()
+                        },
+                        onAppSecurityChanged = onAppSecurityChanged,
+                        onExitApp = onExitApp,
+                        viewModel = activeProfileVm
+                    )
+                }
             }
         }
     }

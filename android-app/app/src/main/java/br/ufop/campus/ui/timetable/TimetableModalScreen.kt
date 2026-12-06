@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -219,10 +220,14 @@ fun TimetableModalScreen(
         val rawName = studentProfile.fullName.ifBlank { "estudante_ufop" }
         val sanitizedName = sanitizeFilenameToken(rawName)
         val suggestedFilename = "grade_${sanitizedName}.ufopgrade"
-        val bundleJson = repository.exportMyGradeBundleJson(effectiveSemester)
         pendingSuggestedFilename = suggestedFilename
-        pendingExportJson = bundleJson
-        showShareDialog = true
+        coroutineScope.launch {
+            val bundleJson = withContext(Dispatchers.IO) {
+                repository.exportMyGradeBundleJson(effectiveSemester)
+            }
+            pendingExportJson = bundleJson
+            showShareDialog = true
+        }
     }
 
     val selectedGradeLabel = activeFriend?.let { "Grade · ${it.friendName}" } ?: "Minha grade"
@@ -309,9 +314,16 @@ fun TimetableModalScreen(
                 }
 
                 activeQrSheetTab?.let { initialTab ->
-                    val bundleJsonForQr = remember(pendingExportJson, effectiveSemester, mutationVersion) {
-                        pendingExportJson.ifBlank {
-                            repository.exportMyGradeBundleJson(effectiveSemester)
+                    val bundleJsonForQr by produceState(
+                        initialValue = pendingExportJson,
+                        key1 = pendingExportJson,
+                        key2 = effectiveSemester,
+                        key3 = mutationVersion
+                    ) {
+                        value = pendingExportJson.ifBlank {
+                            withContext(Dispatchers.IO) {
+                                repository.exportMyGradeBundleJson(effectiveSemester)
+                            }
                         }
                     }
                     GradeQrCodeSheet(

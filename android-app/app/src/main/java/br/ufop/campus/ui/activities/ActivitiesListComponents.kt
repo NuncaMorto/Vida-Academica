@@ -1,5 +1,11 @@
 package br.ufop.campus.ui.activities
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.rotate
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -395,10 +401,17 @@ internal fun ActivitiesCompletedCollapseHeader(
                     )
                 }
             }
+            val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                animationSpec = CampusMotion.standardTween(reduceMotion),
+                label = "ActivitiesCompletedChevron"
+            )
             Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                imageVector = Icons.Default.ExpandMore,
                 contentDescription = if (expanded) "Recolher concluídas" else "Expandir concluídas",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.rotate(chevronRotation)
             )
         }
     }

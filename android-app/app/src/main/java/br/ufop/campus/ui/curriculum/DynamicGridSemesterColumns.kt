@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +63,17 @@ internal fun DynamicGridScrollableBoard(
 ) {
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
+    val courseEvaluations = remember(matrix, completedCodes) {
+        matrix.courses.associate { course ->
+            val status = DynamicGridEngine.statusOf(matrix, course.code, completedCodes)
+            val missing = if (status == DynamicCourseStatus.LOCKED) {
+                DynamicGridEngine.missingPrerequisites(matrix, course.code, completedCodes)
+            } else {
+                emptyList()
+            }
+            course.code to (status to missing)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -94,12 +106,8 @@ internal fun DynamicGridScrollableBoard(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             periodCourses.forEach { course ->
-                                val status = DynamicGridEngine.statusOf(matrix, course.code, completedCodes)
-                                val missing = if (status == DynamicCourseStatus.LOCKED) {
-                                    DynamicGridEngine.missingPrerequisites(matrix, course.code, completedCodes)
-                                } else {
-                                    emptyList()
-                                }
+                                val (status, missing) = courseEvaluations[course.code]
+                                    ?: (DynamicCourseStatus.AVAILABLE to emptyList())
                                 DynamicCourseCard(
                                     course = course,
                                     status = status,
@@ -137,12 +145,8 @@ internal fun DynamicGridScrollableBoard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 periodCourses.forEach { course ->
-                                    val status = DynamicGridEngine.statusOf(matrix, course.code, completedCodes)
-                                    val missing = if (status == DynamicCourseStatus.LOCKED) {
-                                        DynamicGridEngine.missingPrerequisites(matrix, course.code, completedCodes)
-                                    } else {
-                                        emptyList()
-                                    }
+                                    val (status, missing) = courseEvaluations[course.code]
+                                        ?: (DynamicCourseStatus.AVAILABLE to emptyList())
                                     DynamicCourseCard(
                                         course = course,
                                         status = status,

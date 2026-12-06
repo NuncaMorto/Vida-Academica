@@ -48,6 +48,7 @@ import br.ufop.campus.core.map.sanitizeMapAttributionText
 import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
@@ -121,6 +122,7 @@ private fun CampusMapTopHud(
     modifier: Modifier = Modifier
 ) {
     val topState by controller.topHudState.collectAsState()
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     val activeFloorLabel = remember(topState.activeFloor, topState.availableFloors) {
         resolveFloorDisplayLabel(topState.activeFloor, topState.availableFloors)
     }
@@ -172,7 +174,14 @@ private fun CampusMapTopHud(
             onOpenBusSchedules = onOpenBusSchedules
         )
 
-        if (topState.searchResults.isNotEmpty() || topState.searchQuery.isNotBlank()) {
+        val showSearchCard = topState.searchResults.isNotEmpty() || topState.searchQuery.isNotBlank()
+        val showFreeRoomsCard = !showSearchCard && topState.isFreeRoomsModeEnabled
+
+        AnimatedVisibility(
+            visible = showSearchCard,
+            enter = CampusMotion.expandFadeEnter(reduceMotion),
+            exit = CampusMotion.shrinkFadeExit(reduceMotion)
+        ) {
             CampusMapSearchResultsCard(
                 results = topState.searchResults,
                 searchQuery = topState.searchQuery,
@@ -181,7 +190,13 @@ private fun CampusMapTopHud(
                 isDark = isDark,
                 onSelectResult = controller::selectSearchResult
             )
-        } else if (topState.isFreeRoomsModeEnabled) {
+        }
+
+        AnimatedVisibility(
+            visible = showFreeRoomsCard,
+            enter = CampusMotion.expandFadeEnter(reduceMotion),
+            exit = CampusMotion.shrinkFadeExit(reduceMotion)
+        ) {
             FreeRoomsSummaryCard(
                 freeRooms = topState.freeRoomsOnActiveFloor,
                 summary = topState.floorOccupancySummary,
@@ -228,11 +243,21 @@ private fun CampusMapBottomHud(
             .padding(start = hudStartPadding, end = 12.dp, bottom = bottomBarClearanceDp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
         val selected = bottomState.selectedFeature
-        when {
-            selected != null -> {
+        var lastSelected by remember { mutableStateOf(selected) }
+        if (selected != null) {
+            lastSelected = selected
+        }
+
+        AnimatedVisibility(
+            visible = selected != null,
+            enter = CampusMotion.bottomSheetEnter(reduceMotion),
+            exit = CampusMotion.bottomSheetExit(reduceMotion)
+        ) {
+            lastSelected?.let { sheetFeature ->
                 CampusMapDetailSheet(
-                    feature = selected,
+                    feature = sheetFeature,
                     occupancy = bottomState.selectedOccupancy,
                     buildingOccupancy = bottomState.selectedBuildingOccupancy,
                     floorLabels = bottomState.availableFloors,
@@ -242,21 +267,22 @@ private fun CampusMapBottomHud(
                     onDismiss = controller::clearSelection
                 )
             }
-            !bottomState.isNativeAvailable && !bottomState.isLoading -> {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(CampusCardRadius),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    border = campusCardBorder(),
-                    shadowElevation = campusCardElevation(2.dp)
-                ) {
-                    Text(
-                        text = bottomState.errorMessage ?: "Motor vetorial offline pronto para carga nativa.",
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        }
+
+        if (selected == null && !bottomState.isNativeAvailable && !bottomState.isLoading) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CampusCardRadius),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                border = campusCardBorder(),
+                shadowElevation = campusCardElevation(2.dp)
+            ) {
+                Text(
+                    text = bottomState.errorMessage ?: "Motor vetorial offline pronto para carga nativa.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

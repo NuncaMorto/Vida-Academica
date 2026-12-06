@@ -1,5 +1,10 @@
 package br.ufop.campus.ui.designsystem
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,41 +112,54 @@ fun CampusBannerHost(
     onDismiss: (CampusBannerItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val active = selectActiveCampusBanner(banners) ?: return
-    val isDark = LocalCampusThemeController.current.isDark
-    val touchTarget = campusTouchTargetSize()
-    val visual = resolveBannerVisualStyle(active.priority, isDark)
-    val containerColor = visual.accentColor
-        .copy(alpha = if (isDark) 0.16f else 0.10f)
-        .compositeOver(MaterialTheme.colorScheme.surface)
-    val border = campusCardBorder() ?: BorderStroke(
-        width = 1.dp,
-        color = visual.accentColor.copy(alpha = 0.35f)
-    )
-
-    val bannerDescription = buildString {
-        append(visual.priorityLabel)
-        append(": ")
-        append(active.title)
-        if (!active.message.isNullOrBlank()) {
-            append(". ")
-            append(active.message)
-        }
+    val activeNow = selectActiveCampusBanner(banners)
+    val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
+    var lastActive by remember { mutableStateOf(activeNow) }
+    if (activeNow != null) {
+        lastActive = activeNow
     }
 
-    Surface(
+    AnimatedVisibility(
+        visible = activeNow != null,
+        enter = CampusMotion.expandFadeEnter(reduceMotion),
+        exit = CampusMotion.shrinkFadeExit(reduceMotion),
         modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = bannerDescription
-            },
-        shape = CampusRadius.CardShape,
-        color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = border,
-        shadowElevation = campusCardElevation()
     ) {
+        val active = lastActive ?: return@AnimatedVisibility
+        val isDark = LocalCampusThemeController.current.isDark
+        val touchTarget = campusTouchTargetSize()
+        val visual = resolveBannerVisualStyle(active.priority, isDark)
+        val containerColor = visual.accentColor
+            .copy(alpha = if (isDark) 0.16f else 0.10f)
+            .compositeOver(MaterialTheme.colorScheme.surface)
+        val border = campusCardBorder() ?: BorderStroke(
+            width = 1.dp,
+            color = visual.accentColor.copy(alpha = 0.35f)
+        )
+
+        val bannerDescription = buildString {
+            append(visual.priorityLabel)
+            append(": ")
+            append(active.title)
+            if (!active.message.isNullOrBlank()) {
+                append(". ")
+                append(active.message)
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = bannerDescription
+                },
+            shape = CampusRadius.CardShape,
+            color = containerColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = border,
+            shadowElevation = campusCardElevation()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -219,5 +237,6 @@ fun CampusBannerHost(
                 }
             }
         }
+    }
     }
 }

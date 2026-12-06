@@ -17,6 +17,22 @@ class CampusNotificationAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext ?: context
+        val pendingResult = goAsync()
+        Thread(
+            {
+                try {
+                    handleAlarm(appContext, intent)
+                } catch (_: Throwable) {
+                    // Evita crash no processo de background por falha transitória de I/O.
+                } finally {
+                    pendingResult.finish()
+                }
+            },
+            "ufop-notif-alarm"
+        ).start()
+    }
+
+    private fun handleAlarm(appContext: Context, intent: Intent) {
         val repository = CampusRepositoryHolder.getOrCreate(appContext)
         val prefs = CampusRepositoryHolder.loadNotificationPreferences(appContext, repository)
         CampusNotificationChannels.ensureChannels(appContext)
@@ -130,6 +146,22 @@ class CampusNotificationActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext ?: context
+        val pendingResult = goAsync()
+        Thread(
+            {
+                try {
+                    handleAction(appContext, intent)
+                } catch (_: Throwable) {
+                    // Evita crash no processo de background por falha transitória de I/O.
+                } finally {
+                    pendingResult.finish()
+                }
+            },
+            "ufop-notif-action"
+        ).start()
+    }
+
+    private fun handleAction(appContext: Context, intent: Intent) {
         val repository = CampusRepositoryHolder.getOrCreate(appContext)
         val notifId = intent.getIntExtra(CampusNotificationScheduler.EXTRA_NOTIF_ID, -1)
 
@@ -141,6 +173,7 @@ class CampusNotificationActionReceiver : BroadcastReceiver() {
                 if (slotId.isNotBlank() && isoDate.isNotBlank()) {
                     runCatching {
                         repository.saveClassCheckIn(slotId, isoDate, AttendanceStatus.ATTENDING, null)
+                        repository.flush()
                     }.onSuccess {
                         if (notifId > 0) {
                             CampusNotificationScheduler.postClassCheckInConfirmation(
@@ -162,6 +195,7 @@ class CampusNotificationActionReceiver : BroadcastReceiver() {
                 if (slotId.isNotBlank() && isoDate.isNotBlank()) {
                     runCatching {
                         repository.saveClassCheckIn(slotId, isoDate, AttendanceStatus.ABSENT, null)
+                        repository.flush()
                     }.onSuccess {
                         if (notifId > 0) {
                             CampusNotificationScheduler.postClassCheckInConfirmation(
@@ -189,6 +223,7 @@ class CampusNotificationActionReceiver : BroadcastReceiver() {
                     if (exists) {
                         runCatching {
                             repository.toggleAssessmentCompleted(assessmentId, true)
+                            repository.flush()
                         }.onSuccess {
                             if (notifId > 0) {
                                 CampusNotificationScheduler.postDeadlineCompletedConfirmation(

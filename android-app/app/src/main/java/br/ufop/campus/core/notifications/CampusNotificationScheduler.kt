@@ -65,6 +65,9 @@ object CampusNotificationScheduler {
 
     private val ISO_DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE
     private val scheduleLock = Any()
+    private val rescheduleQueueLock = Any()
+    private var reschedulePending: Boolean = false
+    private var rescheduleRunning: Boolean = false
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "ufop-notif-scheduler").apply { isDaemon = true }
     }
@@ -72,9 +75,32 @@ object CampusNotificationScheduler {
     @JvmStatic
     fun onRepositoryStateChanged(context: Context) {
         val appContext = context.applicationContext ?: context
-        executor.execute {
-            runCatching {
-                rescheduleAll(appContext)
+        val shouldSubmit = synchronized(rescheduleQueueLock) {
+            reschedulePending = true
+            if (rescheduleRunning) {
+                false
+            } else {
+                rescheduleRunning = true
+                true
+            }
+        }
+        if (shouldSubmit) {
+            executor.execute {
+                while (true) {
+                    val runNow = synchronized(rescheduleQueueLock) {
+                        if (reschedulePending) {
+                            reschedulePending = false
+                            true
+                        } else {
+                            rescheduleRunning = false
+                            false
+                        }
+                    }
+                    if (!runNow) break
+                    runCatching {
+                        rescheduleAll(appContext)
+                    }
+                }
             }
         }
     }
@@ -242,7 +268,12 @@ object CampusNotificationScheduler {
                 cancelLiveCard(appContext)
             }
 
-            checkAndPostAbsenceAlerts(appContext, repository, prefs)
+            checkAndPostAbsenceAlerts(
+                context = appContext,
+                repository = repository,
+                prefsOverride = prefs,
+                planningInputOverride = input
+            )
         }
     }
 
@@ -250,12 +281,13 @@ object CampusNotificationScheduler {
     fun checkAndPostAbsenceAlerts(
         context: Context,
         repository: CampusCoreRepository = CampusRepositoryHolder.getOrCreate(context),
-        prefsOverride: NotificationPreferences? = null
+        prefsOverride: NotificationPreferences? = null,
+        planningInputOverride: CampusNotificationPlanner.NotificationPlanningInput? = null
     ) {
         val appContext = context.applicationContext ?: context
         CampusNotificationChannels.ensureChannels(appContext)
         val prefs = (prefsOverride ?: CampusRepositoryHolder.loadNotificationPreferences(appContext, repository)).normalized()
-        val input = extractPlanningInput(
+        val input = planningInputOverride ?: extractPlanningInput(
             repository = repository,
             today = LocalDate.now(),
             horizonDays = 1

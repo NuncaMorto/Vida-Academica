@@ -1,5 +1,10 @@
 package br.ufop.campus.ui.curriculum
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -214,6 +219,18 @@ internal fun DynamicCourseCard(
             .height(114.dp)
     }
 
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val animatedContainer by animateColorAsState(
+        targetValue = palette.container,
+        animationSpec = CampusMotion.standardTween(reduceMotion),
+        label = "DynamicCourseCardContainer"
+    )
+    val animatedBorder by animateColorAsState(
+        targetValue = palette.border,
+        animationSpec = CampusMotion.standardTween(reduceMotion),
+        label = "DynamicCourseCardBorder"
+    )
+
     Surface(
         modifier = sizeModifier
             .minimumInteractiveComponentSize()
@@ -228,8 +245,8 @@ internal fun DynamicCourseCard(
                 }
             },
         shape = RoundedCornerShape(16.dp),
-        color = palette.container,
-        border = BorderStroke(if (status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp, palette.border)
+        color = animatedContainer,
+        border = BorderStroke(if (status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp, animatedBorder)
     ) {
         Column(
             modifier = Modifier

@@ -66,6 +66,7 @@ public struct CampusBannerHost: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     public init(
         items: [CampusBannerItem],
@@ -85,6 +86,10 @@ public struct CampusBannerHost: View {
         appearance?.accessibility.highContrastMode ?? false
     }
 
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
     private var boldBoost: Bool {
         appearance?.accessibility.boldTextBoost ?? false
     }
@@ -94,9 +99,14 @@ public struct CampusBannerHost: View {
     }
 
     public var body: some View {
-        if let active = CampusBannerQueue.selectActive(from: items) {
-            bannerView(for: active)
+        let active = CampusBannerQueue.selectActive(from: items)
+        Group {
+            if let active {
+                bannerView(for: active)
+                    .transition(CampusMotion.expandFadeTransition(reduceMotion))
+            }
         }
+        .animation(CampusMotion.standard(reduceMotion), value: active?.id)
     }
 
     @ViewBuilder

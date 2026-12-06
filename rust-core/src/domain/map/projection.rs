@@ -275,11 +275,14 @@ pub fn compute_polylabel(poly: &Polygon<f64>, precision: f64) -> (f64, f64) {
     let max_y = rect.max().y;
     let width = max_x - min_x;
     let height = max_y - min_y;
-    let cell_size = width.min(height).max(0.05);
 
-    if width <= f64::EPSILON || height <= f64::EPSILON {
+    if !width.is_finite() || !height.is_finite() || width <= f64::EPSILON || height <= f64::EPSILON
+    {
         return ((min_x + max_x) * 0.5, (min_y + max_y) * 0.5);
     }
+
+    // Limita a subdivisão inicial em polígonos muito estreitos/alongados para evitar explosão O(N*V).
+    let cell_size = width.min(height).max(width.max(height) / 64.0).max(0.05);
 
     let mut heap = BinaryHeap::new();
     let half = cell_size * 0.5;

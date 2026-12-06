@@ -117,6 +117,8 @@ class AgendaViewModel(
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<AgendaUiState>
+    @Volatile
+    private var lastHandledMutationVersion: Long = repository.mutationVersion.value
 
     init {
         val initialStudentProfile = repository.getStudentProfile()
@@ -156,8 +158,15 @@ class AgendaViewModel(
         val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
             repository.mutationVersion
                 .drop(1)
-                .collectLatest {
-                    refreshDayOverview()
+                .collectLatest { version ->
+                    if (version == lastHandledMutationVersion) return@collectLatest
+                    if (observerDispatcher != null) {
+                        refreshDayOverview()
+                    } else {
+                        kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            refreshDayOverview()
+                        }
+                    }
                 }
         }
         if (observerDispatcher != null) {
@@ -543,6 +552,7 @@ class AgendaViewModel(
     }
 
     private fun refreshDayOverview() {
+        lastHandledMutationVersion = repository.mutationVersion.value
         val currentState = _uiState.value
         val currentIso = currentState.selectedIsoDate
         val profile = repository.getStudentProfile()

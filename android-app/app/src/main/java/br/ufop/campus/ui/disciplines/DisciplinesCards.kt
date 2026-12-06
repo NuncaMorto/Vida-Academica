@@ -1,5 +1,11 @@
 package br.ufop.campus.ui.disciplines
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -388,13 +394,25 @@ internal fun DisciplineGridCard(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
+                    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = state.progress,
+                        animationSpec = CampusMotion.emphasizedTween(reduceMotion),
+                        label = "DisciplineCardAbsenceProgress"
+                    )
+                    val animatedRiskColor by animateColorAsState(
+                        targetValue = state.riskColor,
+                        animationSpec = CampusMotion.standardTween(reduceMotion),
+                        label = "DisciplineCardRiskColor"
+                    )
+
                     LinearProgressIndicator(
-                        progress = { state.progress },
+                        progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)
                             .clip(RoundedCornerShape(999.dp)),
-                        color = state.riskColor,
+                        color = animatedRiskColor,
                         trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     )
                 }

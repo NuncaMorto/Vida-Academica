@@ -293,7 +293,8 @@ internal fun SemesterPlannerCatalogPane(
             ) {
                 items(
                     items = filtered,
-                    key = { it.code }
+                    key = { it.code },
+                    contentType = { "planner_catalog_offering" }
                 ) { offering ->
                     val normCode = SemesterPlannerEngine.normalizeCode(offering.code)
                     val selectedItem = itemsByCode[normCode]

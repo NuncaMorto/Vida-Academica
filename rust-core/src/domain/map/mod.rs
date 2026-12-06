@@ -12,6 +12,7 @@ pub mod types;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use serde::Deserialize;
@@ -23,7 +24,7 @@ use self::occupancy::OccupancyIndex;
 use self::overlay::{LoadedCampus, default_floor_label, load_campus_with_overlays};
 use self::render::build_render_batch;
 use self::resolver::{MeetingResolver, find_feature_focus, find_matching_slot_for_meeting};
-use self::search::search_features;
+use self::search::CampusSearchIndex;
 use self::spatial::CampusSpatialIndex;
 use self::types::{
     CameraFocus, CampusMapSummary, FeatureInfo, FloorLabel, MapHit, MapLayer, OccupancyStatus,
@@ -60,6 +61,27 @@ struct EmbeddedCampusSource {
 struct LoadedCampusEntry {
     campus: LoadedCampus,
     spatial: CampusSpatialIndex,
+    feature_by_id: HashMap<String, usize>,
+    search_index: CampusSearchIndex,
+}
+
+impl LoadedCampusEntry {
+    fn build(campus: LoadedCampus) -> Self {
+        let spatial = CampusSpatialIndex::build(&campus.features);
+        let feature_by_id = campus
+            .features
+            .iter()
+            .enumerate()
+            .map(|(idx, feat)| (feat.info.id.to_ascii_uppercase(), idx))
+            .collect();
+        let search_index = CampusSearchIndex::build(&campus.features);
+        Self {
+            campus,
+            spatial,
+            feature_by_id,
+            search_index,
+        }
+    }
 }
 
 struct LazyCampusSlot {
@@ -72,9 +94,8 @@ struct LazyCampusSlot {
 impl LazyCampusSlot {
     fn from_loaded(campus: LoadedCampus) -> Self {
         let summary_stub = campus.summary.clone();
-        let spatial = CampusSpatialIndex::build(&campus.features);
         let loaded = OnceLock::new();
-        let _ = loaded.set(LoadedCampusEntry { campus, spatial });
+        let _ = loaded.set(LoadedCampusEntry::build(campus));
         Self {
             summary_stub,
             source: None,
@@ -155,8 +176,7 @@ impl LazyCampusSlot {
             )));
         };
         let campus = load_campus_with_overlays(src.base_json, &src.overlay_jsons)?;
-        let spatial = CampusSpatialIndex::build(&campus.features);
-        let _ = self.loaded.set(LoadedCampusEntry { campus, spatial });
+        let _ = self.loaded.set(LoadedCampusEntry::build(campus));
         self.loaded.get().ok_or_else(|| {
             CampusError::InvalidInput("Falha ao inicializar campus sob demanda.".into())
         })
@@ -351,14 +371,24 @@ impl CampusMapEngine {
     }
 
     pub fn get_feature(&self, feature_id: String) -> Option<FeatureInfo> {
-        let target = feature_id.trim();
-        for campus in self.loaded_campuses_active_first() {
-            if let Some(found) = campus
-                .features
-                .iter()
-                .find(|f| f.info.id.eq_ignore_ascii_case(target))
+        let target_upper = feature_id.trim().to_ascii_uppercase();
+        if target_upper.is_empty() {
+            return None;
+        }
+        let active_idx = self.active_campus_idx.read().map(|g| *g).unwrap_or(0);
+        if let Some(entry) = self.campuses[active_idx].get_loaded()
+            && let Some(&idx) = entry.feature_by_id.get(&target_upper)
+        {
+            return Some(entry.campus.features[idx].info.clone());
+        }
+        for (i, slot) in self.campuses.iter().enumerate() {
+            if i == active_idx {
+                continue;
+            }
+            if let Some(entry) = slot.get_loaded()
+                && let Some(&idx) = entry.feature_by_id.get(&target_upper)
             {
-                return Some(found.info.clone());
+                return Some(entry.campus.features[idx].info.clone());
             }
         }
         for slot in &self.campuses {
@@ -366,13 +396,9 @@ impl CampusMapEngine {
                 continue;
             }
             if let Ok(entry) = slot.get_or_load()
-                && let Some(found) = entry
-                    .campus
-                    .features
-                    .iter()
-                    .find(|f| f.info.id.eq_ignore_ascii_case(target))
+                && let Some(&idx) = entry.feature_by_id.get(&target_upper)
             {
-                return Some(found.info.clone());
+                return Some(entry.campus.features[idx].info.clone());
             }
         }
         None
@@ -411,7 +437,7 @@ impl CampusMapEngine {
         active_floor: i32,
     ) -> Vec<SearchResult> {
         let entry = self.active_entry();
-        search_features(
+        entry.search_index.search(
             &entry.campus.features,
             &query,
             poi_type_filter,

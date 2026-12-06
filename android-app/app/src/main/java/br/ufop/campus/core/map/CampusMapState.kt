@@ -184,7 +184,10 @@ internal fun CampusMapUiState.toCanvasState(): CampusMapCanvasState = CampusMapC
     errorMessage = errorMessage
 )
 
-internal fun CampusMapUiState.toTopHudState(): CampusMapTopHudState = CampusMapTopHudState(
+internal fun CampusMapUiState.toTopHudState(
+    cachedFreeRooms: List<RenderFeature> = freeRoomsOnActiveFloor,
+    cachedFloorSummary: FloorOccupancySummary = floorOccupancySummary
+): CampusMapTopHudState = CampusMapTopHudState(
     campuses = campuses,
     activeCampusId = activeCampusId,
     activeFloor = activeFloor,
@@ -193,8 +196,8 @@ internal fun CampusMapUiState.toTopHudState(): CampusMapTopHudState = CampusMapT
     activePoiFilter = activePoiFilter,
     searchResults = searchResults,
     isFreeRoomsModeEnabled = isFreeRoomsModeEnabled,
-    freeRoomsOnActiveFloor = freeRoomsOnActiveFloor,
-    floorOccupancySummary = floorOccupancySummary,
+    freeRoomsOnActiveFloor = cachedFreeRooms,
+    floorOccupancySummary = cachedFloorSummary,
     resolutionNotice = resolutionNotice
 )
 

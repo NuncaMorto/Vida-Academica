@@ -1,5 +1,8 @@
 package br.ufop.campus.ui.studies
 
+import androidx.compose.animation.AnimatedContent
+import br.ufop.campus.ui.designsystem.CampusMotion
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -179,12 +182,20 @@ fun StudiesScreen(
             )
         }
 
-        Box(
+        AnimatedContent(
+            targetState = selectedSegment,
+            transitionSpec = {
+                CampusMotion.directionalTabTransform(
+                    reduceMotion = a11y.reduceMotion,
+                    forward = targetState.ordinal >= initialState.ordinal
+                )
+            },
+            label = "StudiesSegmentContent",
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-        ) {
-            when (selectedSegment) {
+        ) { activeSegment ->
+            when (activeSegment) {
                 StudiesSegment.SUBJECTS -> {
                     DisciplinesScreen(
                         repository = repository,

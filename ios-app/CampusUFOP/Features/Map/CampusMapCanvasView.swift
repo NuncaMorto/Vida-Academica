@@ -206,12 +206,15 @@ private struct CampusMapInteractiveCanvasView: View {
     private func animateToFocus(_ focus: CampusCameraFocus) {
         let target = CampusMapTransformMath.computeCameraTarget(
             bounds: focus.bounds,
-            viewportSize: viewportSize
+            viewportSize: viewportSize,
+            topInsetPt: topHudInsetPt,
+            bottomInsetPt: bottomHudInsetPt,
+            leadingInsetPt: leadingHudInsetPt
         )
         if reduceMotion {
             transform = target
         } else {
-            withAnimation(.easeInOut(duration: 0.35)) {
+            withAnimation(CampusMotion.camera(reduceMotion)) {
                 transform = target
             }
         }
@@ -223,12 +226,15 @@ private struct CampusMapInteractiveCanvasView: View {
         if let focus = pendingFocus {
             let target = CampusMapTransformMath.computeCameraTarget(
                 bounds: focus.bounds,
-                viewportSize: viewportSize
+                viewportSize: viewportSize,
+                topInsetPt: topHudInsetPt,
+                bottomInsetPt: bottomHudInsetPt,
+                leadingInsetPt: leadingHudInsetPt
             )
             if !hasAppliedInitialFit || reduceMotion {
                 transform = target
             } else {
-                withAnimation(.easeInOut(duration: 0.35)) {
+                withAnimation(CampusMotion.camera(reduceMotion)) {
                     transform = target
                 }
             }

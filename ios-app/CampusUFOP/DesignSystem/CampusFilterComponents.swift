@@ -33,6 +33,7 @@ public struct CampusFilterChip: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     public init(
         title: String,
@@ -54,6 +55,10 @@ public struct CampusFilterChip: View {
 
     private var highContrast: Bool {
         appearance?.accessibility.highContrastMode ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
     }
 
     private var boldBoost: Bool {
@@ -106,6 +111,7 @@ public struct CampusFilterChip: View {
             .campusHoverLift()
         }
         .buttonStyle(.plain)
+        .animation(CampusMotion.fast(reduceMotion), value: isSelected)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -259,7 +259,6 @@ class InMemoryCampusRepository(
             onboardingCompleted = true
         )
         persistStateLocked()
-        _mutationVersion.value += 1L
         courses.values.count { it.semester == "2026.2" }
     }
 

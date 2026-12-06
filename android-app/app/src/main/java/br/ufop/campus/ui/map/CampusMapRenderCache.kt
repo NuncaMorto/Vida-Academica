@@ -235,6 +235,15 @@ internal class CampusMapGeometryCache(
                 MapRect2D(b[0], b[1], b[2], b[3])
             }
 
+            overlayStaticOverflow.sortBy {
+                when (it.layer) {
+                    MapLayer.GREEN_AREA -> 0
+                    MapLayer.PARKING -> 1
+                    MapLayer.SPORTS -> 2
+                    else -> 3
+                }
+            }
+
             return CampusMapGeometryCache(
                 groundBatch = groundBatch,
                 groundOverflow = groundOverflow,
@@ -310,6 +319,8 @@ internal class CampusMapGeometryCache(
 internal data class CachedMapLabel(
     val featureId: String,
     val layer: MapLayer,
+    val poiType: PoiType?,
+    val categoryLower: String,
     val labelX: Float,
     val labelY: Float,
     val bboxMinX: Float,
@@ -366,6 +377,8 @@ internal class CampusMapLabelCache(
                 val entry = CachedMapLabel(
                     featureId = item.id,
                     layer = item.layer,
+                    poiType = item.poiType,
+                    categoryLower = item.category.lowercase(),
                     labelX = item.labelX,
                     labelY = item.labelY,
                     bboxMinX = item.bboxMinX,
@@ -451,16 +464,13 @@ internal class CampusMapStrokeCache(private val density: Float) {
         private set
     var busRouteHighlightStroke = Stroke(width = 1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         private set
-    var poiNormalStroke = Stroke(width = 1f)
-        private set
-    var poiHighlightStroke = Stroke(width = 1f)
-        private set
 
     fun updateIfNeeded(pxPerMeter: Float) {
         val safePx = pxPerMeter.coerceAtLeast(0.05f)
         val bucket = CampusMapMath.zoomDashBucket(safePx)
         val bucketChanged = bucket != lastDashBucket
-        val scaleChanged = abs(safePx - lastPxPerMeter) > 0.001f
+        val scaleChanged = lastPxPerMeter <= 0f ||
+            (abs(safePx - lastPxPerMeter) / lastPxPerMeter) > 0.02f
 
         if (!bucketChanged && !scaleChanged) return
 
@@ -502,8 +512,6 @@ internal class CampusMapStrokeCache(private val density: Float) {
             join = StrokeJoin.Round,
             pathEffect = busDashEffect
         )
-        poiNormalStroke = Stroke(width = (1.5f * density) / safePx)
-        poiHighlightStroke = Stroke(width = (2.0f * density) / safePx)
     }
 }
 

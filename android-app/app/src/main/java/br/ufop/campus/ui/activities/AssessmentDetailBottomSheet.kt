@@ -1,6 +1,6 @@
 package br.ufop.campus.ui.activities
 
-import androidx.compose.animation.AnimatedContent
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -273,9 +273,9 @@ fun AssessmentDetailBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            AnimatedContent(
+            androidx.compose.animation.AnimatedContent(
                 targetState = isEditing,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
                 label = "AssessmentDetailMode"
             ) { editingMode ->
                 if (!editingMode) {

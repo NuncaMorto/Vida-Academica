@@ -58,6 +58,14 @@ object CampusRepositoryHolder {
         runCatching { instance?.flush() }
     }
 
+    fun flushIfCreatedAsync() {
+        val repo = instance ?: return
+        Thread(
+            { runCatching { repo.flush() } },
+            "ufop-repo-flush"
+        ).apply { isDaemon = true }.start()
+    }
+
     fun getOrCreate(context: Context): CampusCoreRepository {
         instance?.let { return it }
         return synchronized(this) {
@@ -754,7 +762,7 @@ object CampusRepositoryHolder {
             repository = repository,
             settings = settings,
             onReschedule = {
-                CampusNotificationScheduler.rescheduleAll(appContext, repository)
+                CampusNotificationScheduler.onRepositoryStateChanged(appContext)
             }
         )
     }

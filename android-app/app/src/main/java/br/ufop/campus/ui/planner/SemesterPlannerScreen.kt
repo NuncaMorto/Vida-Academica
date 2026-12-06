@@ -1,7 +1,9 @@
 package br.ufop.campus.ui.planner
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -61,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -188,16 +191,14 @@ fun SemesterPlannerScreen(
         nextScenarios: List<PlannerScenario>,
         nextCustomOfferings: List<PlannerOffering>
     ) {
-        scope.launch(Dispatchers.IO) {
-            SemesterPlannerStore.save(
-                context = context,
-                state = SemesterPlannerPersistedState(
-                    activeScenarioId = nextActiveId,
-                    scenarios = nextScenarios,
-                    customOfferings = nextCustomOfferings
-                )
+        SemesterPlannerStore.saveAsync(
+            context = context,
+            state = SemesterPlannerPersistedState(
+                activeScenarioId = nextActiveId,
+                scenarios = nextScenarios,
+                customOfferings = nextCustomOfferings
             )
-        }
+        )
     }
 
     // Carregamento inicial assíncrono (catálogo + cenários salvos + Grade Dinâmica)
@@ -238,9 +239,10 @@ fun SemesterPlannerScreen(
                 reader = repository::getDynamicGridCompletedCodes
             )
         }.getOrDefault(emptySet())
+        val approvedStatuses = setOf("AP", "AE", "DE", "DJ", "DI")
         val transcriptApproved = creReport.semesters
             .flatMap { it.courses }
-            .filter { it.status.equals("AP", ignoreCase = true) || it.status.equals("DI", ignoreCase = true) }
+            .filter { it.status.trim().uppercase() in approvedStatuses }
             .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
             .toSet()
         completedCodes = gridCompleted + transcriptApproved
@@ -304,21 +306,34 @@ fun SemesterPlannerScreen(
     val conflicts = remember(occupancy) {
         SemesterPlannerEngine.getConflicts(occupancy)
     }
-    val combinations = remember(activeScenario, allOfferings) {
-        SemesterPlannerEngine.computeValidCombinations(activeScenario, allOfferings)
+    val combinations by produceState<List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>>(
+        initialValue = emptyList(),
+        key1 = activeScenario,
+        key2 = allOfferings
+    ) {
+        value = withContext(Dispatchers.Default) {
+            SemesterPlannerEngine.computeValidCombinations(activeScenario, allOfferings)
+        }
     }
     val currentCombinationIdx = remember(activeScenario, combinations) {
         SemesterPlannerEngine.currentCombinationIndex(activeScenario, combinations)
     }
-    val evaluationsByCode = remember(allOfferings, activeMatrix, completedCodes, activeScenario.items) {
-        allOfferings.associate { offering ->
-            val key = SemesterPlannerEngine.normalizeCode(offering.code)
-            key to SemesterPlannerEngine.evaluateCurriculumStatus(
-                code = offering.code,
-                matrix = activeMatrix,
-                completedCodes = completedCodes,
-                planItems = activeScenario.items
-            )
+    val evaluationsByCode by produceState<Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>>(
+        initialValue = emptyMap(),
+        key1 = allOfferings,
+        key2 = activeMatrix,
+        key3 = completedCodes to activeScenario.items
+    ) {
+        value = withContext(Dispatchers.Default) {
+            allOfferings.associate { offering ->
+                val key = SemesterPlannerEngine.normalizeCode(offering.code)
+                key to SemesterPlannerEngine.evaluateCurriculumStatus(
+                    code = offering.code,
+                    matrix = activeMatrix,
+                    completedCodes = completedCodes,
+                    planItems = activeScenario.items
+                )
+            }
         }
     }
 
@@ -600,78 +615,89 @@ fun SemesterPlannerScreen(
                     }
                 } else {
                     // Layout Portrait: aba ativa (Grade ou Catálogo)
-                    if (portraitTab == PortraitPlannerTab.GRID) {
-                        SemesterPlannerGridPane(
-                            scenario = activeScenario,
-                            occupancy = occupancy,
-                            turnoFilter = turnoFilter,
-                            onSelectTurno = { turnoFilter = it },
-                            highlightLegend = highlightLegend,
-                            combinationsCount = combinations.size,
-                            currentCombinationIndex = currentCombinationIdx,
-                            onStepCombination = ::stepCombination,
-                            isLandscapePane = false,
-                            onClickOccupied = { code, turmaId ->
-                                activeSheet = ActivePlannerSheet.TurmaDetail(code, turmaId)
-                            },
-                            onClickConflict = { day, time ->
-                                activeSheet = ActivePlannerSheet.Conflict(day, time)
-                            },
-                            onClickEmptyCell = { day, time ->
-                                slotFilter = PlannerSlotFilter(day = day, time = time)
-                                catalogFilter = PlannerCatalogFilter.ALL
-                                portraitTab = PortraitPlannerTab.CATALOG
-                            },
-                            onToggleBlockSlot = { day, time ->
-                                val (nextScenario, nowBlocked) = SemesterPlannerEngine.toggleBlockedSlot(
-                                    activeScenario,
-                                    day,
-                                    time
-                                )
-                                updateActiveScenario { nextScenario }
-                                feedbackBanner = (if (nowBlocked) "Horário bloqueado." else "Horário liberado.") to false
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
-                    } else {
-                        SemesterPlannerCatalogPane(
-                            offerings = allOfferings,
-                            departments = baseCatalog.departments,
-                            scenario = activeScenario,
-                            occupancy = occupancy,
-                            evaluationsByCode = evaluationsByCode,
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
-                            catalogFilter = catalogFilter,
-                            onCatalogFilterChange = { catalogFilter = it },
-                            deptFilter = deptFilter,
-                            onDeptFilterChange = { deptFilter = it },
-                            slotFilter = slotFilter,
-                            onClearSlotFilter = { slotFilter = null },
-                            expandedDisciplineCode = expandedDisciplineCode,
-                            onToggleExpand = { code ->
-                                expandedDisciplineCode = if (expandedDisciplineCode == code) null else code
-                            },
-                            onToggleTurma = { code, turmaId ->
-                                val (nextScenario, msg) = SemesterPlannerEngine.toggleTurmaInScenario(
-                                    activeScenario,
-                                    code,
-                                    turmaId
-                                )
-                                updateActiveScenario { nextScenario }
-                                feedbackBanner = msg to false
-                            },
-                            onOpenRefreshSheet = {
-                                refreshSheetMessage = null
-                                refreshSheetIsError = false
-                                activeSheet = ActivePlannerSheet.Refresh
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
+                    val plannerReduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+                    AnimatedContent(
+                        targetState = portraitTab,
+                        transitionSpec = {
+                            CampusMotion.directionalTabTransform(
+                                reduceMotion = plannerReduceMotion,
+                                forward = targetState.ordinal >= initialState.ordinal
+                            )
+                        },
+                        label = "PlannerPortraitTabContent",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) { activePortraitTab ->
+                        if (activePortraitTab == PortraitPlannerTab.GRID) {
+                            SemesterPlannerGridPane(
+                                scenario = activeScenario,
+                                occupancy = occupancy,
+                                turnoFilter = turnoFilter,
+                                onSelectTurno = { turnoFilter = it },
+                                highlightLegend = highlightLegend,
+                                combinationsCount = combinations.size,
+                                currentCombinationIndex = currentCombinationIdx,
+                                onStepCombination = ::stepCombination,
+                                isLandscapePane = false,
+                                onClickOccupied = { code, turmaId ->
+                                    activeSheet = ActivePlannerSheet.TurmaDetail(code, turmaId)
+                                },
+                                onClickConflict = { day, time ->
+                                    activeSheet = ActivePlannerSheet.Conflict(day, time)
+                                },
+                                onClickEmptyCell = { day, time ->
+                                    slotFilter = PlannerSlotFilter(day = day, time = time)
+                                    catalogFilter = PlannerCatalogFilter.ALL
+                                    portraitTab = PortraitPlannerTab.CATALOG
+                                },
+                                onToggleBlockSlot = { day, time ->
+                                    val (nextScenario, nowBlocked) = SemesterPlannerEngine.toggleBlockedSlot(
+                                        activeScenario,
+                                        day,
+                                        time
+                                    )
+                                    updateActiveScenario { nextScenario }
+                                    feedbackBanner = (if (nowBlocked) "Horário bloqueado." else "Horário liberado.") to false
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            SemesterPlannerCatalogPane(
+                                offerings = allOfferings,
+                                departments = baseCatalog.departments,
+                                scenario = activeScenario,
+                                occupancy = occupancy,
+                                evaluationsByCode = evaluationsByCode,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                catalogFilter = catalogFilter,
+                                onCatalogFilterChange = { catalogFilter = it },
+                                deptFilter = deptFilter,
+                                onDeptFilterChange = { deptFilter = it },
+                                slotFilter = slotFilter,
+                                onClearSlotFilter = { slotFilter = null },
+                                expandedDisciplineCode = expandedDisciplineCode,
+                                onToggleExpand = { code ->
+                                    expandedDisciplineCode = if (expandedDisciplineCode == code) null else code
+                                },
+                                onToggleTurma = { code, turmaId ->
+                                    val (nextScenario, msg) = SemesterPlannerEngine.toggleTurmaInScenario(
+                                        activeScenario,
+                                        code,
+                                        turmaId
+                                    )
+                                    updateActiveScenario { nextScenario }
+                                    feedbackBanner = msg to false
+                                },
+                                onOpenRefreshSheet = {
+                                    refreshSheetMessage = null
+                                    refreshSheetIsError = false
+                                    activeSheet = ActivePlannerSheet.Refresh
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
             }

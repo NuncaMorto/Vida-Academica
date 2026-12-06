@@ -335,14 +335,14 @@ class MainActivity : ComponentActivity() {
                                     onConsumeIncomingGrade = { pendingIncomingGrade = null },
                                     onDismissIncomingGradeError = { incomingGradeError = null },
                                     onAppSecurityChanged = {
-                                        CampusRepositoryHolder.flushIfCreated()
+                                        CampusRepositoryHolder.flushIfCreatedAsync()
                                         syncWindowSecureFlag()
                                         if (!AppLockManager.isLockEnabled(applicationContext)) {
                                             isAppLockedState = false
                                         }
                                     },
                                     onExitApp = {
-                                        CampusRepositoryHolder.flushIfCreated()
+                                        CampusRepositoryHolder.flushIfCreatedAsync()
                                         finishAffinity()
                                     }
                                 )
@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        CampusRepositoryHolder.flushIfCreated()
+        CampusRepositoryHolder.flushIfCreatedAsync()
         if (!isChangingConfigurations && AppLockManager.isLockEnabled(applicationContext)) {
             lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
         }

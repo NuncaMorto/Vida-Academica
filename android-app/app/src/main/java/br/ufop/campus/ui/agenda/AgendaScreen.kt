@@ -230,7 +230,8 @@ fun AgendaScreen(
                             ?.takeIf { it.isoDate == uiState.selectedIsoDate }
                         itemsIndexed(
                             items = dayOverview.items,
-                            key = { _, item -> item.id }
+                            key = { _, item -> item.id },
+                            contentType = { _, item -> item.kind }
                         ) { index, item ->
                             val previousItem = dayOverview.items.getOrNull(index - 1)
                             val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)
@@ -406,7 +407,8 @@ fun AgendaScreen(
                         ?.takeIf { it.isoDate == uiState.selectedIsoDate }
                     itemsIndexed(
                         items = dayOverview.items,
-                        key = { _, item -> item.id }
+                        key = { _, item -> item.id },
+                        contentType = { _, item -> item.kind }
                     ) { index, item ->
                         val previousItem = dayOverview.items.getOrNull(index - 1)
                         val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)

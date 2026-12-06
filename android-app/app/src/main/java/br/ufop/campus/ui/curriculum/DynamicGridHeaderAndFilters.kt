@@ -1,5 +1,11 @@
 package br.ufop.campus.ui.curriculum
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -219,13 +225,24 @@ internal fun DynamicGridLandscapeToolbar(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2
                         )
+                        val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+                        val animatedProgressRatio by animateFloatAsState(
+                            targetValue = progressRatio,
+                            animationSpec = CampusMotion.emphasizedTween(reduceMotion),
+                            label = "DynamicGridProgressRatio"
+                        )
+                        val animatedProgressColor by animateColorAsState(
+                            targetValue = progressColor,
+                            animationSpec = CampusMotion.standardTween(reduceMotion),
+                            label = "DynamicGridProgressColor"
+                        )
                         LinearProgressIndicator(
-                            progress = { progressRatio },
+                            progress = { animatedProgressRatio },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp)),
-                            color = progressColor,
+                            color = animatedProgressColor,
                             trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                         )
                     }

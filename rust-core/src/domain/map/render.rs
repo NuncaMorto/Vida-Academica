@@ -18,9 +18,9 @@ pub fn build_render_batch(
         None => None,
     };
 
-    let mut coords: Vec<f32> = Vec::new();
-    let mut ring_starts: Vec<u32> = Vec::new();
-    let mut ring_counts: Vec<u32> = Vec::new();
+    let mut coords: Vec<f32> = Vec::with_capacity(campus.features.len().saturating_mul(16));
+    let mut ring_starts: Vec<u32> = Vec::with_capacity(campus.features.len());
+    let mut ring_counts: Vec<u32> = Vec::with_capacity(campus.features.len());
     let mut items: Vec<RenderFeature> = Vec::with_capacity(campus.features.len());
 
     // `campus.features` já chega pré-ordenado por `(layer.z_order(), id)` do assembler.
@@ -37,7 +37,8 @@ pub fn build_render_batch(
             ProjectedGeometry::Polygon(mp) => {
                 for poly in &mp.0 {
                     for ring in std::iter::once(poly.exterior()).chain(poly.interiors().iter()) {
-                        let start_vertex = (coords.len() / 2) as u32;
+                        let start_len = coords.len();
+                        let start_vertex = (start_len / 2) as u32;
                         for c in &ring.0 {
                             coords.push(c.x as f32);
                             coords.push(c.y as f32);
@@ -47,6 +48,8 @@ pub fn build_render_batch(
                             ring_starts.push(start_vertex);
                             ring_counts.push(vertex_count);
                             ring_count += 1;
+                        } else {
+                            coords.truncate(start_len);
                         }
                     }
                 }
@@ -54,7 +57,8 @@ pub fn build_render_batch(
             }
             ProjectedGeometry::Polyline(lines) => {
                 for line in lines {
-                    let start_vertex = (coords.len() / 2) as u32;
+                    let start_len = coords.len();
+                    let start_vertex = (start_len / 2) as u32;
                     for c in &line.0 {
                         coords.push(c.x as f32);
                         coords.push(c.y as f32);
@@ -64,6 +68,8 @@ pub fn build_render_batch(
                         ring_starts.push(start_vertex);
                         ring_counts.push(vertex_count);
                         ring_count += 1;
+                    } else {
+                        coords.truncate(start_len);
                     }
                 }
                 RenderGeomKind::Polyline
@@ -103,12 +109,16 @@ pub fn build_render_batch(
             _ => (RenderOccupancyKind::None, None),
         };
 
-        let primary_label = feat
+        let clean_code = feat
             .info
             .code
-            .clone()
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let primary_label = clean_code
+            .map(ToString::to_string)
             .unwrap_or_else(|| feat.info.name.clone());
-        let secondary_label = if feat.info.code.is_some() {
+        let secondary_label = if clean_code.is_some() {
             feat.info.name.clone()
         } else {
             String::new()

@@ -634,7 +634,8 @@ fun CurriculumMatrixModal(
                             } else {
                                 items(
                                     items = groupedSections,
-                                    key = { (groupTitle, _) -> "${selectedCourse.code}_${selectedCourse.curriculumVersion}_${groupMode.name}_$groupTitle" }
+                                    key = { (groupTitle, _) -> "${selectedCourse.code}_${selectedCourse.curriculumVersion}_${groupMode.name}_$groupTitle" },
+                                    contentType = { "matrix_accordion_group" }
                                 ) { (groupTitle, itemsInGroup) ->
                                     val groupKey = "${selectedCourse.code}_${selectedCourse.curriculumVersion}_${groupMode.name}_$groupTitle"
                                     val defaultOpen = isSearching || groupTitle.startsWith("1º") || groupTitle.startsWith("2º")

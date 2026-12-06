@@ -1,5 +1,14 @@
 package br.ufop.campus.ui.agenda
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -199,9 +208,26 @@ internal fun NextClassHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+                    val liveDotAlpha = if (preview.isHappeningNow && !reduceMotion) {
+                        val pulseTransition = rememberInfiniteTransition(label = "AgendaLiveClassPulse")
+                        val animatedAlpha by pulseTransition.animateFloat(
+                            initialValue = 1f,
+                            targetValue = 0.35f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 1200),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "AgendaLiveClassAlpha"
+                        )
+                        animatedAlpha
+                    } else {
+                        1f
+                    }
                     Box(
                         modifier = Modifier
                             .size(8.dp)
+                            .graphicsLayer { alpha = liveDotAlpha }
                             .clip(CircleShape)
                             .background(accentTextColor)
                     )

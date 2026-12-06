@@ -64,12 +64,25 @@ impl CampusSpatialIndex {
         active_floor: i32,
         zoom: f32,
     ) -> Option<MapHit> {
+        if !map_x.is_finite() || !map_y.is_finite() {
+            return None;
+        }
         let x = f64::from(map_x);
         let y = f64::from(map_y);
-        let safe_zoom = zoom.max(0.5);
-        // Raio de toque enxuto em metros para POIs pontuais (evita cobrir salas vizinhas).
-        let poi_radius_m = f64::from((10.0 / safe_zoom).clamp(1.5, 2.5));
-        let bus_route_radius_m = f64::from((10.0 / safe_zoom).clamp(2.0, 4.5));
+        let finite_zoom = if zoom.is_finite() { zoom } else { 1.0 };
+        let safe_zoom = finite_zoom.max(0.15);
+        // Em zoom interno (>= 1.0), mantém raio enxuto para não cobrir salas vizinhas.
+        // Em zoom geral (< 1.0), expande proporcionalmente ao tamanho visual do marcador em dp.
+        let poi_radius_m = if finite_zoom >= 1.0 {
+            f64::from((10.0 / safe_zoom).clamp(1.5, 2.5))
+        } else {
+            f64::from((12.0 / safe_zoom).clamp(2.5, 22.0))
+        };
+        let bus_route_radius_m = if finite_zoom >= 1.0 {
+            f64::from((10.0 / safe_zoom).clamp(2.0, 4.5))
+        } else {
+            f64::from((8.0 / safe_zoom).clamp(4.5, 16.0))
+        };
         let search_radius_m = poi_radius_m.max(bus_route_radius_m);
         let search_box = AABB::from_corners(
             [x - search_radius_m, y - search_radius_m],
@@ -84,7 +97,7 @@ impl CampusSpatialIndex {
 
         for entry in self.tree.locate_in_envelope_intersecting(search_box) {
             let feat = &features[entry.feature_idx];
-            if zoom < feat.info.min_zoom {
+            if finite_zoom < feat.info.min_zoom {
                 continue;
             }
             match feat.info.layer {
@@ -115,7 +128,9 @@ impl CampusSpatialIndex {
                     }
                 }
                 MapLayer::Room => {
-                    if feat.info.floor != Some(active_floor) {
+                    if let Some(fl) = feat.info.floor
+                        && fl != active_floor
+                    {
                         continue;
                     }
                     if feat.geometry.contains_point(x, y)

@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
 
 data class SemesterPlannerPersistedState(
     val activeScenarioId: String,
@@ -16,6 +17,14 @@ object SemesterPlannerStore {
     const val STORE_FILE_NAME = "semester_planner_scenarios.json"
     private const val SCHEMA_VERSION = 1
 
+    private val writeLock = Any()
+    private val pendingLock = Any()
+    private var pendingSave: Pair<File, SemesterPlannerPersistedState>? = null
+    private var drainScheduled: Boolean = false
+    private val saveExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "ufop-planner-store").apply { isDaemon = true }
+    }
+
     fun load(context: Context): SemesterPlannerPersistedState? {
         val appContext = context.applicationContext ?: context
         return loadFromFile(File(appContext.filesDir, STORE_FILE_NAME))
@@ -26,25 +35,64 @@ object SemesterPlannerStore {
         return saveToFile(File(appContext.filesDir, STORE_FILE_NAME), state)
     }
 
-    internal fun loadFromFile(file: File): SemesterPlannerPersistedState? {
-        if (!file.isFile || file.length() <= 0L) return null
-        val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return null
-        return parseStateFromJson(raw)
+    /**
+     * Enfileira gravação serializada e coalescida em background, evitando corrida no arquivo `.tmp`
+     * e garantindo que apenas o snapshot mais recente prevaleça em toques rápidos.
+     */
+    fun saveAsync(context: Context, state: SemesterPlannerPersistedState) {
+        val appContext = context.applicationContext ?: context
+        val targetFile = File(appContext.filesDir, STORE_FILE_NAME)
+        val shouldSchedule = synchronized(pendingLock) {
+            pendingSave = targetFile to state
+            if (drainScheduled) {
+                false
+            } else {
+                drainScheduled = true
+                true
+            }
+        }
+        if (shouldSchedule) {
+            saveExecutor.execute { drainPendingSaves() }
+        }
     }
 
-    internal fun saveToFile(file: File, state: SemesterPlannerPersistedState): Boolean = runCatching {
-        file.parentFile?.let { parent ->
-            if (!parent.exists()) parent.mkdirs()
+    private fun drainPendingSaves() {
+        while (true) {
+            val next = synchronized(pendingLock) {
+                val current = pendingSave
+                if (current == null) {
+                    drainScheduled = false
+                    null
+                } else {
+                    pendingSave = null
+                    current
+                }
+            } ?: return
+            saveToFile(next.first, next.second)
         }
-        val json = serializeStateToJson(state)
-        val tmpFile = File(file.parentFile ?: file.absoluteFile.parentFile, "${file.name}.tmp")
-        tmpFile.writeText(json, Charsets.UTF_8)
-        if (!tmpFile.renameTo(file)) {
-            file.writeText(json, Charsets.UTF_8)
-            tmpFile.delete()
-        }
-        true
-    }.getOrDefault(false)
+    }
+
+    internal fun loadFromFile(file: File): SemesterPlannerPersistedState? = synchronized(writeLock) {
+        if (!file.isFile || file.length() <= 0L) return@synchronized null
+        val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return@synchronized null
+        parseStateFromJson(raw)
+    }
+
+    internal fun saveToFile(file: File, state: SemesterPlannerPersistedState): Boolean = synchronized(writeLock) {
+        runCatching {
+            file.parentFile?.let { parent ->
+                if (!parent.exists()) parent.mkdirs()
+            }
+            val json = serializeStateToJson(state)
+            val tmpFile = File(file.parentFile ?: file.absoluteFile.parentFile, "${file.name}.tmp")
+            tmpFile.writeText(json, Charsets.UTF_8)
+            if (!tmpFile.renameTo(file)) {
+                file.writeText(json, Charsets.UTF_8)
+                tmpFile.delete()
+            }
+            true
+        }.getOrDefault(false)
+    }
 
     internal fun serializeStateToJson(state: SemesterPlannerPersistedState): String {
         val root = JSONObject()

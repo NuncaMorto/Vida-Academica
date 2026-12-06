@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -490,10 +491,10 @@ internal fun CampusMapSearchResultsCard(
                     .fillMaxWidth()
                     .heightIn(max = 220.dp)
             ) {
-                items(
+                itemsIndexed(
                     items = results,
-                    key = { "${it.feature.id}_${it.matchedField}" }
-                ) { result ->
+                    key = { index, item -> "${item.feature.id}_${item.matchedField}_$index" }
+                ) { _, result ->
                     val feat = result.feature
                     val floorText = feat.floor?.let { fl ->
                         floorLabels.firstOrNull { it.floor == fl }?.label

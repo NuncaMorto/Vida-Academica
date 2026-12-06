@@ -1,6 +1,13 @@
 package br.ufop.campus.ui.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,9 +49,23 @@ fun CampusSurfaceCard(
     val elevation = campusCardElevation()
 
     if (onClick != null) {
+        val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (isPressed && !reduceMotion) 0.985f else 1f,
+            animationSpec = CampusMotion.pressSpring(reduceMotion),
+            label = "CampusSurfaceCardPressScale"
+        )
         Surface(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
+            interactionSource = interactionSource,
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                },
             shape = CampusRadius.CardShape,
             color = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,

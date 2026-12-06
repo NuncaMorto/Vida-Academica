@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -243,6 +244,13 @@ internal fun CampusMapDetailSheet(
     }
 }
 
+private data class QuadOccupancySummary(
+    val freeRooms: List<RoomOccupancyItem>,
+    val occupiedCount: Int,
+    val noDataCount: Int,
+    val outOfTermCount: Int
+)
+
 @Composable
 private fun BuildingOccupancySection(
     feature: FeatureInfo,
@@ -251,10 +259,21 @@ private fun BuildingOccupancySection(
     isDark: Boolean,
     onSelectRoomId: (String) -> Unit
 ) {
-    val freeRooms = buildingOccupancy.filter { it.status == OccupancyStatus.NoRegularClass }
-    val occupiedCount = buildingOccupancy.count { it.status is OccupancyStatus.Occupied }
-    val noDataCount = buildingOccupancy.count { it.status == OccupancyStatus.NoData }
-    val outOfTermCount = buildingOccupancy.count { it.status == OccupancyStatus.OutOfTerm }
+    val (freeRooms, occupiedCount, noDataCount, outOfTermCount) = remember(buildingOccupancy) {
+        val free = ArrayList<RoomOccupancyItem>()
+        var occupied = 0
+        var noData = 0
+        var outOfTerm = 0
+        for (item in buildingOccupancy) {
+            when (item.status) {
+                OccupancyStatus.NoRegularClass -> free.add(item)
+                is OccupancyStatus.Occupied -> occupied += 1
+                OccupancyStatus.NoData -> noData += 1
+                OccupancyStatus.OutOfTerm -> outOfTerm += 1
+            }
+        }
+        QuadOccupancySummary(free, occupied, noData, outOfTerm)
+    }
 
     val summaryText = when {
         buildingOccupancy.isEmpty() -> {

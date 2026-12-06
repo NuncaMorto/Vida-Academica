@@ -151,6 +151,7 @@ public struct CampusMapScreenView: View {
                     },
                     onDismiss: { bridge.clearSelection() }
                 )
+                .transition(CampusMotion.bottomSheetTransition(reduceMotion))
             } else if !bridge.isNativeAvailable && !bridge.isLoading {
                 MapUnavailablePlaceholderCard(
                     errorMessage: bridge.errorMessage,
@@ -198,6 +199,7 @@ public struct CampusMapScreenView: View {
                 }
             }
         }
+        .animation(CampusMotion.standard(reduceMotion), value: bridge.selectedFeature?.id)
         .alert("Créditos Cartográficos", isPresented: $isCreditsAlertPresented) {
             Button("Fechar", role: .cancel) {}
         } message: {

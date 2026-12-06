@@ -174,7 +174,7 @@ internal fun SemesterPlannerGridPane(
             )
         ) {
             val timeColumnWidth = if (isLandscapePane) 44.dp else 38.dp
-            val rowHeight = if (isLandscapePane) 44.dp else 46.dp
+            val rowHeight = 48.dp
             val rowGap = 4.dp
             val colGap = 4.dp
 

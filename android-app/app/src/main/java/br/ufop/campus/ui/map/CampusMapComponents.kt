@@ -1,5 +1,8 @@
 package br.ufop.campus.ui.map
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -160,6 +163,7 @@ internal fun FloorSelectorBar(
     modifier: Modifier = Modifier
 ) {
     val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState()),
@@ -168,6 +172,24 @@ internal fun FloorSelectorBar(
     ) {
         floors.forEach { item ->
             val isSelected = item.floor == activeFloor
+            val pillColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "FloorPillBg"
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "FloorPillText"
+            )
             Surface(
                 onClick = { onSelectFloor(item.floor) },
                 modifier = Modifier
@@ -177,11 +199,7 @@ internal fun FloorSelectorBar(
                         selected = isSelected
                     },
                 shape = CircleShape,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                },
+                color = pillColor,
                 border = if (isSelected && highContrast) {
                     BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                 } else {
@@ -195,11 +213,7 @@ internal fun FloorSelectorBar(
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     ),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

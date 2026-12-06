@@ -92,12 +92,22 @@ class DisciplinesViewModel(
     val activeDetailHistory: List<AbsenceHistoryEntry>
         get() = _uiState.value.activeDetailHistory
 
+    @Volatile
+    private var lastHandledMutationVersion: Long = repository.mutationVersion.value
+
     init {
         val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
             repository.mutationVersion
                 .drop(1)
-                .collectLatest {
-                    refreshDisciplinesAndDetail()
+                .collectLatest { version ->
+                    if (version == lastHandledMutationVersion) return@collectLatest
+                    if (observerDispatcher != null) {
+                        refreshDisciplinesAndDetail()
+                    } else {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            refreshDisciplinesAndDetail()
+                        }
+                    }
                 }
         }
         if (observerDispatcher != null) {
@@ -456,6 +466,7 @@ class DisciplinesViewModel(
         disciplines.associate { card -> card.courseId to repository.listCourseSlots(card.courseId) }
 
     private fun refreshDisciplinesAndDetail() {
+        lastHandledMutationVersion = repository.mutationVersion.value
         val current = _uiState.value
         val updatedAllDepartments = repository.listDepartments()
         val updatedBuildings = repository.listUfopBuildings()

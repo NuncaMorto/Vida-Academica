@@ -274,7 +274,7 @@ fun ProfilePlaceholderScreen(
                     onOpenShareSchedule = {},
                     backupStatusMessage = backupStatusMessage,
                     onExportLocalBackup = {
-                        repository.flush()
+                        CampusRepositoryHolder.flushIfCreatedAsync()
                         backupStatusMessage =
                             "Cópia local dos dados do semestre $activeSemester atualizada neste aparelho."
                     },

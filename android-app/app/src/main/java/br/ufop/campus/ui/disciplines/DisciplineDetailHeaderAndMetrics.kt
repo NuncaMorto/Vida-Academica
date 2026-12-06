@@ -1,5 +1,11 @@
 package br.ufop.campus.ui.disciplines
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -476,13 +482,25 @@ internal fun DisciplineDetailAbsenceCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+            val animatedAbsenceRatio by animateFloatAsState(
+                targetValue = absenceRatio,
+                animationSpec = CampusMotion.emphasizedTween(reduceMotion),
+                label = "DetailAbsenceRatio"
+            )
+            val animatedIndicatorColor by animateColorAsState(
+                targetValue = indicatorColor,
+                animationSpec = CampusMotion.standardTween(reduceMotion),
+                label = "DetailAbsenceColor"
+            )
+
             LinearProgressIndicator(
-                progress = { absenceRatio },
+                progress = { animatedAbsenceRatio },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(7.dp)
                     .clip(RoundedCornerShape(999.dp)),
-                color = indicatorColor,
+                color = animatedIndicatorColor,
                 trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
 
