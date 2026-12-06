@@ -407,7 +407,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ios-app/CampusUFOP/Resources/Data
-          for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json" "ufop_bus_schedules.json"; do
+          for json_asset in "ufop_matrizes_2026_2.json" "ufop_matrizes_antigas.json" "ufop_room_allocations_2026_2.json" "ufop_bus_schedules.json" "ufop_ofertas_2026_2.json"; do
             SRC="android-app/app/src/main/assets/${json_asset}"
             if [[ ! -f "${SRC}" ]]; then
               echo "::error::Catálogo UFOP obrigatório não encontrado: ${SRC}"
