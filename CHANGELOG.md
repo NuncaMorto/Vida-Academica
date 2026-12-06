@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.27 — Planejador de Semestre (Zeppelin10), Novo Design & Tour em 10 Etapas
+
+- **Android (`1.9.27` · Beta) & iOS (`1.9.27`):**
+  - **Planejador de Semestre offline-first (`2026/2` · Zeppelin10):** catálogo oficial dos 48 departamentos (1.988 disciplinas e 3.460 turmas) acessível na aba **Curso**, com múltiplos cenários, grade semanal com mesclagem de blocos, bloqueios pessoais, gerador automático de combinações sem conflito, cruzamento de pré-requisitos com a Grade Dinâmica, botão **Atualizar ofertas** (catálogo consolidado ou consulta ao vivo por departamento) e ação **Aplicar inclusões nas minhas matérias** direto na aba Estudos.
+  - **Novo Design System e arquitetura em 5 pilares:** navegação consolidada em *Hoje*, *Estudos*, *Campus*, *Curso* e *Perfil*, primeira dobra mais limpa, importação de Histórico Escolar e Atestado de Matrícula em subseção dedicada (**Importar Documentos (PDF)**) na aba Curso e **Feedback & Suporte** em destaque na raiz do Perfil (com Campus e Backup concentrados em Configurações).
+  - **Seletor arrastável em Estudos & Tour Guiado em 10 etapas:** barra superior de Estudos (`Matérias | Atividades | Grade`) com pílula deslizante elástica, gesto contínuo de arraste e feedback háptico, além de Tour Guiado expandido percorrendo as 5 abas e subseções principais ao vivo.
+
+<!-- versionCode: 44 -->
+
+---
+
 ## v1.9.26 — Mapeamento Completo da Escola de Minas (EM)
 
 - **Android (`1.9.26` · Beta) & iOS (`1.9.26`):**
