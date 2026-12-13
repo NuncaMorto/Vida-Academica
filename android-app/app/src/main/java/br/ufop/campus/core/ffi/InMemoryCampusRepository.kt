@@ -336,19 +336,47 @@ class InMemoryCampusRepository(
         }
     }
 
+    internal fun isExamAssessment(assessment: AssessmentItem): Boolean {
+        val normKind = java.text.Normalizer.normalize(assessment.kind.trim().lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        if (normKind.contains("prova") || normKind.contains("exame") || normKind.contains("substitutiv")) {
+            return true
+        }
+        val normTitle = java.text.Normalizer.normalize(assessment.title.trim().lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return normKind.contains("avaliacao") &&
+            (normTitle.contains("prova") || normTitle.contains("exame") || normTitle.contains("substitutiv"))
+    }
+
+    internal fun findExamForCourseOnDateLocked(courseId: String, isoDate: String): AssessmentItem? {
+        val list = assessmentsByCourseId[courseId] ?: return null
+        return list.firstOrNull { it.dueDate == isoDate && isExamAssessment(it) }
+    }
+
     internal fun buildDisciplineSummaryLocked(course: CourseSeed): DisciplineSummaryCard {
         val courseSlotsById = slots.filter { it.courseId == course.courseId }.associateBy { it.slotId }
         var extraAbsences = 0
         var extraCancelled = 0
+        val countedCancelledExamDates = mutableSetOf<String>()
 
         for ((key, status) in checkInStatusBySessionKey) {
             val separator = key.lastIndexOf('_')
             if (separator <= 0) continue
             val matchedSlot = courseSlotsById[key.substring(0, separator)] ?: continue
+            val isoDate = key.substring(separator + 1)
+            val isExamDay = findExamForCourseOnDateLocked(course.courseId, isoDate) != null
             when (status) {
                 AttendanceStatus.ATTENDING -> Unit
-                AttendanceStatus.ABSENT -> extraAbsences += matchedSlot.classWeight.coerceAtLeast(1)
-                AttendanceStatus.CANCELLED -> extraCancelled += 1
+                AttendanceStatus.ABSENT -> {
+                    if (!isExamDay) {
+                        extraAbsences += matchedSlot.classWeight.coerceAtLeast(1)
+                    }
+                }
+                AttendanceStatus.CANCELLED -> {
+                    if (!isExamDay || countedCancelledExamDates.add(isoDate)) {
+                        extraCancelled += 1
+                    }
+                }
             }
         }
 
@@ -375,6 +403,8 @@ class InMemoryCampusRepository(
             val separator = key.lastIndexOf('_')
             if (separator <= 0) continue
             val matchedSlot = courseSlotsById[key.substring(0, separator)] ?: continue
+            val isoDate = key.substring(separator + 1)
+            if (findExamForCourseOnDateLocked(courseId, isoDate) != null) continue
             extraAbsences += matchedSlot.classWeight.coerceAtLeast(1)
         }
         return extraAbsences

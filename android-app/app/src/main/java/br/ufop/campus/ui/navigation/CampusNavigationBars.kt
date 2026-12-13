@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
@@ -438,7 +439,7 @@ private fun PrimaryNavTabItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = if (reduceMotion) snap() else spring(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "${labelPrefix}Content_${tab.name}"
     )
     val iconScaleState = animateFloatAsState(

@@ -233,4 +233,86 @@ class AgendaViewModelTest {
         repo.setGuidedTourCompleted(true)
         assertTrue(repo.themeAndPrefsState.value.guidedTourCompleted)
     }
+
+    @Test
+    fun saveClassCheckIn_andDismiss_neverReopenSheetAfterConcurrentMutation() {
+        val repo = InMemoryCampusRepository()
+        val course = repo.createCourse("2026.2", "decom", "Cálculo III", "Prof. Ana", 60)
+        // 2026-08-25 é terça-feira (dayOfWeek = 2)
+        val slot = repo.addScheduleSlot(course.courseId, 2, "08:00", "09:40", "ICEB", "201", "ICEB-201")
+        val vm = AgendaViewModel(
+            repository = repo,
+            observerDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+            enableWeatherLoop = false
+        )
+        vm.selectDay("2026-08-25")
+
+        // 1. Abrir check-in e salvar falta -> sheet fecha e não pode reabrir com mutação externa
+        vm.openClassCheckIn(slot.slotId)
+        assertNotNull(vm.uiState.value.activeCheckIn)
+        vm.saveClassCheckIn(slot.slotId, AttendanceStatus.ABSENT)
+        assertNull("Check-in deve permanecer fechado após salvar", vm.uiState.value.activeCheckIn)
+
+        // Dispara mutação externa no repositório para acionar refreshDayOverview()
+        repo.createCommitment("Evento paralelo", "", "2026-08-25", "14:00", "15:00", "ICEB")
+        assertNull("Check-in não deve reabrir após mutação externa", vm.uiState.value.activeCheckIn)
+
+        // 2. Abrir check-in e fechar pelo botão X -> não pode reabrir com mutação externa
+        vm.openClassCheckIn(slot.slotId)
+        assertNotNull(vm.uiState.value.activeCheckIn)
+        vm.dismissClassCheckIn()
+        assertNull(vm.uiState.value.activeCheckIn)
+
+        repo.createCommitment("Outro evento", "", "2026-08-25", "16:00", "17:00", "ICEB")
+        assertNull("Check-in fechado pelo X não deve reabrir", vm.uiState.value.activeCheckIn)
+    }
+
+    @Test
+    fun examDay_unifiesCourseSlotsIntoSingleCard_andSubstitutivaDoesNotCountAbsence() {
+        val repo = InMemoryCampusRepository()
+        val course = repo.createCourse("2026.2", "decom", "Física II", "Prof. Bruno", 60)
+        // 2026-08-25 é terça-feira (dayOfWeek = 2): dois horários na mesma matéria
+        val slot1 = repo.addScheduleSlot(course.courseId, 2, "08:00", "09:40", "ICEB", "102", "ICEB-102")
+        val slot2 = repo.addScheduleSlot(course.courseId, 2, "09:50", "11:30", "ICEB", "102", "ICEB-102")
+
+        // Sem prova: devem aparecer 2 cards separados
+        val normalDay = repo.getAgendaDay("2026-08-25")
+        val normalCourseCards = normalDay.items.filter { it.courseId == course.courseId }
+        assertEquals(2, normalCourseCards.size)
+        assertNull(normalCourseCards.first().examTitle)
+
+        // Cadastra Prova 1 para 2026-08-25
+        repo.createAssessment(course.courseId, "Prova 1", "Prova", "2026-08-25", "08:00")
+
+        // Com prova: os 2 horários da disciplina são unificados em 1 único card (08:00–11:30)
+        val examDay = repo.getAgendaDay("2026-08-25")
+        val examCourseCards = examDay.items.filter { it.courseId == course.courseId }
+        assertEquals(1, examCourseCards.size)
+        val unifiedCard = examCourseCards.first()
+        assertEquals("08:00", unifiedCard.startTime)
+        assertEquals("11:30", unifiedCard.endTime)
+        assertEquals(listOf(slot1.slotId, slot2.slotId), unifiedCard.mergedSlotIds)
+        assertNotNull(unifiedCard.examTitle)
+
+        // Escolher Substitutiva (AttendanceStatus.ABSENT em dia de prova) NÃO soma falta
+        val vm = AgendaViewModel(
+            repository = repo,
+            observerDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+            enableWeatherLoop = false
+        )
+        vm.selectDay("2026-08-25")
+        vm.openClassCheckIn(unifiedCard.slotId!!)
+        assertNotNull(vm.uiState.value.activeCheckIn?.examTitle)
+        vm.saveClassCheckIn(unifiedCard.slotId!!, AttendanceStatus.ABSENT)
+        assertNull(vm.uiState.value.activeCheckIn)
+
+        val summaryAfterExamSkip = repo.getDisciplineDetail(course.courseId).summary
+        assertEquals("Substitutiva em dia de prova não deve somar falta", 0, summaryAfterExamSkip.currentAbsences)
+        assertTrue(vm.uiState.value.statusBannerMessage.orEmpty().contains("substitutiva", ignoreCase = true))
+
+        // Já em um dia normal (terça seguinte, 2026-09-01, sem prova), faltar soma falta normalmente
+        repo.saveClassCheckIn(slot1.slotId, "2026-09-01", AttendanceStatus.ABSENT, null)
+        val summaryAfterNormalAbsence = repo.getDisciplineDetail(course.courseId).summary
+        assertTrue("Falta em dia comum deve somar falta", summaryAfterNormalAbsence.currentAbsences > 0)
+    }
 }

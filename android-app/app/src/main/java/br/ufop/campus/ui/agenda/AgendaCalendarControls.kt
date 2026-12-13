@@ -39,8 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -64,9 +65,9 @@ internal fun MonthAndWeekSelectorRow(
     onToggleCalendar: () -> Unit,
     onJumpToToday: () -> Unit
 ) {
-    val chevronRotation by animateFloatAsState(
+    val chevronRotationState = animateFloatAsState(
         targetValue = if (isCalendarExpanded) 180f else 0f,
-        animationSpec = if (reduceMotion) snap() else spring(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "MonthChevronRotation"
     )
 
@@ -115,7 +116,7 @@ internal fun MonthAndWeekSelectorRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(20.dp)
-                        .rotate(chevronRotation)
+                        .graphicsLayer { rotationZ = chevronRotationState.value }
                 )
             }
         }

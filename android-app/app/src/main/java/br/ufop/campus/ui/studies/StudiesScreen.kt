@@ -33,8 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,12 +95,12 @@ fun StudiesScreen(
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
     val minTouchTarget = campusTouchTargetSize()
-    val mutationVersion by repository.mutationVersion.collectAsState()
+    val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
 
     val activeSemester = remember(mutationVersion) {
         repository.getStudentProfile().activeSemester.ifBlank { "2026.2" }
     }
-    val pendingAssessmentsCount = remember(mutationVersion, activeSemester) {
+    val pendingAssessmentsCount = remember(mutationVersion, activeSemester, selectedSegment) {
         if (selectedSegment == StudiesSegment.ACTIVITIES) {
             runCatching {
                 repository.listAllAssessments(semester = activeSemester, kindFilter = null)

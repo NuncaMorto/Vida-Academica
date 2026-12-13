@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.31 — Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas
+
+- **Android (`1.9.31` · Beta) & iOS (`1.9.31`):**
+  - **Dia de Prova unificado & opção de Substitutiva (Android):** quando uma disciplina tem prova agendada na data, os blocos de horário daquela matéria na Agenda são unificados em um único cartão destacado (`Dia de prova`), com opção dedicada para escolher **Substitutiva** sem somar falta em Disciplinas.
+  - **Correção do fechamento do check-in e estabilidade:** eliminada a condição de corrida que fazia o cartão de registro de presença/falta fechar e reabrir em loop ao tocar em **Concluído** ou no botão **X**, além de corrigir o contador de prazos pendentes ao alternar para Estudos → Atividades e proteger filtros/detalhes de Disciplinas contra sobrescrita concorrente.
+  - **Animações mais fluidas e menos trabalho na tela principal:** fechamento suave deslizante em todos os cartões inferiores (`ModalBottomSheet`), animações de toque, rotação e pulso executadas na camada gráfica (`graphicsLayer`) sem recomposições por frame, curvas padronizadas na barra de navegação e calendário, itens animados na Agenda e coleta de estado sensível ao ciclo de vida (`collectAsStateWithLifecycle`).
+
+<!-- versionCode: 48 -->
+
+---
+
 ## v1.9.30 — Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea
 
 - **Android (`1.9.30` · Beta) & iOS (`1.9.30`):**

@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.30",
-            title = "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
+            version = "v1.9.31",
+            title = "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Dia de Prova unificado & Substitutiva: quando uma disciplina tem prova no dia, os horários dela na Agenda viram um único cartão destacado com opção de marcar Substitutiva sem somar falta em Disciplinas.",
+                "Check-in corrigido sem reabrir sozinho: eliminada a corrida de atualização que fazia o modal de falta/presença fechar e reabrir ao tocar em Concluído ou no X, além de corrigir a contagem de prazos pendentes ao alternar para Estudos → Atividades.",
+                "Animações mais suaves e menor uso de bateria: saída deslizante nos cartões inferiores, animações de toque/rotação em camada gráfica sem recomposições extras, barra de navegação sincronizada e coleta de estado sensível ao ciclo de vida."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.30",
+            title = "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Troca de aba instantânea no Mapa 2D: o mapa permanece pronto em memória após a primeira abertura (preservando posição, zoom e medição sob demanda dos rótulos), eliminando travadas e saltos visuais ao entrar ou sair da aba Campus.",
                 "Toque e animações sem atraso: resposta imediata ao tocar em prédios, salas, pontos de interesse ou no seletor de andares, com animações mais ágeis e sincronizadas entre a barra superior e o cartão de detalhes.",

@@ -46,8 +46,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -68,6 +69,7 @@ import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -181,9 +183,9 @@ internal fun DisciplineAccordionCard(
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val chevronRotation by animateFloatAsState(
+    val chevronRotationState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (reduceMotion) snap() else spring(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "DisciplineAccordionChevron"
     )
     val rowContent: @Composable ColumnScope.() -> Unit = {
@@ -230,14 +232,14 @@ internal fun DisciplineAccordionCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(22.dp)
-                    .rotate(chevronRotation)
+                    .graphicsLayer { rotationZ = chevronRotationState.value }
             )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-            exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+            enter = CampusMotion.expandFadeEnter(reduceMotion),
+            exit = CampusMotion.shrinkFadeExit(reduceMotion)
         ) {
             Column(
                 modifier = Modifier
@@ -365,14 +367,20 @@ internal fun AbsenceHistoryRowCard(
     isDark: Boolean = false
 ) {
     val isAbsent = entry.status == AttendanceStatus.ABSENT
+    val isSubstitutiveExam = entry.isExamDay && isAbsent
     val pillColor = accessibleTextColor(
-        baseColor = if (isAbsent) StatusAbsentRed else StatusAttendingGreen,
+        baseColor = when {
+            isSubstitutiveExam -> StatusCancelledAmber
+            isAbsent -> StatusAbsentRed
+            else -> StatusAttendingGreen
+        },
         isDarkSurface = isDark
     )
-    val pillLabel = if (isAbsent) {
-        "Falta (+${entry.classWeight})"
-    } else {
-        "Cancelada (0 faltas)"
+    val pillLabel = when {
+        isSubstitutiveExam -> "Substitutiva (0 faltas)"
+        isAbsent -> "Falta (+${entry.classWeight})"
+        entry.isExamDay -> "Prova adiada (0 faltas)"
+        else -> "Cancelada (0 faltas)"
     }
 
     Surface(

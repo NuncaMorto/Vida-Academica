@@ -22,7 +22,9 @@ data class AgendaTimelineItem(
     val subtitle: String,
     val colorHex: String,
     val weatherTempC: Int?,
-    val status: AttendanceStatus?
+    val status: AttendanceStatus?,
+    val examTitle: String? = null,
+    val mergedSlotIds: List<String> = emptyList()
 )
 
 data class AgendaDayOverview(
@@ -57,7 +59,9 @@ data class ClassCheckInDetail(
     val professor: String,
     val selectedColorHex: String,
     val availableColors: List<DepartmentColorOption>,
-    val status: AttendanceStatus
+    val status: AttendanceStatus,
+    val examTitle: String? = null,
+    val mergedSlotIds: List<String> = emptyList()
 )
 
 data class DisciplineSummaryCard(
@@ -193,7 +197,9 @@ data class AbsenceHistoryEntry(
     val startTime: String,
     val endTime: String,
     val status: AttendanceStatus,
-    val classWeight: Int
+    val classWeight: Int,
+    val isExamDay: Boolean = false,
+    val examTitle: String? = null
 )
 
 data class CampusSearchResults(

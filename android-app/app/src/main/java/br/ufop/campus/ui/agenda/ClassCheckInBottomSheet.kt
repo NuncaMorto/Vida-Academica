@@ -1,11 +1,6 @@
 package br.ufop.campus.ui.agenda
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,6 +66,8 @@ import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.isEadMapLocation
 import br.ufop.campus.ui.components.CampusTimePickerField
 import br.ufop.campus.ui.components.isEndTimeAfterStart
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -153,6 +150,17 @@ fun ClassCheckInBottomSheet(
 
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val isExamDay = !detail.examTitle.isNullOrBlank()
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
+    val animatedSaveAndDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = { onSave(detail.slotId, selectedStatus) }
+    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 52.dp
     val activeAccentColor = parseHexColor(detail.selectedColorHex)
@@ -240,7 +248,7 @@ fun ClassCheckInBottomSheet(
                     }
 
                     Surface(
-                        onClick = onDismiss,
+                        onClick = animatedDismiss,
                         modifier = Modifier.size(minTouchTarget),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -262,13 +270,7 @@ fun ClassCheckInBottomSheet(
 
             AnimatedContent(
                 targetState = isEditing,
-                transitionSpec = {
-                    if (a11y.reduceMotion) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        fadeIn() togetherWith fadeOut()
-                    }
-                },
+                transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
                 label = "ClassCheckInMode"
             ) { editingMode ->
                 if (editingMode) {
@@ -577,20 +579,46 @@ fun ClassCheckInBottomSheet(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Seção: Como fica esta aula?
+                        // Seção: Como fica esta aula / prova?
+                        if (isExamDay) {
+                            val examAccent = accessibleTextColor(StatusCancelledAmber, isDark)
+                            Surface(
+                                shape = RoundedCornerShape(CampusPillRadius),
+                                color = StatusCancelledAmber.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                border = BorderStroke(1.dp, examAccent.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "Dia de prova · ${detail.examTitle}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = examAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
                         Text(
-                            text = "Como fica esta aula?",
+                            text = if (isExamDay) "Como você vai fazer esta prova?" else "Como fica esta aula?",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        val attendanceOptions = listOf(
-                            Triple(AttendanceStatus.ATTENDING, "Vou à aula", Icons.Rounded.CheckCircle to StatusAttendingGreen),
-                            Triple(AttendanceStatus.ABSENT, "Vou faltar", Icons.Rounded.Cancel to StatusAbsentRed),
-                            Triple(AttendanceStatus.CANCELLED, "Aula cancelada", Icons.Rounded.EventBusy to StatusCancelledAmber)
-                        )
+                        val attendanceOptions = if (isExamDay) {
+                            listOf(
+                                Triple(AttendanceStatus.ATTENDING, "Vou fazer", Icons.Rounded.CheckCircle to StatusAttendingGreen),
+                                Triple(AttendanceStatus.ABSENT, "Substitutiva", Icons.Rounded.EventBusy to StatusCancelledAmber),
+                                Triple(AttendanceStatus.CANCELLED, "Prova adiada", Icons.Rounded.Cancel to StatusAbsentRed)
+                            )
+                        } else {
+                            listOf(
+                                Triple(AttendanceStatus.ATTENDING, "Vou à aula", Icons.Rounded.CheckCircle to StatusAttendingGreen),
+                                Triple(AttendanceStatus.ABSENT, "Vou faltar", Icons.Rounded.Cancel to StatusAbsentRed),
+                                Triple(AttendanceStatus.CANCELLED, "Aula cancelada", Icons.Rounded.EventBusy to StatusCancelledAmber)
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -651,7 +679,11 @@ fun ClassCheckInBottomSheet(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = "Aula cancelada não conta como falta. Confirme em Concluído para atualizar o relatório em Disciplinas.",
+                            text = if (isExamDay) {
+                                "Em dias de prova normalmente não há chamada — escolher Substitutiva não soma falta em Disciplinas."
+                            } else {
+                                "Aula cancelada não conta como falta. Confirme em Concluído para atualizar o relatório em Disciplinas."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 18.sp
@@ -660,9 +692,7 @@ fun ClassCheckInBottomSheet(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         Button(
-                            onClick = {
-                                onSave(detail.slotId, selectedStatus)
-                            },
+                            onClick = animatedSaveAndDismiss,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(minFieldHeight),

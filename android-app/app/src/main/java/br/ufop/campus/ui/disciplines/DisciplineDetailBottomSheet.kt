@@ -38,6 +38,7 @@ import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.ffi.SyllabusImportReport
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.security.SecurePdfProcessor
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.activities.AssessmentDetailBottomSheet
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -122,6 +123,11 @@ fun DisciplineDetailBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val secondaryControlHeight = if (a11y.largeTouchTargets) minTouchTarget else 38.dp
     val secondaryChipHeight = if (a11y.largeTouchTargets) minTouchTarget else 36.dp
@@ -421,7 +427,7 @@ fun DisciplineDetailBottomSheet(
             syllabusFeedbackMessage = syllabusFeedbackMessage,
             syllabusFeedbackTone = syllabusFeedbackTone,
             confirmDeleteCourse = confirmDeleteCourse,
-            onDismiss = onDismiss,
+            onDismiss = if (asSidePane) onDismiss else animatedDismiss,
             onOpenLocationInMap = onOpenLocationInMap,
             onOpenEditCourseDialog = {
                 editCourseName = effectiveSummary.name

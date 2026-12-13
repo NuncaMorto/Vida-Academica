@@ -209,9 +209,9 @@ internal fun NextClassHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-                    val liveDotAlpha = if (preview.isHappeningNow && !reduceMotion) {
+                    val liveDotAlphaState = if (preview.isHappeningNow && !reduceMotion) {
                         val pulseTransition = rememberInfiniteTransition(label = "AgendaLiveClassPulse")
-                        val animatedAlpha by pulseTransition.animateFloat(
+                        pulseTransition.animateFloat(
                             initialValue = 1f,
                             targetValue = 0.35f,
                             animationSpec = infiniteRepeatable(
@@ -220,14 +220,13 @@ internal fun NextClassHeroCard(
                             ),
                             label = "AgendaLiveClassAlpha"
                         )
-                        animatedAlpha
                     } else {
-                        1f
+                        null
                     }
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .graphicsLayer { alpha = liveDotAlpha }
+                            .graphicsLayer { alpha = liveDotAlphaState?.value ?: 1f }
                             .clip(CircleShape)
                             .background(accentTextColor)
                     )
@@ -377,15 +376,32 @@ private fun sanitizeAgendaSubtitle(raw: String): String {
         .joinToString(" · ")
 }
 
-private fun attendanceStatusLabel(status: AttendanceStatus): String = when (status) {
-    AttendanceStatus.ATTENDING -> "Vou à aula"
-    AttendanceStatus.ABSENT -> "Vou faltar"
-    AttendanceStatus.CANCELLED -> "Aula cancelada"
-}
+private fun attendanceStatusLabel(status: AttendanceStatus, isExamDay: Boolean = false): String =
+    if (isExamDay) {
+        when (status) {
+            AttendanceStatus.ATTENDING -> "Vou à prova"
+            AttendanceStatus.ABSENT -> "Fazer substitutiva"
+            AttendanceStatus.CANCELLED -> "Prova adiada"
+        }
+    } else {
+        when (status) {
+            AttendanceStatus.ATTENDING -> "Vou à aula"
+            AttendanceStatus.ABSENT -> "Vou faltar"
+            AttendanceStatus.CANCELLED -> "Aula cancelada"
+        }
+    }
 
-private fun attendanceStatusBorderColor(status: AttendanceStatus, isDark: Boolean) = when (status) {
+private fun attendanceStatusBorderColor(
+    status: AttendanceStatus,
+    isDark: Boolean,
+    isExamDay: Boolean = false
+) = when (status) {
     AttendanceStatus.ATTENDING -> if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen
-    AttendanceStatus.ABSENT -> if (isDark) DarkStatusAbsentRed else StatusAbsentRed
+    AttendanceStatus.ABSENT -> if (isExamDay) {
+        if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+    } else {
+        if (isDark) DarkStatusAbsentRed else StatusAbsentRed
+    }
     AttendanceStatus.CANCELLED -> if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
 }
 
@@ -399,8 +415,9 @@ internal fun AgendaTimelineCard(
 ) {
     val themeController = LocalCampusThemeController.current
     val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
+    val isExamDay = !item.examTitle.isNullOrBlank()
     val statusBorderColor = if (themeController.attendanceIndicatorStyle == "CARD_BORDER") {
-        item.status?.let { attendanceStatusBorderColor(it, isDark) }
+        item.status?.let { attendanceStatusBorderColor(it, isDark, isExamDay = isExamDay) }
     } else {
         null
     }
@@ -423,13 +440,15 @@ internal fun AgendaTimelineCard(
         buildString {
             if (item.kind == TimelineItemKind.COMMITMENT) {
                 append("Compromisso: ")
+            } else if (isExamDay) {
+                append("Dia de prova (${item.examTitle}): ")
             } else {
                 append("Aula: ")
             }
             append(item.title)
             if (inlineNextClassLabel != null) append(". $inlineNextClassLabel")
             append(". Horário: ${item.startTime} às ${item.endTime}")
-            item.status?.let { append(". Status: ${attendanceStatusLabel(it)}") }
+            item.status?.let { append(". Status: ${attendanceStatusLabel(it, isExamDay = isExamDay)}") }
             if (cleanLocation.isNotBlank()) append(". Local: $cleanLocation")
             if (cleanSubtitle.isNotBlank()) append(". $cleanSubtitle")
             item.weatherTempC?.let { append(". Previsão: $it graus Celsius") }
@@ -490,6 +509,26 @@ internal fun AgendaTimelineCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // Pílula destacada em Dia de Prova (unifica os horários da matéria)
+                if (isExamDay) {
+                    val examBadgeColor = accessibleTextColor(StatusCancelledAmber, isDark)
+                    Surface(
+                        shape = RoundedCornerShape(CampusPillRadius),
+                        color = StatusCancelledAmber.copy(alpha = if (isDark) 0.22f else 0.16f),
+                        border = BorderStroke(1.dp, examBadgeColor.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = "Dia de prova · ${item.examTitle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = examBadgeColor,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
                 // Linha superior: Título com até 2 linhas para nomes longos
                 Text(
                     text = item.title,
@@ -518,7 +557,11 @@ internal fun AgendaTimelineCard(
 
                     if (!useBorderIndicator) {
                         item.status?.let { status ->
-                            AttendanceStatusBadge(status = status, isDark = isDark)
+                            AttendanceStatusBadge(
+                                status = status,
+                                isDark = isDark,
+                                isExamDay = isExamDay
+                            )
                         }
                     }
 
@@ -592,12 +635,21 @@ internal fun AgendaTimelineCard(
 @Composable
 private fun AttendanceStatusBadge(
     status: AttendanceStatus,
-    isDark: Boolean
+    isDark: Boolean,
+    isExamDay: Boolean = false
 ) {
-    val (label, badgeColor) = when (status) {
-        AttendanceStatus.ATTENDING -> "Vou à aula" to StatusAttendingGreen
-        AttendanceStatus.ABSENT -> "Vou faltar" to StatusAbsentRed
-        AttendanceStatus.CANCELLED -> "Aula cancelada" to StatusCancelledAmber
+    val (label, badgeColor) = if (isExamDay) {
+        when (status) {
+            AttendanceStatus.ATTENDING -> "Vou à prova" to StatusAttendingGreen
+            AttendanceStatus.ABSENT -> "Substitutiva" to StatusCancelledAmber
+            AttendanceStatus.CANCELLED -> "Prova adiada" to StatusCancelledAmber
+        }
+    } else {
+        when (status) {
+            AttendanceStatus.ATTENDING -> "Vou à aula" to StatusAttendingGreen
+            AttendanceStatus.ABSENT -> "Vou faltar" to StatusAbsentRed
+            AttendanceStatus.CANCELLED -> "Aula cancelada" to StatusCancelledAmber
+        }
     }
     val readableColor = accessibleTextColor(badgeColor, isDark)
 

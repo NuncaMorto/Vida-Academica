@@ -78,6 +78,7 @@ import br.ufop.campus.core.ffi.extractDepartmentAcronym
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.components.formatIsoToBrDate
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
@@ -117,6 +118,11 @@ fun AssessmentDetailBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val item = entry.assessment
 
@@ -251,7 +257,7 @@ fun AssessmentDetailBottomSheet(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = animatedDismiss,
                     modifier = Modifier.size(minTouchTarget)
                 ) {
                     Surface(
@@ -575,7 +581,7 @@ fun AssessmentDetailBottomSheet(
                         Button(
                             onClick = {
                                 onToggleCompleted(!isCompleted)
-                                onDismiss()
+                                animatedDismiss()
                             },
                             modifier = Modifier
                                 .fillMaxWidth()

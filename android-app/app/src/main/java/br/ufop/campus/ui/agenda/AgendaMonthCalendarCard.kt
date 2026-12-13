@@ -1,6 +1,7 @@
 package br.ufop.campus.ui.agenda
 
 import androidx.compose.animation.animateColorAsState
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -141,7 +142,7 @@ internal fun ExpandableSemesterCalendarCard(
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
                         },
-                        animationSpec = if (reduceMotion) snap() else spring(),
+                        animationSpec = CampusMotion.fastTween(reduceMotion),
                         label = "SemesterMonthPillBg"
                     )
 
@@ -261,7 +262,7 @@ private fun CalendarDayCell(
 ) {
     val cellBg by animateColorAsState(
         targetValue = if (isSelected) selectedBg else Color.Transparent,
-        animationSpec = if (reduceMotion) snap() else spring(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "CalendarDayBg"
     )
     val cellTextColor = when {

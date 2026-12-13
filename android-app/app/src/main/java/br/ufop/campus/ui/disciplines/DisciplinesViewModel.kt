@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class InitialCourseSlotInput(
@@ -69,7 +70,9 @@ class DisciplinesViewModel(
         departmentId = null
     )
 
+    @Volatile
     private var cachedSemesterDisciplines: List<DisciplineSummaryCard> = initialDisciplines
+    @Volatile
     private var cachedSlotsByCourseId: Map<String, List<CourseScheduleSlotItem>> =
         buildSlotsByCourseId(initialDisciplines)
 
@@ -118,88 +121,100 @@ class DisciplinesViewModel(
     }
 
     fun onSearchQueryChange(query: String) {
-        val current = _uiState.value
-        val updatedList = filterCachedDisciplines(
-            source = cachedSemesterDisciplines,
-            departmentId = current.selectedDepartmentId,
-            query = query
-        )
-        _uiState.value = current.copy(
-            searchQuery = query,
-            disciplines = updatedList,
-            slotsByCourseId = sliceSlotsFor(updatedList)
-        )
+        val source = cachedSemesterDisciplines
+        _uiState.update { current ->
+            val updatedList = filterCachedDisciplines(
+                source = source,
+                departmentId = current.selectedDepartmentId,
+                query = query
+            )
+            current.copy(
+                searchQuery = query,
+                disciplines = updatedList,
+                slotsByCourseId = sliceSlotsFor(updatedList)
+            )
+        }
     }
 
     fun selectDepartment(departmentId: String?) {
-        val current = _uiState.value
-        val effectiveDepartmentId = departmentId
-            ?.takeIf { id -> current.departments.any { it.id == id } }
-        val updatedList = filterCachedDisciplines(
-            source = cachedSemesterDisciplines,
-            departmentId = effectiveDepartmentId,
-            query = current.searchQuery
-        )
-        _uiState.value = current.copy(
-            selectedDepartmentId = effectiveDepartmentId,
-            disciplines = updatedList,
-            slotsByCourseId = sliceSlotsFor(updatedList)
-        )
+        val source = cachedSemesterDisciplines
+        _uiState.update { current ->
+            val effectiveDepartmentId = departmentId
+                ?.takeIf { id -> current.departments.any { it.id == id } }
+            val updatedList = filterCachedDisciplines(
+                source = source,
+                departmentId = effectiveDepartmentId,
+                query = current.searchQuery
+            )
+            current.copy(
+                selectedDepartmentId = effectiveDepartmentId,
+                disciplines = updatedList,
+                slotsByCourseId = sliceSlotsFor(updatedList)
+            )
+        }
     }
 
     fun selectSemester(semester: String) {
-        val current = _uiState.value
         val semesterDepartments = repository.listDepartmentsForSemester(semester)
-        val effectiveDepartmentId = current.selectedDepartmentId
-            ?.takeIf { id -> semesterDepartments.any { it.id == id } }
         val allSemesterDisciplines = repository.listDisciplines(
             semester = semester,
             departmentId = null
         )
+        val allSlots = buildSlotsByCourseId(allSemesterDisciplines)
         cachedSemesterDisciplines = allSemesterDisciplines
-        cachedSlotsByCourseId = buildSlotsByCourseId(allSemesterDisciplines)
-        val updatedList = filterCachedDisciplines(
-            source = allSemesterDisciplines,
-            departmentId = effectiveDepartmentId,
-            query = current.searchQuery
-        )
-        _uiState.value = current.copy(
-            selectedSemester = semester,
-            selectedDepartmentId = effectiveDepartmentId,
-            availableSemesters = repository.listAvailableSemesters()
-                .ifEmpty { listOf(DisciplinesUiState.DEFAULT_SEMESTER) },
-            departments = semesterDepartments,
-            allDepartments = repository.listDepartments(),
-            disciplines = updatedList,
-            slotsByCourseId = sliceSlotsFor(updatedList)
-        )
+        cachedSlotsByCourseId = allSlots
+        val availableSemesters = repository.listAvailableSemesters()
+            .ifEmpty { listOf(DisciplinesUiState.DEFAULT_SEMESTER) }
+        val allDepartments = repository.listDepartments()
+        _uiState.update { current ->
+            val effectiveDepartmentId = current.selectedDepartmentId
+                ?.takeIf { id -> semesterDepartments.any { it.id == id } }
+            val updatedList = filterCachedDisciplines(
+                source = allSemesterDisciplines,
+                departmentId = effectiveDepartmentId,
+                query = current.searchQuery
+            )
+            current.copy(
+                selectedSemester = semester,
+                selectedDepartmentId = effectiveDepartmentId,
+                availableSemesters = availableSemesters,
+                departments = semesterDepartments,
+                allDepartments = allDepartments,
+                disciplines = updatedList,
+                slotsByCourseId = sliceSlotsFor(updatedList)
+            )
+        }
     }
 
     fun openAddCourseSheet() {
-        _uiState.value = _uiState.value.copy(showAddCourseSheet = true)
+        _uiState.update { it.copy(showAddCourseSheet = true) }
     }
 
     fun dismissAddCourseSheet() {
-        _uiState.value = _uiState.value.copy(showAddCourseSheet = false)
+        _uiState.update { it.copy(showAddCourseSheet = false) }
     }
 
     fun openDisciplineDetail(courseId: String) {
         val detail = repository.getDisciplineDetail(courseId)
         val slots = repository.listCourseSlots(courseId)
         val history = repository.listAbsenceHistory(courseId)
-        _uiState.value = _uiState.value.copy(
-            activeDetail = detail,
-            activeDetailSlots = slots,
-            activeDetailHistory = history
-        )
+        _uiState.update {
+            it.copy(
+                activeDetail = detail,
+                activeDetailSlots = slots,
+                activeDetailHistory = history
+            )
+        }
     }
 
     fun dismissDisciplineDetail() {
-        _uiState.value = _uiState.value.copy(
-            activeDetail = null,
-            activeDetailSlots = emptyList(),
-            activeDetailHistory = emptyList()
-        )
+        _uiState.update {
+            it.copy(
+                activeDetail = null,
+                activeDetailSlots = emptyList(),
+                activeDetailHistory = emptyList()
+            )
+        }
     }
 
     fun createCourse(
@@ -235,28 +250,33 @@ class DisciplinesViewModel(
                 throw e
             }
         }
-        val currentDeptFilter = _uiState.value.selectedDepartmentId
-        val nextDeptFilter = if (currentDeptFilter != null && currentDeptFilter != created.departmentId) {
-            null
-        } else {
-            currentDeptFilter
+        _uiState.update { current ->
+            val currentDeptFilter = current.selectedDepartmentId
+            val nextDeptFilter = if (currentDeptFilter != null && currentDeptFilter != created.departmentId) {
+                null
+            } else {
+                currentDeptFilter
+            }
+            current.copy(
+                selectedDepartmentId = nextDeptFilter,
+                showAddCourseSheet = false
+            )
         }
-        _uiState.value = _uiState.value.copy(
-            selectedDepartmentId = nextDeptFilter,
-            showAddCourseSheet = false
-        )
         refreshDisciplinesAndDetail()
         created
     }
 
     fun deleteCourse(courseId: String) {
-        val current = _uiState.value
-        if (current.activeDetail?.summary?.courseId == courseId) {
-            _uiState.value = current.copy(
-                activeDetail = null,
-                activeDetailSlots = emptyList(),
-                activeDetailHistory = emptyList()
-            )
+        _uiState.update { current ->
+            if (current.activeDetail?.summary?.courseId == courseId) {
+                current.copy(
+                    activeDetail = null,
+                    activeDetailSlots = emptyList(),
+                    activeDetailHistory = emptyList()
+                )
+            } else {
+                current
+            }
         }
         repository.deleteCourse(courseId)
         refreshDisciplinesAndDetail()
@@ -313,14 +333,21 @@ class DisciplinesViewModel(
 
     fun saveDisciplineNotes(courseId: String, notes: String) {
         repository.updateDisciplineNotes(courseId = courseId, notes = notes)
+        lastHandledMutationVersion = repository.mutationVersion.value
         val refreshedDetail = repository.getDisciplineDetail(courseId)
         val refreshedSlots = repository.listCourseSlots(courseId)
         val refreshedHistory = repository.listAbsenceHistory(courseId)
-        _uiState.value = _uiState.value.copy(
-            activeDetail = refreshedDetail,
-            activeDetailSlots = refreshedSlots,
-            activeDetailHistory = refreshedHistory
-        )
+        _uiState.update { current ->
+            if (current.activeDetail?.summary?.courseId == courseId) {
+                current.copy(
+                    activeDetail = refreshedDetail,
+                    activeDetailSlots = refreshedSlots,
+                    activeDetailHistory = refreshedHistory
+                )
+            } else {
+                current
+            }
+        }
     }
 
     fun updateCourseAbsences(
@@ -506,19 +533,29 @@ class DisciplinesViewModel(
         } else {
             emptyList()
         }
-        _uiState.value = current.copy(
-            selectedSemester = effectiveSemester,
-            selectedDepartmentId = effectiveDepartmentId,
-            availableSemesters = updatedSemesters,
-            departments = updatedDepartments,
-            allDepartments = updatedAllDepartments,
-            ufopBuildings = updatedBuildings,
-            disciplines = updatedList,
-            slotsByCourseId = sliceSlotsFor(updatedList),
-            activeDetail = updatedDetail,
-            activeDetailSlots = updatedSlots,
-            activeDetailHistory = updatedHistory
-        )
+        _uiState.update { latest ->
+            val latestDepartmentId = latest.selectedDepartmentId
+                ?.takeIf { id -> updatedDepartments.any { it.id == id } }
+            val latestFilteredList = filterCachedDisciplines(
+                source = allSemesterDisciplines,
+                departmentId = latestDepartmentId,
+                query = latest.searchQuery
+            )
+            val preserveDetail = latest.activeDetail?.summary?.courseId == activeCourseId && activeCourseId != null
+            latest.copy(
+                selectedSemester = effectiveSemester,
+                selectedDepartmentId = latestDepartmentId,
+                availableSemesters = updatedSemesters,
+                departments = updatedDepartments,
+                allDepartments = updatedAllDepartments,
+                ufopBuildings = updatedBuildings,
+                disciplines = latestFilteredList,
+                slotsByCourseId = sliceSlotsFor(latestFilteredList),
+                activeDetail = if (preserveDetail) updatedDetail else latest.activeDetail,
+                activeDetailSlots = if (preserveDetail) updatedSlots else latest.activeDetailSlots,
+                activeDetailHistory = if (preserveDetail) updatedHistory else latest.activeDetailHistory
+            )
+        }
     }
 
     companion object {

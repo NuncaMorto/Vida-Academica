@@ -1,12 +1,6 @@
 package br.ufop.campus.ui.agenda
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -37,6 +31,7 @@ import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
 import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
@@ -52,7 +47,7 @@ fun AgendaScreen(
     onOpenUrgentDeadlines: () -> Unit = {},
     viewModel: AgendaViewModel = viewModel(factory = AgendaViewModel.provideFactory(repository))
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val themeController = LocalCampusThemeController.current
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
@@ -120,8 +115,8 @@ fun AgendaScreen(
                             )
                             AnimatedVisibility(
                                 visible = uiState.isMonthCalendarExpanded,
-                                enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-                                exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+                                enter = CampusMotion.expandFadeEnter(a11y.reduceMotion),
+                                exit = CampusMotion.shrinkFadeExit(a11y.reduceMotion)
                             ) {
                                 ExpandableSemesterCalendarCard(
                                     displayedYearMonth = uiState.displayedYearMonth,
@@ -239,7 +234,18 @@ fun AgendaScreen(
                                 item = item,
                                 nextClassOnSelectedDay = nextClassOnSelectedDay
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(
+                            modifier = if (a11y.reduceMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    fadeInSpec = CampusMotion.fastTween(false),
+                                    fadeOutSpec = CampusMotion.fastTween(false),
+                                    placementSpec = CampusMotion.snappySpring(false)
+                                )
+                            },
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                                 if (freeWindowMinutes != null) {
                                     FreeWindowDivider(gapMinutes = freeWindowMinutes)
                                 }
@@ -316,8 +322,8 @@ fun AgendaScreen(
 
                         AnimatedVisibility(
                             visible = uiState.isMonthCalendarExpanded,
-                            enter = if (a11y.reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-                            exit = if (a11y.reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+                            enter = CampusMotion.expandFadeEnter(a11y.reduceMotion),
+                            exit = CampusMotion.shrinkFadeExit(a11y.reduceMotion)
                         ) {
                             ExpandableSemesterCalendarCard(
                                 displayedYearMonth = uiState.displayedYearMonth,
@@ -416,7 +422,18 @@ fun AgendaScreen(
                             item = item,
                             nextClassOnSelectedDay = nextClassOnSelectedDay
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(
+                            modifier = if (a11y.reduceMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    fadeInSpec = CampusMotion.fastTween(false),
+                                    fadeOutSpec = CampusMotion.fastTween(false),
+                                    placementSpec = CampusMotion.snappySpring(false)
+                                )
+                            },
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             if (freeWindowMinutes != null) {
                                 FreeWindowDivider(gapMinutes = freeWindowMinutes)
                             }

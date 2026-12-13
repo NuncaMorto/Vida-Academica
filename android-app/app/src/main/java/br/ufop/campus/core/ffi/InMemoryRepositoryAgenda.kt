@@ -8,6 +8,7 @@ import java.time.temporal.TemporalAdjusters
 internal fun InMemoryCampusRepository.listAbsenceHistoryImpl(courseId: String): List<AbsenceHistoryEntry> =
     synchronized(lock) {
         val courseSlots = slots.filter { it.courseId == courseId }.associateBy { it.slotId }
+        val seenExamDates = mutableSetOf<String>()
         checkInStatusBySessionKey.entries
             .mapNotNull { (key, status) ->
                 if (status == AttendanceStatus.ATTENDING) return@mapNotNull null
@@ -16,17 +17,40 @@ internal fun InMemoryCampusRepository.listAbsenceHistoryImpl(courseId: String): 
                 val slotId = key.substring(0, separator)
                 val isoDate = key.substring(separator + 1)
                 val slot = courseSlots[slotId] ?: return@mapNotNull null
-                AbsenceHistoryEntry(
-                    sessionId = key,
-                    slotId = slotId,
-                    courseId = courseId,
-                    sessionDate = isoDate,
-                    formattedDate = formatPortugueseDate(isoDate),
-                    startTime = slot.startTime,
-                    endTime = slot.endTime,
-                    status = status,
-                    classWeight = if (status == AttendanceStatus.ABSENT) slot.classWeight.coerceAtLeast(1) else 0
-                )
+                val exam = findExamForCourseOnDateLocked(courseId, isoDate)
+                if (exam != null) {
+                    if (!seenExamDates.add(isoDate)) return@mapNotNull null
+                    val sameDaySlots = courseSlots.values
+                        .filter { it.dayOfWeek == slot.dayOfWeek }
+                        .sortedBy { it.startTime }
+                    val mergedStart = sameDaySlots.minOfOrNull { it.startTime } ?: slot.startTime
+                    val mergedEnd = sameDaySlots.maxOfOrNull { it.endTime } ?: slot.endTime
+                    AbsenceHistoryEntry(
+                        sessionId = key,
+                        slotId = sameDaySlots.firstOrNull()?.slotId ?: slotId,
+                        courseId = courseId,
+                        sessionDate = isoDate,
+                        formattedDate = formatPortugueseDate(isoDate),
+                        startTime = mergedStart,
+                        endTime = mergedEnd,
+                        status = status,
+                        classWeight = 0,
+                        isExamDay = true,
+                        examTitle = formatAcademicAssessmentTitle(exam.title)
+                    )
+                } else {
+                    AbsenceHistoryEntry(
+                        sessionId = key,
+                        slotId = slotId,
+                        courseId = courseId,
+                        sessionDate = isoDate,
+                        formattedDate = formatPortugueseDate(isoDate),
+                        startTime = slot.startTime,
+                        endTime = slot.endTime,
+                        status = status,
+                        classWeight = if (status == AttendanceStatus.ABSENT) slot.classWeight.coerceAtLeast(1) else 0
+                    )
+                }
             }
             .sortedWith(
                 compareByDescending<AbsenceHistoryEntry> { it.sessionDate }
@@ -48,30 +72,75 @@ internal fun InMemoryCampusRepository.getAgendaDayImpl(isoDate: String): AgendaD
             .map { it.courseId }
             .toSet()
         val daySlots = slots.filter { it.dayOfWeek == dayOfWeek && it.courseId in semesterCourseIds }
-        val classItems = daySlots.mapNotNull { slot ->
-            val course = courses[slot.courseId] ?: return@mapNotNull null
-            val status = checkInStatusBySessionKey[sessionKey(slot.slotId, normalizedDate)]
-                ?: AttendanceStatus.ATTENDING
-            val slotLocation = when {
-                slot.building.isNotBlank() && slot.room.isNotBlank() -> "${slot.building} · ${slot.room}"
-                slot.building.isNotBlank() -> slot.building
-                slot.room.isNotBlank() -> slot.room
-                else -> course.buildingAndRoom
+        val slotsByCourse = daySlots.groupBy { it.courseId }
+        val classItems = buildList {
+            for ((courseId, courseSlotsRaw) in slotsByCourse) {
+                val course = courses[courseId] ?: continue
+                val courseSlots = courseSlotsRaw.sortedBy { it.startTime }
+                val exam = findExamForCourseOnDateLocked(courseId, normalizedDate)
+                if (exam != null && courseSlots.isNotEmpty()) {
+                    val primarySlot = courseSlots.first()
+                    val mergedStart = courseSlots.minOf { it.startTime }
+                    val mergedEnd = courseSlots.maxOf { it.endTime }
+                    val mergedStatus = courseSlots
+                        .mapNotNull { checkInStatusBySessionKey[sessionKey(it.slotId, normalizedDate)] }
+                        .firstOrNull { it != AttendanceStatus.ATTENDING }
+                        ?: checkInStatusBySessionKey[sessionKey(primarySlot.slotId, normalizedDate)]
+                        ?: AttendanceStatus.ATTENDING
+                    val slotLocation = when {
+                        primarySlot.building.isNotBlank() && primarySlot.room.isNotBlank() ->
+                            "${primarySlot.building} · ${primarySlot.room}"
+                        primarySlot.building.isNotBlank() -> primarySlot.building
+                        primarySlot.room.isNotBlank() -> primarySlot.room
+                        else -> course.buildingAndRoom
+                    }
+                    add(
+                        AgendaTimelineItem(
+                            id = "exam_${course.courseId}_$normalizedDate",
+                            slotId = primarySlot.slotId,
+                            courseId = course.courseId,
+                            kind = TimelineItemKind.CLASS_SESSION,
+                            title = course.name,
+                            startTime = mergedStart,
+                            endTime = mergedEnd,
+                            location = slotLocation,
+                            subtitle = course.professor,
+                            colorHex = resolveCourseColor(course),
+                            weatherTempC = campusWeather.weatherTempC,
+                            status = mergedStatus,
+                            examTitle = formatAcademicAssessmentTitle(exam.title),
+                            mergedSlotIds = courseSlots.map { it.slotId }
+                        )
+                    )
+                } else {
+                    for (slot in courseSlots) {
+                        val status = checkInStatusBySessionKey[sessionKey(slot.slotId, normalizedDate)]
+                            ?: AttendanceStatus.ATTENDING
+                        val slotLocation = when {
+                            slot.building.isNotBlank() && slot.room.isNotBlank() -> "${slot.building} · ${slot.room}"
+                            slot.building.isNotBlank() -> slot.building
+                            slot.room.isNotBlank() -> slot.room
+                            else -> course.buildingAndRoom
+                        }
+                        add(
+                            AgendaTimelineItem(
+                                id = "${slot.slotId}_$normalizedDate",
+                                slotId = slot.slotId,
+                                courseId = course.courseId,
+                                kind = TimelineItemKind.CLASS_SESSION,
+                                title = course.name,
+                                startTime = slot.startTime,
+                                endTime = slot.endTime,
+                                location = slotLocation,
+                                subtitle = course.professor,
+                                colorHex = resolveCourseColor(course),
+                                weatherTempC = campusWeather.weatherTempC,
+                                status = status
+                            )
+                        )
+                    }
+                }
             }
-            AgendaTimelineItem(
-                id = "${slot.slotId}_$normalizedDate",
-                slotId = slot.slotId,
-                courseId = course.courseId,
-                kind = TimelineItemKind.CLASS_SESSION,
-                title = course.name,
-                startTime = slot.startTime,
-                endTime = slot.endTime,
-                location = slotLocation,
-                subtitle = course.professor,
-                colorHex = resolveCourseColor(course),
-                weatherTempC = campusWeather.weatherTempC,
-                status = status
-            )
         }
 
         val commitmentItems = commitments
@@ -131,8 +200,23 @@ internal fun InMemoryCampusRepository.getClassCheckInImpl(
         )
     }
     val resolvedSlotId = slot?.slotId ?: slotId
-    val currentStatus = checkInStatusBySessionKey[sessionKey(resolvedSlotId, normalizedDate)]
-        ?: AttendanceStatus.ATTENDING
+    val exam = findExamForCourseOnDateLocked(course.courseId, normalizedDate)
+    val sameDayCourseSlots = if (exam != null && slot != null) {
+        slots.filter { it.courseId == course.courseId && it.dayOfWeek == slot.dayOfWeek }
+            .sortedBy { it.startTime }
+    } else {
+        emptyList()
+    }
+    val currentStatus = if (sameDayCourseSlots.isNotEmpty()) {
+        sameDayCourseSlots
+            .mapNotNull { checkInStatusBySessionKey[sessionKey(it.slotId, normalizedDate)] }
+            .firstOrNull { it != AttendanceStatus.ATTENDING }
+            ?: checkInStatusBySessionKey[sessionKey(resolvedSlotId, normalizedDate)]
+            ?: AttendanceStatus.ATTENDING
+    } else {
+        checkInStatusBySessionKey[sessionKey(resolvedSlotId, normalizedDate)]
+            ?: AttendanceStatus.ATTENDING
+    }
     val slotLocation = when {
         slot != null && slot.building.isNotBlank() && slot.room.isNotBlank() -> "${slot.building} · ${slot.room}"
         slot != null && slot.building.isNotBlank() -> slot.building
@@ -149,15 +233,17 @@ internal fun InMemoryCampusRepository.getClassCheckInImpl(
         departmentName = dept.name,
         courseName = course.name,
         formattedDate = formatPortugueseDate(normalizedDate),
-        startTime = slot?.startTime ?: "08:00",
-        endTime = slot?.endTime ?: "09:40",
+        startTime = sameDayCourseSlots.minOfOrNull { it.startTime } ?: slot?.startTime ?: "08:00",
+        endTime = sameDayCourseSlots.maxOfOrNull { it.endTime } ?: slot?.endTime ?: "09:40",
         weatherTempC = campusWeather.weatherTempC,
         weatherCondition = campusWeather.weatherCondition,
         buildingAndRoom = slotLocation,
         professor = course.professor,
         selectedColorHex = dept.colorHex,
         availableColors = departmentSwatches,
-        status = currentStatus
+        status = currentStatus,
+        examTitle = exam?.let { formatAcademicAssessmentTitle(it.title) },
+        mergedSlotIds = sameDayCourseSlots.map { it.slotId }
     )
 }
 
@@ -173,7 +259,19 @@ internal fun InMemoryCampusRepository.saveClassCheckInImpl(
     val course = courses[slot.courseId]
         ?: throw IllegalArgumentException("Disciplina não encontrada.")
 
-    checkInStatusBySessionKey[sessionKey(slot.slotId, normalizedDate)] = status
+    val isExamDay = findExamForCourseOnDateLocked(course.courseId, normalizedDate) != null
+    if (isExamDay) {
+        val sameDaySlots = slots.filter { it.courseId == course.courseId && it.dayOfWeek == slot.dayOfWeek }
+        if (sameDaySlots.isNotEmpty()) {
+            sameDaySlots.forEach { daySlot ->
+                checkInStatusBySessionKey[sessionKey(daySlot.slotId, normalizedDate)] = status
+            }
+        } else {
+            checkInStatusBySessionKey[sessionKey(slot.slotId, normalizedDate)] = status
+        }
+    } else {
+        checkInStatusBySessionKey[sessionKey(slot.slotId, normalizedDate)] = status
+    }
     // Sprint 6: cores padronizadas por departamento — colorOverrideHex é ignorado.
 
     val updatedSummary = buildDisciplineSummaryLocked(course)

@@ -33,8 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,9 +158,9 @@ fun CampusNavigation(
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
     val adaptive = rememberCampusAdaptiveLayout()
-    val themeAndPrefs by repository.themeAndPrefsState.collectAsState()
-    val appUpdateState by AppUpdateManager.state.collectAsState()
-    val isUpdateDialogOpen by AppUpdateManager.isDialogOpen.collectAsState()
+    val themeAndPrefs by repository.themeAndPrefsState.collectAsStateWithLifecycle()
+    val appUpdateState by AppUpdateManager.state.collectAsStateWithLifecycle()
+    val isUpdateDialogOpen by AppUpdateManager.isDialogOpen.collectAsStateWithLifecycle()
     var onboardingRefreshTick by remember { mutableIntStateOf(0) }
     var tourReplayTrigger by remember { mutableIntStateOf(0) }
     var tourDismissTick by remember { mutableIntStateOf(0) }
@@ -236,8 +237,10 @@ fun CampusNavigation(
 
     val isMapActive = selectedTab == CampusTab.CAMPUS
     var lastNonMapTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
-    if (!isMapActive) {
-        lastNonMapTab = selectedTab
+    SideEffect {
+        if (!isMapActive && lastNonMapTab != selectedTab) {
+            lastNonMapTab = selectedTab
+        }
     }
     val nonMapLayerVisibility = remember { MutableTransitionState(!isMapActive) }
     nonMapLayerVisibility.targetState = !isMapActive

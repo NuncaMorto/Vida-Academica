@@ -56,6 +56,7 @@ import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.components.isEndTimeAfterStart
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -112,6 +113,11 @@ fun AddCommitmentBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 52.dp
     val isEditMode = editingCommitment != null
@@ -203,7 +209,7 @@ fun AddCommitmentBottomSheet(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Surface(
-                    onClick = onDismiss,
+                    onClick = animatedDismiss,
                     modifier = Modifier.size(minTouchTarget),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant
@@ -377,7 +383,7 @@ fun AddCommitmentBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = onDismiss,
+                    onClick = animatedDismiss,
                     modifier = Modifier
                         .weight(1f)
                         .height(minFieldHeight),
@@ -450,6 +456,11 @@ fun CommitmentDetailBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val accentColor = parseHexColor(item.colorHex)
     val deleteColor = accessibleTextColor(StatusAbsentRed, isDark)
@@ -503,7 +514,7 @@ fun CommitmentDetailBottomSheet(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Surface(
-                    onClick = onDismiss,
+                    onClick = animatedDismiss,
                     modifier = Modifier.size(minTouchTarget),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant

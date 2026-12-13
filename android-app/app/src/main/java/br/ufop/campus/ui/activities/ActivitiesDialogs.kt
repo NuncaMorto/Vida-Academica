@@ -66,6 +66,7 @@ import br.ufop.campus.core.ffi.SyllabusImportReport
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
 import br.ufop.campus.ui.theme.CampusCardRadius
@@ -123,6 +124,11 @@ internal fun CreateAssessmentBottomSheet(
     val a11y = LocalCampusAccessibility.current.settings
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = onDismiss
+    )
     var selectedCourseId by remember(initialCourseId) { mutableStateOf(initialCourseId) }
     var title by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("Trabalho") }
@@ -216,7 +222,7 @@ internal fun CreateAssessmentBottomSheet(
                     )
                 }
                 Surface(
-                    onClick = onDismiss,
+                    onClick = animatedDismiss,
                     modifier = Modifier.size(minTouchTarget),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant

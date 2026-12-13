@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -122,7 +123,11 @@ internal fun CampusAnimatedVisibility(
     if (LocalCampusAccessibility.current.settings.reduceMotion) {
         if (visible) content()
     } else {
-        AnimatedVisibility(visible = visible) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = CampusMotion.expandFadeEnter(reduceMotion = false),
+            exit = CampusMotion.shrinkFadeExit(reduceMotion = false)
+        ) {
             content()
         }
     }

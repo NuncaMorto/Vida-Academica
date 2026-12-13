@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -221,5 +222,32 @@ class DisciplinesViewModelTest {
         assertFalse(stateFile.exists())
         assertNotNull(repo.getStudentProfile())
         assertFalse(repo.getStudentProfile().onboardingCompleted)
+    }
+
+    @Test
+    fun dismissDisciplineDetail_andSearchQuery_arePreservedAcrossExternalMutations() {
+        val repo = InMemoryCampusRepository()
+        val c1 = repo.createCourse("2026.2", "decom", "Estrutura de Dados", "Prof. Carlos", 60)
+        repo.createCourse("2026.2", "decom", "Álgebra Linear", "Prof. Maria", 60)
+
+        val vm = DisciplinesViewModel(
+            repository = repo,
+            observerDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        )
+
+        vm.openDisciplineDetail(c1.courseId)
+        assertNotNull(vm.uiState.value.activeDetail)
+        vm.dismissDisciplineDetail()
+        assertNull(vm.uiState.value.activeDetail)
+
+        vm.onSearchQueryChange("Estrutura")
+        assertEquals("Estrutura", vm.uiState.value.searchQuery)
+
+        // Mutação externa dispara refreshDisciplinesAndDetail()
+        repo.createCommitment("Reunião", "", "2026-08-25", "10:00", "11:00", "ICEB")
+
+        assertNull("Detalhe fechado não deve reabrir após mutação externa", vm.uiState.value.activeDetail)
+        assertEquals("Busca ativa deve ser preservada", "Estrutura", vm.uiState.value.searchQuery)
+        assertEquals(1, vm.uiState.value.disciplines.size)
     }
 }

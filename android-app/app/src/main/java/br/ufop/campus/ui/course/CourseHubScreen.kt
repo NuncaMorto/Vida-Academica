@@ -37,8 +37,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -128,7 +128,7 @@ fun CourseHubScreen(
         }
     }
     val activeViewModel = viewModel ?: fallbackViewModel!!
-    val uiState by activeViewModel.uiState.collectAsState()
+    val uiState by activeViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(activeViewModel, context) {
         activeViewModel.ensureCatalogLoaded(context)

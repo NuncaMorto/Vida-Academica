@@ -26,12 +26,55 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import kotlinx.coroutines.launch
+
+/**
+ * Retorna um callback de fechamento suave para `ModalBottomSheet` que anima `sheetState.hide()`
+ * antes de invocar [onDismiss] (respeitando `reduceMotion` e prevenindo duplo disparo).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberAnimatedSheetDismiss(
+    sheetState: SheetState,
+    reduceMotion: Boolean = LocalCampusAccessibility.current.settings.reduceMotion,
+    onDismiss: () -> Unit
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    var isDismissing by remember { mutableStateOf(false) }
+
+    return remember(sheetState, reduceMotion) {
+        {
+            if (!isDismissing) {
+                isDismissing = true
+                if (reduceMotion) {
+                    currentOnDismiss()
+                } else {
+                    scope.launch {
+                        try {
+                            sheetState.hide()
+                        } finally {
+                            currentOnDismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Estrutura padronizada de BottomSheet (`CampusRadius.SheetTopShape`), com alça de arraste,
@@ -51,6 +94,10 @@ fun CampusSheetScaffold(
     onPrimaryAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        onDismiss = onDismiss
+    )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -67,7 +114,7 @@ fun CampusSheetScaffold(
         CampusSheetScaffoldContent(
             title = title,
             subtitle = subtitle,
-            onDismiss = onDismiss,
+            onDismiss = animatedDismiss,
             primaryActionLabel = primaryActionLabel,
             primaryActionEnabled = primaryActionEnabled,
             onPrimaryAction = onPrimaryAction,

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -189,29 +190,41 @@ class AgendaViewModel(
     val uiState: StateFlow<AgendaUiState> = _uiState.asStateFlow()
 
     fun selectDay(isoDate: String) {
+        val current = _uiState.value
         val overview = repository.getAgendaDay(isoDate)
         val selectedDate = runCatching { LocalDate.parse(overview.isoDate) }.getOrNull()
-        val targetYm = selectedDate?.let { YearMonth.from(it) } ?: _uiState.value.displayedYearMonth
-        val semester = _uiState.value.studentProfile.activeSemester.ifBlank { "2026.2" }
-        val indicators = if (targetYm != _uiState.value.displayedYearMonth || _uiState.value.monthIndicators.isEmpty()) {
+        val targetYm = selectedDate?.let { YearMonth.from(it) } ?: current.displayedYearMonth
+        val semester = current.studentProfile.activeSemester.ifBlank { "2026.2" }
+        val indicators = if (targetYm != current.displayedYearMonth || current.monthIndicators.isEmpty()) {
             repository.getMonthActivityIndicators(targetYm.year, targetYm.monthValue, semester)
         } else {
-            _uiState.value.monthIndicators
+            current.monthIndicators
+        }
+        val sameWeek = current.dayOverview.weekDays.firstOrNull()?.isoDate ==
+            overview.weekDays.firstOrNull()?.isoDate &&
+            current.weekDaysWithEvents.isNotEmpty()
+        val updatedWeekEvents = if (sameWeek) {
+            current.weekDaysWithEvents
+        } else {
+            computeWeekDaysWithEvents(overview.weekDays)
         }
 
-        _uiState.value = _uiState.value.copy(
-            selectedIsoDate = overview.isoDate,
-            dayOverview = overview,
-            displayedYearMonth = targetYm,
-            monthIndicators = indicators,
-            activeCheckIn = null,
-            checkInEditError = null,
-            activeCommitmentDetail = null,
-            editingCommitment = null,
-            isAddCommitmentSheetOpen = false,
-            statusBannerMessage = null,
-            weekDaysWithEvents = computeWeekDaysWithEvents(overview.weekDays)
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                selectedIsoDate = overview.isoDate,
+                dayOverview = overview,
+                displayedYearMonth = targetYm,
+                monthIndicators = indicators,
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                checkInEditError = null,
+                activeCommitmentDetail = null,
+                editingCommitment = null,
+                isAddCommitmentSheetOpen = false,
+                statusBannerMessage = null,
+                weekDaysWithEvents = updatedWeekEvents
+            )
+        }
     }
 
     /** Volta imediatamente para o dia de hoje (semana atual). */
@@ -226,11 +239,11 @@ class AgendaViewModel(
     }
 
     fun dismissSemesterRangeNotice() {
-        _uiState.value = _uiState.value.copy(semesterRangeNotice = null)
+        _uiState.update { it.copy(semesterRangeNotice = null) }
     }
 
     fun clearActionError() {
-        _uiState.value = _uiState.value.copy(actionErrorMessage = null)
+        _uiState.update { it.copy(actionErrorMessage = null) }
     }
 
     fun toggleMonthCalendar() {
@@ -248,11 +261,13 @@ class AgendaViewModel(
         } else {
             current.monthIndicators
         }
-        _uiState.value = current.copy(
-            isMonthCalendarExpanded = nextExpanded,
-            displayedYearMonth = targetYm,
-            monthIndicators = indicators
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                isMonthCalendarExpanded = nextExpanded,
+                displayedYearMonth = targetYm,
+                monthIndicators = indicators
+            )
+        }
     }
 
     fun selectDisplayedMonth(yearMonth: YearMonth) {
@@ -262,10 +277,12 @@ class AgendaViewModel(
             month = yearMonth.monthValue,
             semester = semester
         )
-        _uiState.value = _uiState.value.copy(
-            displayedYearMonth = yearMonth,
-            monthIndicators = indicators
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                displayedYearMonth = yearMonth,
+                monthIndicators = indicators
+            )
+        }
     }
 
     /** Seleciona [month] (1..12) preservando o ano atualmente exibido no calendário. */
@@ -299,35 +316,49 @@ class AgendaViewModel(
         } else {
             null
         }
-        _uiState.value = _uiState.value.copy(
-            activeCheckIn = detail,
-            activeCheckInWorkloadHours = workload,
-            activeCheckInSlot = slotItem,
-            checkInEditError = null,
-            activeCommitmentDetail = null,
-            editingCommitment = null,
-            isAddCommitmentSheetOpen = false,
-            statusBannerMessage = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                activeCheckIn = detail,
+                activeCheckInWorkloadHours = workload,
+                activeCheckInSlot = slotItem,
+                checkInEditError = null,
+                activeCommitmentDetail = null,
+                editingCommitment = null,
+                isAddCommitmentSheetOpen = false,
+                statusBannerMessage = null
+            )
+        }
     }
 
     fun dismissClassCheckIn() {
-        _uiState.value = _uiState.value.copy(
-            activeCheckIn = null,
-            activeCheckInSlot = null,
-            checkInEditError = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                checkInEditError = null
+            )
+        }
     }
 
     fun clearCheckInEditError() {
-        _uiState.value = _uiState.value.copy(checkInEditError = null)
+        _uiState.update { it.copy(checkInEditError = null) }
     }
 
     fun saveClassCheckIn(
         slotId: String,
         status: AttendanceStatus
     ) {
-        val currentIso = _uiState.value.selectedIsoDate
+        val current = _uiState.value
+        val currentIso = current.selectedIsoDate
+        val isExamDay = current.activeCheckIn?.examTitle != null
+        // Fecha o sheet imediatamente no estado para evitar corrida com o coletor de mutationVersion.
+        _uiState.update { latest ->
+            latest.copy(
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                checkInEditError = null
+            )
+        }
         runCatching {
             val updatedDiscipline = repository.saveClassCheckIn(
                 slotId = slotId,
@@ -335,30 +366,46 @@ class AgendaViewModel(
                 status = status,
                 colorOverrideHex = null
             )
+            lastHandledMutationVersion = repository.mutationVersion.value
             val refreshedDay = repository.getAgendaDay(currentIso)
-            val feedback = when (status) {
-                AttendanceStatus.ATTENDING ->
-                    "${updatedDiscipline.name}: presença confirmada (${updatedDiscipline.currentAbsences}/${updatedDiscipline.maxAbsences} faltas)."
-                AttendanceStatus.ABSENT ->
-                    "${updatedDiscipline.name}: falta registrada (${updatedDiscipline.currentAbsences}/${updatedDiscipline.maxAbsences} faltas)."
-                AttendanceStatus.CANCELLED ->
-                    "${updatedDiscipline.name}: aula cancelada registrada (${updatedDiscipline.cancelledClasses} canceladas · não soma falta)."
+            val feedback = if (isExamDay) {
+                when (status) {
+                    AttendanceStatus.ATTENDING ->
+                        "${updatedDiscipline.name}: presença na prova confirmada."
+                    AttendanceStatus.ABSENT ->
+                        "${updatedDiscipline.name}: marcado para prova substitutiva (não soma falta)."
+                    AttendanceStatus.CANCELLED ->
+                        "${updatedDiscipline.name}: prova adiada/cancelada (não soma falta)."
+                }
+            } else {
+                when (status) {
+                    AttendanceStatus.ATTENDING ->
+                        "${updatedDiscipline.name}: presença confirmada (${updatedDiscipline.currentAbsences}/${updatedDiscipline.maxAbsences} faltas)."
+                    AttendanceStatus.ABSENT ->
+                        "${updatedDiscipline.name}: falta registrada (${updatedDiscipline.currentAbsences}/${updatedDiscipline.maxAbsences} faltas)."
+                    AttendanceStatus.CANCELLED ->
+                        "${updatedDiscipline.name}: aula cancelada registrada (${updatedDiscipline.cancelledClasses} canceladas · não soma falta)."
+                }
             }
             Triple(refreshedDay, feedback, computeNextClassPreview())
         }.onSuccess { (refreshedDay, feedback, nextPreview) ->
-            _uiState.value = _uiState.value.copy(
-                dayOverview = refreshedDay,
-                nextClassPreview = nextPreview,
-                activeCheckIn = null,
-                activeCheckInSlot = null,
-                checkInEditError = null,
-                actionErrorMessage = null,
-                statusBannerMessage = feedback
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    dayOverview = if (latest.selectedIsoDate == currentIso) refreshedDay else latest.dayOverview,
+                    nextClassPreview = nextPreview,
+                    activeCheckIn = null,
+                    activeCheckInSlot = null,
+                    checkInEditError = null,
+                    actionErrorMessage = null,
+                    statusBannerMessage = feedback
+                )
+            }
         }.onFailure { err ->
-            _uiState.value = _uiState.value.copy(
-                actionErrorMessage = err.message ?: "Não foi possível registrar a presença da aula."
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    actionErrorMessage = err.message ?: "Não foi possível registrar a presença da aula."
+                )
+            }
         }
     }
 
@@ -395,69 +442,86 @@ class AgendaViewModel(
                 room = room,
                 shortLocation = buildShortLocation(building, room)
             )
+            lastHandledMutationVersion = repository.mutationVersion.value
             val currentIso = _uiState.value.selectedIsoDate
             val updatedDetail = repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)
             val updatedSlot = runCatching {
                 repository.listCourseSlots(courseId).find { it.slotId == slotId }
             }.getOrNull()
             val refreshedDay = repository.getAgendaDay(currentIso)
-            _uiState.value = _uiState.value.copy(
-                dayOverview = refreshedDay,
-                nextClassPreview = computeNextClassPreview(),
-                activeCheckIn = updatedDetail,
-                activeCheckInSlot = updatedSlot,
-                checkInEditError = null,
-                actionErrorMessage = null,
-                statusBannerMessage = "Aula \"${updatedDetail.courseName}\" atualizada."
-            )
+            val nextPreview = computeNextClassPreview()
+            _uiState.update { latest ->
+                latest.copy(
+                    dayOverview = refreshedDay,
+                    nextClassPreview = nextPreview,
+                    activeCheckIn = if (latest.activeCheckIn != null) updatedDetail else null,
+                    activeCheckInSlot = if (latest.activeCheckIn != null) updatedSlot else null,
+                    checkInEditError = null,
+                    actionErrorMessage = null,
+                    statusBannerMessage = "Aula \"${updatedDetail.courseName}\" atualizada."
+                )
+            }
             true
         } catch (e: Exception) {
-            _uiState.value = _uiState.value.copy(
-                checkInEditError = e.message ?: "Não foi possível salvar as alterações da aula."
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    checkInEditError = e.message ?: "Não foi possível salvar as alterações da aula."
+                )
+            }
             false
         }
     }
 
     fun openCommitmentDetail(item: AgendaTimelineItem) {
-        _uiState.value = _uiState.value.copy(
-            activeCommitmentDetail = item,
-            activeCheckIn = null,
-            editingCommitment = null,
-            isAddCommitmentSheetOpen = false,
-            statusBannerMessage = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                activeCommitmentDetail = item,
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                editingCommitment = null,
+                isAddCommitmentSheetOpen = false,
+                statusBannerMessage = null
+            )
+        }
     }
 
     fun dismissCommitmentDetail() {
-        _uiState.value = _uiState.value.copy(activeCommitmentDetail = null)
+        _uiState.update { it.copy(activeCommitmentDetail = null) }
     }
 
     fun openAddCommitmentSheet() {
-        _uiState.value = _uiState.value.copy(
-            isAddCommitmentSheetOpen = true,
-            editingCommitment = null,
-            activeCommitmentDetail = null,
-            activeCheckIn = null,
-            statusBannerMessage = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                isAddCommitmentSheetOpen = true,
+                editingCommitment = null,
+                activeCommitmentDetail = null,
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                statusBannerMessage = null
+            )
+        }
     }
 
     fun openEditCommitmentSheet(item: AgendaTimelineItem) {
-        _uiState.value = _uiState.value.copy(
-            activeCommitmentDetail = null,
-            editingCommitment = item,
-            isAddCommitmentSheetOpen = true,
-            activeCheckIn = null,
-            statusBannerMessage = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                activeCommitmentDetail = null,
+                editingCommitment = item,
+                isAddCommitmentSheetOpen = true,
+                activeCheckIn = null,
+                activeCheckInSlot = null,
+                statusBannerMessage = null
+            )
+        }
     }
 
     fun dismissAddCommitmentSheet() {
-        _uiState.value = _uiState.value.copy(
-            isAddCommitmentSheetOpen = false,
-            editingCommitment = null
-        )
+        _uiState.update { latest ->
+            latest.copy(
+                isAddCommitmentSheetOpen = false,
+                editingCommitment = null
+            )
+        }
     }
 
     fun saveCommitment(
@@ -500,26 +564,31 @@ class AgendaViewModel(
                 "Compromisso \"${created.title}\" adicionado (${created.startTime}–${created.endTime})."
             }
 
+            lastHandledMutationVersion = repository.mutationVersion.value
             val refreshedDay = repository.getAgendaDay(currentState.selectedIsoDate)
             val semester = currentState.studentProfile.activeSemester.ifBlank { "2026.2" }
             val ym = currentState.displayedYearMonth
             val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, semester)
             Triple(refreshedDay, indicators, feedback)
         }.onSuccess { (refreshedDay, indicators, feedback) ->
-            _uiState.value = currentState.copy(
-                dayOverview = refreshedDay,
-                monthIndicators = indicators,
-                isAddCommitmentSheetOpen = false,
-                editingCommitment = null,
-                actionErrorMessage = null,
-                statusBannerMessage = feedback
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    dayOverview = refreshedDay,
+                    monthIndicators = indicators,
+                    isAddCommitmentSheetOpen = false,
+                    editingCommitment = null,
+                    actionErrorMessage = null,
+                    statusBannerMessage = feedback
+                )
+            }
         }.onFailure { err ->
-            _uiState.value = currentState.copy(
-                isAddCommitmentSheetOpen = false,
-                editingCommitment = null,
-                actionErrorMessage = err.message ?: "Não foi possível salvar o compromisso. Tente novamente."
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    isAddCommitmentSheetOpen = false,
+                    editingCommitment = null,
+                    actionErrorMessage = err.message ?: "Não foi possível salvar o compromisso. Tente novamente."
+                )
+            }
         }
     }
 
@@ -527,58 +596,77 @@ class AgendaViewModel(
         val currentState = _uiState.value
         runCatching {
             repository.deleteCommitment(commitmentId)
+            lastHandledMutationVersion = repository.mutationVersion.value
             val refreshedDay = repository.getAgendaDay(currentState.selectedIsoDate)
             val semester = currentState.studentProfile.activeSemester.ifBlank { "2026.2" }
             val ym = currentState.displayedYearMonth
             val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, semester)
             refreshedDay to indicators
         }.onSuccess { (refreshedDay, indicators) ->
-            _uiState.value = currentState.copy(
-                dayOverview = refreshedDay,
-                monthIndicators = indicators,
-                activeCommitmentDetail = if (currentState.activeCommitmentDetail?.id == commitmentId) null else currentState.activeCommitmentDetail,
-                actionErrorMessage = null,
-                statusBannerMessage = "\"$title\" removido da agenda."
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    dayOverview = refreshedDay,
+                    monthIndicators = indicators,
+                    activeCommitmentDetail = if (latest.activeCommitmentDetail?.id == commitmentId) null else latest.activeCommitmentDetail,
+                    actionErrorMessage = null,
+                    statusBannerMessage = "\"$title\" removido da agenda."
+                )
+            }
         }.onFailure { err ->
-            _uiState.value = currentState.copy(
-                actionErrorMessage = err.message ?: "Não foi possível remover \"$title\" da agenda."
-            )
+            _uiState.update { latest ->
+                latest.copy(
+                    actionErrorMessage = err.message ?: "Não foi possível remover \"$title\" da agenda."
+                )
+            }
         }
     }
 
     fun clearBannerMessage() {
-        _uiState.value = _uiState.value.copy(statusBannerMessage = null)
+        _uiState.update { it.copy(statusBannerMessage = null) }
     }
 
     private fun refreshDayOverview() {
         lastHandledMutationVersion = repository.mutationVersion.value
-        val currentState = _uiState.value
-        val currentIso = currentState.selectedIsoDate
+        val snapshot = _uiState.value
+        val currentIso = snapshot.selectedIsoDate
+        val capturedCheckInSlotId = snapshot.activeCheckIn?.slotId
         val profile = repository.getStudentProfile()
         val activeSemester = profile.activeSemester.ifBlank { "2026.2" }
         val academicSummary = repository.getAcademicProfileSummary(activeSemester)
         val updatedOverview = repository.getAgendaDay(currentIso)
-        val updatedCheckIn = currentState.activeCheckIn?.let { active ->
+        val updatedCheckIn = capturedCheckInSlotId?.let { slotId ->
             runCatching {
-                repository.getClassCheckIn(slotId = active.slotId, isoDate = currentIso)
+                repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)
             }.getOrNull()
         }
-        val ym = currentState.displayedYearMonth
+        val ym = snapshot.displayedYearMonth
         val semesterMonths = computeSemesterMonths(profile)
-        _uiState.value = currentState.copy(
-            dayOverview = updatedOverview,
-            activeCampus = academicSummary.activeCampus,
-            studentProfile = profile,
-            hasCoursesInSemester = repository.listDisciplines(activeSemester, null).isNotEmpty(),
-            nextClassPreview = computeNextClassPreview(),
-            semesterMonths = semesterMonths,
-            monthIndicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, activeSemester),
-            academicEvents = loadAcademicEvents(activeSemester),
-            activeCheckIn = updatedCheckIn,
-            weekDaysWithEvents = computeWeekDaysWithEvents(updatedOverview.weekDays),
-            urgentDeadlines = computeUrgentDeadlines(activeSemester)
-        )
+        val hasCourses = repository.listDisciplines(activeSemester, null).isNotEmpty()
+        val nextPreview = computeNextClassPreview()
+        val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, activeSemester)
+        val academicEvents = loadAcademicEvents(activeSemester)
+        val weekDaysWithEvents = computeWeekDaysWithEvents(updatedOverview.weekDays)
+        val urgentDeadlines = computeUrgentDeadlines(activeSemester)
+
+        _uiState.update { latest ->
+            val keepCheckIn = latest.activeCheckIn != null &&
+                latest.activeCheckIn.slotId == capturedCheckInSlotId &&
+                latest.selectedIsoDate == currentIso
+            latest.copy(
+                dayOverview = if (latest.selectedIsoDate == currentIso) updatedOverview else latest.dayOverview,
+                activeCampus = academicSummary.activeCampus,
+                studentProfile = profile,
+                hasCoursesInSemester = hasCourses,
+                nextClassPreview = nextPreview,
+                semesterMonths = semesterMonths,
+                monthIndicators = if (latest.displayedYearMonth == ym) indicators else latest.monthIndicators,
+                academicEvents = academicEvents,
+                activeCheckIn = if (keepCheckIn) updatedCheckIn else latest.activeCheckIn,
+                activeCheckInSlot = if (keepCheckIn) latest.activeCheckInSlot else latest.activeCheckInSlot,
+                weekDaysWithEvents = if (latest.selectedIsoDate == currentIso) weekDaysWithEvents else latest.weekDaysWithEvents,
+                urgentDeadlines = urgentDeadlines
+            )
+        }
     }
 
     private fun computeUrgentDeadlines(semester: String): List<UrgentDeadlineItem> =

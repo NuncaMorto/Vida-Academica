@@ -52,7 +52,7 @@ fun CampusSurfaceCard(
         val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
-        val pressScale by animateFloatAsState(
+        val pressScaleState = animateFloatAsState(
             targetValue = if (isPressed && !reduceMotion) 0.985f else 1f,
             animationSpec = CampusMotion.pressSpring(reduceMotion),
             label = "CampusSurfaceCardPressScale"
@@ -63,8 +63,9 @@ fun CampusSurfaceCard(
             modifier = modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
+                    val scale = pressScaleState.value
+                    scaleX = scale
+                    scaleY = scale
                 },
             shape = CampusRadius.CardShape,
             color = containerColor,

@@ -40,7 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -180,9 +181,9 @@ internal fun AcademicEventsAccordionCard(
     largeTouchTargets: Boolean
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val chevronRotation by animateFloatAsState(
+    val chevronRotationState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (reduceMotion) snap() else spring(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "AcademicEventsChevron"
     )
 
@@ -248,14 +249,14 @@ internal fun AcademicEventsAccordionCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
-                        .rotate(chevronRotation)
+                        .graphicsLayer { rotationZ = chevronRotationState.value }
                 )
             }
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
-                exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
+                enter = CampusMotion.expandFadeEnter(reduceMotion),
+                exit = CampusMotion.shrinkFadeExit(reduceMotion)
             ) {
                 Column(
                     modifier = Modifier

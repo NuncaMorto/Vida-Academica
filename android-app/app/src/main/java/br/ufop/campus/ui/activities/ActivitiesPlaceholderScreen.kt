@@ -23,8 +23,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +60,7 @@ fun ActivitiesPlaceholderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val mutationVersion by repository.mutationVersion.collectAsState()
+    val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
     val activeSemester = remember(mutationVersion) {
         repository.getStudentProfile().activeSemester.ifBlank { "2026.2" }
     }

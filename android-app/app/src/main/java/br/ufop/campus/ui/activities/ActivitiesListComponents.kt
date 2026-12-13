@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -402,16 +403,16 @@ internal fun ActivitiesCompletedCollapseHeader(
                 }
             }
             val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-            val chevronRotation by animateFloatAsState(
+            val chevronRotationState = animateFloatAsState(
                 targetValue = if (expanded) 180f else 0f,
-                animationSpec = CampusMotion.standardTween(reduceMotion),
+                animationSpec = CampusMotion.fastTween(reduceMotion),
                 label = "ActivitiesCompletedChevron"
             )
             Icon(
                 imageVector = Icons.Default.ExpandMore,
                 contentDescription = if (expanded) "Recolher concluídas" else "Expandir concluídas",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.rotate(chevronRotation)
+                modifier = Modifier.graphicsLayer { rotationZ = chevronRotationState.value }
             )
         }
     }

@@ -10,14 +10,24 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.30"
+    public static let currentVersionString = "1.9.31"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.30",
-            title: "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
+            version: "v1.9.31",
+            title: "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Sincronização de versão v1.9.31 (build 48) com o lançamento Android que traz unificação de cartões em dias de prova com opção de Substitutiva sem somar falta.",
+                "Correção de estabilidade no fechamento do cartão de check-in e otimizações de fluidez nas animações."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.30",
+            title: "Mapa 2D sem Travadas na Troca de Aba & Resposta Instantânea",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Troca de aba instantânea no Mapa 2D: o mapa permanece pronto em memória após a primeira abertura (preservando posição, zoom e leitura dos rótulos sob demanda), eliminando travadas ao entrar ou sair da aba Campus.",
                 "Animações mais ágeis e sincronizadas: resposta mais rápida na barra superior, nos cartões de detalhes e na câmera do mapa, respeitando Reduzir Movimento.",
