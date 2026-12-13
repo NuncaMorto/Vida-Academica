@@ -62,3 +62,14 @@
   - `ios-app/CampusUFOP/CoreFFI/Generated/*`
 - **Leitura Cirúrgica Obrigatória (`git grep`, `dev-context.ps1 -Outline` ou `StartLine-EndLine`, nunca ler inteiro):**
   - `UfopCurriculumCatalog.kt`, `ReleaseNotesDialog.kt`, `ReleaseNotesSheetView.swift`, `CHANGELOG.md` e suítes de teste com mais de 1.000 linhas.
+
+## 7. Recomendação de Chat, Modelo e Modo de Trabalho
+- **Sempre** incluir ao final de respostas (ao receber nova tarefa, planejar ou sugerir próximos passos) uma recomendação curta e objetiva indicando:
+  1. **Chat:** continuar no **chat atual** (mesmo escopo/contexto reaproveitável; usar `/compact` se a conversa estiver longa) **ou** abrir um **novo chat** (mudança de assunto/módulo ou contexto saturado).
+  2. **Modelo:** perfil recomendado — **rápido/leve** (ajustes pontuais, docs, edições mecânicas), **intermediário** (features e bugs comuns) ou **avançado / raciocínio alto** (arquitetura, FFI/concorrência, bugs difíceis ou refatorações amplas).
+  3. **Modo / Comando:**
+     - **Orchestrator direto** (padrão): tarefas focadas ou sequenciais.
+     - **`/swarm`** ou **`/teamwork`**: trabalho grande divisível em frentes/módulos paralelos independentes (ex.: Android + iOS + Rust em paralelo).
+     - **`/boost`**: problemas complexos que exigem raciocínio profundo, múltiplas perspectivas e verificação rigorosa.
+     - **`/plan`** ou **`/grill-me`**: antes de implementar mudanças grandes ou com decisões de design em aberto.
+     - **`/goal`**: tarefas longas/iterativas para rodar até concluir tudo com verificação completa.
