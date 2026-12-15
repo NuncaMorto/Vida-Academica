@@ -35,15 +35,28 @@ public final class CampusMapBridge {
 
     public var onStateDidChange: (() -> Void)? = nil
 
+    public static let mapInactivityTtlSeconds: TimeInterval = 5 * 60
+
     private var cachedAvailableFloors: [CampusFloorLabel] = []
     private let adapter = CampusMapNativeAdapter()
+    private let monotonicUptimeProvider: () -> TimeInterval
     private var loadTask: Task<Void, Never>? = nil
     private var searchDebounceTask: Task<Void, Never>? = nil
     private var activeActionTask: Task<Void, Never>? = nil
     private var mutationGeneration: UInt64 = 0
+    public private(set) var focusGeneration: UInt64 = 0
+    private var isMapTabActive: Bool = false
+    private var isAppInForeground: Bool = true
+    private var lastInactiveUptimeSeconds: TimeInterval? = nil
+    private var focusGenerationAtInactivityStart: UInt64 = 0
 
-    public init(timestampIso: String? = nil, initialCampusId: String? = nil) {
+    public init(
+        timestampIso: String? = nil,
+        initialCampusId: String? = nil,
+        monotonicUptimeProvider: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
         self.timestampIso = timestampIso
+        self.monotonicUptimeProvider = monotonicUptimeProvider
         loadBundledEngine(preferredCampusId: initialCampusId)
     }
 
@@ -537,6 +550,134 @@ public final class CampusMapBridge {
         searchDebounceTask?.cancel()
     }
 
+    public func onMapTabActiveChanged(
+        isActive: Bool,
+        resetPrefs: MapInactivityResetPrefs = MapInactivityResetPrefs(),
+        defaultCampusId: String? = nil
+    ) {
+        if !isActive {
+            searchDebounceTask?.cancel()
+            if isMapTabActive, lastInactiveUptimeSeconds == nil {
+                lastInactiveUptimeSeconds = monotonicUptimeProvider()
+                focusGenerationAtInactivityStart = focusGeneration
+            }
+            isMapTabActive = false
+            return
+        }
+        isMapTabActive = true
+        if isAppInForeground {
+            evaluateInactivityResetIfNeeded(resetPrefs: resetPrefs, defaultCampusId: defaultCampusId)
+        }
+    }
+
+    public func onAppForegroundChanged(
+        isForeground: Bool,
+        resetPrefs: MapInactivityResetPrefs = MapInactivityResetPrefs(),
+        defaultCampusId: String? = nil
+    ) {
+        if !isForeground {
+            searchDebounceTask?.cancel()
+            if isAppInForeground, lastInactiveUptimeSeconds == nil {
+                lastInactiveUptimeSeconds = monotonicUptimeProvider()
+                focusGenerationAtInactivityStart = focusGeneration
+            }
+            isAppInForeground = false
+            return
+        }
+        isAppInForeground = true
+        if isMapTabActive {
+            evaluateInactivityResetIfNeeded(resetPrefs: resetPrefs, defaultCampusId: defaultCampusId)
+        }
+    }
+
+    private func evaluateInactivityResetIfNeeded(
+        resetPrefs: MapInactivityResetPrefs,
+        defaultCampusId: String?
+    ) {
+        guard let inactiveSince = lastInactiveUptimeSeconds else { return }
+        let savedFocusGen = focusGenerationAtInactivityStart
+        lastInactiveUptimeSeconds = nil
+
+        if focusGeneration != savedFocusGen {
+            CampusUiBreadcrumbs.record("map_ttl", "skipped_focus_gen")
+            return
+        }
+
+        let elapsed = monotonicUptimeProvider() - inactiveSince
+        guard elapsed >= Self.mapInactivityTtlSeconds else { return }
+
+        guard resetPrefs.hasAnyResetEnabled else {
+            CampusUiBreadcrumbs.record("map_ttl", "expired_all_disabled")
+            return
+        }
+
+        applyInactivityReset(resetPrefs: resetPrefs, defaultCampusId: defaultCampusId)
+    }
+
+    private func applyInactivityReset(
+        resetPrefs: MapInactivityResetPrefs,
+        defaultCampusId: String?
+    ) {
+        searchDebounceTask?.cancel()
+        if resetPrefs.resetSelectionAndFilters {
+            searchQuery = ""
+            activePoiFilter = nil
+            searchResults = []
+            isFreeRoomsModeEnabled = false
+            resolutionNotice = nil
+            selectedFeature = nil
+            selectedOccupancy = nil
+            selectedBuildingOccupancy = []
+        }
+
+        let targetCampus = defaultCampusId?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if resetPrefs.resetToDefaultCampus,
+           let targetCampus,
+           !targetCampus.isEmpty,
+           targetCampus != activeCampusId,
+           campuses.contains(where: { $0.campusId == targetCampus }) {
+            CampusUiBreadcrumbs.record("map_ttl", "reset_default_campus")
+            selectCampus(targetCampus)
+            return
+        }
+
+        if resetPrefs.resetCameraAndFloor,
+           let summary = campuses.first(where: { $0.campusId == activeCampusId }) {
+            let targetFloor = summary.defaultFloor
+            if activeFloor != targetFloor {
+                selectFloor(targetFloor)
+            } else {
+                rebuildDerivedCache(parentFloorLabels: nil)
+            }
+            pendingFocus = CampusCameraFocus(
+                campusId: summary.campusId,
+                featureId: summary.campusId,
+                targetFloor: targetFloor,
+                bounds: summary.bounds
+            )
+        } else {
+            rebuildDerivedCache(parentFloorLabels: nil)
+        }
+        CampusUiBreadcrumbs.record(
+            "map_ttl",
+            "reset_sel=\(resetPrefs.resetSelectionAndFilters)_cam=\(resetPrefs.resetCameraAndFloor)"
+        )
+        notifyStateDidChange()
+    }
+
+    private func prepareExternalMeetingFocus() {
+        searchDebounceTask?.cancel()
+        focusGeneration &+= 1
+        lastInactiveUptimeSeconds = nil
+        focusGenerationAtInactivityStart = focusGeneration
+        searchQuery = ""
+        activePoiFilter = nil
+        searchResults = []
+        isFreeRoomsModeEnabled = false
+        resolutionNotice = nil
+        CampusUiBreadcrumbs.record("map_focus", "open_meeting_gen_\(focusGeneration)")
+    }
+
     public func selectSearchResult(_ result: CampusSearchResult) {
         searchDebounceTask?.cancel()
         resolutionNotice = nil
@@ -632,6 +773,7 @@ public final class CampusMapBridge {
         startTime: String,
         fallbackBuildingRaw: String
     ) {
+        prepareExternalMeetingFocus()
         activeActionTask?.cancel()
         mutationGeneration &+= 1
         let gen = mutationGeneration
@@ -766,6 +908,7 @@ public final class CampusMapBridge {
         startTime: String,
         fallbackBuildingRaw: String
     ) -> CampusMeetingResolution {
+        prepareExternalMeetingFocus()
         let res = adapter.resolveMeeting(
             courseCode: courseCode,
             section: section,

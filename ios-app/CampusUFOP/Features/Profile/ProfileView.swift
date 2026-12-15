@@ -3,15 +3,15 @@ import UniformTypeIdentifiers
 
 // MARK: - Pilar 5: Perfil (Navegação Hierárquica: Overview -> Destino -> Sub-seção)
 
-internal enum ProfileDestination: String, CaseIterable, Identifiable, Hashable {
+public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
     case settings = "Ajustes e Aparência"
     case feedback = "Feedback e Suporte"
     case updates = "Atualizações"
     case faq = "FAQ e Sobre"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var subtitle: String {
+    public var subtitle: String {
         switch self {
         case .settings: return "Tema, notificações, acessibilidade, segurança, campus e backup"
         case .feedback: return "Enviar sugestão, relatar problema ou abrir issue no GitHub"
@@ -20,7 +20,7 @@ internal enum ProfileDestination: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var systemImage: String {
+    public var systemImage: String {
         switch self {
         case .settings: return "slider.horizontal.3"
         case .feedback: return "bubble.left.and.exclamationmark.bubble.right"
@@ -30,7 +30,7 @@ internal enum ProfileDestination: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
+public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Sendable {
     case personalization = "Personalização e Tema"
     case notifications = "Notificações"
     case accessibility = "Acessibilidade"
@@ -39,9 +39,9 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
     case backupStorage = "Backup e Armazenamento"
     case tourAndMaintenance = "Tour Guiado e Manutenção"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var subtitle: String {
+    public var subtitle: String {
         switch self {
         case .personalization: return "Modo claro/escuro, 9 cores e estilo da Agenda"
         case .notifications: return "Lembretes de aulas, prazos e faltas (100% offline)"
@@ -53,7 +53,7 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var systemImage: String {
+    public var systemImage: String {
         switch self {
         case .personalization: return "paintpalette.fill"
         case .notifications: return "bell.badge.fill"
@@ -66,6 +66,11 @@ internal enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+public enum ProfileRoute: Hashable, Sendable {
+    case destination(ProfileDestination)
+    case settingsSection(SettingsSubSection)
+}
+
 public struct ProfileView: View {
     @Environment(CampusStore.self) private var store
     @Environment(CampusAppearanceController.self) private var appearance
@@ -73,6 +78,10 @@ public struct ProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    private var externalNavigationPath: Binding<[ProfileRoute]>?
+    private var externalScrollAnchor: Binding<String?>?
+    @State private var fallbackNavigationPath: [ProfileRoute] = []
+    @State private var fallbackScrollAnchor: String? = nil
     @State private var selectedDestination: ProfileDestination? = nil
     @State private var selectedSettingsSection: SettingsSubSection? = nil
 
@@ -96,7 +105,44 @@ public struct ProfileView: View {
     @State private var showSignOutSecondAlert: Bool = false
     @State private var expandedFaqIds: Set<String> = []
 
-    public init() {}
+    public init(
+        navigationPath: Binding<[ProfileRoute]>? = nil,
+        scrollAnchor: Binding<String?>? = nil
+    ) {
+        self.externalNavigationPath = navigationPath
+        self.externalScrollAnchor = scrollAnchor
+    }
+
+    private var activeProfileRoutes: Binding<[ProfileRoute]> {
+        externalNavigationPath ?? $fallbackNavigationPath
+    }
+
+    private var activeScrollAnchor: Binding<String?> {
+        externalScrollAnchor ?? $fallbackScrollAnchor
+    }
+
+    public static func routes(
+        for destination: ProfileDestination?,
+        settingsSection: SettingsSubSection?
+    ) -> [ProfileRoute] {
+        guard let destination else { return [] }
+        if destination == .settings, let settingsSection {
+            return [.destination(.settings), .settingsSection(settingsSection)]
+        }
+        return [.destination(destination)]
+    }
+
+    public static func resolveSelection(
+        from routes: [ProfileRoute]
+    ) -> (destination: ProfileDestination?, settingsSection: SettingsSubSection?) {
+        guard let last = routes.last else { return (nil, nil) }
+        switch last {
+        case .destination(let dest):
+            return (dest, nil)
+        case .settingsSection(let section):
+            return (.settings, section)
+        }
+    }
 
     private var hc: Bool { appearance.accessibility.highContrastMode }
     private var boldBoost: Bool { appearance.accessibility.boldTextBoost }
@@ -162,10 +208,17 @@ public struct ProfileView: View {
         }
         .alert("Deseja baixar backup antes de sair?", isPresented: $showSignOutFirstAlert) {
             Button("Fazer backup antes") {
-                applyProfileTransition {
+                if isRegular {
+                    applyProfileTransition {
+                        selectedDestination = .settings
+                        selectedSettingsSection = .backupStorage
+                        backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
+                    }
+                } else {
                     selectedDestination = .settings
                     selectedSettingsSection = .backupStorage
                     backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
+                    activeProfileRoutes.wrappedValue = [.destination(.settings), .settingsSection(.backupStorage)]
                 }
             }
             Button("Sair sem backup", role: .destructive) {
@@ -183,6 +236,35 @@ public struct ProfileView: View {
         } message: {
             Text("O aplicativo voltará para a tela de boas-vindas e os arquivos locais criptografados serão apagados.")
         }
+        .onAppear {
+            if isRegular, !activeProfileRoutes.wrappedValue.isEmpty {
+                let resolved = Self.resolveSelection(from: activeProfileRoutes.wrappedValue)
+                selectedDestination = resolved.destination
+                selectedSettingsSection = resolved.settingsSection
+            }
+        }
+        .onChange(of: horizontalSizeClass) { _, nextSizeClass in
+            if nextSizeClass == .regular {
+                let resolved = Self.resolveSelection(from: activeProfileRoutes.wrappedValue)
+                selectedDestination = resolved.destination
+                selectedSettingsSection = resolved.settingsSection
+            } else {
+                let targetRoutes = Self.routes(
+                    for: selectedDestination,
+                    settingsSection: selectedSettingsSection
+                )
+                if activeProfileRoutes.wrappedValue != targetRoutes {
+                    activeProfileRoutes.wrappedValue = targetRoutes
+                }
+            }
+        }
+        .onChange(of: activeProfileRoutes.wrappedValue) { _, updatedRoutes in
+            if !isRegular {
+                let resolved = Self.resolveSelection(from: updatedRoutes)
+                selectedDestination = resolved.destination
+                selectedSettingsSection = resolved.settingsSection
+            }
+        }
     }
 
     // MARK: - iPad Regular 2-Column Master / Detail
@@ -194,6 +276,7 @@ public struct ProfileView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                     headerSection
+                        .id("profile_header")
 
                     ProfileStudentIdentityCard(
                         profile: store.studentProfile,
@@ -206,15 +289,20 @@ public struct ProfileView: View {
                             isEditProfilePresented = true
                         }
                     )
+                    .id("profile_identity_card")
 
                     destinationsGroupedList(selected: activeDestination)
+                        .id("profile_destinations")
 
                     signOutRootFooterButton
+                        .id("profile_sign_out")
                 }
+                .scrollTargetLayout()
                 .padding(.leading, CampusSpacing.xl)
                 .padding(.top, CampusSpacing.lg)
                 .padding(.bottom, 40)
             }
+            .scrollPosition(id: activeScrollAnchor)
             .frame(width: 340)
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -244,53 +332,96 @@ public struct ProfileView: View {
         }
     }
 
-    // MARK: - iPhone Compact Hierarchical Layout (Overview -> Destination -> Sub-section)
+    // MARK: - iPhone Compact Hierarchical Layout (NavigationStack(path:) com [ProfileRoute])
+
+    private func popCompactRoute() {
+        if !activeProfileRoutes.wrappedValue.isEmpty {
+            activeProfileRoutes.wrappedValue.removeLast()
+        }
+    }
 
     private func compactHierarchicalLayout(summary: AcademicProfileSummary) -> some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
-                if let destination = selectedDestination {
-                    if destination == .settings, let subSection = selectedSettingsSection {
-                        hierarchicalBackBar(
-                            title: subSection.rawValue,
-                            backLabel: "Voltar para Ajustes e Aparência"
-                        ) {
-                            selectedSettingsSection = nil
-                        }
-                        settingsSubSectionContent(subSection, summary: summary)
-                    } else {
-                        hierarchicalBackBar(
-                            title: destination.rawValue,
-                            backLabel: "Voltar para Perfil"
-                        ) {
-                            selectedSettingsSection = nil
-                            selectedDestination = nil
-                        }
-                        destinationContent(destination, summary: summary)
+        NavigationStack(path: activeProfileRoutes) {
+            ZStack {
+                LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                        headerSection
+                            .id("profile_header")
+
+                        ProfileStudentIdentityCard(
+                            profile: store.studentProfile,
+                            summary: summary,
+                            primaryAccent: primaryAccent,
+                            onPrimaryAccent: onPrimaryAccent,
+                            highContrast: hc,
+                            minTouch: minTouch,
+                            onEditProfile: {
+                                isEditProfilePresented = true
+                            }
+                        )
+                        .id("profile_identity_card")
+
+                        destinationsGroupedList(selected: nil)
+                            .id("profile_destinations")
+
+                        signOutRootFooterButton
+                            .id("profile_sign_out")
                     }
-                } else {
-                    headerSection
-
-                    ProfileStudentIdentityCard(
-                        profile: store.studentProfile,
-                        summary: summary,
-                        primaryAccent: primaryAccent,
-                        onPrimaryAccent: onPrimaryAccent,
-                        highContrast: hc,
-                        minTouch: minTouch,
-                        onEditProfile: {
-                            isEditProfilePresented = true
-                        }
-                    )
-
-                    destinationsGroupedList(selected: nil)
-
-                    signOutRootFooterButton
+                    .scrollTargetLayout()
+                    .padding(.horizontal, CampusSpacing.xl)
+                    .padding(.top, CampusSpacing.lg)
+                    .padding(.bottom, 108)
                 }
+                .scrollPosition(id: activeScrollAnchor)
             }
-            .padding(.horizontal, CampusSpacing.xl)
-            .padding(.top, CampusSpacing.lg)
-            .padding(.bottom, 108)
+            .background(
+                InteractivePopGestureEnabler()
+                    .frame(width: 0, height: 0)
+            )
+            #if os(iOS)
+            .navigationBarHidden(true)
+            #endif
+            .navigationDestination(for: ProfileRoute.self) { route in
+                ZStack {
+                    LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
+
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                            switch route {
+                            case .destination(let destination):
+                                hierarchicalBackBar(
+                                    title: destination.rawValue,
+                                    backLabel: "Voltar para Perfil"
+                                ) {
+                                    popCompactRoute()
+                                }
+                                destinationContent(destination, summary: summary)
+
+                            case .settingsSection(let subSection):
+                                hierarchicalBackBar(
+                                    title: subSection.rawValue,
+                                    backLabel: "Voltar para Ajustes e Aparência"
+                                ) {
+                                    popCompactRoute()
+                                }
+                                settingsSubSectionContent(subSection, summary: summary)
+                            }
+                        }
+                        .padding(.horizontal, CampusSpacing.xl)
+                        .padding(.top, CampusSpacing.lg)
+                        .padding(.bottom, 32)
+                    }
+                }
+                .background(
+                    InteractivePopGestureEnabler()
+                        .frame(width: 0, height: 0)
+                )
+                #if os(iOS)
+                .navigationBarHidden(true)
+                #endif
+            }
         }
     }
 
@@ -312,11 +443,17 @@ public struct ProfileView: View {
                         .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
                 }
                 Button {
-                    applyProfileTransition {
-                        if selectedDestination != destination {
-                            selectedSettingsSection = nil
+                    if isRegular {
+                        applyProfileTransition {
+                            if selectedDestination != destination {
+                                selectedSettingsSection = nil
+                            }
+                            selectedDestination = destination
                         }
+                    } else {
                         selectedDestination = destination
+                        selectedSettingsSection = nil
+                        activeProfileRoutes.wrappedValue = [.destination(destination)]
                     }
                 } label: {
                     HStack(spacing: CampusSpacing.md) {
@@ -466,8 +603,18 @@ public struct ProfileView: View {
                         .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
                 }
                 Button {
-                    applyProfileTransition {
+                    if isRegular {
+                        applyProfileTransition {
+                            selectedSettingsSection = section
+                        }
+                    } else {
+                        selectedDestination = .settings
                         selectedSettingsSection = section
+                        if activeProfileRoutes.wrappedValue.isEmpty {
+                            activeProfileRoutes.wrappedValue = [.destination(.settings), .settingsSection(section)]
+                        } else if activeProfileRoutes.wrappedValue.last != .settingsSection(section) {
+                            activeProfileRoutes.wrappedValue.append(.settingsSection(section))
+                        }
                     }
                 } label: {
                     HStack(spacing: CampusSpacing.md) {

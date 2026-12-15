@@ -2,12 +2,14 @@ package br.ufop.campus.ui.profile
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,33 +17,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -51,8 +51,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,13 +62,29 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.core.ffi.AcademicCalendarUpdatePackage
 import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
+import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusSheetScaffold
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
 
-@OptIn(ExperimentalLayoutApi::class)
+internal fun countActiveCalendarFilters(
+    selectedSemester: String,
+    defaultSemester: String,
+    selectedCategory: String
+): Int {
+    var count = 0
+    if (defaultSemester.isNotBlank() && selectedSemester != defaultSemester) count += 1
+    if (selectedCategory != "Todos") count += 1
+    return count
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun AcademicCalendarSubView(
     repository: CampusCoreRepository,
@@ -119,14 +137,19 @@ internal fun AcademicCalendarSubView(
         else -> "Calendário Acadêmico (ref. UFOP)"
     }
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("Todos") }
+    var showCalendarFilterSheet by rememberSaveable { mutableStateOf(false) }
     var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
     val expandedIds = remember { mutableStateMapOf<String, Boolean>() }
     val categories = listOf("Todos", "Feriados & Recessos", "Prazos & Matrícula", "Avaliações")
+    val defaultSemester = activeSemester.ifBlank { semesterOptions.firstOrNull().orEmpty() }
+    val activeFilterCount = countActiveCalendarFilters(
+        selectedSemester = selectedCalendarSemester,
+        defaultSemester = defaultSemester,
+        selectedCategory = selectedCategory
+    )
 
-    val filteredEvents = remember(events, searchQuery, selectedCategory) {
-        val query = searchQuery.trim().lowercase()
+    val filteredEvents = remember(events, selectedCategory) {
         events.filter { event ->
             val normalizedCat = event.category.lowercase()
                 .replace("ç", "c")
@@ -136,7 +159,7 @@ internal fun AcademicCalendarSubView(
                 .replace("í", "i")
                 .replace("ó", "o")
                 .replace("ú", "u")
-            val matchesCategory = when (selectedCategory) {
+            when (selectedCategory) {
                 "Todos" -> true
                 "Feriados & Recessos" -> normalizedCat.contains("feriado") ||
                     normalizedCat.contains("recesso") ||
@@ -152,16 +175,6 @@ internal fun AcademicCalendarSubView(
                     event.title.lowercase().contains("exame")
                 else -> true
             }
-            val matchesQuery = if (query.isEmpty()) {
-                true
-            } else {
-                event.title.lowercase().contains(query) ||
-                    event.category.lowercase().contains(query) ||
-                    event.eventDate.lowercase().contains(query) ||
-                    event.monthShort.lowercase().contains(query) ||
-                    event.dayNumber.lowercase().contains(query)
-            }
-            matchesCategory && matchesQuery
         }
     }
 
@@ -182,100 +195,54 @@ internal fun AcademicCalendarSubView(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    semesterOptions.forEach { sem ->
-                        val isSelected = selectedCalendarSemester == sem
-                        val count = eventCountsBySemester[sem] ?: 0
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedCalendarSemester = sem },
-                            label = {
-                                Text(
-                                    text = "$sem ($count)",
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Semestre $selectedCalendarSemester · ${filteredEvents.size}/${events.size} marcos",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = if (selectedCategory != "Todos") {
+                                "$selectedCategory · $officialSourceLabel"
+                            } else {
+                                "Referência: $officialSourceLabel"
                             },
-                            modifier = Modifier.heightIn(min = if (a11y.largeTouchTargets) 48.dp else 34.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accessibleBlue,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Semestre $selectedCalendarSemester · ${filteredEvents.size}/${events.size} marcos",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Referência: $officialSourceLabel",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accessibleBlue,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar marco, mês ou categoria...") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null
-                        )
-                    },
-                    trailingIcon = if (searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier.size(minTouchTarget)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Limpar busca"
-                                )
-                            }
+                    CampusFilterChip(
+                        label = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                        selected = activeFilterCount > 0,
+                        onClick = { showCalendarFilterSheet = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        contentDescription = if (activeFilterCount > 0) {
+                            "Abrir filtros do calendário ($activeFilterCount ativos)"
+                        } else {
+                            "Abrir filtros do calendário"
                         }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp)
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    categories.forEach { category ->
-                        val isSelected = selectedCategory == category
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedCategory = category },
-                            label = { Text(category, maxLines = 1, softWrap = false) },
-                            modifier = Modifier.heightIn(min = if (a11y.largeTouchTargets) 48.dp else 34.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        )
-                    }
+                    )
                 }
 
                 if (filteredEvents.isEmpty()) {
@@ -306,6 +273,7 @@ internal fun AcademicCalendarSubView(
         }
 
         // Card expansível discreto de Opções avançadas (Modo Administrador de Calendário)
+        val advancedInteractionSource = remember { MutableInteractionSource() }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -317,7 +285,20 @@ internal fun AcademicCalendarSubView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget)
-                        .clickable { advancedOptionsExpanded = !advancedOptionsExpanded }
+                        .semantics(mergeDescendants = true) {
+                            heading()
+                            stateDescription = if (advancedOptionsExpanded) "Expandido" else "Recolhido"
+                        }
+                        .clickable(
+                            interactionSource = advancedInteractionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = if (advancedOptionsExpanded) {
+                                "Recolher opções avançadas"
+                            } else {
+                                "Expandir opções avançadas"
+                            }
+                        ) { advancedOptionsExpanded = !advancedOptionsExpanded }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -341,19 +322,9 @@ internal fun AcademicCalendarSubView(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(
-                        imageVector = if (advancedOptionsExpanded) {
-                            Icons.Default.KeyboardArrowUp
-                        } else {
-                            Icons.Default.KeyboardArrowDown
-                        },
-                        contentDescription = if (advancedOptionsExpanded) {
-                            "Recolher opções avançadas"
-                        } else {
-                            "Expandir opções avançadas"
-                        },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                    CampusAccordionChevronCapsule(
+                        expanded = advancedOptionsExpanded,
+                        interactionSource = advancedInteractionSource
                     )
                 }
 
@@ -563,6 +534,95 @@ internal fun AcademicCalendarSubView(
                             StatusFeedbackBanner(
                                 message = adminFeedbackMessage,
                                 isError = adminFeedbackIsError
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCalendarFilterSheet) {
+        val touchTarget = campusTouchTargetSize()
+        CampusSheetScaffold(
+            title = "Filtros do calendário",
+            subtitle = "Selecione o semestre e a categoria de marcos",
+            onDismiss = { showCalendarFilterSheet = false },
+            primaryActionLabel = "Concluir",
+            onPrimaryAction = { showCalendarFilterSheet = false }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Lg)
+            ) {
+                if (activeFilterCount > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = {
+                                if (defaultSemester.isNotBlank()) {
+                                    selectedCalendarSemester = defaultSemester
+                                }
+                                selectedCategory = "Todos"
+                            },
+                            modifier = Modifier.defaultMinSize(
+                                minWidth = touchTarget,
+                                minHeight = touchTarget
+                            )
+                        ) {
+                            Text(
+                                text = "Limpar filtros",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                    Text(
+                        text = "Semestre",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                    ) {
+                        semesterOptions.forEach { sem ->
+                            val count = eventCountsBySemester[sem] ?: 0
+                            CampusFilterChip(
+                                label = "$sem ($count)",
+                                selected = selectedCalendarSemester == sem,
+                                onClick = { selectedCalendarSemester = sem }
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                    Text(
+                        text = "Categoria",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                    ) {
+                        categories.forEach { category ->
+                            CampusFilterChip(
+                                label = category,
+                                selected = selectedCategory == category,
+                                onClick = { selectedCategory = category }
                             )
                         }
                     }

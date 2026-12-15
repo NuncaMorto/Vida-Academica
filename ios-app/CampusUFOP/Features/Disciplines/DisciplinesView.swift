@@ -9,8 +9,19 @@ public struct DisciplinesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var searchQuery: String = ""
+    private var externalSearchQuery: Binding<String>?
+    private var externalScrollAnchor: Binding<String?>?
+    @State private var fallbackSearchQuery: String = ""
+    @State private var fallbackScrollAnchor: String? = nil
     @State private var isFiltersSheetPresented: Bool = false
+
+    private var searchQueryBinding: Binding<String> {
+        externalSearchQuery ?? $fallbackSearchQuery
+    }
+
+    private var scrollAnchorBinding: Binding<String?> {
+        externalScrollAnchor ?? $fallbackScrollAnchor
+    }
 
     private var isRegular: Bool {
         horizontalSizeClass == .regular
@@ -23,11 +34,15 @@ public struct DisciplinesView: View {
     public init(
         viewModel: DisciplinesViewModel,
         onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
-        isEmbeddedInStudies: Bool = false
+        isEmbeddedInStudies: Bool = false,
+        searchQuery: Binding<String>? = nil,
+        scrollAnchor: Binding<String?>? = nil
     ) {
         self.viewModel = viewModel
         self.onOpenLocationInMap = onOpenLocationInMap
         self.isEmbeddedInStudies = isEmbeddedInStudies
+        self.externalSearchQuery = searchQuery
+        self.externalScrollAnchor = scrollAnchor
     }
 
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
@@ -50,7 +65,7 @@ public struct DisciplinesView: View {
     }
 
     private var displayedDisciplines: [DisciplineSummaryCard] {
-        let needle = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let needle = searchQueryBinding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let base = viewModel.disciplines
         guard !needle.isEmpty else { return base }
         return base.filter { card in
@@ -72,16 +87,22 @@ public struct DisciplinesView: View {
                     VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                         if !isEmbeddedInStudies {
                             headerSection
+                                .id("disciplines_header")
                         }
                         searchAndControlsRow
+                            .id("disciplines_search")
                         disciplinesCollectionSection
+                            .id("disciplines_collection")
                         footerLegendSection
+                            .id("disciplines_footer")
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, CampusSpacing.xl)
                     .padding(.top, isEmbeddedInStudies ? CampusSpacing.xs : CampusSpacing.lg)
                     .padding(.bottom, isRegular ? 32 : 108)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .scrollPosition(id: scrollAnchorBinding)
 
                 if isRegular, let detail = viewModel.activeDisciplineDetail {
                     Divider()
@@ -227,47 +248,18 @@ public struct DisciplinesView: View {
     // MARK: - Compact Search + Filters + Quick Overflow (Grade / Matriz)
 
     private var searchAndControlsRow: some View {
-        let primary = resolvedAccent.primary(for: colorScheme)
-        let filterLabel = activeFiltersCount > 0 ? "Filtros (\(activeFiltersCount))" : "Filtros"
-
-        return HStack(spacing: CampusSpacing.sm) {
-            HStack(spacing: CampusSpacing.sm) {
-                Image(systemName: "magnifyingglass")
-                    .font(CampusTheme.iconFont(size: 14, weight: .medium))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                TextField("Buscar disciplina...", text: $searchQuery)
-                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-
-                if !searchQuery.isEmpty {
-                    Button {
-                        searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(CampusTheme.iconFont(size: 15))
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityLabel("Limpar busca")
-                }
-            }
-            .padding(.horizontal, CampusSpacing.md)
-            .frame(minHeight: max(46, minTouch))
-            .liquidGlassCapsule(selected: false, accent: primary, interactive: false, highContrast: hc)
-            .layoutPriority(1)
-
-            CampusFilterChip(
-                title: filterLabel,
-                isSelected: activeFiltersCount > 0,
-                systemImage: "line.3.horizontal.decrease.circle"
-            ) {
+        CampusSearchWithFilterBar(
+            query: searchQueryBinding,
+            placeholder: "Buscar disciplina...",
+            activeFilterCount: activeFiltersCount,
+            onOpenFilters: {
                 isFiltersSheetPresented = true
-            }
-        }
+            },
+            searchAccessibilityLabel: "Buscar disciplina ou professor",
+            filterAccessibilityLabel: activeFiltersCount > 0
+                ? "Abrir filtros (\(activeFiltersCount) ativos)"
+                : "Abrir filtros e visualização"
+        )
     }
 
     private var filtersSheetContent: some View {
@@ -496,6 +488,11 @@ public struct DisciplinesView: View {
                     }
 
                     Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .accessibilityHidden(true)
                 }
 
                 Text(card.name)
@@ -589,32 +586,39 @@ public struct DisciplinesView: View {
                 .padding(.leading, 4)
 
             VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Text(card.code)
+                        .font(CampusTheme.font(size: 11, weight: .bold))
+                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
+                        )
+
+                    if isEad {
+                        Text("A distância (EAD)")
+                            .font(CampusTheme.font(size: 10, weight: .bold))
+                            .foregroundStyle(CampusTheme.mathBlue)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                            )
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Image(systemName: "chevron.right")
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .accessibilityHidden(true)
+                }
+
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Text(card.code)
-                                .font(CampusTheme.font(size: 11, weight: .bold))
-                                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
-                                )
-
-                            if isEad {
-                                Text("A distância (EAD)")
-                                    .font(CampusTheme.font(size: 10, weight: .bold))
-                                    .foregroundStyle(CampusTheme.mathBlue)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                                    )
-                            }
-                        }
-
                         Text(card.name)
                             .font(CampusTheme.font(size: 17, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))

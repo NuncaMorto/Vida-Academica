@@ -276,38 +276,36 @@ internal struct CampusMapDetailSheetView: View {
                 }
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(buildingOccupancy) { item in
-                        let chipColor: Color = {
-                            if item.status.isFree { return freeColor }
-                            if item.status.isOccupied { return occColor }
-                            return CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
-                        }()
-                        Button {
-                            onFocusRoom(item.roomId)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Circle()
-                                    .fill(chipColor)
-                                    .frame(width: 6, height: 6)
-                                Text(item.roomCode)
-                                    .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                                Text(item.floor == 0 ? "T" : "\(item.floor + 1)º")
-                                    .font(CampusTheme.tabularFont(size: 10, weight: .semibold))
-                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(
-                                Capsule().fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
-                            )
+            CampusHorizontalOverflowRow(spacing: 6) {
+                ForEach(buildingOccupancy) { item in
+                    let chipColor: Color = {
+                        if item.status.isFree { return freeColor }
+                        if item.status.isOccupied { return occColor }
+                        return CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+                    }()
+                    Button {
+                        onFocusRoom(item.roomId)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(chipColor)
+                                .frame(width: 6, height: 6)
+                            Text(item.roomCode)
+                                .font(CampusTheme.tabularFont(size: 12, weight: .bold))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                            Text(item.floor == 0 ? "T" : "\(item.floor + 1)º")
+                                .font(CampusTheme.tabularFont(size: 10, weight: .semibold))
+                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                         }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(38)
-                        .campusHoverLift()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            Capsule().fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(38)
+                    .campusHoverLift()
                 }
             }
         }
@@ -359,6 +357,10 @@ internal struct CampusMapFreeRoomsSummaryView: View {
 
     var body: some View {
         let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
+        let activePalette = appearance?.accentColor ?? .red
+        let cardSurfaceColor: Color = highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -389,6 +391,7 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Desativar filtro de salas livres")
             }
+            .padding(.horizontal, 14)
 
             if freeRooms.isEmpty {
                 let emptyMessage: String = {
@@ -403,34 +406,37 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                 Text(emptyMessage)
                     .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .padding(.horizontal, 14)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(freeRooms) { room in
-                            Button {
-                                onSelectRoom(room.id)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Circle().fill(freeColor).frame(width: 6, height: 6)
-                                    Text(room.primaryLabel)
-                                        .font(CampusTheme.font(size: 12, weight: .bold))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule().fill(freeColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                                )
+                CampusHorizontalOverflowRow(
+                    spacing: 6,
+                    horizontalPadding: 14,
+                    fadeColor: cardSurfaceColor
+                ) {
+                    ForEach(freeRooms) { room in
+                        Button {
+                            onSelectRoom(room.id)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle().fill(freeColor).frame(width: 6, height: 6)
+                                Text(room.primaryLabel)
+                                    .font(CampusTheme.font(size: 12, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             }
-                            .buttonStyle(.plain)
-                            .minimumTouchTarget(38)
-                            .campusHoverLift()
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                Capsule().fill(freeColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                            )
                         }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(38)
+                        .campusHoverLift()
                     }
                 }
             }
         }
-        .padding(14)
+        .padding(.vertical, 14)
         .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: accentColor, interactive: false, highContrast: highContrast)
     }
 }

@@ -96,9 +96,21 @@ public extension CampusStore {
         selectedCurriculumVersionsByCourse = [:]
         attendanceIndicatorStyle = "BADGE"
         notificationPreferences = NotificationPreferences()
+        timetableOrientation = "vertical"
+        timetableReducedMode = false
+        timetableFullDayGrid = false
+        timetableModalHorizontal = true
+        timetableEmbeddedHorizontal = false
+        mapInactivityResetPrefs = MapInactivityResetPrefs()
         UserDefaults.standard.removeObject(forKey: "campus.ufop.selectedCurriculumVersionsByCourse")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.attendanceIndicatorStyle")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.notificationPreferences")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableOrientation")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableReducedMode")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableFullDayGrid")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableModalHorizontal")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableEmbeddedHorizontal")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.mapInactivityResetPrefs")
         CampusWidgetSnapshotStore.clear()
         CampusNotificationScheduler.shared.cancelAllAndClearTracking()
         friendSchedules = []
@@ -179,9 +191,21 @@ public extension CampusStore {
         selectedCurriculumVersionsByCourse = [:]
         attendanceIndicatorStyle = "BADGE"
         notificationPreferences = NotificationPreferences()
+        timetableOrientation = "vertical"
+        timetableReducedMode = false
+        timetableFullDayGrid = false
+        timetableModalHorizontal = true
+        timetableEmbeddedHorizontal = false
+        mapInactivityResetPrefs = MapInactivityResetPrefs()
         UserDefaults.standard.removeObject(forKey: "campus.ufop.selectedCurriculumVersionsByCourse")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.attendanceIndicatorStyle")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.notificationPreferences")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableOrientation")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableReducedMode")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableFullDayGrid")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableModalHorizontal")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableEmbeddedHorizontal")
+        UserDefaults.standard.removeObject(forKey: "campus.ufop.mapInactivityResetPrefs")
         CampusWidgetSnapshotStore.clear()
         CampusNotificationScheduler.shared.cancelAllAndClearTracking()
         friendSchedules = []

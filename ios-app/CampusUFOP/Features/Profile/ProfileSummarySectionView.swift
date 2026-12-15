@@ -139,6 +139,86 @@ internal struct ProfileCampusSelectorCard: View {
             Text(summary.activeCampus.fullLabel)
                 .font(CampusTheme.font(size: 12, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+            Divider()
+                .opacity(0.35)
+                .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Retorno automático do Mapa (após 5 min fora)")
+                    .font(CampusTheme.font(size: 13, weight: .bold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .accessibilityAddTraits(.isHeader)
+
+                Toggle(
+                    isOn: Binding(
+                        get: { store.mapInactivityResetPrefs.resetSelectionAndFilters },
+                        set: { next in
+                            var updated = store.mapInactivityResetPrefs
+                            updated.resetSelectionAndFilters = next
+                            store.mapInactivityResetPrefs = updated
+                        }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Limpar seleção, busca e filtros")
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        Text("Fecha detalhes de prédio/ponto e limpa busca ou salas livres após 5 min inativo")
+                            .font(CampusTheme.font(size: 11))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(primaryAccent)
+                .minimumTouchTarget(minTouch)
+
+                Toggle(
+                    isOn: Binding(
+                        get: { store.mapInactivityResetPrefs.resetCameraAndFloor },
+                        set: { next in
+                            var updated = store.mapInactivityResetPrefs
+                            updated.resetCameraAndFloor = next
+                            store.mapInactivityResetPrefs = updated
+                        }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Restaurar zoom e andar padrão")
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        Text("Reenquadra a visão geral do campus e volta ao pavimento inicial")
+                            .font(CampusTheme.font(size: 11))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(primaryAccent)
+                .minimumTouchTarget(minTouch)
+
+                Toggle(
+                    isOn: Binding(
+                        get: { store.mapInactivityResetPrefs.resetToDefaultCampus },
+                        set: { next in
+                            var updated = store.mapInactivityResetPrefs
+                            updated.resetToDefaultCampus = next
+                            store.mapInactivityResetPrefs = updated
+                        }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Voltar ao campus padrão do perfil")
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        Text("Retorna automaticamente para \(summary.activeCampus.city) caso tenha explorado outra unidade")
+                            .font(CampusTheme.font(size: 11))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(primaryAccent)
+                .minimumTouchTarget(minTouch)
+            }
         }
         .padding(16)
         .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)

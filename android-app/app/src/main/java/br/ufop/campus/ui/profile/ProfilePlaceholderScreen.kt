@@ -1,7 +1,6 @@
 package br.ufop.campus.ui.profile
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,6 +73,7 @@ fun ProfilePlaceholderScreen(
     onCheckForUpdates: () -> Unit = {},
     onAppSecurityChanged: () -> Unit = {},
     onExitApp: () -> Unit = {},
+    hasExternalModalOverlay: Boolean = false,
     viewModel: ProfileViewModel? = null
 ) {
     val context = LocalContext.current
@@ -137,22 +137,6 @@ fun ProfilePlaceholderScreen(
         }
     }
 
-    val isBackHandlerEnabled = if (adaptive.useTwoPaneLayout) {
-        activeSettingsSection != null ||
-            (activeDestination != null && activeDestination != ProfileDestination.SETTINGS)
-    } else {
-        activeDestination != null
-    }
-    BackHandler(enabled = isBackHandlerEnabled) {
-        if (activeSettingsSection != null) {
-            activeSettingsSection = null
-        } else if (adaptive.useTwoPaneLayout) {
-            activeDestination = ProfileDestination.SETTINGS
-        } else {
-            activeDestination = null
-        }
-    }
-
     var isRefreshingWeather by remember { mutableStateOf(false) }
     var weatherFeedback by remember { mutableStateOf<String?>(null) }
     var backupStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -207,7 +191,7 @@ fun ProfilePlaceholderScreen(
         )
     }
 
-    val renderDestinationPane: @Composable (ProfileDestination) -> Unit = { destination ->
+    val renderDestinationPane: @Composable (ProfileDestination, SettingsSection?) -> Unit = { destination, sectionForLayer ->
         when (destination) {
             ProfileDestination.METRICS_CRE -> {
                 ProfileMetricsAndCreTab(
@@ -237,7 +221,7 @@ fun ProfilePlaceholderScreen(
                     studentProfile = studentProfile,
                     profileSummary = profileSummary,
                     exportFolderLabel = exportFolderConfig.displayLabel,
-                    activeSection = activeSettingsSection,
+                    activeSection = sectionForLayer,
                     onSelectSection = { activeSettingsSection = it },
                     themeController = themeController,
                     accessibilityController = accessibilityController,
@@ -322,11 +306,16 @@ fun ProfilePlaceholderScreen(
         }
     }
 
+    val hasProfileModalOverlay = hasExternalModalOverlay ||
+        showEditProfileSheet ||
+        logoutStep != LogoutStep.NONE
+
     ProfileAdaptiveScaffold(
         adaptive = adaptive,
         activeDestination = activeDestination,
         activeSettingsSection = activeSettingsSection,
         contentScrollState = contentScrollState,
+        hasModalOverlay = hasProfileModalOverlay,
         onSelectDestination = { activeDestination = it },
         onSelectSettingsSection = { activeSettingsSection = it },
         renderOverviewPane = renderOverviewPane,

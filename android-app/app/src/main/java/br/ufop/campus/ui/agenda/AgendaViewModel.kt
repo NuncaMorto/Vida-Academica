@@ -270,6 +270,11 @@ class AgendaViewModel(
         }
     }
 
+    fun collapseMonthCalendar() {
+        if (!_uiState.value.isMonthCalendarExpanded) return
+        _uiState.update { it.copy(isMonthCalendarExpanded = false) }
+    }
+
     fun selectDisplayedMonth(yearMonth: YearMonth) {
         val semester = _uiState.value.studentProfile.activeSemester.ifBlank { "2026.2" }
         val indicators = repository.getMonthActivityIndicators(

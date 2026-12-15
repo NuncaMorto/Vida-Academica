@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.map
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +78,10 @@ fun CampusMapScreen(
     val isPlaceDetailOpen = bottomState.selectedFeature != null
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
     var showBusSchedulesSheet by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isActive && isPlaceDetailOpen && !showBusSchedulesSheet) {
+        controller.clearSelection()
+    }
 
     Box(
         modifier = modifier

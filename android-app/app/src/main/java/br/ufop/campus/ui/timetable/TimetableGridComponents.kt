@@ -1,10 +1,13 @@
 package br.ufop.campus.ui.timetable
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +35,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -50,7 +55,9 @@ import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.TimetableCell
 import br.ufop.campus.core.ffi.TimetableRow
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -465,22 +472,48 @@ private fun OccupiedTimetableCellCard(
         }
     }
 
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScaleState = animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "OccupiedTimetableCellPressScale"
+    )
+    val cellShape = RoundedCornerShape(if (isReducedMode) 10.dp else 14.dp)
+
     Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
             .height(cellHeight)
-            .clip(RoundedCornerShape(if (isReducedMode) 10.dp else 14.dp))
+            .graphicsLayer {
+                val scale = pressScaleState.value
+                scaleX = scale
+                scaleY = scale
+            }
             .semantics(mergeDescendants = true) {
                 contentDescription = cellDescription
                 role = Role.Button
+            },
+        shape = cellShape,
+        color = accentColor.copy(
+            alpha = when {
+                isPressed -> if (isDark) 0.25f else 0.18f
+                else -> if (isDark) 0.18f else 0.12f
             }
-            .clickable(
-                onClickLabel = "Ver detalhes de ${cell.courseName}",
-                onClick = onClick
-            ),
-        shape = RoundedCornerShape(if (isReducedMode) 10.dp else 14.dp),
-        color = accentColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f))
+        ),
+        border = BorderStroke(
+            width = if (isPressed) 1.5.dp else 1.25.dp,
+            color = accentColor.copy(
+                alpha = when {
+                    isPressed -> 0.82f
+                    isDark -> 0.56f
+                    else -> 0.52f
+                }
+            )
+        )
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             // Barra lateral na cor padronizada do departamento

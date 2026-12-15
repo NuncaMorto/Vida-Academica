@@ -40,18 +40,85 @@ public enum CampusTab: Hashable, CaseIterable, Sendable {
     }
 }
 
+@MainActor
+@Observable
+public final class TabSessionState {
+    public var agendaScrollAnchor: String? = nil
+    public var studiesSelectedSegment: StudiesSegment = .subjects
+    public var disciplinesSearchQuery: String = ""
+    public var disciplinesScrollAnchor: String? = nil
+    public var activitiesSelectedTypes: Set<String> = []
+    public var activitiesOnlyCompleted: Bool = false
+    public var activitiesSelectedDiscipline: String = "Todas as disciplinas"
+    public var activitiesScrollAnchor: String? = nil
+    public var courseRoutes: [CourseHubRoute] = []
+    public var courseScrollAnchor: String? = nil
+    public var prewarmedCourseSnapshot: CourseHubPrewarmedSnapshot? = nil
+    public var profileRoutes: [ProfileRoute] = []
+    public var profileScrollAnchor: String? = nil
+
+    @ObservationIgnored
+    private var cachedStoreId: ObjectIdentifier?
+    @ObservationIgnored
+    private var cachedAgendaVm: AgendaViewModel?
+    @ObservationIgnored
+    private var cachedDisciplinesVm: DisciplinesViewModel?
+
+    public init() {}
+
+    public func agendaViewModel(for store: CampusStore) -> AgendaViewModel {
+        let storeId = ObjectIdentifier(store)
+        if cachedStoreId == storeId, let existing = cachedAgendaVm {
+            return existing
+        }
+        cachedStoreId = storeId
+        let created = AgendaViewModel(store: store)
+        cachedAgendaVm = created
+        cachedDisciplinesVm = DisciplinesViewModel(store: store)
+        return created
+    }
+
+    public func disciplinesViewModel(for store: CampusStore) -> DisciplinesViewModel {
+        let storeId = ObjectIdentifier(store)
+        if cachedStoreId == storeId, let existing = cachedDisciplinesVm {
+            return existing
+        }
+        cachedStoreId = storeId
+        cachedAgendaVm = AgendaViewModel(store: store)
+        let created = DisciplinesViewModel(store: store)
+        cachedDisciplinesVm = created
+        return created
+    }
+
+    public func resetSessionState() {
+        agendaScrollAnchor = nil
+        studiesSelectedSegment = .subjects
+        disciplinesSearchQuery = ""
+        disciplinesScrollAnchor = nil
+        activitiesSelectedTypes = []
+        activitiesOnlyCompleted = false
+        activitiesSelectedDiscipline = "Todas as disciplinas"
+        activitiesScrollAnchor = nil
+        courseRoutes = []
+        courseScrollAnchor = nil
+        prewarmedCourseSnapshot = nil
+        profileRoutes = []
+        profileScrollAnchor = nil
+    }
+}
+
 public struct MainTabView: View {
     @Environment(CampusStore.self) private var store
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     @Binding private var externalSelectedTab: CampusTab
     @State private var fallbackSelectedTab: CampusTab = .today
     private let usesExternalBinding: Bool
 
-    @State private var agendaViewModel: AgendaViewModel?
-    @State private var disciplinesViewModel: DisciplinesViewModel?
+    @State private var tabSession = TabSessionState()
     @State private var mapBridge: CampusMapBridge?
     @State private var notificationScheduler = CampusNotificationScheduler.shared
 
@@ -89,6 +156,10 @@ public struct MainTabView: View {
 
         let activeTab = activeTabBinding.wrappedValue
         let isCampusActive = activeTab == .campus
+        let isCompactSubViewStacked = horizontalSizeClass != .regular && (
+            (activeTab == .course && !tabSession.courseRoutes.isEmpty) ||
+            (activeTab == .profile && !tabSession.profileRoutes.isEmpty)
+        )
 
         Group {
             if horizontalSizeClass == .regular {
@@ -142,8 +213,13 @@ public struct MainTabView: View {
                                 endPoint: .bottom
                             )
                             .frame(height: 112)
+                            .opacity(isCompactSubViewStacked ? 0 : 1)
                             .allowsHitTesting(false)
                             .ignoresSafeArea(edges: .bottom)
+                            .animation(
+                                reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.86),
+                                value: isCompactSubViewStacked
+                            )
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -162,6 +238,14 @@ public struct MainTabView: View {
                     )
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
+                    .opacity(isCompactSubViewStacked ? 0 : 1)
+                    .offset(y: isCompactSubViewStacked ? 96 : 0)
+                    .allowsHitTesting(!isCompactSubViewStacked)
+                    .accessibilityHidden(isCompactSubViewStacked)
+                    .animation(
+                        reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.86),
+                        value: isCompactSubViewStacked
+                    )
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
             }
@@ -169,9 +253,15 @@ public struct MainTabView: View {
         .tint(accent)
         .background(keyboardShortcutsLayer)
         .onAppear {
-            ensureCoreViewModels()
+            _ = tabSession.agendaViewModel(for: store)
+            _ = tabSession.disciplinesViewModel(for: store)
             if activeTabBinding.wrappedValue == .campus {
-                _ = ensureMapBridge()
+                let bridge = ensureMapBridge()
+                bridge.onMapTabActiveChanged(
+                    isActive: true,
+                    resetPrefs: store.mapInactivityResetPrefs,
+                    defaultCampusId: mappedCampusEngineId(from: store.activeCampus)
+                )
             }
             if let pendingMap = notificationScheduler.pendingMapFocusRequest {
                 openMeetingInMap(pendingMap)
@@ -179,9 +269,43 @@ public struct MainTabView: View {
             }
             applyPendingNotificationTab()
         }
+        .task(id: store.studentProfile.onboardingCompleted) {
+            guard store.studentProfile.onboardingCompleted else {
+                tabSession.resetSessionState()
+                return
+            }
+            await Task.yield()
+            prewarmCourseHubSnapshotAsync()
+        }
         .onChange(of: activeTabBinding.wrappedValue) { _, newTab in
-            if newTab == .campus {
+            let isCampus = newTab == .campus
+            if isCampus {
                 _ = ensureMapBridge()
+            }
+            mapBridge?.onMapTabActiveChanged(
+                isActive: isCampus,
+                resetPrefs: store.mapInactivityResetPrefs,
+                defaultCampusId: mappedCampusEngineId(from: store.activeCampus)
+            )
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                mapBridge?.onAppForegroundChanged(
+                    isForeground: true,
+                    resetPrefs: store.mapInactivityResetPrefs,
+                    defaultCampusId: mappedCampusEngineId(from: store.activeCampus)
+                )
+            case .background:
+                mapBridge?.onAppForegroundChanged(
+                    isForeground: false,
+                    resetPrefs: store.mapInactivityResetPrefs,
+                    defaultCampusId: mappedCampusEngineId(from: store.activeCampus)
+                )
+            case .inactive:
+                break
+            @unknown default:
+                break
             }
         }
         .onChange(of: notificationScheduler.pendingMapFocusNonce) { _, _ in
@@ -192,6 +316,33 @@ public struct MainTabView: View {
         }
         .onChange(of: notificationScheduler.pendingTargetTabNonce) { _, _ in
             applyPendingNotificationTab()
+        }
+    }
+
+    private func prewarmCourseHubSnapshotAsync() {
+        let key = CourseHubCacheKey(
+            courseName: store.studentProfile.courseName,
+            registrationNumber: store.studentProfile.registrationNumber,
+            campusName: store.studentProfile.campusName,
+            transcriptEntries: store.transcriptEntries,
+            dynamicGridCompletedByMatrix: store.dynamicGridCompletedByMatrix
+        )
+        if tabSession.prewarmedCourseSnapshot?.key == key {
+            return
+        }
+        let creReport = store.getAcademicCreReport()
+        let completedSnapshot = store.dynamicGridCompletedByMatrix
+        Task.detached(priority: .utility) {
+            let snapshot = CourseHubView.computeMetricsSnapshot(
+                key: key,
+                creReport: creReport,
+                completedCodesProvider: { matrixId in
+                    Set((completedSnapshot[matrixId] ?? []).map { $0.uppercased() })
+                }
+            )
+            await MainActor.run {
+                tabSession.prewarmedCourseSnapshot = snapshot
+            }
         }
     }
 
@@ -224,22 +375,39 @@ public struct MainTabView: View {
 
     @ViewBuilder
     private func nonCampusTabContent(for tab: CampusTab) -> some View {
+        @Bindable var session = tabSession
         switch tab {
         case .today:
             AgendaView(
-                viewModel: agendaViewModel ?? AgendaViewModel(store: store),
+                viewModel: tabSession.agendaViewModel(for: store),
                 onOpenLocationInMap: openMeetingInMap,
-                onOpenUrgentDeadlines: openUrgentDeadlinesInStudies
+                onOpenUrgentDeadlines: openUrgentDeadlinesInStudies,
+                scrollAnchor: $session.agendaScrollAnchor
             )
         case .studies:
             StudiesView(
-                disciplinesViewModel: disciplinesViewModel ?? DisciplinesViewModel(store: store),
-                onOpenLocationInMap: openMeetingInMap
+                disciplinesViewModel: tabSession.disciplinesViewModel(for: store),
+                onOpenLocationInMap: openMeetingInMap,
+                selectedSegment: $session.studiesSelectedSegment,
+                disciplinesSearchQuery: $session.disciplinesSearchQuery,
+                disciplinesScrollAnchor: $session.disciplinesScrollAnchor,
+                activitiesSelectedTypes: $session.activitiesSelectedTypes,
+                activitiesOnlyCompleted: $session.activitiesOnlyCompleted,
+                activitiesSelectedDiscipline: $session.activitiesSelectedDiscipline,
+                activitiesScrollAnchor: $session.activitiesScrollAnchor
             )
         case .course:
-            CourseHubView()
+            CourseHubView(
+                navigationPath: $session.courseRoutes,
+                scrollAnchor: $session.courseScrollAnchor,
+                prewarmedSnapshot: tabSession.prewarmedCourseSnapshot,
+                onUpdatePrewarmedSnapshot: { tabSession.prewarmedCourseSnapshot = $0 }
+            )
         case .profile:
-            ProfileView()
+            ProfileView(
+                navigationPath: $session.profileRoutes,
+                scrollAnchor: $session.profileScrollAnchor
+            )
         case .campus:
             EmptyView()
         }
@@ -269,15 +437,6 @@ public struct MainTabView: View {
         #else
         EmptyView()
         #endif
-    }
-
-    private func ensureCoreViewModels() {
-        if agendaViewModel == nil {
-            agendaViewModel = AgendaViewModel(store: store)
-        }
-        if disciplinesViewModel == nil {
-            disciplinesViewModel = DisciplinesViewModel(store: store)
-        }
     }
 
     @discardableResult

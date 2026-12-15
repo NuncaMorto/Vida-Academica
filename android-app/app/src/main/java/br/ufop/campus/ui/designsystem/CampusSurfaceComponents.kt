@@ -1,28 +1,43 @@
 package br.ufop.campus.ui.designsystem
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
-import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -181,14 +196,29 @@ fun CampusMetricTile(
         contentPadding = PaddingValues(CampusSpacing.Lg)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium.tabularNums(),
-                fontWeight = FontWeight.Bold,
-                color = resolvedAccent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = resolvedAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onClick != null) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -206,5 +236,64 @@ fun CampusMetricTile(
                 )
             }
         }
+    }
+}
+
+/**
+ * Cápsula circular de largura fixa (`32.dp`) para setas de acordeões e dropdowns.
+ * Recebe exclusivamente o ripple de toque (via [interactionSource] compartilhado com a linha clicável)
+ * e o realce `primaryContainer` quando expandido, evitando piscar texto ou deslocamento lateral.
+ */
+@Composable
+fun CampusAccordionChevronCapsule(
+    expanded: Boolean,
+    interactionSource: MutableInteractionSource,
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = LocalCampusAccessibility.current.settings.reduceMotion
+) {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusAccordionChevronRotation"
+    )
+    val capsuleColor by animateColorAsState(
+        targetValue = when {
+            expanded -> MaterialTheme.colorScheme.primaryContainer
+            isPressed -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            else -> Color.Transparent
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusAccordionChevronBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (expanded || isPressed) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "CampusAccordionChevronTint"
+    )
+
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(capsuleColor, CircleShape)
+            .indication(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, radius = 16.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer { rotationZ = chevronRotation }
+        )
     }
 }

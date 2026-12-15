@@ -1,9 +1,9 @@
 package br.ufop.campus.ui.map
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +46,7 @@ import br.ufop.campus.core.uniffi.MapLayer
 import br.ufop.campus.core.uniffi.OccupancyStatus
 import br.ufop.campus.core.uniffi.RenderFeature
 import br.ufop.campus.core.uniffi.RoomOccupancyItem
+import br.ufop.campus.ui.designsystem.CampusHorizontalOverflowRow
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.DarkStatusAbsentRed
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
@@ -303,10 +304,10 @@ private fun BuildingOccupancySection(
     )
 
     if (freeRooms.isNotEmpty()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        val cardSurfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.96f else 0.98f)
+        CampusHorizontalOverflowRow(
+            modifier = Modifier.fillMaxWidth(),
+            fadeColor = cardSurfaceColor,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -351,21 +352,25 @@ internal fun FreeRoomsSummaryCard(
         }.joinToString(" · ")
     }
 
+    val cardSurfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.96f else 0.98f)
+
     Surface(
         modifier = modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.96f else 0.98f),
+        color = cardSurfaceColor,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -396,10 +401,10 @@ internal fun FreeRoomsSummaryCard(
             }
 
             if (freeRooms.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                CampusHorizontalOverflowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    fadeColor = cardSurfaceColor,
+                    contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

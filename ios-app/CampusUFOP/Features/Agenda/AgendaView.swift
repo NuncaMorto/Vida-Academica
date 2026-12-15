@@ -4,23 +4,35 @@ public struct AgendaView: View {
     @Bindable public var viewModel: AgendaViewModel
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
     public let onOpenUrgentDeadlines: (() -> Void)?
+    private var externalScrollAnchor: Binding<String?>?
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var commitmentToDelete: AgendaTimelineItem?
     @State private var isMonthCalendarExpanded: Bool = false
     @State private var dismissedBannerIds: Set<String> = []
+    @State private var fallbackScrollAnchor: String? = nil
+    @State private var weekStripBottomY: CGFloat = 148
+    @State private var cachedMonthKey: String = ""
+    @State private var cachedMonthCells: [AgendaMonthGridCell] = []
 
     public init(
         viewModel: AgendaViewModel,
         onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
-        onOpenUrgentDeadlines: (() -> Void)? = nil
+        onOpenUrgentDeadlines: (() -> Void)? = nil,
+        scrollAnchor: Binding<String?>? = nil
     ) {
         self.viewModel = viewModel
         self.onOpenLocationInMap = onOpenLocationInMap
         self.onOpenUrgentDeadlines = onOpenUrgentDeadlines
+        self.externalScrollAnchor = scrollAnchor
+    }
+
+    private var activeScrollAnchorBinding: Binding<String?> {
+        externalScrollAnchor ?? $fallbackScrollAnchor
     }
 
     private var isRegular: Bool {
@@ -54,7 +66,7 @@ public struct AgendaView: View {
         let termBanner = viewModel.store.academicTermBanner(for: overview.selectedDateIso)
 
         NavigationStack {
-            ZStack {
+            ZStack(alignment: .top) {
                 LiquidGlassBackdrop(accent: appearance?.accentColor ?? .red, highContrast: hc)
 
                 ScrollView(.vertical, showsIndicators: false) {
@@ -62,22 +74,29 @@ public struct AgendaView: View {
                         HStack(alignment: .top, spacing: 22) {
                             VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                                 headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                                    .id("agenda_header")
 
                                 weekStripCard(overview: overview, termBanner: termBanner)
+                                    .id("agenda_week_strip")
 
                                 agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+                                    .id("agenda_banners")
 
                                 urgentDeadlinesRadarSection
+                                    .id("agenda_urgent_deadlines")
                             }
                             .frame(width: 380)
 
                             VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                                 dayHeaderSection(overview: overview)
+                                    .id("agenda_day_summary")
 
                                 timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
+                                    .id("agenda_timeline")
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
+                        .scrollTargetLayout()
                         .padding(.horizontal, CampusSpacing.xxl)
                         .padding(.top, CampusSpacing.lg)
                         .padding(.bottom, 32)
@@ -85,22 +104,38 @@ public struct AgendaView: View {
                     } else {
                         LazyVStack(alignment: .leading, spacing: CampusSpacing.lg) {
                             headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                                .id("agenda_header")
 
                             weekStripCard(overview: overview, termBanner: termBanner)
+                                .id("agenda_week_strip")
 
                             agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+                                .id("agenda_banners")
 
                             urgentDeadlinesRadarSection
+                                .id("agenda_urgent_deadlines")
 
                             dayHeaderSection(overview: overview)
+                                .id("agenda_day_summary")
 
                             timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
                         }
+                        .scrollTargetLayout()
                         .padding(.horizontal, CampusSpacing.lg)
                         .padding(.top, CampusSpacing.md)
                         .padding(.bottom, 108)
                     }
                 }
+                .scrollPosition(id: activeScrollAnchorBinding)
+
+                monthCalendarOverlayLayer(overview: overview, termBanner: termBanner)
+            }
+            .coordinateSpace(name: "agendaRoot")
+            .onAppear {
+                refreshCachedMonthCellsIfNeeded(for: overview.selectedDateIso)
+            }
+            .onChange(of: overview.selectedDateIso) { _, newIso in
+                refreshCachedMonthCellsIfNeeded(for: newIso)
             }
             #if os(iOS)
             .navigationBarHidden(true)
@@ -258,15 +293,21 @@ public struct AgendaView: View {
                         Text(overview.monthLabel)
                             .font(CampusTypography.titleMedium(boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(1)
 
-                        Image(systemName: isMonthCalendarExpanded ? "chevron.up" : "chevron.down")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        CampusAccordionChevronCapsule(
+                            isExpanded: isMonthCalendarExpanded,
+                            reduceMotion: reduceMotion
+                        )
                     }
+                    .frame(minHeight: minTouch)
                 }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel(isMonthCalendarExpanded ? "Recolher calendário de \(overview.monthLabel)" : "Expandir calendário de \(overview.monthLabel)")
+                .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel("Calendário mensal de \(overview.monthLabel)")
+                .accessibilityValue(isMonthCalendarExpanded ? "Expandido" : "Recolhido")
+                .accessibilityHint(isMonthCalendarExpanded ? "Toque para recolher" : "Toque para expandir")
 
                 LiquidGlassGroup(spacing: CampusSpacing.xs) {
                     HStack(spacing: CampusSpacing.xs) {
@@ -317,23 +358,81 @@ public struct AgendaView: View {
                 .accessibilityLabel("Ir para o dia de hoje")
             }
 
-            if isMonthCalendarExpanded {
-                monthCalendarGrid(overview: overview, termBanner: termBanner)
-            } else {
-                HStack(spacing: CampusSpacing.xs) {
-                    ForEach(overview.weekDays) { chip in
-                        dayChipButton(chip: chip)
-                    }
+            HStack(spacing: CampusSpacing.xs) {
+                ForEach(overview.weekDays) { chip in
+                    dayChipButton(chip: chip)
                 }
             }
         }
         .padding(CampusSpacing.md + 2)
         .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
+        .background(
+            GeometryReader { geo in
+                let maxY = geo.frame(in: .named("agendaRoot")).maxY
+                Color.clear
+                    .onAppear {
+                        if maxY > 40 {
+                            weekStripBottomY = maxY
+                        }
+                    }
+                    .onChange(of: maxY) { _, nextY in
+                        if nextY > 40, abs(nextY - weekStripBottomY) > 1 {
+                            weekStripBottomY = nextY
+                        }
+                    }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func monthCalendarOverlayLayer(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.black
+                .opacity(isMonthCalendarExpanded ? 0.22 : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(isMonthCalendarExpanded)
+                .onTapGesture {
+                    applyAgendaAnimation {
+                        isMonthCalendarExpanded = false
+                    }
+                }
+                .accessibilityHidden(!isMonthCalendarExpanded)
+
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollView(.vertical, showsIndicators: true) {
+                        monthCalendarGrid(overview: overview, termBanner: termBanner)
+                            .padding(CampusSpacing.md + 2)
+                    }
+                    .frame(maxHeight: 420)
+                } else {
+                    monthCalendarGrid(overview: overview, termBanner: termBanner)
+                        .padding(CampusSpacing.md + 2)
+                }
+            }
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
+            .frame(maxWidth: isRegular ? 380 : .infinity, alignment: .leading)
+            .padding(.leading, isRegular ? CampusSpacing.xxl : CampusSpacing.lg)
+            .padding(.trailing, isRegular ? 0 : CampusSpacing.lg)
+            .padding(.top, max(76, weekStripBottomY + 8))
+            .scaleEffect(x: 1.0, y: isMonthCalendarExpanded ? 1.0 : 0.90, anchor: .top)
+            .opacity(isMonthCalendarExpanded ? 1.0 : 0.0)
+            .offset(y: isMonthCalendarExpanded ? 0 : -10)
+            .allowsHitTesting(isMonthCalendarExpanded)
+            .accessibilityHidden(!isMonthCalendarExpanded)
+        }
+    }
+
+    private func refreshCachedMonthCellsIfNeeded(for selectedDateIso: String) {
+        let key = String(selectedDateIso.prefix(7))
+        guard key != cachedMonthKey || cachedMonthCells.isEmpty else { return }
+        cachedMonthKey = key
+        cachedMonthCells = Self.buildMonthGridCells(for: selectedDateIso)
     }
 
     @ViewBuilder
     private func monthCalendarGrid(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
-        let cells = Self.buildMonthGridCells(for: overview.selectedDateIso)
+        let cells = cachedMonthCells.isEmpty ? Self.buildMonthGridCells(for: overview.selectedDateIso) : cachedMonthCells
         let todayIso = CampusStore.todayIsoDateString()
         let weekdayHeaders = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
 
@@ -592,40 +691,163 @@ public struct AgendaView: View {
 
     // MARK: Day Summary Header
 
+    internal struct CompactDaySummary: Equatable {
+        let dateToken: String
+        let countsToken: String
+        let compactLine: String
+        let spokenDescription: String
+    }
+
+    internal static func buildCompactDaySummary(
+        selectedIsoDate: String,
+        fullDateHeader: String,
+        classesCount: Int,
+        commitmentsCount: Int,
+        todayIsoDate: String = CampusStore.todayIsoDateString()
+    ) -> CompactDaySummary {
+        let shortMonths = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+        let shortWeekdays = [1: "Dom", 2: "Seg", 3: "Ter", 4: "Qua", 5: "Qui", 6: "Sex", 7: "Sáb"]
+        var cal = Calendar(identifier: .gregorian)
+        cal.firstWeekday = 2 // Segunda-feira (padrão ISO/UFOP)
+
+        let parseIso: (String) -> Date? = { raw in
+            let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "-")
+            guard parts.count == 3,
+                  let y = Int(parts[0]),
+                  let m = Int(parts[1]),
+                  let d = Int(parts[2]) else { return nil }
+            var comps = DateComponents()
+            comps.year = y
+            comps.month = m
+            comps.day = d
+            return cal.date(from: comps)
+        }
+
+        let selectedDate = parseIso(selectedIsoDate)
+        let todayDate = parseIso(todayIsoDate)
+
+        let dateToken: String
+        if let selectedDate {
+            if let todayDate, cal.isDate(selectedDate, inSameDayAs: todayDate) {
+                dateToken = "Hoje"
+            } else if let todayDate,
+                      cal.dateInterval(of: .weekOfYear, for: selectedDate)?.start ==
+                      cal.dateInterval(of: .weekOfYear, for: todayDate)?.start {
+                let wd = cal.component(.weekday, from: selectedDate)
+                let day = cal.component(.day, from: selectedDate)
+                dateToken = "\(shortWeekdays[wd] ?? ""), \(day)"
+            } else {
+                let day = cal.component(.day, from: selectedDate)
+                let monthIdx = cal.component(.month, from: selectedDate) - 1
+                let monthShort = (0..<shortMonths.count).contains(monthIdx) ? shortMonths[monthIdx] : ""
+                dateToken = "\(day) \(monthShort)".trimmingCharacters(in: .whitespaces)
+            }
+        } else {
+            dateToken = Self.formatDateHeaderNoOrphan(fullDateHeader)
+        }
+
+        let safeClasses = max(0, classesCount)
+        let safeCommitments = max(0, commitmentsCount)
+        let classesLabel = safeClasses == 1 ? "1 aula" : "\(safeClasses) aulas"
+        let commitmentsShort = "\(safeCommitments) compr."
+        let commitmentsFull = safeCommitments == 1 ? "1 compromisso" : "\(safeCommitments) compromissos"
+
+        let countsToken: String
+        if safeClasses > 0 && safeCommitments > 0 {
+            countsToken = "\(classesLabel) • \(commitmentsShort)"
+        } else if safeClasses > 0 {
+            countsToken = classesLabel
+        } else if safeCommitments > 0 {
+            countsToken = commitmentsShort
+        } else {
+            countsToken = "Dia livre"
+        }
+
+        let spokenCounts: String
+        if safeClasses > 0 && safeCommitments > 0 {
+            spokenCounts = "\(classesLabel) e \(commitmentsFull)"
+        } else if safeClasses > 0 {
+            spokenCounts = classesLabel
+        } else if safeCommitments > 0 {
+            spokenCounts = commitmentsFull
+        } else {
+            spokenCounts = "nenhuma aula nem compromisso"
+        }
+
+        let trimmedFull = fullDateHeader.trimmingCharacters(in: .whitespacesAndNewlines)
+        let spokenDate = trimmedFull.isEmpty ? dateToken : trimmedFull
+
+        return CompactDaySummary(
+            dateToken: dateToken,
+            countsToken: countsToken,
+            compactLine: "\(dateToken) · \(countsToken)",
+            spokenDescription: "\(spokenDate), \(spokenCounts)"
+        )
+    }
+
+    @ViewBuilder
     private func dayHeaderSection(overview: AgendaDayOverview) -> some View {
-        let safeDateHeader = Self.formatDateHeaderNoOrphan(overview.fullDateHeader)
-        return HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(safeDateHeader)
-                    .font(CampusTypography.titleLarge(boldBoost: boldBoost))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.92)
+        let classesCount = overview.timelineItems.filter { !$0.isCustomCommitment }.count
+        let commitmentsCount = overview.timelineItems.filter { $0.isCustomCommitment }.count
+        let summary = Self.buildCompactDaySummary(
+            selectedIsoDate: overview.selectedDateIso,
+            fullDateHeader: overview.fullDateHeader,
+            classesCount: classesCount,
+            commitmentsCount: commitmentsCount
+        )
+        let allowWrap = dynamicTypeSize.isAccessibilitySize
 
-                Text(overview.summarySubtitle)
-                    .font(CampusTheme.tabularFont(size: 13, weight: .medium, boldBoost: boldBoost))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+        let summaryText = (
+            Text(summary.dateToken)
+                .font(CampusTheme.font(size: 15, weight: .bold, boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+            + Text(" · \(summary.countsToken)")
+                .font(CampusTheme.tabularFont(size: 14, weight: .medium, boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+        )
+        .lineLimit(allowWrap ? 2 : 1)
+        .minimumScaleFactor(allowWrap ? 0.92 : 0.85)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary.spokenDescription)
+        .accessibilityAddTraits(.isHeader)
+
+        let addButton = Button {
+            viewModel.openAddCommitmentSheet()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "plus")
+                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                Text("Compromisso")
+                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                    .lineLimit(1)
             }
+            .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
+            .padding(.horizontal, CampusSpacing.md)
+            .padding(.vertical, CampusSpacing.sm)
+            .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+        }
+        .buttonStyle(.plain)
+        .minimumTouchTarget(minTouch)
+        .accessibilityLabel("Adicionar compromisso")
 
-            Spacer()
-
-            Button {
-                viewModel.openAddCommitmentSheet()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus")
-                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                    Text("Compromisso")
-                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+        if allowWrap {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 10) {
+                    summaryText
+                    Spacer(minLength: 8)
+                    addButton
                 }
-                .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
-                .padding(.horizontal, CampusSpacing.md)
-                .padding(.vertical, CampusSpacing.sm)
-                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+                VStack(alignment: .leading, spacing: 8) {
+                    summaryText
+                    addButton
+                }
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Adicionar compromisso")
+        } else {
+            HStack(alignment: .center, spacing: 10) {
+                summaryText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                addButton
+            }
         }
     }
 

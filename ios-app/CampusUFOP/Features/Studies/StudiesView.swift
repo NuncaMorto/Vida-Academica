@@ -25,12 +25,20 @@ public struct StudiesView: View {
     @Bindable public var disciplinesViewModel: DisciplinesViewModel
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
 
+    private var externalSelectedSegment: Binding<StudiesSegment>?
+    private var disciplinesSearchQuery: Binding<String>?
+    private var disciplinesScrollAnchor: Binding<String?>?
+    private var activitiesSelectedTypes: Binding<Set<String>>?
+    private var activitiesOnlyCompleted: Binding<Bool>?
+    private var activitiesSelectedDiscipline: Binding<String>?
+    private var activitiesScrollAnchor: Binding<String?>?
+
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
 
-    @State private var selectedSegment: StudiesSegment = .subjects
+    @State private var fallbackSelectedSegment: StudiesSegment = .subjects
     @State private var isAddAssessmentSheetPresented: Bool = false
     @State private var isDraggingSegment: Bool = false
     @State private var dragFractionIndex: CGFloat?
@@ -41,10 +49,32 @@ public struct StudiesView: View {
 
     public init(
         disciplinesViewModel: DisciplinesViewModel,
-        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil
+        onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
+        selectedSegment: Binding<StudiesSegment>? = nil,
+        disciplinesSearchQuery: Binding<String>? = nil,
+        disciplinesScrollAnchor: Binding<String?>? = nil,
+        activitiesSelectedTypes: Binding<Set<String>>? = nil,
+        activitiesOnlyCompleted: Binding<Bool>? = nil,
+        activitiesSelectedDiscipline: Binding<String>? = nil,
+        activitiesScrollAnchor: Binding<String?>? = nil
     ) {
         self.disciplinesViewModel = disciplinesViewModel
         self.onOpenLocationInMap = onOpenLocationInMap
+        self.externalSelectedSegment = selectedSegment
+        self.disciplinesSearchQuery = disciplinesSearchQuery
+        self.disciplinesScrollAnchor = disciplinesScrollAnchor
+        self.activitiesSelectedTypes = activitiesSelectedTypes
+        self.activitiesOnlyCompleted = activitiesOnlyCompleted
+        self.activitiesSelectedDiscipline = activitiesSelectedDiscipline
+        self.activitiesScrollAnchor = activitiesScrollAnchor
+    }
+
+    private var selectedSegmentBinding: Binding<StudiesSegment> {
+        externalSelectedSegment ?? $fallbackSelectedSegment
+    }
+
+    private var selectedSegment: StudiesSegment {
+        selectedSegmentBinding.wrappedValue
     }
 
     private var store: CampusStore { disciplinesViewModel.store }
@@ -313,7 +343,7 @@ public struct StudiesView: View {
 
     private func selectSegment(_ segment: StudiesSegment) {
         applySegmentChange {
-            selectedSegment = segment
+            selectedSegmentBinding.wrappedValue = segment
         }
     }
 
@@ -326,12 +356,18 @@ public struct StudiesView: View {
             DisciplinesView(
                 viewModel: disciplinesViewModel,
                 onOpenLocationInMap: onOpenLocationInMap,
-                isEmbeddedInStudies: true
+                isEmbeddedInStudies: true,
+                searchQuery: disciplinesSearchQuery,
+                scrollAnchor: disciplinesScrollAnchor
             )
         case .activities:
             ActivitiesView(
                 isEmbeddedInStudies: true,
-                externalAddAssessmentPresented: $isAddAssessmentSheetPresented
+                externalAddAssessmentPresented: $isAddAssessmentSheetPresented,
+                selectedTypes: activitiesSelectedTypes,
+                onlyCompleted: activitiesOnlyCompleted,
+                selectedDisciplineFilter: activitiesSelectedDiscipline,
+                scrollAnchor: activitiesScrollAnchor
             )
         case .timetable:
             TimetableGridView(
@@ -349,13 +385,13 @@ public struct StudiesView: View {
         if let requestedSegment = store.requestedStudiesSegment {
             store.requestedStudiesSegment = nil
             applySegmentChange {
-                selectedSegment = requestedSegment
+                selectedSegmentBinding.wrappedValue = requestedSegment
             }
         }
         if store.requestedTimetablePresentation {
             store.requestedTimetablePresentation = false
             applySegmentChange {
-                selectedSegment = .timetable
+                selectedSegmentBinding.wrappedValue = .timetable
             }
         }
     }

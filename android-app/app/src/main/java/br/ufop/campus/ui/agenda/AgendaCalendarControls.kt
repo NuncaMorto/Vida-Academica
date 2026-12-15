@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,17 +37,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,60 +70,49 @@ internal fun MonthAndWeekSelectorRow(
     onToggleCalendar: () -> Unit,
     onJumpToToday: () -> Unit
 ) {
-    val chevronRotationState = animateFloatAsState(
-        targetValue = if (isCalendarExpanded) 180f else 0f,
-        animationSpec = CampusMotion.fastTween(reduceMotion),
-        label = "MonthChevronRotation"
-    )
+    val toggleInteractionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
+        Row(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .minimumInteractiveComponentSize()
-                .defaultMinSize(minHeight = if (largeTouchTargets) 52.dp else 36.dp)
-                .clip(RoundedCornerShape(50))
+                .defaultMinSize(minHeight = if (largeTouchTargets) 52.dp else 48.dp)
+                .semantics(mergeDescendants = true) {
+                    heading()
+                    stateDescription = if (isCalendarExpanded) "Expandido" else "Recolhido"
+                }
                 .clickable(
+                    interactionSource = toggleInteractionSource,
+                    indication = null,
                     role = Role.Button,
                     onClickLabel = if (isCalendarExpanded) "Recolher calendário mensal" else "Expandir calendário mensal",
                     onClick = onToggleCalendar
-                ),
-            shape = RoundedCornerShape(50),
-            color = if (isCalendarExpanded) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            } else {
-                Color.Transparent
-            }
-        ) {
-            Row(
-                modifier = Modifier.padding(
-                    horizontal = if (isCalendarExpanded) 12.dp else 4.dp,
+                )
+                .padding(
+                    horizontal = 4.dp,
                     vertical = if (largeTouchTargets) 10.dp else 6.dp
                 ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = monthYearLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isCalendarExpanded) "Recolher calendário" else "Expandir calendário mensal",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer { rotationZ = chevronRotationState.value }
-                )
-            }
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = monthYearLabel,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            CampusAccordionChevronCapsule(
+                expanded = isCalendarExpanded,
+                interactionSource = toggleInteractionSource,
+                reduceMotion = reduceMotion
+            )
         }
 
         Spacer(modifier = Modifier.width(8.dp))

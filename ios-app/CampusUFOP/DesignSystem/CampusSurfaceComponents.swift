@@ -94,6 +94,7 @@ public struct CampusMetricTile: View {
     public let caption: String?
     public let accent: Color?
     public let systemImage: String?
+    public let onClick: (() -> Void)?
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -103,13 +104,15 @@ public struct CampusMetricTile: View {
         label: String,
         caption: String? = nil,
         accent: Color? = nil,
-        systemImage: String? = nil
+        systemImage: String? = nil,
+        onClick: (() -> Void)? = nil
     ) {
         self.value = value
         self.label = label
         self.caption = caption
         self.accent = accent
         self.systemImage = systemImage
+        self.onClick = onClick
     }
 
     private var activeAccent: CampusAccentColor {
@@ -126,8 +129,7 @@ public struct CampusMetricTile: View {
 
     public var body: some View {
         let resolvedAccent = accent ?? activeAccent.highlight(for: colorScheme)
-
-        VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+        let cardContent = VStack(alignment: .leading, spacing: CampusSpacing.xs) {
             HStack(spacing: CampusSpacing.xs + 2) {
                 if let systemImage, !systemImage.isEmpty {
                     Image(systemName: systemImage)
@@ -140,6 +142,14 @@ public struct CampusMetricTile: View {
                     .foregroundStyle(resolvedAccent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+
+                if onClick != nil {
+                    Spacer(minLength: CampusSpacing.xs)
+                    Image(systemName: "chevron.right")
+                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .accessibilityHidden(true)
+                }
             }
 
             Text(label)
@@ -159,9 +169,109 @@ public struct CampusMetricTile: View {
         .liquidGlassCard(
             cornerRadius: CampusRadius.card,
             tint: accent,
-            interactive: false,
+            interactive: onClick != nil,
             highContrast: highContrast
         )
-        .accessibilityElement(children: .combine)
+
+        if let onClick {
+            Button(action: onClick) {
+                cardContent
+            }
+            .buttonStyle(.plain)
+            .campusHoverLift()
+            .accessibilityElement(children: .combine)
+        } else {
+            cardContent
+                .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private struct CampusAccordionPressedKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+public extension EnvironmentValues {
+    var campusAccordionPressed: Bool {
+        get { self[CampusAccordionPressedKey.self] }
+        set { self[CampusAccordionPressedKey.self] = newValue }
+    }
+}
+
+/// ButtonStyle que mantém a linha inteira (>= 48pt) clicável sem piscar o texto,
+/// propagando `isPressed` exclusivamente para `CampusAccordionChevronCapsule`.
+public struct ChevronCapsuleAccordionButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .environment(\.campusAccordionPressed, configuration.isPressed)
+    }
+}
+
+/// Cápsula circular de largura fixa (`32pt`) para a seta de acordeões e dropdowns.
+/// Ilumina apenas a cápsula da seta no toque e no estado expandido, sem deslocamento lateral.
+public struct CampusAccordionChevronCapsule: View {
+    public let isExpanded: Bool
+    public let reduceMotion: Bool
+
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.campusAccordionPressed) private var isPressed
+
+    public init(isExpanded: Bool, reduceMotion: Bool = false) {
+        self.isExpanded = isExpanded
+        self.reduceMotion = reduceMotion
+    }
+
+    private var activeAccent: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var highContrast: Bool {
+        appearance?.accessibility.highContrastMode ?? false
+    }
+
+    private var effectiveReduceMotion: Bool {
+        reduceMotion || (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion
+    }
+
+    public var body: some View {
+        let primary = activeAccent.primary(for: colorScheme)
+        let expandedOrPressed = isExpanded || isPressed
+        let capsuleBg: Color = {
+            if isExpanded {
+                return activeAccent.surface2(for: colorScheme)
+            }
+            if isPressed {
+                return activeAccent.surface2(for: colorScheme).opacity(0.85)
+            }
+            return .clear
+        }()
+        let iconColor: Color = expandedOrPressed
+            ? CampusTheme.accessibleTextColor(primary, scheme: colorScheme, accent: activeAccent)
+            : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+
+        Image(systemName: "chevron.down")
+            .font(CampusTheme.iconFont(size: 12, weight: .bold))
+            .foregroundStyle(iconColor)
+            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            .frame(width: 32, height: 32)
+            .background(
+                Circle()
+                    .fill(capsuleBg)
+            )
+            .overlay {
+                if highContrast && expandedOrPressed {
+                    Circle()
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+                }
+            }
+            .scaleEffect(isPressed && !effectiveReduceMotion ? 0.92 : 1.0)
+            .animation(effectiveReduceMotion ? nil : .easeOut(duration: 0.16), value: isExpanded)
+            .animation(effectiveReduceMotion ? nil : .easeOut(duration: 0.12), value: isPressed)
+            .accessibilityHidden(true)
     }
 }

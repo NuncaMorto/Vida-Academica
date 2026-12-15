@@ -90,7 +90,8 @@ fun StudiesScreen(
     modifier: Modifier = Modifier,
     pendingTimetableFriendId: String? = null,
     onConsumeTimetableFriend: () -> Unit = {},
-    onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
+    onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
+    isTimetableVisibleInForeground: Boolean = selectedSegment == StudiesSegment.TIMETABLE
 ) {
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
@@ -217,6 +218,8 @@ fun StudiesScreen(
                         repository = repository,
                         onDismiss = { onSelectSegment(StudiesSegment.SUBJECTS) },
                         isEmbedded = true,
+                        isVisibleInForeground = isTimetableVisibleInForeground &&
+                            activeSegment == StudiesSegment.TIMETABLE,
                         onOpenLocationInMap = onOpenLocationInMap,
                         initialFriendId = pendingTimetableFriendId,
                         onInitialFriendConsumed = onConsumeTimetableFriend

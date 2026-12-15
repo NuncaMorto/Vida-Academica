@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.disciplines
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,8 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.map.MapMeetingFocusRequest
-import br.ufop.campus.ui.designsystem.CampusFilterChip
 import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusSearchWithFilterBar
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.CampusFoldPosture
@@ -94,6 +95,10 @@ fun DisciplinesScreen(
     )
     val activeDetail = uiState.activeDetail
     val showSideDetail = adaptive.useTwoPaneLayout && activeDetail != null
+
+    BackHandler(enabled = showSideDetail && !uiState.showAddCourseSheet && !showFilterSheet) {
+        viewModel.dismissDisciplineDetail()
+    }
     val columns = adaptive.disciplineGridColumns(hasSideDetailOpen = showSideDetail)
     val gridRows = remember(uiState.disciplines, columns) {
         uiState.disciplines.chunked(columns)
@@ -155,39 +160,21 @@ fun DisciplinesScreen(
                     }
                 }
 
-                // 2. Busca compacta + chip "Filtros" / "Filtros (N)" (Matriz Curricular e Grade vivem nos seus pilares/segmentos canônicos)
+                // 2. Busca unificada com pílula "Filtros" / "Filtros (N)" embutida
                 item(key = "disciplines_search_and_filters") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CompactDisciplinesSearchField(
-                            query = uiState.searchQuery,
-                            onQueryChange = { viewModel.onSearchQueryChange(it) },
-                            height = minTouchTarget,
-                            minTouchTarget = minTouchTarget,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        CampusFilterChip(
-                            label = formatDisciplineFiltersChipLabel(activeFilterCount),
-                            selected = activeFilterCount > 0,
-                            onClick = { showFilterSheet = true },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Tune,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            contentDescription = if (activeFilterCount > 0) {
-                                "Abrir filtros ($activeFilterCount ativos)"
-                            } else {
-                                "Abrir filtros e visualização"
-                            }
-                        )
-                    }
+                    CampusSearchWithFilterBar(
+                        query = uiState.searchQuery,
+                        onQueryChange = { viewModel.onSearchQueryChange(it) },
+                        placeholder = "Buscar disciplina ou professor...",
+                        activeFilterCount = activeFilterCount,
+                        onOpenFilters = { showFilterSheet = true },
+                        searchContentDescription = "Buscar disciplina ou professor",
+                        filterContentDescription = if (activeFilterCount > 0) {
+                            "Abrir filtros ($activeFilterCount ativos)"
+                        } else {
+                            "Abrir filtros e visualização"
+                        }
+                    )
                 }
 
                 // Lista ou Grade de 2 Colunas de Cards de Disciplinas

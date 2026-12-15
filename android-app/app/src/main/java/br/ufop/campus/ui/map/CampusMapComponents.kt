@@ -2,9 +2,9 @@ package br.ufop.campus.ui.map
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.getValue
+import br.ufop.campus.ui.designsystem.CampusHorizontalOverflowRow
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,9 +164,9 @@ internal fun FloorSelectorBar(
 ) {
     val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-    Row(
-        modifier = modifier
-            .horizontalScroll(rememberScrollState()),
+    CampusHorizontalOverflowRow(
+        modifier = modifier,
+        fadeColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

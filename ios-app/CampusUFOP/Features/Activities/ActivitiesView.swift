@@ -8,9 +8,18 @@ public struct ActivitiesView: View {
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var selectedTypes: Set<String> = []
-    @State private var onlyCompleted: Bool = false
-    @State private var selectedDisciplineFilter: String = "Todas as disciplinas"
+    private var externalSelectedTypes: Binding<Set<String>>?
+    private var externalOnlyCompleted: Binding<Bool>?
+    private var externalSelectedDiscipline: Binding<String>?
+    private var externalScrollAnchor: Binding<String?>?
+    private var externalSearchQuery: Binding<String>?
+
+    @State private var fallbackSelectedTypes: Set<String> = []
+    @State private var fallbackOnlyCompleted: Bool = false
+    @State private var fallbackSelectedDisciplineFilter: String = "Todas as disciplinas"
+    @State private var fallbackScrollAnchor: String? = nil
+    @State private var fallbackSearchQuery: String = ""
+    @State private var isFiltersSheetPresented: Bool = false
     @State private var isCompletedExpanded: Bool = false
     @State private var isAddAssessmentSheetPresented: Bool = false
     @State private var syllabusBannerMessage: String? = nil
@@ -22,10 +31,40 @@ public struct ActivitiesView: View {
 
     public init(
         isEmbeddedInStudies: Bool = false,
-        externalAddAssessmentPresented: Binding<Bool>? = nil
+        externalAddAssessmentPresented: Binding<Bool>? = nil,
+        selectedTypes: Binding<Set<String>>? = nil,
+        onlyCompleted: Binding<Bool>? = nil,
+        selectedDisciplineFilter: Binding<String>? = nil,
+        scrollAnchor: Binding<String?>? = nil,
+        searchQuery: Binding<String>? = nil
     ) {
         self.isEmbeddedInStudies = isEmbeddedInStudies
         self.externalAddAssessmentPresented = externalAddAssessmentPresented
+        self.externalSelectedTypes = selectedTypes
+        self.externalOnlyCompleted = onlyCompleted
+        self.externalSelectedDiscipline = selectedDisciplineFilter
+        self.externalScrollAnchor = scrollAnchor
+        self.externalSearchQuery = searchQuery
+    }
+
+    private var selectedTypesBinding: Binding<Set<String>> {
+        externalSelectedTypes ?? $fallbackSelectedTypes
+    }
+
+    private var onlyCompletedBinding: Binding<Bool> {
+        externalOnlyCompleted ?? $fallbackOnlyCompleted
+    }
+
+    private var selectedDisciplineBinding: Binding<String> {
+        externalSelectedDiscipline ?? $fallbackSelectedDisciplineFilter
+    }
+
+    private var scrollAnchorBinding: Binding<String?> {
+        externalScrollAnchor ?? $fallbackScrollAnchor
+    }
+
+    private var searchQueryBinding: Binding<String> {
+        externalSearchQuery ?? $fallbackSearchQuery
     }
 
     private var addAssessmentPresentedBinding: Binding<Bool> {
@@ -46,14 +85,16 @@ public struct ActivitiesView: View {
     }
 
     private var typeFilterButtonLabel: String {
-        var parts: [String] = activityTypes.filter { selectedTypes.contains($0) }.map {
+        let currentTypes = selectedTypesBinding.wrappedValue
+        let currentOnlyCompleted = onlyCompletedBinding.wrappedValue
+        var parts: [String] = activityTypes.filter { currentTypes.contains($0) }.map {
             switch $0 {
             case "Prova": return "Provas"
             case "Trabalho": return "Trabalhos"
             default: return "Seminários"
             }
         }
-        if onlyCompleted {
+        if currentOnlyCompleted {
             parts.append("Concluídas")
         }
         if parts.isEmpty { return "Todos os tipos" }
@@ -61,14 +102,69 @@ public struct ActivitiesView: View {
         return "\(parts.count) filtros"
     }
 
-    private var baseFilteredActivities: [AcademicActivityItem] {
-        store.academicActivities.filter { item in
+    internal static func countActiveFilters(
+        selectedTypes: Set<String>,
+        onlyCompleted: Bool,
+        selectedDiscipline: String
+    ) -> Int {
+        var count = selectedTypes.count
+        if onlyCompleted { count += 1 }
+        if selectedDiscipline != "Todas as disciplinas" { count += 1 }
+        return count
+    }
+
+    internal static func filterActivities(
+        _ items: [AcademicActivityItem],
+        selectedTypes: Set<String>,
+        onlyCompleted: Bool,
+        selectedDiscipline: String,
+        searchQuery: String,
+        courseCodeById: [String: String]
+    ) -> [AcademicActivityItem] {
+        let normalizedQuery = searchQuery
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+
+        return items.filter { item in
             let matchesType = selectedTypes.isEmpty
                 || selectedTypes.contains(where: { $0.caseInsensitiveCompare(item.kind) == .orderedSame })
-            let matchesCourse = selectedDisciplineFilter == "Todas as disciplinas"
-                || item.disciplineName == selectedDisciplineFilter
-            return matchesType && matchesCourse
+            let matchesCourse = selectedDiscipline == "Todas as disciplinas"
+                || item.disciplineName == selectedDiscipline
+            let matchesCompleted = !onlyCompleted || item.isCompleted
+            let matchesQuery: Bool
+            if normalizedQuery.isEmpty {
+                matchesQuery = true
+            } else {
+                let code = courseCodeById[item.disciplineId] ?? ""
+                let haystack = [item.title, item.disciplineName, code, item.kind]
+                    .map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current) }
+                matchesQuery = haystack.contains { $0.contains(normalizedQuery) }
+            }
+            return matchesType && matchesCourse && matchesCompleted && matchesQuery
         }
+    }
+
+    private var courseCodeById: [String: String] {
+        Dictionary(uniqueKeysWithValues: store.disciplines.map { ($0.id, $0.code) })
+    }
+
+    private var activeFiltersCount: Int {
+        Self.countActiveFilters(
+            selectedTypes: selectedTypesBinding.wrappedValue,
+            onlyCompleted: onlyCompletedBinding.wrappedValue,
+            selectedDiscipline: selectedDisciplineBinding.wrappedValue
+        )
+    }
+
+    private var baseFilteredActivities: [AcademicActivityItem] {
+        Self.filterActivities(
+            store.academicActivities,
+            selectedTypes: selectedTypesBinding.wrappedValue,
+            onlyCompleted: false,
+            selectedDiscipline: selectedDisciplineBinding.wrappedValue,
+            searchQuery: searchQueryBinding.wrappedValue,
+            courseCodeById: courseCodeById
+        )
     }
 
     private var syllabusBannerItems: [CampusBannerItem] {
@@ -132,8 +228,9 @@ public struct ActivitiesView: View {
     }
 
     private var activitiesBodyContent: some View {
+        let currentOnlyCompleted = onlyCompletedBinding.wrappedValue
         let base = baseFilteredActivities
-        let filtered = base.filter { onlyCompleted ? $0.isCompleted : !$0.isCompleted }
+        let filtered = base.filter { currentOnlyCompleted ? $0.isCompleted : !$0.isCompleted }
         let completed = base.filter(\.isCompleted)
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -153,29 +250,31 @@ public struct ActivitiesView: View {
                             completedCount: store.completedAssessmentsCount,
                             onAddAssessment: { isAddAssessmentSheetPresented = true }
                         )
+                        .id("activities_header")
                     }
 
-                    ActivitiesFilterBarView(
-                        activityTypes: activityTypes,
-                        availableDisciplineNames: availableDisciplineNames,
-                        typeFilterButtonLabel: typeFilterButtonLabel,
-                        selectedTypes: $selectedTypes,
-                        onlyCompleted: $onlyCompleted,
-                        selectedDisciplineFilter: $selectedDisciplineFilter
+                    CampusSearchWithFilterBar(
+                        query: searchQueryBinding,
+                        placeholder: "Buscar atividade, disciplina ou tipo...",
+                        activeFilterCount: activeFiltersCount,
+                        onOpenFilters: { isFiltersSheetPresented = true },
+                        searchAccessibilityLabel: "Buscar atividade, disciplina ou tipo"
                     )
+                    .id("activities_filter_bar")
 
                     if !syllabusBannerItems.isEmpty {
                         CampusBannerHost(
                             items: syllabusBannerItems,
                             onDismiss: { _ in syllabusBannerMessage = nil }
                         )
+                        .id("activities_banners")
                     }
 
                     ActivitiesListSectionView(
                         filteredItems: filtered,
                         completedItems: completed,
                         horizons: horizons,
-                        onlyCompleted: onlyCompleted,
+                        onlyCompleted: currentOnlyCompleted,
                         isRegular: isRegular,
                         today: today,
                         calendar: calendar,
@@ -188,12 +287,27 @@ public struct ActivitiesView: View {
                             }
                         }
                     )
+                    .id("activities_list")
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, isRegular ? CampusSpacing.xxl : CampusSpacing.lg + 2)
                 .padding(.top, isEmbeddedInStudies ? CampusSpacing.xs : CampusSpacing.md)
                 .padding(.bottom, isRegular ? 32 : 108)
                 .campusReadableWidth(isRegular ? 1040 : .infinity)
             }
+            .scrollPosition(id: scrollAnchorBinding)
+        }
+        .sheet(isPresented: $isFiltersSheetPresented) {
+            ActivitiesFilterSheetView(
+                activityTypes: activityTypes,
+                availableDisciplineNames: availableDisciplineNames,
+                selectedTypes: selectedTypesBinding,
+                onlyCompleted: onlyCompletedBinding,
+                selectedDisciplineFilter: selectedDisciplineBinding,
+                onClose: { isFiltersSheetPresented = false }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: addAssessmentPresentedBinding) {
             AddAssessmentSheetView(

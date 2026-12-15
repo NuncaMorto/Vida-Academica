@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -29,13 +33,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +61,18 @@ import br.ufop.campus.ui.theme.tabularNums
 import java.time.LocalDate
 import java.time.YearMonth
 
+private data class PrecomputedCalendarCell(
+    val dayNumber: Int,
+    val isoDate: String,
+    val isToday: Boolean,
+    val indicator: DayActivityIndicator?
+)
+
+private data class PrecomputedCalendarMonthGrid(
+    val halfStartMonth: Int,
+    val weeks: List<List<PrecomputedCalendarCell?>>
+)
+
 @Composable
 internal fun ExpandableSemesterCalendarCard(
     displayedYearMonth: YearMonth,
@@ -62,23 +83,88 @@ internal fun ExpandableSemesterCalendarCard(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectMonth: (YearMonth) -> Unit,
-    onSelectDay: (String) -> Unit
+    onSelectDay: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null
 ) {
-    val today = LocalDate.now()
+    val today = remember { LocalDate.now() }
+    val density = LocalDensity.current
+    val needsScrollFallback = density.fontScale >= 1.3f
     val selectedBg = MaterialTheme.colorScheme.primaryContainer
     val selectedText = MaterialTheme.colorScheme.onPrimaryContainer
 
+    val precomputedGrid = remember(displayedYearMonth, monthIndicators, today) {
+        val halfStart = if (displayedYearMonth.monthValue in 1..6) 1 else 7
+        val firstDayOfMonth = displayedYearMonth.atDay(1)
+        val leadingEmpty = firstDayOfMonth.dayOfWeek.value % 7
+        val daysInMonth = displayedYearMonth.lengthOfMonth()
+        val totalWeeks = ((leadingEmpty + daysInMonth + 6) / 7).coerceAtLeast(1)
+        val weeks = List(totalWeeks) { weekIdx ->
+            List(7) { colIdx ->
+                val cellIndex = weekIdx * 7 + colIdx
+                val dayNumber = cellIndex - leadingEmpty + 1
+                if (dayNumber !in 1..daysInMonth) {
+                    null
+                } else {
+                    val cellDate = displayedYearMonth.atDay(dayNumber)
+                    PrecomputedCalendarCell(
+                        dayNumber = dayNumber,
+                        isoDate = cellDate.toString(),
+                        isToday = cellDate == today,
+                        indicator = monthIndicators[dayNumber]
+                    )
+                }
+            }
+        }
+        PrecomputedCalendarMonthGrid(
+            halfStartMonth = halfStart,
+            weeks = weeks
+        )
+    }
+
+    val weekLettersWithFullNames = remember {
+        listOf(
+            "D" to "Domingo",
+            "S" to "Segunda-feira",
+            "T" to "Terça-feira",
+            "Q" to "Quarta-feira",
+            "Q" to "Quinta-feira",
+            "S" to "Sexta-feira",
+            "S" to "Sábado"
+        )
+    }
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { paneTitle = "Calendário mensal" }
+            .then(
+                if (focusRequester != null) {
+                    Modifier
+                        .focusRequester(focusRequester)
+                        .focusable()
+                } else {
+                    Modifier
+                }
+            ),
         shape = RoundedCornerShape(CampusCardRadius),
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
-        shadowElevation = campusCardElevation(),
+        shadowElevation = campusCardElevation(6.dp),
         tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (needsScrollFallback) {
+                        Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -129,7 +215,7 @@ internal fun ExpandableSemesterCalendarCard(
 
             // Pílulas 6/6 do semestre: Jan..Jun (meses 1..6) ou Jul..Dez (meses 7..12),
             // sempre preservando o ano atualmente exibido (displayedYearMonth.year).
-            val halfStartMonth = if (displayedYearMonth.monthValue in 1..6) 1 else 7
+            val halfStartMonth = precomputedGrid.halfStartMonth
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -180,15 +266,6 @@ internal fun ExpandableSemesterCalendarCard(
             }
 
             // Cabeçalho dos dias da semana, domingo primeiro (D S T Q Q S S) com descrição TalkBack completa
-            val weekLettersWithFullNames = listOf(
-                "D" to "Domingo",
-                "S" to "Segunda-feira",
-                "T" to "Terça-feira",
-                "Q" to "Quarta-feira",
-                "Q" to "Quinta-feira",
-                "S" to "Sexta-feira",
-                "S" to "Sábado"
-            )
             Row(modifier = Modifier.fillMaxWidth()) {
                 weekLettersWithFullNames.forEach { (letter, fullName) ->
                     Text(
@@ -204,38 +281,24 @@ internal fun ExpandableSemesterCalendarCard(
                 }
             }
 
-            // Grade completa de 7 colunas do mês com indicadores coloridos por dia
-            val firstDayOfMonth = displayedYearMonth.atDay(1)
-            // Domingo = 0, Segunda = 1, ..., Sábado = 6
-            val leadingEmpty = firstDayOfMonth.dayOfWeek.value % 7
-            val daysInMonth = displayedYearMonth.lengthOfMonth()
-            val totalWeeks = (leadingEmpty + daysInMonth + 6) / 7
-
+            // Grade pré-computada de 7 colunas do mês com indicadores coloridos por dia
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (weekIdx in 0 until totalWeeks) {
+                precomputedGrid.weeks.forEach { weekCells ->
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        for (colIdx in 0 until 7) {
-                            val cellIndex = weekIdx * 7 + colIdx
-                            val dayNumber = cellIndex - leadingEmpty + 1
-                            if (dayNumber !in 1..daysInMonth) {
+                        weekCells.forEach { cell ->
+                            if (cell == null) {
                                 Spacer(modifier = Modifier.weight(1f))
                             } else {
-                                val cellDate = displayedYearMonth.atDay(dayNumber)
-                                val iso = cellDate.toString()
-                                val isSelected = iso == selectedIsoDate
-                                val isToday = cellDate == today
-                                val indicator = monthIndicators[dayNumber]
-
                                 CalendarDayCell(
-                                    dayNumber = dayNumber,
-                                    isSelected = isSelected,
-                                    isToday = isToday,
-                                    indicator = indicator,
+                                    dayNumber = cell.dayNumber,
+                                    isSelected = cell.isoDate == selectedIsoDate,
+                                    isToday = cell.isToday,
+                                    indicator = cell.indicator,
                                     selectedBg = selectedBg,
                                     selectedText = selectedText,
                                     reduceMotion = reduceMotion,
                                     largeTouchTargets = largeTouchTargets,
-                                    onClick = { onSelectDay(iso) },
+                                    onClick = { onSelectDay(cell.isoDate) },
                                     modifier = Modifier.weight(1f)
                                 )
                             }

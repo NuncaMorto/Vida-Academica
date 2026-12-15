@@ -382,97 +382,186 @@ internal fun ProfileSettingsTab(
                 }
 
                 SettingsSection.CAMPUS_WEATHER -> {
-                    Surface(
+                    var mapResetPrefs by remember(context) {
+                        mutableStateOf(CampusRepositoryHolder.loadMapInactivityResetPrefs(context))
+                    }
+
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            Text(
-                                text = "Escolha a unidade acadêmica para ajustar o clima e o contexto exibido na Agenda:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            profileSummary.campuses.forEach { campus ->
-                                CampusSelectorOptionRow(
-                                    campus = campus,
-                                    onSelect = { onSelectCampus(campus.id) }
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.WbSunny,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Atualização leve a cada 5 min",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Text(
+                                    text = "Escolha a unidade acadêmica para ajustar o clima e o contexto exibido na Agenda:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                profileSummary.campuses.forEach { campus ->
+                                    CampusSelectorOptionRow(
+                                        campus = campus,
+                                        onSelect = { onSelectCampus(campus.id) }
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedButton(
-                                    onClick = onRefreshWeather,
-                                    enabled = !isRefreshingWeather,
-                                    modifier = Modifier.heightIn(min = minTouchTarget),
-                                    shape = RoundedCornerShape(22.dp)
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (isRefreshingWeather) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Refresh,
+                                            imageVector = Icons.Outlined.WbSunny,
                                             contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
+                                        Text(
+                                            text = "Atualização leve a cada 5 min",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Atualizar clima agora",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = onRefreshWeather,
+                                        enabled = !isRefreshingWeather,
+                                        modifier = Modifier.heightIn(min = minTouchTarget),
+                                        shape = RoundedCornerShape(22.dp)
+                                    ) {
+                                        if (isRefreshingWeather) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(14.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Refresh,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Atualizar clima agora",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
-                            }
 
-                            if (weatherFeedback != null) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                                ) {
-                                    Text(
-                                        text = weatherFeedback,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
+                                if (weatherFeedback != null) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                                    ) {
+                                        Text(
+                                            text = weatherFeedback,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
+                        }
+
+                        SettingsCategoryGroup(title = "Retorno automático do Mapa (após 5 min fora)") {
+                            SettingsMenuRow(
+                                icon = Icons.Outlined.Explore,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = "Limpar seleção, busca e filtros",
+                                subtitle = "Fecha detalhes de prédio/ponto e limpa busca ou salas livres após 5 min inativo",
+                                onClick = {
+                                    val updated = mapResetPrefs.copy(
+                                        resetSelectionAndFilters = !mapResetPrefs.resetSelectionAndFilters
+                                    )
+                                    mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = mapResetPrefs.resetSelectionAndFilters,
+                                        onCheckedChange = { checked ->
+                                            val updated = mapResetPrefs.copy(resetSelectionAndFilters = checked)
+                                            mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                        },
+                                        modifier = Modifier.heightIn(min = minTouchTarget),
+                                        colors = campusSwitchColors()
+                                    )
+                                }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            )
+                            SettingsMenuRow(
+                                icon = Icons.Outlined.Refresh,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = "Restaurar zoom e andar padrão",
+                                subtitle = "Reenquadra a visão geral do campus e volta ao pavimento inicial",
+                                onClick = {
+                                    val updated = mapResetPrefs.copy(
+                                        resetCameraAndFloor = !mapResetPrefs.resetCameraAndFloor
+                                    )
+                                    mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = mapResetPrefs.resetCameraAndFloor,
+                                        onCheckedChange = { checked ->
+                                            val updated = mapResetPrefs.copy(resetCameraAndFloor = checked)
+                                            mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                        },
+                                        modifier = Modifier.heightIn(min = minTouchTarget),
+                                        colors = campusSwitchColors()
+                                    )
+                                }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            )
+                            SettingsMenuRow(
+                                icon = Icons.Outlined.LocationOn,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = "Voltar ao campus padrão do perfil",
+                                subtitle = "Retorna automaticamente para ${profileSummary.activeCampus.city} caso tenha explorado outra unidade",
+                                onClick = {
+                                    val updated = mapResetPrefs.copy(
+                                        resetToDefaultCampus = !mapResetPrefs.resetToDefaultCampus
+                                    )
+                                    mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = mapResetPrefs.resetToDefaultCampus,
+                                        onCheckedChange = { checked ->
+                                            val updated = mapResetPrefs.copy(resetToDefaultCampus = checked)
+                                            mapResetPrefs = CampusRepositoryHolder.saveMapInactivityResetPrefs(context, updated)
+                                        },
+                                        modifier = Modifier.heightIn(min = minTouchTarget),
+                                        colors = campusSwitchColors()
+                                    )
+                                }
+                            )
                         }
                     }
                 }

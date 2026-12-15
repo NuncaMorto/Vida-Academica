@@ -1,6 +1,5 @@
 package br.ufop.campus.ui.course
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,13 +63,13 @@ import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusGroupedList
 import br.ufop.campus.ui.designsystem.CampusMetricTile
 import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusPredictiveSubViewHost
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.profile.AcademicCalendarSubView
 import br.ufop.campus.ui.profile.PendingCalendarUpdateBanner
-import br.ufop.campus.ui.profile.ProfileDestination
 import br.ufop.campus.ui.profile.ProfileMetricsAndCreTab
 import br.ufop.campus.ui.profile.ProfileViewModel
 import br.ufop.campus.ui.profile.SettingsMenuRow
@@ -80,9 +79,9 @@ import br.ufop.campus.ui.profile.TranscriptGradeSimulatorDialog
 import br.ufop.campus.ui.profile.formatCurriculumHours
 import br.ufop.campus.ui.profile.formatScore
 import br.ufop.campus.ui.profile.rememberProfileDocumentLaunchers
-import br.ufop.campus.ui.profile.resolveEarliestSemester
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
@@ -109,11 +108,13 @@ fun CourseHubScreen(
     repository: CampusCoreRepository,
     onOpenDynamicGrid: () -> Unit,
     modifier: Modifier = Modifier,
+    hasExternalModalOverlay: Boolean = false,
     viewModel: ProfileViewModel? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val adaptive = LocalCampusAdaptiveLayout.current
+    val a11y = LocalCampusAccessibility.current.settings
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusTouchTargetSize()
 
@@ -132,7 +133,6 @@ fun CourseHubScreen(
 
     LaunchedEffect(activeViewModel, context) {
         activeViewModel.ensureCatalogLoaded(context)
-        activeViewModel.setVisibleDestination(ProfileDestination.METRICS_CRE, adaptive.useTwoPaneLayout)
     }
 
     val mutationVersion = uiState.mutationVersion
@@ -154,6 +154,13 @@ fun CourseHubScreen(
     var calendarUpdateAppliedMessage by remember { mutableStateOf<String?>(null) }
     var adminPinInput by remember { mutableStateOf("") }
 
+    LaunchedEffect(activeViewModel, activeSubView, adaptive.useTwoPaneLayout) {
+        activeViewModel.setCourseHubVisibleState(
+            needsMetrics = adaptive.useTwoPaneLayout || activeSubView == CourseSubView.CRE_METRICS,
+            needsAdmin = activeSubView == CourseSubView.CALENDAR
+        )
+    }
+
     val launchers = rememberProfileDocumentLaunchers(
         context = context,
         repository = repository,
@@ -162,33 +169,7 @@ fun CourseHubScreen(
         onAvatarUpdated = {}
     )
 
-    val catalogCourses = uiState.catalogCourses
-    val earliestTranscriptSemester = remember(creReport.semesters) {
-        resolveEarliestSemester(creReport.semesters.map { it.semester })
-    }
-    val matchedCourse = remember(
-        catalogCourses,
-        studentProfile.courseName,
-        studentProfile.campusName,
-        studentProfile.registrationNumber,
-        earliestTranscriptSemester
-    ) {
-        if (studentProfile.courseName.isBlank()) {
-            null
-        } else {
-            UfopCurriculumCatalog.findCourse(
-                catalogCourses,
-                studentProfile.courseName,
-                studentProfile.campusName
-            )?.let { found ->
-                UfopCurriculumCatalog.resolveCourseForStudent(
-                    baseCourse = found,
-                    registrationNumber = studentProfile.registrationNumber,
-                    earliestTranscriptSemester = earliestTranscriptSemester
-                )
-            }
-        }
-    }
+    val matchedCourse = uiState.matchedCatalogCourse
 
     val matrixSubtitle = remember(matchedCourse, studentProfile.courseName) {
         when {
@@ -258,19 +239,18 @@ fun CourseHubScreen(
         }
     }
 
-    val isBackEnabled = if (adaptive.useTwoPaneLayout) {
-        activeSubView != null && activeSubView != CourseSubView.CRE_METRICS
-    } else {
-        activeSubView != null
-    }
-    BackHandler(enabled = isBackEnabled) {
-        activeSubView = if (adaptive.useTwoPaneLayout) CourseSubView.CRE_METRICS else null
-    }
+    val hasCourseModalOverlay = hasExternalModalOverlay ||
+        showSemesterPlannerModal ||
+        showCurriculumMatrixModal ||
+        editingTranscriptEntry != null
 
     val rightSubView = activeSubView ?: CourseSubView.CRE_METRICS
+    val overviewScrollState = rememberScrollState()
     val contentScrollState = rememberScrollState()
     LaunchedEffect(activeSubView) {
-        contentScrollState.scrollTo(0)
+        if (activeSubView != null) {
+            contentScrollState.scrollTo(0)
+        }
     }
 
     val canonicalEntries = listOf(
@@ -650,46 +630,60 @@ fun CourseHubScreen(
             }
         }
     } else {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (activeSubView != null) {
-                SettingsSubViewHeader(
-                    title = activeSubView!!.title,
-                    backLabel = "Voltar para Curso",
-                    onBack = { activeSubView = null }
-                )
-            }
+        CampusPredictiveSubViewHost(
+            currentState = activeSubView,
+            parentStateOf = { current -> if (current != null) null else null },
+            depthOf = { current -> if (current == null) 0 else 1 },
+            hasModalOverlay = hasCourseModalOverlay,
+            reduceMotion = a11y.reduceMotion,
+            useTwoPaneLayout = false,
+            onBackCommit = { activeSubView = null },
+            label = "CourseHubPredictiveSubViewHost",
+            modifier = modifier.fillMaxSize()
+        ) { layerSubView ->
+            val layerScroll = if (layerSubView == null) overviewScrollState else contentScrollState
 
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (adaptive.widthClass == CampusWindowWidthClass.MEDIUM) {
-                            Modifier
-                                .widthIn(max = 720.dp)
-                                .fillMaxWidth()
-                        } else {
-                            Modifier.fillMaxWidth()
-                        }
-                    )
-                    .verticalScroll(contentScrollState)
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = if (activeSubView == null) 20.dp else 14.dp
-                    )
-                    .navigationBarsPadding()
-                    .padding(bottom = adaptive.bottomContentPaddingDp.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (activeSubView == null) {
-                    renderOverviewPane()
-                } else {
-                    renderSubViewContent(activeSubView!!)
+                if (layerSubView != null) {
+                    SettingsSubViewHeader(
+                        title = layerSubView.title,
+                        backLabel = "Voltar para Curso",
+                        onBack = { activeSubView = null }
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (adaptive.widthClass == CampusWindowWidthClass.MEDIUM) {
+                                Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                            } else {
+                                Modifier.fillMaxWidth()
+                            }
+                        )
+                        .verticalScroll(layerScroll)
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = if (layerSubView == null) 20.dp else 14.dp
+                        )
+                        .navigationBarsPadding()
+                        .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    if (layerSubView == null) {
+                        renderOverviewPane()
+                    } else {
+                        renderSubViewContent(layerSubView)
+                    }
                 }
             }
         }

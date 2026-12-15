@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,11 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -172,6 +179,200 @@ internal fun WeatherPillBadge(
     }
 }
 
+internal data class AcademicEventsDisplayModel(
+    val displayedEvents: List<AcademicCalendarEvent>,
+    val badgeLabel: String,
+    val rangeSummary: String?
+)
+
+internal fun buildAcademicEventsDisplayModel(
+    events: List<AcademicCalendarEvent>,
+    selectedIsoDate: String
+): AcademicEventsDisplayModel {
+    val referenceIso = runCatching { LocalDate.parse(selectedIsoDate) }
+        .getOrDefault(LocalDate.now())
+        .toString()
+    val sortedEvents = events.sortedBy { it.eventDate }
+    val upcomingEvents = sortedEvents.filter { it.eventDate >= referenceIso }
+    val displayedEvents = upcomingEvents.ifEmpty { sortedEvents }
+    val badgeLabel = when (displayedEvents.size) {
+        0 -> "UFOP"
+        1 -> "1 evento"
+        else -> "${displayedEvents.size} eventos"
+    }
+    val rangeSummary = when {
+        displayedEvents.isEmpty() -> null
+        displayedEvents.size > 1 -> {
+            val first = displayedEvents.first()
+            val last = displayedEvents.last()
+            val scopeLabel = if (upcomingEvents.isNotEmpty()) "Próximos marcos" else "Calendário do semestre"
+            "$scopeLabel · ${first.dayNumber} ${first.monthShort} – ${last.dayNumber} ${last.monthShort}"
+        }
+        else -> "Ordem cronológica do semestre"
+    }
+    return AcademicEventsDisplayModel(
+        displayedEvents = displayedEvents,
+        badgeLabel = badgeLabel,
+        rangeSummary = rangeSummary
+    )
+}
+
+internal fun LazyListScope.academicEventsAccordionItems(
+    keyPrefix: String,
+    model: AcademicEventsDisplayModel,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    isDark: Boolean,
+    reduceMotion: Boolean,
+    largeTouchTargets: Boolean
+) {
+    val outerCorner = br.ufop.campus.ui.theme.CampusCardRadius
+    val innerCorner = 8.dp
+    val headerShape = if (expanded) {
+        RoundedCornerShape(
+            topStart = outerCorner,
+            topEnd = outerCorner,
+            bottomStart = innerCorner,
+            bottomEnd = innerCorner
+        )
+    } else {
+        CampusRadius.CardShape
+    }
+
+    item(
+        key = "${keyPrefix}_academic_events_header",
+        contentType = "academic_events_header"
+    ) {
+        val headerInteractionSource = remember { MutableInteractionSource() }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = headerShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder(),
+            shadowElevation = campusCardElevation()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
+                        .semantics(mergeDescendants = true) {
+                            heading()
+                            stateDescription = if (expanded) "Expandido" else "Recolhido"
+                        }
+                        .clickable(
+                            interactionSource = headerInteractionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = if (expanded) "Recolher próximos eventos" else "Expandir próximos eventos",
+                            onClick = onToggleExpanded
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Próximos eventos do Calendário Acadêmico",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = model.badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    CampusAccordionChevronCapsule(
+                        expanded = expanded,
+                        interactionSource = headerInteractionSource,
+                        reduceMotion = reduceMotion
+                    )
+                }
+                if (expanded && model.rangeSummary != null) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    )
+                    Text(
+                        text = model.rangeSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (expanded) {
+        if (model.displayedEvents.isEmpty()) {
+            item(
+                key = "${keyPrefix}_academic_event_empty",
+                contentType = "academic_event_empty"
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(
+                        topStart = innerCorner,
+                        topEnd = innerCorner,
+                        bottomStart = outerCorner,
+                        bottomEnd = outerCorner
+                    ),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder(),
+                    shadowElevation = campusCardElevation()
+                ) {
+                    Text(
+                        text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico de referência aparecem aqui quando o calendário é atualizado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = model.displayedEvents,
+                key = { index, event -> "academic_event_${keyPrefix}_${event.id}_$index" },
+                contentType = { _, _ -> "academic_event_row" }
+            ) { index, event ->
+                val isLast = index == model.displayedEvents.lastIndex
+                val rowShape = if (isLast) {
+                    RoundedCornerShape(
+                        topStart = innerCorner,
+                        topEnd = innerCorner,
+                        bottomStart = outerCorner,
+                        bottomEnd = outerCorner
+                    )
+                } else {
+                    RoundedCornerShape(innerCorner)
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = rowShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder(),
+                    shadowElevation = campusCardElevation()
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        AcademicEventRow(event = event, isDark = isDark)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun AcademicEventsAccordionCard(
     events: List<AcademicCalendarEvent>,
@@ -181,11 +382,7 @@ internal fun AcademicEventsAccordionCard(
     largeTouchTargets: Boolean
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val chevronRotationState = animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = CampusMotion.fastTween(reduceMotion),
-        label = "AcademicEventsChevron"
-    )
+    val headerInteractionSource = remember { MutableInteractionSource() }
 
     val referenceIso = remember(selectedIsoDate) {
         runCatching { LocalDate.parse(selectedIsoDate) }.getOrDefault(LocalDate.now()).toString()
@@ -213,7 +410,13 @@ internal fun AcademicEventsAccordionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
+                    .semantics(mergeDescendants = true) {
+                        heading()
+                        stateDescription = if (expanded) "Expandido" else "Recolhido"
+                    }
                     .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = if (expanded) "Recolher próximos eventos" else "Expandir próximos eventos"
                     ) { expanded = !expanded }
@@ -226,9 +429,7 @@ internal fun AcademicEventsAccordionCard(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() }
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -243,13 +444,10 @@ internal fun AcademicEventsAccordionCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Recolher eventos" else "Expandir eventos",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .graphicsLayer { rotationZ = chevronRotationState.value }
+                CampusAccordionChevronCapsule(
+                    expanded = expanded,
+                    interactionSource = headerInteractionSource,
+                    reduceMotion = reduceMotion
                 )
             }
 

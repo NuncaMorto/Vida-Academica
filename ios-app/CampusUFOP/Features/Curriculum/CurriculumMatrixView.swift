@@ -326,26 +326,19 @@ public struct CurriculumMatrixView: View {
 
                     Spacer(minLength: 4)
 
-                    Image(systemName: isSummaryExpanded ? "chevron.up" : "chevron.down")
-                        .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                        .foregroundStyle(accessibleAccent)
-                        .frame(width: minTouch, height: minTouch)
-                        .background(
-                            Circle()
-                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
-                        )
-                        .overlay {
-                            if highContrast {
-                                Circle()
-                                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                            }
-                        }
+                    CampusAccordionChevronCapsule(
+                        isExpanded: isSummaryExpanded,
+                        reduceMotion: reduceMotion
+                    )
                 }
-                .contentShape(Rectangle())
+                .frame(minHeight: minTouch)
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .accessibilityLabel(isSummaryExpanded ? "Recolher detalhes do curso" : "Expandir detalhes do curso")
+            .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel("\(course?.name ?? "Matriz Curricular"), detalhes do curso")
+            .accessibilityValue(isSummaryExpanded ? "Expandido" : "Recolhido")
+            .accessibilityHint(isSummaryExpanded ? "Toque para recolher" : "Toque para expandir")
 
             if isSummaryExpanded {
                 Divider()
@@ -521,15 +514,18 @@ public struct CurriculumMatrixView: View {
                         }
                         Spacer()
                         if !isLegacyMismatch {
-                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            CampusAccordionChevronCapsule(
+                                isExpanded: expanded,
+                                reduceMotion: appearance.accessibility.reduceMotion
+                            )
                         }
                     }
-                    .contentShape(Rectangle())
+                    .frame(minHeight: appearance.accessibility.minTouchHeight)
                 }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(appearance.accessibility.minTouchHeight)
+                .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(expanded ? "Expandido" : "Recolhido")
 
                 if expanded {
                     let matrixUrl = officialLinks?.officialMatrixUrl?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

@@ -2,6 +2,56 @@ import Foundation
 
 // MARK: - Reactive CampusStore (@Observable UniFFI Bridge + UFOP 2026.2+ Engine)
 
+public struct MapInactivityResetPrefs: Codable, Equatable, Sendable {
+    public var resetSelectionAndFilters: Bool
+    public var resetCameraAndFloor: Bool
+    public var resetToDefaultCampus: Bool
+
+    public init(
+        resetSelectionAndFilters: Bool = true,
+        resetCameraAndFloor: Bool = true,
+        resetToDefaultCampus: Bool = false
+    ) {
+        self.resetSelectionAndFilters = resetSelectionAndFilters
+        self.resetCameraAndFloor = resetCameraAndFloor
+        self.resetToDefaultCampus = resetToDefaultCampus
+    }
+
+    public var hasAnyResetEnabled: Bool {
+        resetSelectionAndFilters || resetCameraAndFloor || resetToDefaultCampus
+    }
+}
+
+public enum CampusUiBreadcrumbs {
+    private static let maxEntries = 32
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var entries: [String] = []
+
+    public static func record(_ category: String, _ action: String) {
+        let cleanCategory = String(category.trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
+        let cleanAction = String(action.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
+        guard !cleanCategory.isEmpty, !cleanAction.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if entries.count >= maxEntries {
+            entries.removeFirst()
+        }
+        entries.append("\(cleanCategory):\(cleanAction)")
+    }
+
+    public static func snapshot() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries
+    }
+
+    public static func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.removeAll()
+    }
+}
+
 @Observable
 public final class CampusStore {
     // Estado global compartilhado entre as abas Agenda, Disciplinas, Atividades e Perfil
@@ -25,6 +75,33 @@ public final class CampusStore {
 
     public var timetableOrientation: String {
         didSet { UserDefaults.standard.set(timetableOrientation, forKey: "campus.ufop.timetableOrientation") }
+    }
+
+    public var timetableReducedMode: Bool {
+        didSet { UserDefaults.standard.set(timetableReducedMode, forKey: "campus.ufop.timetableReducedMode") }
+    }
+
+    public var timetableFullDayGrid: Bool {
+        didSet { UserDefaults.standard.set(timetableFullDayGrid, forKey: "campus.ufop.timetableFullDayGrid") }
+    }
+
+    public var timetableModalHorizontal: Bool {
+        didSet { UserDefaults.standard.set(timetableModalHorizontal, forKey: "campus.ufop.timetableModalHorizontal") }
+    }
+
+    public var timetableEmbeddedHorizontal: Bool {
+        didSet {
+            UserDefaults.standard.set(timetableEmbeddedHorizontal, forKey: "campus.ufop.timetableEmbeddedHorizontal")
+            UserDefaults.standard.set(timetableEmbeddedHorizontal ? "horizontal" : "vertical", forKey: "campus.ufop.timetableOrientation")
+        }
+    }
+
+    public var mapInactivityResetPrefs: MapInactivityResetPrefs {
+        didSet {
+            if let encoded = try? JSONEncoder().encode(mapInactivityResetPrefs) {
+                UserDefaults.standard.set(encoded, forKey: "campus.ufop.mapInactivityResetPrefs")
+            }
+        }
     }
 
     public var dynamicGridOrientation: String {
@@ -82,8 +159,27 @@ public final class CampusStore {
 
     public init() {
         let defaults = UserDefaults.standard
+        let legacyOrientation = defaults.string(forKey: "campus.ufop.timetableOrientation") ?? "vertical"
         self.disciplinesLayoutMode = defaults.string(forKey: "campus.ufop.disciplinesLayoutMode") ?? "grid"
-        self.timetableOrientation = defaults.string(forKey: "campus.ufop.timetableOrientation") ?? "vertical"
+        self.timetableOrientation = legacyOrientation
+        self.timetableReducedMode = defaults.bool(forKey: "campus.ufop.timetableReducedMode")
+        self.timetableFullDayGrid = defaults.bool(forKey: "campus.ufop.timetableFullDayGrid")
+        if defaults.object(forKey: "campus.ufop.timetableModalHorizontal") != nil {
+            self.timetableModalHorizontal = defaults.bool(forKey: "campus.ufop.timetableModalHorizontal")
+        } else {
+            self.timetableModalHorizontal = true
+        }
+        if defaults.object(forKey: "campus.ufop.timetableEmbeddedHorizontal") != nil {
+            self.timetableEmbeddedHorizontal = defaults.bool(forKey: "campus.ufop.timetableEmbeddedHorizontal")
+        } else {
+            self.timetableEmbeddedHorizontal = (legacyOrientation == "horizontal")
+        }
+        if let mapResetData = defaults.data(forKey: "campus.ufop.mapInactivityResetPrefs"),
+           let decodedMapReset = try? JSONDecoder().decode(MapInactivityResetPrefs.self, from: mapResetData) {
+            self.mapInactivityResetPrefs = decodedMapReset
+        } else {
+            self.mapInactivityResetPrefs = MapInactivityResetPrefs()
+        }
         self.dynamicGridOrientation = defaults.string(forKey: "campus.ufop.dynamicGridOrientation") ?? "horizontal"
         self.guidedTourCompleted = defaults.bool(forKey: "campus.ufop.guidedTourCompleted")
         self.lastSeenReleaseVersion = defaults.string(forKey: "campus.ufop.lastSeenReleaseVersion") ?? ""

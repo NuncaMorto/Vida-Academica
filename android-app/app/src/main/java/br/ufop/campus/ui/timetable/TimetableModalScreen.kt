@@ -47,6 +47,7 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.FriendScheduleInfo
 import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.ffi.UfopGradeCodec
+import br.ufop.campus.core.map.CampusUiBreadcrumbs
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.storage.GradeExportStorage
 import br.ufop.campus.ui.theme.CampusCardRadius
@@ -59,12 +60,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Calcula a orientação solicitada à Activity para a Grade Semanal:
+ * trava `SCREEN_ORIENTATION_LANDSCAPE` estritamente enquanto a Grade estiver visível em primeiro
+ * plano, com modo horizontal ativo e em smartphone compacto; caso contrário, libera imediatamente
+ * `SCREEN_ORIENTATION_UNSPECIFIED`.
+ */
+internal fun resolveTimetableRequestedOrientation(
+    isVisibleInForeground: Boolean,
+    isLandscape: Boolean,
+    shouldForceScreenOrientation: Boolean
+): Int {
+    return if (isVisibleInForeground && isLandscape && shouldForceScreenOrientation) {
+        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    } else {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+}
+
 @Composable
 fun TimetableModalScreen(
     repository: CampusCoreRepository,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     isEmbedded: Boolean = false,
+    isVisibleInForeground: Boolean = true,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
     initialFriendId: String? = null,
     onInitialFriendConsumed: () -> Unit = {}
@@ -76,27 +96,46 @@ fun TimetableModalScreen(
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val toolbarVisualHeight = if (a11y.largeTouchTargets) 52.dp else 36.dp
 
+    val initialDisplayPrefs = remember(context) {
+        CampusRepositoryHolder.loadTimetableDisplayPreferences(context)
+    }
+
     var isLandscape by rememberSaveable(isEmbedded) {
         mutableStateOf(
-            if (isEmbedded) false else CampusRepositoryHolder.loadTimetableIsLandscape(context)
+            if (isEmbedded) {
+                initialDisplayPrefs.isEmbeddedLandscape
+            } else {
+                initialDisplayPrefs.isModalLandscape
+            }
         )
     }
-    var isReducedMode by rememberSaveable { mutableStateOf(false) }
-    var showFullDayGrid by rememberSaveable { mutableStateOf(false) }
+    var isReducedMode by rememberSaveable {
+        mutableStateOf(initialDisplayPrefs.isReducedMode)
+    }
+    var showFullDayGrid by rememberSaveable {
+        mutableStateOf(initialDisplayPrefs.showFullDayGrid)
+    }
 
-    // Em smartphones compactos, aplica orientação persistida (Horizontal por padrão no modal,
-    // sob demanda quando embutida em Estudos -> Grade) e restaura ao sair;
-    // em tablets, dobráveis abertos e Split Screen, mantém rotação livre.
-    LaunchedEffect(context, isLandscape, isEmbedded, adaptive.shouldForceScreenOrientation) {
+    // Trava SCREEN_ORIENTATION_LANDSCAPE estritamente enquanto a Grade estiver visível em primeiro
+    // plano e restaura SCREEN_ORIENTATION_UNSPECIFIED imediatamente ao trocar de segmento ou aba.
+    LaunchedEffect(
+        context,
+        isVisibleInForeground,
+        isLandscape,
+        adaptive.shouldForceScreenOrientation
+    ) {
         val activity = context.findActivity() ?: return@LaunchedEffect
-        if (adaptive.shouldForceScreenOrientation && (!isEmbedded || isLandscape)) {
-            activity.requestedOrientation = if (isLandscape) {
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
-        } else if (activity.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val targetOrientation = resolveTimetableRequestedOrientation(
+            isVisibleInForeground = isVisibleInForeground,
+            isLandscape = isLandscape,
+            shouldForceScreenOrientation = adaptive.shouldForceScreenOrientation
+        )
+        if (activity.requestedOrientation != targetOrientation) {
+            activity.requestedOrientation = targetOrientation
+            CampusUiBreadcrumbs.record(
+                "timetable_orientation",
+                if (targetOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) "landscape" else "unspecified"
+            )
         }
     }
 
@@ -105,6 +144,7 @@ fun TimetableModalScreen(
         onDispose {
             if (activity != null && activity.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                CampusUiBreadcrumbs.record("timetable_orientation", "dispose_unspecified")
             }
         }
     }
@@ -117,7 +157,7 @@ fun TimetableModalScreen(
         onDismiss()
     }
 
-    BackHandler(enabled = !isEmbedded, onBack = handleDismiss)
+    BackHandler(enabled = !isEmbedded && isVisibleInForeground, onBack = handleDismiss)
 
     val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
     val studentProfile = remember(mutationVersion) {
@@ -126,10 +166,9 @@ fun TimetableModalScreen(
     val availableSemesters = remember(mutationVersion) {
         repository.listAvailableSemesters().ifEmpty { listOf("2026.2") }
     }
-    var selectedSemester by rememberSaveable {
-        mutableStateOf(
-            studentProfile.activeSemester.ifBlank { availableSemesters.first() }
-        )
+    val profileActiveSemester = studentProfile.activeSemester.ifBlank { availableSemesters.first() }
+    var selectedSemester by remember {
+        mutableStateOf(profileActiveSemester)
     }
     val effectiveSemester = if (selectedSemester in availableSemesters) {
         selectedSemester
@@ -140,7 +179,20 @@ fun TimetableModalScreen(
     val friendSchedules = remember(mutationVersion) {
         repository.listFriendSchedules()
     }
-    var selectedFriendId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFriendId by remember { mutableStateOf<String?>(initialFriendId) }
+
+    LaunchedEffect(profileActiveSemester) {
+        selectedSemester = profileActiveSemester
+    }
+
+    LaunchedEffect(isVisibleInForeground) {
+        if (isVisibleInForeground) {
+            selectedSemester = profileActiveSemester
+            if (initialFriendId == null) {
+                selectedFriendId = null
+            }
+        }
+    }
     val activeFriend: FriendScheduleInfo? = remember(selectedFriendId, friendSchedules) {
         selectedFriendId?.let { id -> friendSchedules.find { it.id == id } }
     }
@@ -289,12 +341,22 @@ fun TimetableModalScreen(
                     onToggleLandscape = {
                         val nextLandscape = !isLandscape
                         isLandscape = nextLandscape
-                        if (!isEmbedded) {
-                            CampusRepositoryHolder.saveTimetableIsLandscape(context, nextLandscape)
-                        }
+                        CampusRepositoryHolder.saveTimetableLandscapeForContext(
+                            context = context,
+                            isEmbedded = isEmbedded,
+                            isLandscape = nextLandscape
+                        )
                     },
-                    onToggleReducedMode = { isReducedMode = !isReducedMode },
-                    onToggleFullDayGrid = { showFullDayGrid = !showFullDayGrid },
+                    onToggleReducedMode = {
+                        val nextReduced = !isReducedMode
+                        isReducedMode = nextReduced
+                        CampusRepositoryHolder.saveTimetableReducedMode(context, nextReduced)
+                    },
+                    onToggleFullDayGrid = {
+                        val nextFullDay = !showFullDayGrid
+                        showFullDayGrid = nextFullDay
+                        CampusRepositoryHolder.saveTimetableFullDayGrid(context, nextFullDay)
+                    },
                     onDismiss = handleDismiss,
                     isEmbedded = isEmbedded
                 )

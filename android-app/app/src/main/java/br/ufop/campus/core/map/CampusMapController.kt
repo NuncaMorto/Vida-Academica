@@ -108,6 +108,7 @@ class CampusMapController private constructor(
     private val engineFactory: () -> CampusMapEngineGateway,
     workDispatcher: CoroutineDispatcher?,
     private val searchDebounceMs: Long,
+    private val monotonicClockMs: () -> Long,
     @Suppress("UNUSED_PARAMETER") marker: Boolean
 ) : AutoCloseable {
 
@@ -116,6 +117,7 @@ class CampusMapController private constructor(
         engineFactory = { NativeCampusMapEngineGateway(CampusMapEngine.newBundled()) },
         workDispatcher = Dispatchers.Default,
         searchDebounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
+        monotonicClockMs = { android.os.SystemClock.elapsedRealtime() },
         marker = true
     )
 
@@ -127,6 +129,7 @@ class CampusMapController private constructor(
         engineFactory = engineFactory,
         workDispatcher = null,
         searchDebounceMs = 0L,
+        monotonicClockMs = { System.nanoTime() / 1_000_000L },
         marker = true
     )
 
@@ -140,11 +143,28 @@ class CampusMapController private constructor(
         engineFactory = engineFactory,
         workDispatcher = workDispatcher,
         searchDebounceMs = searchDebounceMs.coerceAtLeast(0L),
+        monotonicClockMs = { System.nanoTime() / 1_000_000L },
+        marker = true
+    )
+
+    internal constructor(
+        initialTimestampIso: String? = null,
+        engineFactory: () -> CampusMapEngineGateway,
+        workDispatcher: CoroutineDispatcher? = null,
+        searchDebounceMs: Long = 0L,
+        monotonicClockMs: () -> Long
+    ) : this(
+        initialTimestampIso = initialTimestampIso,
+        engineFactory = engineFactory,
+        workDispatcher = workDispatcher,
+        searchDebounceMs = searchDebounceMs.coerceAtLeast(0L),
+        monotonicClockMs = monotonicClockMs,
         marker = true
     )
 
     private val engineLock = Any()
     private val stateLock = Any()
+    private val inactivityLock = Any()
     private var nativeEngine: CampusMapEngineGateway? = null
     @Volatile
     private var closed: Boolean = false
@@ -158,6 +178,12 @@ class CampusMapController private constructor(
     private val navigationGeneration = AtomicLong(0L)
     private val tapGeneration = AtomicLong(0L)
     private val timestampGeneration = AtomicLong(0L)
+    private val focusGeneration = AtomicLong(0L)
+
+    private var isMapTabActive: Boolean = false
+    private var isAppInForeground: Boolean = true
+    private var lastInactiveMonotonicMs: Long? = null
+    private var focusGenerationAtInactivityStart: Long = 0L
 
     private val _state = MutableStateFlow(
         CampusMapUiState(
@@ -689,10 +715,273 @@ class CampusMapController private constructor(
         commitState { it.copy(resolutionNotice = null) }
     }
 
-    fun onMapTabActiveChanged(isActive: Boolean) {
+    fun currentFocusGeneration(): Long = focusGeneration.get()
+
+    fun onMapTabActiveChanged(
+        isActive: Boolean,
+        resetPrefs: MapInactivityResetPrefs = MapInactivityResetPrefs(),
+        defaultCampusId: String? = null
+    ) {
         if (!isActive) {
             searchJob?.cancel()
+            synchronized(inactivityLock) {
+                if (isMapTabActive && lastInactiveMonotonicMs == null) {
+                    lastInactiveMonotonicMs = monotonicClockMs()
+                    focusGenerationAtInactivityStart = focusGeneration.get()
+                }
+                isMapTabActive = false
+            }
+            return
         }
+
+        val shouldEvaluate = synchronized(inactivityLock) {
+            isMapTabActive = true
+            isAppInForeground
+        }
+        if (shouldEvaluate) {
+            evaluateInactivityResetIfNeeded(resetPrefs, defaultCampusId)
+        }
+    }
+
+    fun onAppForegroundChanged(
+        isForeground: Boolean,
+        resetPrefs: MapInactivityResetPrefs = MapInactivityResetPrefs(),
+        defaultCampusId: String? = null
+    ) {
+        if (!isForeground) {
+            searchJob?.cancel()
+            synchronized(inactivityLock) {
+                if (isAppInForeground && lastInactiveMonotonicMs == null) {
+                    lastInactiveMonotonicMs = monotonicClockMs()
+                    focusGenerationAtInactivityStart = focusGeneration.get()
+                }
+                isAppInForeground = false
+            }
+            return
+        }
+
+        val shouldEvaluate = synchronized(inactivityLock) {
+            isAppInForeground = true
+            isMapTabActive
+        }
+        if (shouldEvaluate) {
+            evaluateInactivityResetIfNeeded(resetPrefs, defaultCampusId)
+        }
+    }
+
+    private fun evaluateInactivityResetIfNeeded(
+        resetPrefs: MapInactivityResetPrefs,
+        defaultCampusId: String?
+    ) {
+        val (inactiveSince, savedFocusGen) = synchronized(inactivityLock) {
+            val start = lastInactiveMonotonicMs ?: return
+            val gen = focusGenerationAtInactivityStart
+            lastInactiveMonotonicMs = null
+            start to gen
+        }
+
+        if (focusGeneration.get() != savedFocusGen) {
+            CampusUiBreadcrumbs.record("map_ttl", "skipped_focus_gen")
+            return
+        }
+
+        val elapsedMs = monotonicClockMs() - inactiveSince
+        if (elapsedMs < MAP_INACTIVITY_TTL_MS) {
+            return
+        }
+
+        if (!resetPrefs.hasAnyResetEnabled) {
+            CampusUiBreadcrumbs.record("map_ttl", "expired_all_disabled")
+            return
+        }
+
+        applyInactivityReset(resetPrefs, defaultCampusId)
+    }
+
+    private fun applyInactivityReset(
+        resetPrefs: MapInactivityResetPrefs,
+        defaultCampusId: String?
+    ) {
+        searchJob?.cancel()
+        val scope = controllerScope
+        if (scope == null) {
+            applyInactivityResetLocked(resetPrefs, defaultCampusId)
+            return
+        }
+        val gen = navigationGeneration.incrementAndGet()
+        tapGeneration.incrementAndGet()
+        mapActionJob?.cancel()
+        mapActionJob = scope.launch {
+            loadJob?.join()
+            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+            applyInactivityResetLocked(resetPrefs, defaultCampusId, expectedGeneration = gen)
+        }
+    }
+
+    private fun applyInactivityResetLocked(
+        resetPrefs: MapInactivityResetPrefs,
+        defaultCampusId: String?,
+        expectedGeneration: Long? = null
+    ) {
+        synchronized(engineLock) {
+            if (closed) return
+            if (expectedGeneration != null && navigationGeneration.get() != expectedGeneration) return
+            val engine = nativeEngine
+            val current = _state.value
+
+            val targetDefaultCampusId = defaultCampusId
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && current.campuses.any { c -> c.campusId == it } }
+            val shouldSwitchCampus = resetPrefs.resetToDefaultCampus &&
+                targetDefaultCampusId != null &&
+                targetDefaultCampusId != current.activeCampusId
+
+            val nextQuery = if (resetPrefs.resetSelectionAndFilters) "" else current.searchQuery
+            val nextPoiFilter = if (resetPrefs.resetSelectionAndFilters) null else current.activePoiFilter
+            val nextFreeRooms = if (resetPrefs.resetSelectionAndFilters) false else current.isFreeRoomsModeEnabled
+
+            if (engine == null) {
+                commitState { prev ->
+                    prev.copy(
+                        selectedFeature = if (resetPrefs.resetSelectionAndFilters) null else prev.selectedFeature,
+                        selectedOccupancy = if (resetPrefs.resetSelectionAndFilters) null else prev.selectedOccupancy,
+                        selectedBuildingOccupancy = if (resetPrefs.resetSelectionAndFilters) emptyList() else prev.selectedBuildingOccupancy,
+                        searchQuery = nextQuery,
+                        activePoiFilter = nextPoiFilter,
+                        searchResults = if (resetPrefs.resetSelectionAndFilters) emptyList() else prev.searchResults,
+                        isFreeRoomsModeEnabled = nextFreeRooms,
+                        resolutionNotice = if (resetPrefs.resetSelectionAndFilters) null else prev.resolutionNotice
+                    )
+                }
+                return
+            }
+
+            try {
+                if (shouldSwitchCampus) {
+                    val summary = engine.setActiveCampus(targetDefaultCampusId!!)
+                    val effectiveTs = effectiveTimestampIso(current.timestampIso)
+                    val batch = engine.getRenderBatch(summary.defaultFloor, effectiveTs)
+                    val refreshedResults = runSearchIfActiveLocked(
+                        engine = engine,
+                        query = nextQuery,
+                        poiFilter = nextPoiFilter,
+                        activeFloor = summary.defaultFloor
+                    )
+                    val floors = resolveAvailableFloorsLocked(engine, null, batch)
+                    commitState { prev ->
+                        val nextGeoRev = nextGeometryRevision(prev.renderBatch, batch, prev.geometryRevision)
+                        prev.copy(
+                            activeCampusId = summary.campusId,
+                            activeFloor = summary.defaultFloor,
+                            renderBatch = batch,
+                            geometryRevision = nextGeoRev,
+                            availableFloors = floors,
+                            selectedFeature = null,
+                            selectedOccupancy = null,
+                            selectedBuildingOccupancy = emptyList(),
+                            searchQuery = nextQuery,
+                            activePoiFilter = nextPoiFilter,
+                            searchResults = refreshedResults,
+                            isFreeRoomsModeEnabled = nextFreeRooms,
+                            pendingFocus = CameraFocus(
+                                campusId = summary.campusId,
+                                featureId = summary.campusId,
+                                targetFloor = summary.defaultFloor,
+                                bounds = summary.bounds
+                            ),
+                            resolutionNotice = null,
+                            errorMessage = null
+                        )
+                    }
+                    CampusUiBreadcrumbs.record("map_ttl", "reset_default_campus")
+                    return
+                }
+
+                val activeSummary = current.campuses.firstOrNull { it.campusId == current.activeCampusId }
+                val targetFloor = if (resetPrefs.resetCameraAndFloor) {
+                    activeSummary?.defaultFloor ?: 0
+                } else {
+                    current.activeFloor
+                }
+                val floorChanged = targetFloor != current.activeFloor
+                val effectiveTs = effectiveTimestampIso(current.timestampIso)
+                val nextBatch = if (floorChanged || current.renderBatch == null) {
+                    engine.getRenderBatch(targetFloor, effectiveTs)
+                } else {
+                    current.renderBatch
+                }
+                val keepSelection = !resetPrefs.resetSelectionAndFilters &&
+                    current.selectedFeature?.let { sel ->
+                        sel.layer != MapLayer.ROOM || sel.floor == null || sel.floor == targetFloor
+                    } == true
+                val nextSelected = if (keepSelection) current.selectedFeature else null
+                val nextOcc = if (keepSelection) current.selectedOccupancy else null
+                val nextBuildingOcc = if (keepSelection) current.selectedBuildingOccupancy else emptyList()
+                val refreshedResults = runSearchIfActiveLocked(
+                    engine = engine,
+                    query = nextQuery,
+                    poiFilter = nextPoiFilter,
+                    activeFloor = targetFloor
+                )
+                val floors = resolveAvailableFloorsLocked(engine, nextSelected, nextBatch)
+                val nextPendingFocus = if (resetPrefs.resetCameraAndFloor && activeSummary != null) {
+                    CameraFocus(
+                        campusId = activeSummary.campusId,
+                        featureId = activeSummary.campusId,
+                        targetFloor = targetFloor,
+                        bounds = activeSummary.bounds
+                    )
+                } else {
+                    current.pendingFocus
+                }
+
+                commitState { prev ->
+                    val nextGeoRev = nextGeometryRevision(prev.renderBatch, nextBatch, prev.geometryRevision)
+                    prev.copy(
+                        activeFloor = targetFloor,
+                        renderBatch = nextBatch,
+                        geometryRevision = nextGeoRev,
+                        availableFloors = floors,
+                        selectedFeature = nextSelected,
+                        selectedOccupancy = nextOcc,
+                        selectedBuildingOccupancy = nextBuildingOcc,
+                        searchQuery = nextQuery,
+                        activePoiFilter = nextPoiFilter,
+                        searchResults = refreshedResults,
+                        isFreeRoomsModeEnabled = nextFreeRooms,
+                        pendingFocus = nextPendingFocus,
+                        resolutionNotice = if (resetPrefs.resetSelectionAndFilters) null else prev.resolutionNotice,
+                        errorMessage = null
+                    )
+                }
+                CampusUiBreadcrumbs.record(
+                    "map_ttl",
+                    "reset_sel=${resetPrefs.resetSelectionAndFilters}_cam=${resetPrefs.resetCameraAndFloor}"
+                )
+            } catch (err: Throwable) {
+                commitState { it.copy(errorMessage = err.message) }
+            }
+        }
+    }
+
+    private fun prepareExternalMeetingFocus(): Long {
+        searchJob?.cancel()
+        val nextFocusGen = focusGeneration.incrementAndGet()
+        synchronized(inactivityLock) {
+            lastInactiveMonotonicMs = null
+            focusGenerationAtInactivityStart = nextFocusGen
+        }
+        commitState { prev ->
+            prev.copy(
+                searchQuery = "",
+                activePoiFilter = null,
+                searchResults = emptyList(),
+                isFreeRoomsModeEnabled = false,
+                resolutionNotice = null
+            )
+        }
+        CampusUiBreadcrumbs.record("map_focus", "open_meeting_gen_$nextFocusGen")
+        return nextFocusGen
     }
 
     fun onMapTap(mapX: Float, mapY: Float, zoom: Float) {
@@ -828,13 +1117,22 @@ class CampusMapController private constructor(
             resolveMeeting(courseCode, section, weekday, startTime, fallbackBuildingRaw)
             return
         }
+        prepareExternalMeetingFocus()
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
         mapActionJob?.cancel()
         mapActionJob = scope.launch {
             loadJob?.join()
             if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            resolveMeeting(courseCode, section, weekday, startTime, fallbackBuildingRaw, expectedNavGen = gen)
+            resolveMeeting(
+                courseCode = courseCode,
+                section = section,
+                weekday = weekday,
+                startTime = startTime,
+                fallbackBuildingRaw = fallbackBuildingRaw,
+                expectedNavGen = gen,
+                alreadyPreparedExternalFocus = true
+            )
         }
     }
 
@@ -844,8 +1142,12 @@ class CampusMapController private constructor(
         weekday: Int,
         startTime: String,
         fallbackBuildingRaw: String,
-        expectedNavGen: Long? = null
+        expectedNavGen: Long? = null,
+        alreadyPreparedExternalFocus: Boolean = false
     ): Resolution {
+        if (!alreadyPreparedExternalFocus) {
+            prepareExternalMeetingFocus()
+        }
         synchronized(engineLock) {
             if (closed) return Resolution.Unmapped
             if (expectedNavGen != null && navigationGeneration.get() != expectedNavGen) return Resolution.Unmapped
@@ -1073,8 +1375,9 @@ class CampusMapController private constructor(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val DEFAULT_SEARCH_DEBOUNCE_MS = 75L
+        const val MAP_INACTIVITY_TTL_MS = 5 * 60 * 1_000L
         val SAO_PAULO_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
     }
 }

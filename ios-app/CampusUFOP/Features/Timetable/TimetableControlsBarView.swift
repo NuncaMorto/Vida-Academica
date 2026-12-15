@@ -41,6 +41,7 @@ internal struct TimetableControlsBarView: View {
     let resolvedAccent: CampusAccentColor
     let highContrast: Bool
     let minTouch: CGFloat
+    let isEmbeddedInStudies: Bool
     @Binding var selectedFilter: String
     @Binding var hideEmptyHours: Bool
     @Binding var isReducedMode: Bool
@@ -54,7 +55,9 @@ internal struct TimetableControlsBarView: View {
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
-    private var isHorizontalOrientation: Bool { store.timetableOrientation == "horizontal" }
+    private var isHorizontalOrientation: Bool {
+        isEmbeddedInStudies ? store.timetableEmbeddedHorizontal : store.timetableModalHorizontal
+    }
     private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
 
     var body: some View {
@@ -112,7 +115,12 @@ internal struct TimetableControlsBarView: View {
                 systemImage: isHorizontalOrientation ? "rectangle.split.1x2" : "rectangle.split.3x1"
             ) {
                 applyToolbarAnimation {
-                    store.timetableOrientation = isHorizontalOrientation ? "vertical" : "horizontal"
+                    let next = !isHorizontalOrientation
+                    if isEmbeddedInStudies {
+                        store.timetableEmbeddedHorizontal = next
+                    } else {
+                        store.timetableModalHorizontal = next
+                    }
                 }
             },
             CampusOverflowAction(

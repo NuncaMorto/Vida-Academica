@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,14 +43,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.AgendaTimelineItem
@@ -69,51 +75,148 @@ import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.parseHexColor
 import br.ufop.campus.ui.theme.tabularNums
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
+internal data class CompactDaySummary(
+    val dateToken: String,
+    val countsToken: String,
+    val compactLine: String,
+    val spokenDescription: String
+)
+
+private val PT_BR_SHORT_MONTHS = arrayOf(
+    "jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez"
+)
+
+private fun ptBrShortWeekday(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {
+    DayOfWeek.MONDAY -> "Seg"
+    DayOfWeek.TUESDAY -> "Ter"
+    DayOfWeek.WEDNESDAY -> "Qua"
+    DayOfWeek.THURSDAY -> "Qui"
+    DayOfWeek.FRIDAY -> "Sex"
+    DayOfWeek.SATURDAY -> "Sáb"
+    DayOfWeek.SUNDAY -> "Dom"
+}
+
+internal fun buildCompactDaySummary(
+    selectedIsoDate: String,
+    formattedDate: String,
+    classesCount: Int,
+    commitmentsCount: Int,
+    todayIsoDate: String = LocalDate.now().toString()
+): CompactDaySummary {
+    val parsedSelected = runCatching { LocalDate.parse(selectedIsoDate.trim()) }.getOrNull()
+    val parsedToday = runCatching { LocalDate.parse(todayIsoDate.trim()) }.getOrNull()
+
+    val dateToken = when {
+        parsedSelected == null -> formatDaySummaryDateNoOrphan(formattedDate)
+        parsedToday != null && parsedSelected == parsedToday -> "Hoje"
+        parsedToday != null &&
+            parsedSelected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) ==
+            parsedToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) ->
+            "${ptBrShortWeekday(parsedSelected.dayOfWeek)}, ${parsedSelected.dayOfMonth}"
+        else -> {
+            val monthShort = PT_BR_SHORT_MONTHS.getOrElse(parsedSelected.monthValue - 1) { "" }
+            "${parsedSelected.dayOfMonth} $monthShort".trim()
+        }
+    }
+
+    val safeClasses = classesCount.coerceAtLeast(0)
+    val safeCommitments = commitmentsCount.coerceAtLeast(0)
+    val classesLabel = if (safeClasses == 1) "1 aula" else "$safeClasses aulas"
+    val commitmentsShortLabel = "$safeCommitments compr."
+    val commitmentsFullLabel = if (safeCommitments == 1) "1 compromisso" else "$safeCommitments compromissos"
+
+    val countsToken = when {
+        safeClasses > 0 && safeCommitments > 0 -> "$classesLabel • $commitmentsShortLabel"
+        safeClasses > 0 -> classesLabel
+        safeCommitments > 0 -> commitmentsShortLabel
+        else -> "Dia livre"
+    }
+
+    val spokenCounts = when {
+        safeClasses > 0 && safeCommitments > 0 -> "$classesLabel e $commitmentsFullLabel"
+        safeClasses > 0 -> classesLabel
+        safeCommitments > 0 -> commitmentsFullLabel
+        else -> "nenhuma aula nem compromisso"
+    }
+
+    val spokenDate = formattedDate.trim().ifBlank { dateToken }
+    return CompactDaySummary(
+        dateToken = dateToken,
+        countsToken = countsToken,
+        compactLine = "$dateToken · $countsToken",
+        spokenDescription = "$spokenDate, $spokenCounts"
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DaySummaryHeader(
+    selectedIsoDate: String,
     formattedDate: String,
     classesCount: Int,
     commitmentsCount: Int,
     largeTouchTargets: Boolean,
     onAddCommitmentClick: () -> Unit
 ) {
-    val classesLabel = if (classesCount == 1) "1 aula" else "$classesCount aulas"
-    val commitmentsLabel = if (commitmentsCount == 1) "1 compromisso" else "$commitmentsCount compromissos"
-    val displayDate = remember(formattedDate) { formatDaySummaryDateNoOrphan(formattedDate) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = displayDate,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 23.sp
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = "$classesLabel • $commitmentsLabel",
-                style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    val todayIso = remember { LocalDate.now().toString() }
+    val summary = remember(selectedIsoDate, formattedDate, classesCount, commitmentsCount, todayIso) {
+        buildCompactDaySummary(
+            selectedIsoDate = selectedIsoDate,
+            formattedDate = formattedDate,
+            classesCount = classesCount,
+            commitmentsCount = commitmentsCount,
+            todayIsoDate = todayIso
+        )
+    }
+    val allowWrap = LocalConfiguration.current.fontScale >= 1.3f
+    val onBackgroundColor = MaterialTheme.colorScheme.onBackground
+    val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val styledLine = remember(summary, onBackgroundColor, secondaryColor) {
+        buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    color = onBackgroundColor,
+                    fontWeight = FontWeight.Bold
+                )
+            ) {
+                append(summary.dateToken)
+            }
+            withStyle(
+                SpanStyle(
+                    color = secondaryColor,
+                    fontWeight = FontWeight.Medium
+                )
+            ) {
+                append(" · ")
+                append(summary.countsToken)
+            }
         }
+    }
 
-        Spacer(modifier = Modifier.width(12.dp))
+    val summaryText: @Composable (Modifier) -> Unit = { textModifier ->
+        Text(
+            text = styledLine,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp
+            ).tabularNums(),
+            maxLines = if (allowWrap) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = textModifier.semantics(mergeDescendants = true) {
+                heading()
+                contentDescription = summary.spokenDescription
+            }
+        )
+    }
 
+    val addButton: @Composable () -> Unit = {
         Surface(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
@@ -134,12 +237,35 @@ internal fun DaySummaryHeader(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.padding(
                         horizontal = 14.dp,
                         vertical = if (largeTouchTargets) 12.dp else 7.dp
                     )
                 )
             }
+        }
+    }
+
+    if (allowWrap) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            summaryText(Modifier.align(Alignment.CenterVertically))
+            addButton()
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            summaryText(Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(10.dp))
+            addButton()
         }
     }
 }

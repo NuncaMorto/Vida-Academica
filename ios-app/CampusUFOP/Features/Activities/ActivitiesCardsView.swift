@@ -101,18 +101,21 @@ internal struct ActivitiesListSectionView: View {
 
                             Spacer()
 
-                            Image(systemName: isCompletedExpanded ? "chevron.up" : "chevron.down")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            CampusAccordionChevronCapsule(
+                                isExpanded: isCompletedExpanded,
+                                reduceMotion: appearance.accessibility.reduceMotion
+                            )
                         }
                         .padding(.horizontal, CampusSpacing.md + 2)
-                        .padding(.vertical, CampusSpacing.md)
-                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CampusSpacing.sm + 2)
+                        .frame(maxWidth: .infinity, minHeight: minTouch)
                         .liquidGlassCard(highContrast: hc, useSurface2: true)
                     }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
+                    .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel("Atividades concluídas, \(completedItems.count)")
+                    .accessibilityValue(isCompletedExpanded ? "Expandido" : "Recolhido")
                     .accessibilityHint(isCompletedExpanded ? "Toque para recolher" : "Toque para expandir")
 
                     if isCompletedExpanded {

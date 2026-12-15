@@ -18,6 +18,12 @@ internal struct TimetableGridMatrixView: View {
     let onSelectFriendCell: (TimetableSlotCell) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+
+    private var reduceMotion: Bool {
+        (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion
+    }
 
     private var verticalColWidth: CGFloat {
         if isReducedMode { return isRegular ? 112 : 92 }
@@ -169,12 +175,14 @@ internal struct TimetableGridMatrixView: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(CampusTheme.departmentSoftTint(for: cell.colorKey, scheme: colorScheme))
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(deptColor.opacity(isTodayColumn ? 0.85 : 0.40), lineWidth: isTodayColumn ? 1.5 : 1)
-                )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(
+                TimetableOccupiedCellButtonStyle(
+                    accentColor: deptColor,
+                    isTodayColumn: isTodayColumn,
+                    reduceMotion: reduceMotion
+                )
+            )
             .campusHoverLift()
             .accessibilityLabel("\(cell.disciplineShortName), \(cell.weekdayShort) \(cell.timeRange), \(roomSub)")
         } else {
@@ -216,11 +224,36 @@ internal struct TimetableGridMatrixView: View {
     }
 }
 
+private struct TimetableOccupiedCellButtonStyle: ButtonStyle {
+    let accentColor: Color
+    let isTodayColumn: Bool
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let borderOpacity = configuration.isPressed ? 0.88 : (isTodayColumn ? 0.85 : 0.52)
+        let borderWidth: CGFloat = configuration.isPressed ? 1.75 : (isTodayColumn ? 1.5 : 1.25)
+
+        configuration.label
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(accentColor.opacity(borderOpacity), lineWidth: borderWidth)
+            )
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1.0)
+            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: configuration.isPressed)
+    }
+}
+
 internal struct TimetableLegendSectionView: View {
     let entries: [TimetableLegendEntry]
     let highContrast: Bool
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+
+    private var reduceMotion: Bool {
+        (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -263,6 +296,12 @@ internal struct TimetableFriendBottomCardView: View {
     let onRequestRemoveFriend: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+
+    private var reduceMotion: Bool {
+        (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion
+    }
 
     var body: some View {
         let primary = resolvedAccent.primary(for: colorScheme)

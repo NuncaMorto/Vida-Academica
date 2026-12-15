@@ -632,23 +632,19 @@ fun CurriculumMatrixModal(
                                     CurriculumNoSearchResultsCard(searchQuery = searchQuery)
                                 }
                             } else {
-                                items(
-                                    items = groupedSections,
-                                    key = { (groupTitle, _) -> "${selectedCourse.code}_${selectedCourse.curriculumVersion}_${groupMode.name}_$groupTitle" },
-                                    contentType = { "matrix_accordion_group" }
-                                ) { (groupTitle, itemsInGroup) ->
+                                groupedSections.forEach { (groupTitle, itemsInGroup) ->
                                     val groupKey = "${selectedCourse.code}_${selectedCourse.curriculumVersion}_${groupMode.name}_$groupTitle"
                                     val defaultOpen = isSearching || groupTitle.startsWith("1º") || groupTitle.startsWith("2º")
                                     val isExpanded = expandedGroups[groupKey] ?: defaultOpen
 
-                                    MatrixAccordionGroup(
+                                    matrixAccordionSectionItems(
+                                        groupKey = groupKey,
                                         title = groupTitle,
                                         subjects = itemsInGroup,
                                         isDepartmentGroup = groupMode == MatrixGroupMode.BY_DEPARTMENT,
                                         isConsultationMode = isConsultationMode,
                                         isExpanded = isExpanded,
                                         isDark = isDark,
-                                        reduceMotion = a11y.reduceMotion,
                                         minTouchTarget = minTouchTarget,
                                         onToggleExpand = { expandedGroups[groupKey] = !isExpanded },
                                         onSelectSubject = { selectedSubject = it }

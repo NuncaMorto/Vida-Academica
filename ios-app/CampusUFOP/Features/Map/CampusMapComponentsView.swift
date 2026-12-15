@@ -84,33 +84,31 @@ internal struct MapFloorSelectorBar: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(floors) { item in
-                    let isSelected = item.floor == activeFloor
-                    Button {
-                        onSelectFloor(item.floor)
-                    } label: {
-                        Text(item.label)
-                            .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .medium))
-                            .foregroundStyle(
-                                isSelected
-                                    ? onPrimaryColor
-                                    : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance?.accentColor ?? .red)
-                            )
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .minimumTouchTarget(minTouch)
-                            .liquidGlassCapsule(
-                                selected: isSelected,
-                                accent: accentColor,
-                                interactive: true,
-                                highContrast: highContrast
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .campusHoverLift()
+        CampusHorizontalOverflowRow(spacing: 8) {
+            ForEach(floors) { item in
+                let isSelected = item.floor == activeFloor
+                Button {
+                    onSelectFloor(item.floor)
+                } label: {
+                    Text(item.label)
+                        .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? onPrimaryColor
+                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance?.accentColor ?? .red)
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .minimumTouchTarget(minTouch)
+                        .liquidGlassCapsule(
+                            selected: isSelected,
+                            accent: accentColor,
+                            interactive: true,
+                            highContrast: highContrast
+                        )
                 }
+                .buttonStyle(.plain)
+                .campusHoverLift()
             }
         }
     }

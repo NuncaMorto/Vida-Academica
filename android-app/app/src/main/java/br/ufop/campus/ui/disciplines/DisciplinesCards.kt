@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -323,11 +324,23 @@ internal fun DisciplineGridCard(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DisciplineCodeChip(
-                        label = state.codeChipLabel,
-                        accentColor = state.accentColor,
-                        textColor = state.accessibleDeptTextColor
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DisciplineCodeChip(
+                            label = state.codeChipLabel,
+                            accentColor = state.accentColor,
+                            textColor = state.accessibleDeptTextColor
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Text(
                         text = card.name,
                         style = MaterialTheme.typography.titleMedium,
@@ -470,6 +483,24 @@ internal fun DisciplineListCard(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DisciplineCodeChip(
+                        label = state.codeChipLabel,
+                        accentColor = state.accentColor,
+                        textColor = state.accessibleDeptTextColor
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -477,11 +508,6 @@ internal fun DisciplineListCard(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        DisciplineCodeChip(
-                            label = state.codeChipLabel,
-                            accentColor = state.accentColor,
-                            textColor = state.accessibleDeptTextColor
-                        )
                         Text(
                             text = card.name,
                             style = MaterialTheme.typography.titleMedium,

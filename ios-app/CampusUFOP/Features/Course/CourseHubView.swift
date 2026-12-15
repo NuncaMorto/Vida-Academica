@@ -3,17 +3,50 @@ import UniformTypeIdentifiers
 
 // MARK: - Pilar 4: Curso (Progresso & CRE, Planejador, Grade Dinâmica, Matriz, Documentos PDF & Calendário)
 
-private enum CourseHubRoute: Hashable {
+public enum CourseHubRoute: Hashable, Sendable {
     case calendar
     case documentsPdf
 }
 
-private struct CourseHubCacheKey: Equatable {
-    let courseName: String
-    let registrationNumber: String
-    let campusName: String
-    let transcriptEntries: [TranscriptCourseEntry]
-    let dynamicGridCompletedByMatrix: [String: [String]]
+public struct CourseHubCacheKey: Equatable, Sendable {
+    public let courseName: String
+    public let registrationNumber: String
+    public let campusName: String
+    public let transcriptEntries: [TranscriptCourseEntry]
+    public let dynamicGridCompletedByMatrix: [String: [String]]
+
+    public init(
+        courseName: String,
+        registrationNumber: String,
+        campusName: String,
+        transcriptEntries: [TranscriptCourseEntry],
+        dynamicGridCompletedByMatrix: [String: [String]]
+    ) {
+        self.courseName = courseName
+        self.registrationNumber = registrationNumber
+        self.campusName = campusName
+        self.transcriptEntries = transcriptEntries
+        self.dynamicGridCompletedByMatrix = dynamicGridCompletedByMatrix
+    }
+}
+
+public struct CourseHubPrewarmedSnapshot: Sendable {
+    public let key: CourseHubCacheKey
+    public let creReport: AcademicCreReport
+    public let resolution: DynamicMatrixResolution
+    public let gridSummary: DynamicGridSummary
+
+    public init(
+        key: CourseHubCacheKey,
+        creReport: AcademicCreReport,
+        resolution: DynamicMatrixResolution,
+        gridSummary: DynamicGridSummary
+    ) {
+        self.key = key
+        self.creReport = creReport
+        self.resolution = resolution
+        self.gridSummary = gridSummary
+    }
 }
 
 public struct CourseHubView: View {
@@ -22,7 +55,13 @@ public struct CourseHubView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var navigationPath: [CourseHubRoute] = []
+    private var externalNavigationPath: Binding<[CourseHubRoute]>?
+    private var externalScrollAnchor: Binding<String?>?
+    private var prewarmedSnapshot: CourseHubPrewarmedSnapshot?
+    private var onUpdatePrewarmedSnapshot: ((CourseHubPrewarmedSnapshot) -> Void)?
+
+    @State private var fallbackNavigationPath: [CourseHubRoute] = []
+    @State private var fallbackScrollAnchor: String? = nil
     @State private var isSemesterPlannerPresented: Bool = false
     @State private var isDynamicGridPresented: Bool = false
     @State private var isMatrixPresented: Bool = false
@@ -54,7 +93,30 @@ public struct CourseHubView: View {
         totalCount: DynamicCurriculumCatalog.defaultMatrix.courses.count
     )
 
-    public init() {}
+    public init(
+        navigationPath: Binding<[CourseHubRoute]>? = nil,
+        scrollAnchor: Binding<String?>? = nil,
+        prewarmedSnapshot: CourseHubPrewarmedSnapshot? = nil,
+        onUpdatePrewarmedSnapshot: ((CourseHubPrewarmedSnapshot) -> Void)? = nil
+    ) {
+        self.externalNavigationPath = navigationPath
+        self.externalScrollAnchor = scrollAnchor
+        self.prewarmedSnapshot = prewarmedSnapshot
+        self.onUpdatePrewarmedSnapshot = onUpdatePrewarmedSnapshot
+        if let prewarmedSnapshot {
+            _cachedCreReport = State(initialValue: prewarmedSnapshot.creReport)
+            _cachedResolution = State(initialValue: prewarmedSnapshot.resolution)
+            _cachedGridSummary = State(initialValue: prewarmedSnapshot.gridSummary)
+        }
+    }
+
+    private var activeNavigationPath: Binding<[CourseHubRoute]> {
+        externalNavigationPath ?? $fallbackNavigationPath
+    }
+
+    private var activeScrollAnchor: Binding<String?> {
+        externalScrollAnchor ?? $fallbackScrollAnchor
+    }
 
     private var hc: Bool { appearance.accessibility.highContrastMode }
     private var boldBoost: Bool { appearance.accessibility.boldTextBoost }
@@ -83,7 +145,7 @@ public struct CourseHubView: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $navigationPath) {
+        NavigationStack(path: activeNavigationPath) {
             ZStack {
                 LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
 
@@ -93,19 +155,29 @@ public struct CourseHubView: View {
                             title: "Curso",
                             subtitle: courseSubtitle
                         )
+                        .id("course_header")
 
                         kpiTilesRow
+                            .id("course_kpi_tiles")
 
                         creAndTranscriptCard
+                            .id("course_progress_card")
 
                         canonicalEntriesSection
+                            .id("course_canonical_entries")
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, CampusSpacing.xl)
                     .padding(.top, CampusSpacing.lg)
                     .padding(.bottom, isRegular ? 32 : 108)
                     .campusReadableWidth(isRegular ? 960 : .infinity)
                 }
+                .scrollPosition(id: activeScrollAnchor)
             }
+            .background(
+                InteractivePopGestureEnabler()
+                    .frame(width: 0, height: 0)
+            )
             #if os(iOS)
             .navigationBarHidden(true)
             #endif
@@ -123,7 +195,15 @@ public struct CourseHubView: View {
                         isRegular: isRegular,
                         selectedSemester: $selectedCalendarSemester,
                         selectedCategory: $selectedCalendarCategory,
-                        onBack: { navigationPath.removeAll() }
+                        onBack: {
+                            if !activeNavigationPath.wrappedValue.isEmpty {
+                                activeNavigationPath.wrappedValue.removeLast()
+                            }
+                        }
+                    )
+                    .background(
+                        InteractivePopGestureEnabler()
+                            .frame(width: 0, height: 0)
                     )
                     #if os(iOS)
                     .navigationBarHidden(true)
@@ -138,8 +218,16 @@ public struct CourseHubView: View {
                         minTouch: minTouch,
                         boldBoost: boldBoost,
                         isRegular: isRegular,
-                        onMetricsUpdated: { recomputeCachedMetrics() },
-                        onBack: { navigationPath.removeAll() }
+                        onMetricsUpdated: { recomputeCachedMetrics(force: true) },
+                        onBack: {
+                            if !activeNavigationPath.wrappedValue.isEmpty {
+                                activeNavigationPath.wrappedValue.removeLast()
+                            }
+                        }
+                    )
+                    .background(
+                        InteractivePopGestureEnabler()
+                            .frame(width: 0, height: 0)
                     )
                     #if os(iOS)
                     .navigationBarHidden(true)
@@ -148,7 +236,7 @@ public struct CourseHubView: View {
             }
         }
         .task(id: cacheKey) {
-            recomputeCachedMetrics()
+            recomputeCachedMetrics(force: false)
         }
         .fullScreenCover(isPresented: $isSemesterPlannerPresented) {
             SemesterPlannerView(store: store) {
@@ -192,7 +280,8 @@ public struct CourseHubView: View {
                 label: "CRE Geral",
                 caption: "\(cachedCreReport.totalApproved) aprovadas",
                 accent: primaryAccent,
-                systemImage: "chart.line.uptrend.xyaxis"
+                systemImage: "chart.line.uptrend.xyaxis",
+                onClick: { isMatrixPresented = true }
             )
 
             CampusMetricTile(
@@ -200,7 +289,8 @@ public struct CourseHubView: View {
                 label: "Integralização",
                 caption: integralHours,
                 accent: CampusSemanticColors.info(for: colorScheme),
-                systemImage: "graduationcap.fill"
+                systemImage: "graduationcap.fill",
+                onClick: { isDynamicGridPresented = true }
             )
         }
     }
@@ -314,7 +404,7 @@ public struct CourseHubView: View {
                 title: "Importar Documentos (PDF)",
                 subtitle: "Histórico Escolar e Atestado de Matrícula · leitura local em memória"
             ) {
-                navigationPath.append(.documentsPdf)
+                activeNavigationPath.wrappedValue.append(.documentsPdf)
             }
 
             Divider()
@@ -325,7 +415,7 @@ public struct CourseHubView: View {
                 title: "Calendário Acadêmico",
                 subtitle: "Eventos oficiais 2026.2, 2027.1 e 2027.2"
             ) {
-                navigationPath.append(.calendar)
+                activeNavigationPath.wrappedValue.append(.calendar)
             }
         }
     }
@@ -429,9 +519,12 @@ public struct CourseHubView: View {
 
     // MARK: - Helpers
 
-    private func recomputeCachedMetrics() {
-        cachedCreReport = store.getAcademicCreReport()
-        let earliestSemester = store.transcriptEntries
+    public static func computeMetricsSnapshot(
+        key: CourseHubCacheKey,
+        creReport: AcademicCreReport,
+        completedCodesProvider: (String) -> Set<String>
+    ) -> CourseHubPrewarmedSnapshot {
+        let earliestSemester = key.transcriptEntries
             .map { $0.semester.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .min { lhs, rhs in
@@ -445,18 +538,43 @@ public struct CourseHubView: View {
                 }
             }
         let resolution = DynamicCurriculumCatalog.resolveMatrixForStudent(
-            courseName: store.studentProfile.courseName,
-            registrationNumber: store.studentProfile.registrationNumber,
+            courseName: key.courseName,
+            registrationNumber: key.registrationNumber,
             earliestTranscriptSemester: earliestSemester,
-            campusHint: store.studentProfile.campusName
+            campusHint: key.campusName
         )
-        let completed = store.dynamicGridCompletedSet(for: resolution.matrix.id)
-        cachedResolution = resolution
-        cachedGridSummary = DynamicGridEngine.summarize(
+        let completed = completedCodesProvider(resolution.matrix.id)
+        let gridSummary = DynamicGridEngine.summarize(
             matrix: resolution.matrix,
             completedCodes: completed,
             alreadySanitized: true
         )
+        return CourseHubPrewarmedSnapshot(
+            key: key,
+            creReport: creReport,
+            resolution: resolution,
+            gridSummary: gridSummary
+        )
+    }
+
+    private func recomputeCachedMetrics(force: Bool) {
+        let currentKey = cacheKey
+        if !force, let prewarmedSnapshot, prewarmedSnapshot.key == currentKey {
+            cachedCreReport = prewarmedSnapshot.creReport
+            cachedResolution = prewarmedSnapshot.resolution
+            cachedGridSummary = prewarmedSnapshot.gridSummary
+            return
+        }
+        let creReport = store.getAcademicCreReport()
+        let snapshot = Self.computeMetricsSnapshot(
+            key: currentKey,
+            creReport: creReport,
+            completedCodesProvider: { store.dynamicGridCompletedSet(for: $0) }
+        )
+        cachedCreReport = snapshot.creReport
+        cachedResolution = snapshot.resolution
+        cachedGridSummary = snapshot.gridSummary
+        onUpdatePrewarmedSnapshot?(snapshot)
     }
 }
 
@@ -634,7 +752,7 @@ private struct CourseDocumentsDestinationView: View {
                     }
                     .padding(.horizontal, CampusSpacing.xl)
                     .padding(.top, CampusSpacing.sm)
-                    .padding(.bottom, isRegular ? 32 : 108)
+                    .padding(.bottom, 32)
                     .campusReadableWidth(isRegular ? 960 : .infinity)
                 }
             }
@@ -756,7 +874,7 @@ private struct CourseCalendarDestinationView: View {
                     }
                     .padding(.horizontal, CampusSpacing.xl)
                     .padding(.top, CampusSpacing.sm)
-                    .padding(.bottom, isRegular ? 32 : 108)
+                    .padding(.bottom, 32)
                     .campusReadableWidth(isRegular ? 960 : .infinity)
                 }
             }

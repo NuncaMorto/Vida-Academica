@@ -39,6 +39,7 @@ data class ProfileUiState(
     val isCatalogLoaded: Boolean,
     val dynamicGridResolution: DynamicMatrixResolution,
     val dynamicGridSummary: DynamicGridSummary,
+    val matchedCatalogCourse: UfopCourseCurriculum? = null,
     val currentDisciplines: List<DisciplineSummaryCard> = emptyList(),
     val exportFolderConfig: ExportFolderConfig = ExportFolderConfig(),
     val isAdminUnlocked: Boolean = false
@@ -74,15 +75,22 @@ class ProfileViewModel(
     private var settingsDataVersion: Long = Long.MIN_VALUE
 
     @Volatile
-    private var visibleDestination: ProfileDestination? = null
+    private var profileVisibleDestination: ProfileDestination? = null
 
     @Volatile
-    private var isTwoPaneLayout: Boolean = false
+    private var profileIsTwoPaneLayout: Boolean = false
+
+    @Volatile
+    private var courseHubNeedsMetrics: Boolean = false
+
+    @Volatile
+    private var courseHubNeedsAdmin: Boolean = false
 
     private var catalogCourses: List<UfopCourseCurriculum>
     private var isCatalogLoaded: Boolean
     private var cachedResolution: DynamicMatrixResolution
     private var cachedGridSummary: DynamicGridSummary
+    private var cachedMatchedCatalogCourse: UfopCourseCurriculum? = null
 
     @Volatile
     internal var matrixResolutionCount: Int = 0
@@ -173,10 +181,23 @@ class ProfileViewModel(
     }
 
     internal fun setVisibleDestination(destination: ProfileDestination?, useTwoPane: Boolean) {
-        visibleDestination = destination
-        isTwoPaneLayout = useTwoPane
-        val needsMetrics = useTwoPane || destination == ProfileDestination.METRICS_CRE
-        val needsSettings = destination == ProfileDestination.SETTINGS
+        profileVisibleDestination = destination
+        profileIsTwoPaneLayout = useTwoPane
+        triggerSubScreenHydrationIfNeeded()
+    }
+
+    internal fun setCourseHubVisibleState(needsMetrics: Boolean, needsAdmin: Boolean) {
+        courseHubNeedsMetrics = needsMetrics
+        courseHubNeedsAdmin = needsAdmin
+        triggerSubScreenHydrationIfNeeded()
+    }
+
+    private fun triggerSubScreenHydrationIfNeeded() {
+        val needsMetrics = profileIsTwoPaneLayout ||
+            profileVisibleDestination == ProfileDestination.METRICS_CRE ||
+            courseHubNeedsMetrics
+        val needsSettings = profileVisibleDestination == ProfileDestination.SETTINGS ||
+            courseHubNeedsAdmin
         if (!needsMetrics && !needsSettings) return
 
         val targetVersion = repository.mutationVersion.value
@@ -279,6 +300,21 @@ class ProfileViewModel(
                     catalogCourses = activeCatalog,
                     campusHint = studentProfile.campusName
                 )
+                cachedMatchedCatalogCourse = if (studentProfile.courseName.isBlank() || activeCatalog.isEmpty()) {
+                    null
+                } else {
+                    UfopCurriculumCatalog.findCourse(
+                        activeCatalog,
+                        studentProfile.courseName,
+                        studentProfile.campusName
+                    )?.let { found ->
+                        UfopCurriculumCatalog.resolveCourseForStudent(
+                            baseCourse = found,
+                            registrationNumber = studentProfile.registrationNumber,
+                            earliestTranscriptSemester = earliestSemester
+                        )
+                    }
+                }
                 lastMatrixKey = matrixKey
                 matrixResolutionCount += 1
             }
@@ -296,8 +332,11 @@ class ProfileViewModel(
             }
 
             val current = _uiState.value
-            val needsMetrics = isTwoPaneLayout || visibleDestination == ProfileDestination.METRICS_CRE
-            val needsSettings = visibleDestination == ProfileDestination.SETTINGS
+            val needsMetrics = profileIsTwoPaneLayout ||
+                profileVisibleDestination == ProfileDestination.METRICS_CRE ||
+                courseHubNeedsMetrics
+            val needsSettings = profileVisibleDestination == ProfileDestination.SETTINGS ||
+                courseHubNeedsAdmin
 
             val disciplines = if (needsMetrics && currentDisciplinesVersion != version) {
                 currentDisciplinesVersion = version
@@ -330,6 +369,7 @@ class ProfileViewModel(
                 isCatalogLoaded = isCatalogLoaded,
                 dynamicGridResolution = cachedResolution,
                 dynamicGridSummary = cachedGridSummary,
+                matchedCatalogCourse = cachedMatchedCatalogCourse,
                 currentDisciplines = disciplines,
                 exportFolderConfig = exportConfig,
                 isAdminUnlocked = adminUnlocked

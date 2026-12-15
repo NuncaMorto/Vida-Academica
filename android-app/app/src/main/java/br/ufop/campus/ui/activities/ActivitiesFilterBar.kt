@@ -3,14 +3,19 @@ package br.ufop.campus.ui.activities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -18,6 +23,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +41,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
+import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusSheetScaffold
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
+import java.text.Normalizer
+
+internal fun countActiveActivityFilters(
+    selectedTypes: Set<String>,
+    onlyCompleted: Boolean,
+    selectedCourseId: String?
+): Int {
+    var count = selectedTypes.size
+    if (onlyCompleted) count += 1
+    if (!selectedCourseId.isNullOrBlank()) count += 1
+    return count
+}
+
+private fun normalizeActivitySearchText(raw: String): String {
+    val decomposed = Normalizer.normalize(raw.trim().lowercase(), Normalizer.Form.NFD)
+    return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+}
 
 internal fun formatActivityTypeFilterLabel(
     selectedTypes: Set<String>,
@@ -61,8 +88,11 @@ internal fun filterActivityEntries(
     entries: List<AssessmentWithCourse>,
     selectedTypes: Set<String>,
     onlyCompleted: Boolean,
-    selectedCourseId: String?
+    selectedCourseId: String?,
+    searchQuery: String = "",
+    courseCodeById: Map<String, String> = emptyMap()
 ): List<AssessmentWithCourse> {
+    val normalizedQuery = normalizeActivitySearchText(searchQuery)
     return entries.filter { entry ->
         val assessment = entry.assessment
         val matchesType = selectedTypes.isEmpty() || selectedTypes.any { type ->
@@ -75,7 +105,156 @@ internal fun filterActivityEntries(
         }
         val matchesCompleted = !onlyCompleted || assessment.completed
         val matchesCourse = selectedCourseId == null || assessment.courseId == selectedCourseId
-        matchesType && matchesCompleted && matchesCourse
+        val matchesQuery = if (normalizedQuery.isEmpty()) {
+            true
+        } else {
+            val code = courseCodeById[assessment.courseId].orEmpty()
+            normalizeActivitySearchText(assessment.title).contains(normalizedQuery) ||
+                normalizeActivitySearchText(entry.courseName).contains(normalizedQuery) ||
+                normalizeActivitySearchText(code).contains(normalizedQuery) ||
+                normalizeActivitySearchText(assessment.kind).contains(normalizedQuery)
+        }
+        matchesType && matchesCompleted && matchesCourse && matchesQuery
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun ActivitiesFilterBottomSheet(
+    selectedTypes: Set<String>,
+    onlyCompleted: Boolean,
+    disciplines: List<DisciplineSummaryCard>,
+    selectedFilterCourseId: String?,
+    onToggleTypeFilter: (String) -> Unit,
+    onToggleOnlyCompleted: () -> Unit,
+    onSelectCourseId: (String?) -> Unit,
+    onClearAllFilters: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val activeFilterCount = countActiveActivityFilters(
+        selectedTypes = selectedTypes,
+        onlyCompleted = onlyCompleted,
+        selectedCourseId = selectedFilterCourseId
+    )
+    val touchTarget = campusTouchTargetSize()
+
+    CampusSheetScaffold(
+        title = "Filtros de atividades",
+        subtitle = "Refine por tipo, status e disciplina",
+        onDismiss = onDismiss,
+        primaryActionLabel = "Concluir",
+        onPrimaryAction = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Lg)
+        ) {
+            if (activeFilterCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onClearAllFilters,
+                        modifier = Modifier.defaultMinSize(
+                            minWidth = touchTarget,
+                            minHeight = touchTarget
+                        )
+                    ) {
+                        Text(
+                            text = "Limpar filtros",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                Text(
+                    text = "Tipo de atividade",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                ) {
+                    listOf(
+                        "Provas" to "Prova",
+                        "Trabalhos" to "Trabalho",
+                        "Seminários" to "Seminário"
+                    ).forEach { (label, typeKey) ->
+                        CampusFilterChip(
+                            label = label,
+                            selected = typeKey in selectedTypes,
+                            onClick = { onToggleTypeFilter(typeKey) }
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                Text(
+                    text = "Status",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                ) {
+                    CampusFilterChip(
+                        label = "Somente concluídas",
+                        selected = onlyCompleted,
+                        onClick = onToggleOnlyCompleted
+                    )
+                }
+            }
+
+            if (disciplines.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
+                    Text(
+                        text = "Disciplina",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                    ) {
+                        CampusFilterChip(
+                            label = "Todas as disciplinas",
+                            selected = selectedFilterCourseId == null,
+                            onClick = { onSelectCourseId(null) }
+                        )
+                        disciplines.forEach { discipline ->
+                            CampusFilterChip(
+                                label = discipline.name,
+                                selected = selectedFilterCourseId == discipline.courseId,
+                                onClick = { onSelectCourseId(discipline.courseId) },
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(parseHexColor(discipline.colorHex))
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.curriculum.UfopRoomAllocationCatalog
+import br.ufop.campus.core.map.MapInactivityResetPrefs
 import br.ufop.campus.core.notifications.CampusNotificationScheduler
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.security.SecurePdfProcessor
@@ -35,6 +36,13 @@ object CampusRepositoryHolder {
     const val KEY_A11Y_LARGE_TOUCH_TARGETS = "a11y_large_touch_targets"
     const val KEY_A11Y_BOLD_TEXT = "a11y_bold_text_boost"
     const val KEY_TIMETABLE_ORIENTATION = "timetable_orientation_pref"
+    const val KEY_TIMETABLE_REDUCED_MODE = "timetable_reduced_mode"
+    const val KEY_TIMETABLE_FULL_DAY_GRID = "timetable_full_day_grid"
+    const val KEY_TIMETABLE_MODAL_LANDSCAPE = "timetable_modal_landscape"
+    const val KEY_TIMETABLE_EMBEDDED_LANDSCAPE = "timetable_embedded_landscape"
+    const val KEY_MAP_TTL_RESET_SELECTION_FILTERS = "map_ttl_reset_selection_filters"
+    const val KEY_MAP_TTL_RESET_CAMERA_FLOOR = "map_ttl_reset_camera_floor"
+    const val KEY_MAP_TTL_RESET_DEFAULT_CAMPUS = "map_ttl_reset_default_campus"
     const val KEY_DISCIPLINES_LAYOUT_MODE = "disciplines_layout_mode"
     const val KEY_DYNAMIC_GRID_ORIENTATION = "dynamic_grid_orientation_pref"
     const val KEY_NOTIF_CLASS_REMINDER = "notif_class_reminder_enabled"
@@ -545,6 +553,164 @@ object CampusRepositoryHolder {
     fun setLastSeenReleaseVersion(context: Context, version: String) =
         setLastSeenReleaseVersion(context, getOrCreate(context), version)
 
+    data class TimetableDisplayPreferences(
+        val isReducedMode: Boolean = false,
+        val showFullDayGrid: Boolean = false,
+        val isModalLandscape: Boolean = true,
+        val isEmbeddedLandscape: Boolean = false
+    )
+
+    internal fun loadTimetableDisplayPreferencesFromPrefs(
+        prefs: SharedPreferences?
+    ): TimetableDisplayPreferences {
+        if (prefs == null) return TimetableDisplayPreferences()
+        val reduced = runCatching {
+            prefs.getBoolean(KEY_TIMETABLE_REDUCED_MODE, false)
+        }.getOrDefault(false)
+        val fullDay = runCatching {
+            prefs.getBoolean(KEY_TIMETABLE_FULL_DAY_GRID, false)
+        }.getOrDefault(false)
+        val modalLandscape = runCatching {
+            if (prefs.contains(KEY_TIMETABLE_MODAL_LANDSCAPE)) {
+                prefs.getBoolean(KEY_TIMETABLE_MODAL_LANDSCAPE, true)
+            } else {
+                loadTimetableIsLandscapeFromPrefs(prefs)
+            }
+        }.getOrDefault(true)
+        val embeddedLandscape = runCatching {
+            prefs.getBoolean(KEY_TIMETABLE_EMBEDDED_LANDSCAPE, false)
+        }.getOrDefault(false)
+
+        return TimetableDisplayPreferences(
+            isReducedMode = reduced,
+            showFullDayGrid = fullDay,
+            isModalLandscape = modalLandscape,
+            isEmbeddedLandscape = embeddedLandscape
+        )
+    }
+
+    fun loadTimetableDisplayPreferences(context: Context): TimetableDisplayPreferences {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return loadTimetableDisplayPreferencesFromPrefs(prefs)
+    }
+
+    internal fun saveTimetableReducedModeToPrefs(
+        prefs: SharedPreferences?,
+        isReducedMode: Boolean
+    ): Boolean {
+        runCatching {
+            prefs?.edit()
+                ?.putBoolean(KEY_TIMETABLE_REDUCED_MODE, isReducedMode)
+                ?.apply()
+        }
+        return isReducedMode
+    }
+
+    fun saveTimetableReducedMode(context: Context, isReducedMode: Boolean): Boolean {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return saveTimetableReducedModeToPrefs(prefs, isReducedMode)
+    }
+
+    internal fun saveTimetableFullDayGridToPrefs(
+        prefs: SharedPreferences?,
+        showFullDayGrid: Boolean
+    ): Boolean {
+        runCatching {
+            prefs?.edit()
+                ?.putBoolean(KEY_TIMETABLE_FULL_DAY_GRID, showFullDayGrid)
+                ?.apply()
+        }
+        return showFullDayGrid
+    }
+
+    fun saveTimetableFullDayGrid(context: Context, showFullDayGrid: Boolean): Boolean {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return saveTimetableFullDayGridToPrefs(prefs, showFullDayGrid)
+    }
+
+    internal fun saveTimetableLandscapeForContextToPrefs(
+        prefs: SharedPreferences?,
+        isEmbedded: Boolean,
+        isLandscape: Boolean
+    ): Boolean {
+        runCatching {
+            val editor = prefs?.edit()
+            if (isEmbedded) {
+                editor?.putBoolean(KEY_TIMETABLE_EMBEDDED_LANDSCAPE, isLandscape)
+            } else {
+                editor?.putBoolean(KEY_TIMETABLE_MODAL_LANDSCAPE, isLandscape)
+                editor?.putString(KEY_TIMETABLE_ORIENTATION, if (isLandscape) "LANDSCAPE" else "PORTRAIT")
+            }
+            editor?.apply()
+        }
+        return isLandscape
+    }
+
+    fun saveTimetableLandscapeForContext(
+        context: Context,
+        isEmbedded: Boolean,
+        isLandscape: Boolean
+    ): Boolean {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return saveTimetableLandscapeForContextToPrefs(prefs, isEmbedded, isLandscape)
+    }
+
+    internal fun loadMapInactivityResetPrefsFromPrefs(
+        prefs: SharedPreferences?
+    ): MapInactivityResetPrefs {
+        if (prefs == null) return MapInactivityResetPrefs()
+        return MapInactivityResetPrefs(
+            resetSelectionAndFilters = runCatching {
+                prefs.getBoolean(KEY_MAP_TTL_RESET_SELECTION_FILTERS, true)
+            }.getOrDefault(true),
+            resetCameraAndFloor = runCatching {
+                prefs.getBoolean(KEY_MAP_TTL_RESET_CAMERA_FLOOR, true)
+            }.getOrDefault(true),
+            resetToDefaultCampus = runCatching {
+                prefs.getBoolean(KEY_MAP_TTL_RESET_DEFAULT_CAMPUS, false)
+            }.getOrDefault(false)
+        )
+    }
+
+    fun loadMapInactivityResetPrefs(context: Context): MapInactivityResetPrefs {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return loadMapInactivityResetPrefsFromPrefs(prefs)
+    }
+
+    internal fun saveMapInactivityResetPrefsToPrefs(
+        prefs: SharedPreferences?,
+        settings: MapInactivityResetPrefs
+    ): MapInactivityResetPrefs {
+        runCatching {
+            prefs?.edit()
+                ?.putBoolean(KEY_MAP_TTL_RESET_SELECTION_FILTERS, settings.resetSelectionAndFilters)
+                ?.putBoolean(KEY_MAP_TTL_RESET_CAMERA_FLOOR, settings.resetCameraAndFloor)
+                ?.putBoolean(KEY_MAP_TTL_RESET_DEFAULT_CAMPUS, settings.resetToDefaultCampus)
+                ?.apply()
+        }
+        return settings
+    }
+
+    fun saveMapInactivityResetPrefs(
+        context: Context,
+        settings: MapInactivityResetPrefs
+    ): MapInactivityResetPrefs {
+        val prefs = runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        return saveMapInactivityResetPrefsToPrefs(prefs, settings)
+    }
+
     internal fun loadTimetableIsLandscapeFromPrefs(
         prefs: SharedPreferences?
     ): Boolean {
@@ -785,6 +951,13 @@ object CampusRepositoryHolder {
                 ?.remove(KEY_A11Y_LARGE_TOUCH_TARGETS)
                 ?.remove(KEY_A11Y_BOLD_TEXT)
                 ?.remove(KEY_TIMETABLE_ORIENTATION)
+                ?.remove(KEY_TIMETABLE_REDUCED_MODE)
+                ?.remove(KEY_TIMETABLE_FULL_DAY_GRID)
+                ?.remove(KEY_TIMETABLE_MODAL_LANDSCAPE)
+                ?.remove(KEY_TIMETABLE_EMBEDDED_LANDSCAPE)
+                ?.remove(KEY_MAP_TTL_RESET_SELECTION_FILTERS)
+                ?.remove(KEY_MAP_TTL_RESET_CAMERA_FLOOR)
+                ?.remove(KEY_MAP_TTL_RESET_DEFAULT_CAMPUS)
                 ?.remove(KEY_DISCIPLINES_LAYOUT_MODE)
                 ?.remove(KEY_DYNAMIC_GRID_ORIENTATION)
                 ?.remove(KEY_NOTIF_CLASS_REMINDER)

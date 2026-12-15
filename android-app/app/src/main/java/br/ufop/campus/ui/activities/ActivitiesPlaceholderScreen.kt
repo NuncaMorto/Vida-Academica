@@ -37,6 +37,7 @@ import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.ui.designsystem.CampusSearchWithFilterBar
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
@@ -64,12 +65,12 @@ fun ActivitiesPlaceholderScreen(
     val activeSemester = remember(mutationVersion) {
         repository.getStudentProfile().activeSemester.ifBlank { "2026.2" }
     }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTypesList by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val selectedTypes = remember(selectedTypesList) { selectedTypesList.toSet() }
     var onlyCompleted by rememberSaveable { mutableStateOf(false) }
-    var showTypeFilterDropdown by remember { mutableStateOf(false) }
-    var selectedFilterCourseId by remember { mutableStateOf<String?>(null) }
-    var showDisciplineDropdown by remember { mutableStateOf(false) }
+    var selectedFilterCourseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var activeAssessmentDetailId by remember { mutableStateOf<String?>(null) }
     var activeCourseDetailId by remember { mutableStateOf<String?>(null) }
     var showCreateAssessmentSheet by remember { mutableStateOf(false) }
@@ -103,19 +104,28 @@ fun ActivitiesPlaceholderScreen(
         allSemesterEntries,
         selectedTypes,
         onlyCompleted,
-        selectedFilterCourseId
+        selectedFilterCourseId,
+        searchQuery,
+        courseCodeById
     ) {
         filterActivityEntries(
             entries = allSemesterEntries,
             selectedTypes = selectedTypes,
             onlyCompleted = onlyCompleted,
-            selectedCourseId = selectedFilterCourseId
+            selectedCourseId = selectedFilterCourseId,
+            searchQuery = searchQuery,
+            courseCodeById = courseCodeById
         )
     }
-    val typeFilterLabel = remember(selectedTypes, onlyCompleted) {
-        formatActivityTypeFilterLabel(selectedTypes, onlyCompleted)
+    val typeFilterLabel = remember(selectedTypes, onlyCompleted, searchQuery) {
+        val trimmedQuery = searchQuery.trim()
+        if (trimmedQuery.isNotEmpty()) trimmedQuery else formatActivityTypeFilterLabel(selectedTypes, onlyCompleted)
     }
-    val hasActiveTypeFilter = selectedTypes.isNotEmpty() || onlyCompleted
+    val activeFilterCount = countActiveActivityFilters(
+        selectedTypes = selectedTypes,
+        onlyCompleted = onlyCompleted,
+        selectedCourseId = selectedFilterCourseId
+    )
 
     val activeAssessmentEntry: AssessmentWithCourse? = remember(
         activeAssessmentDetailId,
@@ -208,39 +218,13 @@ fun ActivitiesPlaceholderScreen(
             }
 
             item(key = "activities_filter_bar") {
-                ActivitiesFilterBar(
-                    typeFilterLabel = typeFilterLabel,
-                    hasActiveTypeFilter = hasActiveTypeFilter,
-                    selectedTypes = selectedTypes,
-                    onlyCompleted = onlyCompleted,
-                    showTypeFilterDropdown = showTypeFilterDropdown,
-                    onShowTypeFilterDropdownChange = { showTypeFilterDropdown = it },
-                    onSelectAllTypes = {
-                        selectedTypesList = emptyList()
-                        onlyCompleted = false
-                        showTypeFilterDropdown = false
-                    },
-                    onToggleTypeFilter = { typeKey ->
-                        selectedTypesList = if (typeKey in selectedTypes) {
-                            selectedTypesList.filterNot { it == typeKey }
-                        } else {
-                            (selectedTypesList + typeKey).distinct()
-                        }
-                    },
-                    onToggleOnlyCompleted = {
-                        onlyCompleted = !onlyCompleted
-                    },
-                    disciplines = disciplines,
-                    selectedFilterCourseId = selectedFilterCourseId,
-                    selectedCourseLabel = selectedCourseLabel,
-                    showDisciplineDropdown = showDisciplineDropdown,
-                    onShowDisciplineDropdownChange = { showDisciplineDropdown = it },
-                    onSelectCourseId = { courseId ->
-                        selectedFilterCourseId = courseId
-                        showDisciplineDropdown = false
-                    },
-                    largeTouchTargets = a11y.largeTouchTargets,
-                    minTouchTarget = minTouchTarget
+                CampusSearchWithFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Buscar atividade, disciplina ou tipo...",
+                    activeFilterCount = activeFilterCount,
+                    onOpenFilters = { showFilterSheet = true },
+                    searchContentDescription = "Buscar atividade, disciplina ou tipo"
                 )
             }
 
@@ -563,6 +547,34 @@ fun ActivitiesPlaceholderScreen(
                     )
                 },
                 onOpenLocationInMap = onOpenLocationInMap
+            )
+        }
+
+        if (showFilterSheet) {
+            ActivitiesFilterBottomSheet(
+                selectedTypes = selectedTypes,
+                onlyCompleted = onlyCompleted,
+                disciplines = disciplines,
+                selectedFilterCourseId = selectedFilterCourseId,
+                onToggleTypeFilter = { typeKey ->
+                    selectedTypesList = if (typeKey in selectedTypes) {
+                        selectedTypesList.filterNot { it == typeKey }
+                    } else {
+                        (selectedTypesList + typeKey).distinct()
+                    }
+                },
+                onToggleOnlyCompleted = {
+                    onlyCompleted = !onlyCompleted
+                },
+                onSelectCourseId = { courseId ->
+                    selectedFilterCourseId = courseId
+                },
+                onClearAllFilters = {
+                    selectedTypesList = emptyList()
+                    onlyCompleted = false
+                    selectedFilterCourseId = null
+                },
+                onDismiss = { showFilterSheet = false }
             )
         }
 

@@ -62,11 +62,16 @@
   - `ios-app/CampusUFOP/CoreFFI/Generated/*`
 - **Leitura Cirúrgica Obrigatória (`git grep`, `dev-context.ps1 -Outline` ou `StartLine-EndLine`, nunca ler inteiro):**
   - `UfopCurriculumCatalog.kt`, `ReleaseNotesDialog.kt`, `ReleaseNotesSheetView.swift`, `CHANGELOG.md` e suítes de teste com mais de 1.000 linhas.
+- **Higiene de Cota & Contexto (prevenir queima acelerada):**
+  - **Teto de contexto (~150k tokens / ~25–30 turnos):** sugerir `/compact` antes de cruzar 200k tokens (faixa de *long context*) e **nunca** retomar um chat antigo >150k com `"pode continuar"` após pausa (risco de *cache miss* integral); abrir chat novo passando o resumo/artefato.
+  - **1 Slice = 1 Chat novo:** dividir implementações multiplataforma (Android + iOS) por fatia (~10–15 arquivos por chat) em vez de chats monolíticos; agrupar edições no mesmo arquivo em uma única chamada (`Edits`).
+  - **Subagentes econômicos por padrão:** ao usar skills multiagente (`/egm:*`, revisões paralelas, pesquisas), passar `Model: "flash"` ou `"flash_lite"` para leitores/auditores, evitando herdar `Carbon` ou `Neon High` em vários subagentes.
+  - **Auditoria rápida:** rodar `.\scripts\audit-quota.ps1` para inspecionar consumo por modelo, picos de contexto (>200k) e *cache misses* nos últimos dias.
 
 ## 7. Recomendação de Chat, Modelo e Modo de Trabalho
 - **Sempre** incluir ao final de respostas (ao receber nova tarefa, planejar ou sugerir próximos passos) uma recomendação curta e objetiva indicando:
-  1. **Chat:** continuar no **chat atual** (mesmo escopo/contexto reaproveitável; usar `/compact` se a conversa estiver longa) **ou** abrir um **novo chat** (mudança de assunto/módulo ou contexto saturado).
-  2. **Modelo:** perfil recomendado — **rápido/leve** (ajustes pontuais, docs, edições mecânicas), **intermediário** (features e bugs comuns) ou **avançado / raciocínio alto** (arquitetura, FFI/concorrência, bugs difíceis ou refatorações amplas).
+  1. **Chat:** continuar no **chat atual** (mesmo escopo/contexto reaproveitável; usar `/compact` antes de 150k–200k tokens) **ou** abrir um **novo chat** (mudança de assunto/módulo, nova slice ou chat antigo pausado).
+  2. **Modelo:** perfil recomendado — **rápido/leve** (`Hydrogen` / `flash`: ajustes pontuais, docs, leitura em subagentes), **intermediário** (`Neon Medium` / `Orchestrator`: execução de slices, features e bugs comuns com melhor eficiência de cota) ou **avançado / raciocínio alto** (`Neon High` / `Carbon`: arquitetura, FFI/concorrência ou bugs difíceis em chats curtos <150k).
   3. **Modo / Comando:**
      - **Orchestrator direto** (padrão): tarefas focadas ou sequenciais.
      - **`/swarm`** ou **`/teamwork`**: trabalho grande divisível em frentes/módulos paralelos independentes (ex.: Android + iOS + Rust em paralelo).

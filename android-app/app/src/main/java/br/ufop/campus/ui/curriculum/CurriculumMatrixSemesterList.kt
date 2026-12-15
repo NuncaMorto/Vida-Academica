@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,12 +44,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
@@ -144,6 +150,130 @@ internal fun CurriculumNoSearchResultsCard(
     }
 }
 
+internal fun LazyListScope.matrixAccordionSectionItems(
+    groupKey: String,
+    title: String,
+    subjects: List<EvaluatedSubject>,
+    isDepartmentGroup: Boolean,
+    isConsultationMode: Boolean,
+    isExpanded: Boolean,
+    isDark: Boolean,
+    minTouchTarget: Dp,
+    onToggleExpand: () -> Unit,
+    onSelectSubject: (EvaluatedSubject) -> Unit
+) {
+    val outerCorner = br.ufop.campus.ui.theme.CampusCardRadius
+    val innerCorner = 8.dp
+    val headerShape = if (isExpanded && subjects.isNotEmpty()) {
+        RoundedCornerShape(
+            topStart = outerCorner,
+            topEnd = outerCorner,
+            bottomStart = innerCorner,
+            bottomEnd = innerCorner
+        )
+    } else {
+        RoundedCornerShape(outerCorner)
+    }
+
+    item(
+        key = "${groupKey}_header",
+        contentType = "matrix_accordion_header"
+    ) {
+        val totalCha = remember(subjects) { subjects.sumOf { it.subject.cha } }
+        val deptColor = if (isDepartmentGroup) departmentColorFor(title) else DepartmentMathBlue
+        val headerInteractionSource = remember { MutableInteractionSource() }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = headerShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = br.ufop.campus.ui.theme.campusCardBorder(),
+            shadowElevation = br.ufop.campus.ui.theme.campusCardElevation()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = minTouchTarget)
+                    .semantics(mergeDescendants = true) {
+                        heading()
+                        stateDescription = if (isExpanded) "Expandido" else "Recolhido"
+                    }
+                    .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = if (isExpanded) "Recolher $title" else "Expandir $title",
+                        onClick = onToggleExpand
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isDepartmentGroup) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(deptColor)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${subjects.size} componentes · ${formatHoursPtBr(totalCha)}h",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                CampusAccordionChevronCapsule(
+                    expanded = isExpanded,
+                    interactionSource = headerInteractionSource
+                )
+            }
+        }
+    }
+
+    if (isExpanded && subjects.isNotEmpty()) {
+        itemsIndexed(
+            items = subjects,
+            key = { index, item -> "${groupKey}_subject_${item.subject.code}_$index" },
+            contentType = { _, _ -> "matrix_subject_row" }
+        ) { index, item ->
+            val isLast = index == subjects.lastIndex
+            val rowShape = if (isLast) {
+                RoundedCornerShape(
+                    topStart = innerCorner,
+                    topEnd = innerCorner,
+                    bottomStart = outerCorner,
+                    bottomEnd = outerCorner
+                )
+            } else {
+                RoundedCornerShape(innerCorner)
+            }
+            MatrixSubjectRow(
+                evaluated = item,
+                isConsultationMode = isConsultationMode,
+                isDark = isDark,
+                minTouchTarget = minTouchTarget,
+                shape = rowShape,
+                onClick = { onSelectSubject(item) }
+            )
+        }
+    }
+}
+
 @Composable
 internal fun MatrixAccordionGroup(
     title: String,
@@ -159,6 +289,7 @@ internal fun MatrixAccordionGroup(
 ) {
     val totalCha = remember(subjects) { subjects.sumOf { it.subject.cha } }
     val deptColor = if (isDepartmentGroup) departmentColorFor(title) else DepartmentMathBlue
+    val headerInteractionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -177,8 +308,17 @@ internal fun MatrixAccordionGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minTouchTarget)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggleExpand)
+                    .semantics(mergeDescendants = true) {
+                        heading()
+                        stateDescription = if (isExpanded) "Expandido" else "Recolhido"
+                    }
+                    .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = if (isExpanded) "Recolher $title" else "Expandir $title",
+                        onClick = onToggleExpand
+                    )
                     .padding(vertical = 4.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -201,8 +341,7 @@ internal fun MatrixAccordionGroup(
                             text = title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { heading() }
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "${subjects.size} componentes · ${formatHoursPtBr(totalCha)}h",
@@ -212,14 +351,10 @@ internal fun MatrixAccordionGroup(
                     }
                 }
 
-                Icon(
-                    imageVector = if (isExpanded) {
-                        Icons.Default.KeyboardArrowUp
-                    } else {
-                        Icons.Default.KeyboardArrowDown
-                    },
-                    contentDescription = if (isExpanded) "Recolher" else "Expandir",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                CampusAccordionChevronCapsule(
+                    expanded = isExpanded,
+                    interactionSource = headerInteractionSource,
+                    reduceMotion = reduceMotion
                 )
             }
 
@@ -251,7 +386,8 @@ internal fun MatrixSubjectRow(
     isConsultationMode: Boolean,
     isDark: Boolean,
     minTouchTarget: Dp,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp)
 ) {
     val subject = evaluated.subject
     val deptColor = departmentColorFor(subject.departmentCode)
@@ -292,7 +428,7 @@ internal fun MatrixSubjectRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = minTouchTarget)
             .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(16.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = br.ufop.campus.ui.theme.campusCardBorder()
     ) {

@@ -216,3 +216,131 @@ internal struct ActivitiesFilterBarView: View {
         }
     }
 }
+
+internal struct ActivitiesFilterSheetView: View {
+    let activityTypes: [String]
+    let availableDisciplineNames: [String]
+    @Binding var selectedTypes: Set<String>
+    @Binding var onlyCompleted: Bool
+    @Binding var selectedDisciplineFilter: String
+    let onClose: () -> Void
+
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var minTouch: CGFloat {
+        appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
+    }
+
+    private var activeCount: Int {
+        ActivitiesView.countActiveFilters(
+            selectedTypes: selectedTypes,
+            onlyCompleted: onlyCompleted,
+            selectedDiscipline: selectedDisciplineFilter
+        )
+    }
+
+    var body: some View {
+        CampusSheetScaffold(
+            title: "Filtros de atividades",
+            subtitle: "Refine por tipo, status e disciplina",
+            onClose: onClose
+        ) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.xl) {
+                    if activeCount > 0 {
+                        HStack {
+                            Spacer()
+                            Button {
+                                selectedTypes.removeAll()
+                                onlyCompleted = false
+                                selectedDisciplineFilter = "Todas as disciplinas"
+                            } label: {
+                                Text("Limpar filtros")
+                                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                                    .foregroundStyle(activePalette.highlight(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
+                            .minimumTouchTarget(minTouch)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Tipo de atividade")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme))
+
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: CampusSpacing.sm)], alignment: .leading, spacing: CampusSpacing.sm) {
+                            ForEach(activityTypes, id: \.self) { type in
+                                let label = type == "Prova" ? "Provas" : (type == "Trabalho" ? "Trabalhos" : "Seminários")
+                                CampusFilterChip(
+                                    title: label,
+                                    isSelected: selectedTypes.contains(type)
+                                ) {
+                                    if selectedTypes.contains(type) {
+                                        selectedTypes.remove(type)
+                                    } else {
+                                        selectedTypes.insert(type)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Status")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme))
+
+                        CampusFilterChip(
+                            title: "Somente concluídas",
+                            isSelected: onlyCompleted
+                        ) {
+                            onlyCompleted.toggle()
+                        }
+                    }
+
+                    if availableDisciplineNames.count > 1 {
+                        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                            Text("Disciplina")
+                                .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme))
+
+                            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                                ForEach(availableDisciplineNames, id: \.self) { name in
+                                    CampusFilterChip(
+                                        title: name,
+                                        isSelected: selectedDisciplineFilter == name
+                                    ) {
+                                        selectedDisciplineFilter = name
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(CampusSpacing.lg)
+            }
+        } footer: {
+            Button(action: onClose) {
+                Text("Concluir")
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                    .foregroundStyle(activePalette.onPrimary(for: colorScheme))
+                    .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
+                            .fill(activePalette.primary(for: colorScheme))
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}

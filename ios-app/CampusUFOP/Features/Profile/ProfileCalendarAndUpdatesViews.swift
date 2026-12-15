@@ -9,10 +9,23 @@ internal struct ProfileCalendarSectionView: View {
     let onPrimaryAccent: Color
     let highContrast: Bool
     let minTouch: CGFloat
+    var defaultSemester: String = "2026.2"
     @Binding var selectedSemester: String
     @Binding var selectedCategory: String
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var isFiltersSheetPresented: Bool = false
+
+    internal static func countActiveFilters(
+        selectedSemester: String,
+        defaultSemester: String,
+        selectedCategory: String
+    ) -> Int {
+        var count = 0
+        if !defaultSemester.isEmpty && selectedSemester != defaultSemester { count += 1 }
+        if selectedCategory != "Todos" { count += 1 }
+        return count
+    }
 
     var body: some View {
         let semesters = ["2026.2", "2027.1", "2027.2"]
@@ -21,54 +34,47 @@ internal struct ProfileCalendarSectionView: View {
         let filtered = semEvents.filter {
             selectedCategory == "Todos" || $0.category == selectedCategory
         }
+        let activeFilterCount = Self.countActiveFilters(
+            selectedSemester: selectedSemester,
+            defaultSemester: defaultSemester,
+            selectedCategory: selectedCategory
+        )
+        let filterLabel = activeFilterCount > 0 ? "Filtros (\(activeFilterCount))" : "Filtros"
 
         VStack(alignment: .leading, spacing: 12) {
-            Text("Calendários Acadêmicos")
-                .font(CampusTheme.font(size: 16, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Semestre \(selectedSemester) · \(filtered.count)/\(semEvents.count) evento(s)")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .accessibilityAddTraits(.isHeader)
 
-            HStack(spacing: 8) {
-                ForEach(semesters, id: \.self) { sem in
-                    let isSelected = selectedSemester == sem
-                    Button {
-                        withAnimation(.snappy) {
-                            selectedSemester = sem
-                            selectedCategory = "Todos"
-                        }
-                    } label: {
-                        Text(sem)
-                            .font(CampusTheme.tabularFont(size: 13, weight: .bold))
-                            .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                }
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(categories, id: \.self) { cat in
-                        let isSelected = selectedCategory == cat
-                        Button {
-                            selectedCategory = cat
-                        } label: {
-                            Text(cat)
-                                .font(CampusTheme.font(size: 12, weight: .semibold))
-                                .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 34)
-                                .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
-                        }
-                        .buttonStyle(.plain)
+                    if selectedCategory != "Todos" {
+                        Text(selectedCategory)
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor))
+                    } else {
+                        Text("Marcos oficiais do calendário UFOP")
+                            .font(CampusTheme.font(size: 12, weight: .medium))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                 }
-            }
 
-            Text("\(filtered.count) evento(s) em \(selectedSemester)")
-                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
-                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                Spacer(minLength: 8)
+
+                CampusFilterChip(
+                    title: filterLabel,
+                    isSelected: activeFilterCount > 0,
+                    systemImage: "line.3.horizontal.decrease.circle"
+                ) {
+                    isFiltersSheetPresented = true
+                }
+                .accessibilityLabel(
+                    activeFilterCount > 0
+                        ? "Abrir filtros do calendário (\(activeFilterCount) ativos)"
+                        : "Abrir filtros do calendário"
+                )
+            }
 
             VStack(spacing: 10) {
                 ForEach(filtered) { ev in
@@ -98,6 +104,86 @@ internal struct ProfileCalendarSectionView: View {
                     .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
                 }
             }
+        }
+        .sheet(isPresented: $isFiltersSheetPresented) {
+            CampusSheetScaffold(
+                title: "Filtros do calendário",
+                subtitle: "Escolha o semestre e a categoria",
+                onClose: { isFiltersSheetPresented = false }
+            ) {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: CampusSpacing.xl) {
+                        if activeFilterCount > 0 {
+                            HStack {
+                                Spacer()
+                                Button {
+                                    selectedSemester = defaultSemester
+                                    selectedCategory = "Todos"
+                                } label: {
+                                    Text("Limpar filtros")
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
+                                        .foregroundStyle(accentColor.highlight(for: colorScheme))
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                            Text("Semestre")
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                            HStack(spacing: CampusSpacing.sm) {
+                                ForEach(semesters, id: \.self) { sem in
+                                    let count = calendarEvents.filter { $0.semester == sem }.count
+                                    CampusFilterChip(
+                                        title: "\(sem) (\(count))",
+                                        isSelected: selectedSemester == sem
+                                    ) {
+                                        selectedSemester = sem
+                                        selectedCategory = "Todos"
+                                    }
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                            Text("Categoria")
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: CampusSpacing.sm)], alignment: .leading, spacing: CampusSpacing.sm) {
+                                ForEach(categories, id: \.self) { cat in
+                                    CampusFilterChip(
+                                        title: cat,
+                                        isSelected: selectedCategory == cat
+                                    ) {
+                                        selectedCategory = cat
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(CampusSpacing.lg)
+                }
+            } footer: {
+                Button {
+                    isFiltersSheetPresented = false
+                } label: {
+                    Text("Concluir")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                        .foregroundStyle(onPrimaryAccent)
+                        .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
+                                .fill(primaryAccent)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 }

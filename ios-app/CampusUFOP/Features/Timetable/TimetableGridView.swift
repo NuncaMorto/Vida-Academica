@@ -22,8 +22,6 @@ public struct TimetableGridView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var selectedFilter: String = "Todas"
-    @State private var hideEmptyHours: Bool = true
-    @State private var isReducedMode: Bool = false
     @State private var pendingTemplateConfirm: UfopCurriculumTemplate?
     @State private var selectedCell: TimetableSlotCell?
     @State private var selectedFriendCell: TimetableSlotCell?
@@ -52,7 +50,21 @@ public struct TimetableGridView: View {
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
     private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
-    private var isHorizontalOrientation: Bool { store.timetableOrientation == "horizontal" }
+    private var isHorizontalOrientation: Bool {
+        isEmbeddedInStudies ? store.timetableEmbeddedHorizontal : store.timetableModalHorizontal
+    }
+    private var hideEmptyHoursBinding: Binding<Bool> {
+        Binding(
+            get: { !store.timetableFullDayGrid },
+            set: { store.timetableFullDayGrid = !$0 }
+        )
+    }
+    private var isReducedModeBinding: Binding<Bool> {
+        Binding(
+            get: { store.timetableReducedMode },
+            set: { store.timetableReducedMode = $0 }
+        )
+    }
 
     private var activeFriend: FriendSchedule? {
         guard let selectedId = store.selectedFriendScheduleId else { return nil }
@@ -112,7 +124,7 @@ public struct TimetableGridView: View {
             return timetable.slots.filter { matchingIds.contains($0.disciplineId) }
         }()
         let displayedTimeRanges: [String] = {
-            guard hideEmptyHours else { return timetable.timeRanges }
+            guard hideEmptyHoursBinding.wrappedValue else { return timetable.timeRanges }
             let nonEmpty = timetable.timeRanges.filter { timeRange in
                 filteredSlots.contains { $0.timeRange == timeRange }
             }
@@ -154,9 +166,10 @@ public struct TimetableGridView: View {
                             resolvedAccent: resolvedAccent,
                             highContrast: hc,
                             minTouch: minTouch,
+                            isEmbeddedInStudies: isEmbeddedInStudies,
                             selectedFilter: $selectedFilter,
-                            hideEmptyHours: $hideEmptyHours,
-                            isReducedMode: $isReducedMode,
+                            hideEmptyHours: hideEmptyHoursBinding,
+                            isReducedMode: isReducedModeBinding,
                             myBundleJson: cachedMyBundleJson,
                             mySuggestedFilename: mySuggestedFilename,
                             myShareTitle: myShareTitle,
@@ -171,7 +184,7 @@ public struct TimetableGridView: View {
                             timeRanges: displayedTimeRanges,
                             slots: filteredSlots,
                             isHorizontalOrientation: isHorizontalOrientation,
-                            isReducedMode: isReducedMode,
+                            isReducedMode: store.timetableReducedMode,
                             isRegular: isRegular,
                             isFriendMode: friend != nil,
                             todayWeekdayShort: todayWeekdayShort,
@@ -208,6 +221,19 @@ public struct TimetableGridView: View {
         .task(id: bundleCacheKey) {
             guard !bundleCacheKey.isFriendMode else { return }
             cachedMyBundleJson = store.exportMyGradeBundleJson(semester: store.selectedSemesterFilter)
+        }
+        .onAppear {
+            store.selectedFriendScheduleId = nil
+            let activeSem = store.studentProfile.activeSemester.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !activeSem.isEmpty, store.selectedSemesterFilter != activeSem {
+                store.selectedSemesterFilter = activeSem
+            }
+        }
+        .onChange(of: store.studentProfile.activeSemester) { _, nextSemester in
+            let trimmed = nextSemester.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, store.selectedSemesterFilter != trimmed {
+                store.selectedSemesterFilter = trimmed
+            }
         }
         .background(
             AirDropProximityBridge(

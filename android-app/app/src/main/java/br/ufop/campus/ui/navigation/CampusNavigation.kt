@@ -41,7 +41,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -56,11 +58,15 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.map.CampusMapController
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.core.map.resolveMapCampusIdFromProfile
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.agenda.AgendaScreen
 import br.ufop.campus.ui.course.CourseHubScreen
@@ -190,7 +196,25 @@ fun CampusNavigation(
         profileViewModel ?: ProfileViewModel(repository = repository).also { profileViewModel = it }
     }
 
+    val tabStateHolder = rememberSaveableStateHolder()
     val onboardingCompleted = themeAndPrefs.onboardingCompleted
+
+    LaunchedEffect(onboardingCompleted) {
+        if (!onboardingCompleted) {
+            CampusTab.primaryTabs.forEach { tab ->
+                tabStateHolder.removeState(tab.name)
+            }
+            selectedTab = CampusTab.TODAY
+            selectedStudiesSegment = StudiesSegment.SUBJECTS
+        }
+    }
+
+    LaunchedEffect(repository, onboardingCompleted) {
+        if (!onboardingCompleted) return@LaunchedEffect
+        withFrameNanos { }
+        val warmedVm = ensureProfileViewModel()
+        warmedVm.ensureCatalogLoaded(context)
+    }
     val studentAvatarPath = themeAndPrefs.studentAvatarPath
     val studentFullName = themeAndPrefs.studentFullName
     val avatarRefreshKey = themeAndPrefs.profileAvatarVersion
@@ -246,60 +270,73 @@ fun CampusNavigation(
     nonMapLayerVisibility.targetState = !isMapActive
     val isMapRenderVisible = isMapActive || !nonMapLayerVisibility.isIdle || !nonMapLayerVisibility.currentState
 
+    val hasGlobalModalOverlay = showDynamicGridModal ||
+        shouldShowGuidedTour ||
+        !onboardingCompleted ||
+        showReleaseNotesDialog ||
+        isUpdateDialogOpen ||
+        pendingIncomingGrade != null
+
     val renderNonMapTabContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = lastNonMapTab,
             transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
             label = "CampusMainTabTransition"
         ) { activeTab ->
-            when (activeTab) {
-                CampusTab.TODAY -> {
-                    AgendaScreen(
-                        repository = repository,
-                        onOpenLocationInMap = openMeetingInMap,
-                        onOpenUrgentDeadlines = {
-                            handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
-                        }
-                    )
+            tabStateHolder.SaveableStateProvider(activeTab.name) {
+                when (activeTab) {
+                    CampusTab.TODAY -> {
+                        AgendaScreen(
+                            repository = repository,
+                            onOpenLocationInMap = openMeetingInMap,
+                            onOpenUrgentDeadlines = {
+                                handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
+                            }
+                        )
+                    }
+                    CampusTab.STUDIES -> {
+                        StudiesScreen(
+                            repository = repository,
+                            selectedSegment = selectedStudiesSegment,
+                            onSelectSegment = { selectedStudiesSegment = it },
+                            pendingTimetableFriendId = pendingTimetableFriendId,
+                            onConsumeTimetableFriend = { pendingTimetableFriendId = null },
+                            onOpenLocationInMap = openMeetingInMap,
+                            isTimetableVisibleInForeground = selectedTab == CampusTab.STUDIES &&
+                                selectedStudiesSegment == StudiesSegment.TIMETABLE
+                        )
+                    }
+                    CampusTab.COURSE -> {
+                        val activeProfileVm = ensureProfileViewModel()
+                        CourseHubScreen(
+                            repository = repository,
+                            onOpenDynamicGrid = { showDynamicGridModal = true },
+                            hasExternalModalOverlay = hasGlobalModalOverlay,
+                            viewModel = activeProfileVm
+                        )
+                    }
+                    CampusTab.PROFILE -> {
+                        val activeProfileVm = ensureProfileViewModel()
+                        br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
+                            repository = repository,
+                            onOpenDynamicGrid = { showDynamicGridModal = true },
+                            onReplayGuidedTour = {
+                                CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
+                                selectedTab = CampusTab.TODAY
+                                tourReplayTrigger += 1
+                            },
+                            onCheckForUpdates = {
+                                AppUpdateManager.checkForUpdates(context, force = true)
+                                AppUpdateManager.openUpdateDialog()
+                            },
+                            onAppSecurityChanged = onAppSecurityChanged,
+                            onExitApp = onExitApp,
+                            hasExternalModalOverlay = hasGlobalModalOverlay,
+                            viewModel = activeProfileVm
+                        )
+                    }
+                    CampusTab.CAMPUS -> Unit
                 }
-                CampusTab.STUDIES -> {
-                    StudiesScreen(
-                        repository = repository,
-                        selectedSegment = selectedStudiesSegment,
-                        onSelectSegment = { selectedStudiesSegment = it },
-                        pendingTimetableFriendId = pendingTimetableFriendId,
-                        onConsumeTimetableFriend = { pendingTimetableFriendId = null },
-                        onOpenLocationInMap = openMeetingInMap
-                    )
-                }
-                CampusTab.COURSE -> {
-                    val activeProfileVm = ensureProfileViewModel()
-                    CourseHubScreen(
-                        repository = repository,
-                        onOpenDynamicGrid = { showDynamicGridModal = true },
-                        viewModel = activeProfileVm
-                    )
-                }
-                CampusTab.PROFILE -> {
-                    val activeProfileVm = ensureProfileViewModel()
-                    br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
-                        repository = repository,
-                        onOpenDynamicGrid = { showDynamicGridModal = true },
-                        onReplayGuidedTour = {
-                            CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
-                            selectedTab = CampusTab.TODAY
-                            tourReplayTrigger += 1
-                        },
-                        onCheckForUpdates = {
-                            AppUpdateManager.checkForUpdates(context, force = true)
-                            AppUpdateManager.openUpdateDialog()
-                        },
-                        onAppSecurityChanged = onAppSecurityChanged,
-                        onExitApp = onExitApp,
-                        viewModel = activeProfileVm
-                    )
-                }
-                CampusTab.CAMPUS -> Unit
             }
         }
     }
@@ -324,13 +361,55 @@ fun CampusNavigation(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val resolveDefaultMapCampusId: () -> String = {
+        val profile = runCatching { repository.getStudentProfile() }.getOrNull()
+        val raw = profile?.campusName?.takeIf { it.isNotBlank() }
+            ?: runCatching {
+                repository.getAcademicProfileSummary(
+                    profile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2"
+                ).activeCampus.city
+            }.getOrDefault("Ouro Preto")
+        resolveMapCampusIdFromProfile(raw)
+    }
+
     LaunchedEffect(selectedTab) {
         if (selectedTab == CampusTab.CAMPUS && mapController == null) {
             ensureMapController()
         } else if ((selectedTab == CampusTab.COURSE || selectedTab == CampusTab.PROFILE) && profileViewModel == null) {
             ensureProfileViewModel()
         }
-        mapController?.onMapTabActiveChanged(selectedTab == CampusTab.CAMPUS)
+        mapController?.onMapTabActiveChanged(
+            isActive = selectedTab == CampusTab.CAMPUS,
+            resetPrefs = CampusRepositoryHolder.loadMapInactivityResetPrefs(context),
+            defaultCampusId = resolveDefaultMapCampusId()
+        )
+    }
+
+    DisposableEffect(lifecycleOwner, mapController, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    mapController?.onAppForegroundChanged(
+                        isForeground = true,
+                        resetPrefs = CampusRepositoryHolder.loadMapInactivityResetPrefs(context),
+                        defaultCampusId = resolveDefaultMapCampusId()
+                    )
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    mapController?.onAppForegroundChanged(
+                        isForeground = false,
+                        resetPrefs = CampusRepositoryHolder.loadMapInactivityResetPrefs(context),
+                        defaultCampusId = resolveDefaultMapCampusId()
+                    )
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(pendingTargetTab, pendingTargetStudiesSegment, pendingTargetTabNonce) {
