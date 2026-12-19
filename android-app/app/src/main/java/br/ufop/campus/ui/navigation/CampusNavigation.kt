@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -134,6 +135,39 @@ fun resolveWidgetTargetDestination(widgetTarget: String?): CampusNavDestination 
 fun resolveIncomingGradeDestination(): CampusNavDestination =
     CampusNavDestination(CampusTab.STUDIES, StudiesSegment.TIMETABLE)
 
+/**
+ * Atualiza a pilha de retorno de abas raiz ao navegar de [fromTab] para [toTab].
+ *
+ * - Ir para [CampusTab.TODAY] limpa a pilha (Hoje é a raiz natural do app).
+ * - Deduplica ocorrências anteriores de [fromTab] e [toTab] para evitar ciclos.
+ */
+internal fun pushTabBackStack(
+    stack: List<CampusTab>,
+    fromTab: CampusTab,
+    toTab: CampusTab
+): List<CampusTab> {
+    if (fromTab == toTab) return stack
+    if (toTab == CampusTab.TODAY) return emptyList()
+    return stack.filterNot { it == fromTab || it == toTab } + fromTab
+}
+
+/**
+ * Resolve o destino de retorno ao pressionar Voltar na raiz de uma aba.
+ * Retorna `null` quando já está em [CampusTab.TODAY] com pilha vazia (permite sair do app).
+ */
+internal fun popTabBackStack(
+    stack: List<CampusTab>,
+    currentTab: CampusTab
+): Pair<CampusTab, List<CampusTab>>? {
+    if (stack.isNotEmpty()) {
+        return stack.last() to stack.dropLast(1)
+    }
+    if (currentTab != CampusTab.TODAY) {
+        return CampusTab.TODAY to emptyList()
+    }
+    return null
+}
+
 @Composable
 fun CampusNavigation(
     repository: CampusCoreRepository,
@@ -154,6 +188,7 @@ fun CampusNavigation(
 ) {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
+    var tabBackStackNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var selectedStudiesSegment by rememberSaveable { mutableStateOf(StudiesSegment.SUBJECTS) }
     var showDynamicGridModal by rememberSaveable { mutableStateOf(false) }
     var showReleaseNotesDialog by rememberSaveable { mutableStateOf(false) }
@@ -205,6 +240,7 @@ fun CampusNavigation(
                 tabStateHolder.removeState(tab.name)
             }
             selectedTab = CampusTab.TODAY
+            tabBackStackNames = emptyList()
             selectedStudiesSegment = StudiesSegment.SUBJECTS
         }
     }
@@ -230,17 +266,34 @@ fun CampusNavigation(
 
     val tabBounds = remember { mutableStateMapOf<CampusTab, Rect>() }
 
-    val handleSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit = { tab, segment ->
-        showDynamicGridModal = false
+    val tabBackStack = remember(tabBackStackNames) {
+        tabBackStackNames.mapNotNull { name ->
+            CampusTab.entries.firstOrNull { it.name == name }
+        }
+    }
+
+    val applySelectedTab: (CampusTab, Boolean) -> Unit = { tab, recordInBackStack ->
+        if (recordInBackStack && selectedTab != tab) {
+            tabBackStackNames = pushTabBackStack(
+                stack = tabBackStack,
+                fromTab = selectedTab,
+                toTab = tab
+            ).map { it.name }
+        }
         if (tab == CampusTab.CAMPUS) {
             ensureMapController()
         } else if (tab == CampusTab.COURSE || tab == CampusTab.PROFILE) {
             ensureProfileViewModel()
         }
+        selectedTab = tab
+    }
+
+    val handleSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit = { tab, segment ->
+        showDynamicGridModal = false
         if (tab == CampusTab.STUDIES && segment != null) {
             selectedStudiesSegment = segment
         }
-        selectedTab = tab
+        applySelectedTab(tab, true)
     }
     val handleSelectTab: (CampusTab) -> Unit = { tab ->
         handleSelectTabWithSegment(tab, null)
@@ -256,7 +309,7 @@ fun CampusNavigation(
             startTime = request.startTime,
             fallbackBuildingRaw = request.fallbackBuildingRaw
         )
-        selectedTab = CampusTab.CAMPUS
+        applySelectedTab(CampusTab.CAMPUS, true)
     }
 
     val isMapActive = selectedTab == CampusTab.CAMPUS
@@ -277,6 +330,16 @@ fun CampusNavigation(
         isUpdateDialogOpen ||
         pendingIncomingGrade != null
 
+    val canPopTabBack = !hasGlobalModalOverlay && (tabBackStack.isNotEmpty() || selectedTab != CampusTab.TODAY)
+    BackHandler(enabled = canPopTabBack) {
+        val popped = popTabBackStack(stack = tabBackStack, currentTab = selectedTab)
+        if (popped != null) {
+            val (previousTab, remainingStack) = popped
+            tabBackStackNames = remainingStack.map { it.name }
+            applySelectedTab(previousTab, false)
+        }
+    }
+
     val renderNonMapTabContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = lastNonMapTab,
@@ -291,6 +354,9 @@ fun CampusNavigation(
                             onOpenLocationInMap = openMeetingInMap,
                             onOpenUrgentDeadlines = {
                                 handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.ACTIVITIES)
+                            },
+                            onOpenTimetable = {
+                                handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.TIMETABLE)
                             }
                         )
                     }

@@ -3,6 +3,9 @@ package br.ufop.campus.ui.agenda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import br.ufop.campus.core.agenda.AcademicTermStatus
+import br.ufop.campus.core.agenda.computeNextSemesterLabel
+import br.ufop.campus.core.agenda.resolveAcademicTermStatus
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.core.ffi.AgendaDayOverview
 import br.ufop.campus.core.ffi.AgendaTimelineItem
@@ -88,6 +91,7 @@ data class AgendaUiState(
     val studentProfile: StudentProfile,
     val hasCoursesInSemester: Boolean = false,
     val nextClassPreview: NextClassPreview? = null,
+    val academicTermStatus: AcademicTermStatus? = null,
     val semesterRangeNotice: String? = null,
     val actionErrorMessage: String? = null,
     val isMonthCalendarExpanded: Boolean = false,
@@ -125,13 +129,16 @@ class AgendaViewModel(
         val initialStudentProfile = repository.getStudentProfile()
         val activeSemester = initialStudentProfile.activeSemester.ifBlank { "2026.2" }
         val initialAcademicSummary = repository.getAcademicProfileSummary(activeSemester)
-        val (initialIsoDate, initialSemesterNotice) = computeInitialIsoDateWithNotice(
-            profile = initialStudentProfile,
-            semester = activeSemester
-        )
+        val initialIsoDate = LocalDate.now().toString()
         val initialYearMonth = YearMonth.from(LocalDate.parse(initialIsoDate))
         val initialSemesterMonths = computeSemesterMonths(initialStudentProfile)
         val initialOverview = repository.getAgendaDay(initialIsoDate)
+        val initialAcademicEvents = loadAcademicEvents(activeSemester)
+        val initialTermStatus = computeAcademicTermStatus(
+            isoDate = initialIsoDate,
+            profile = initialStudentProfile,
+            calendarEvents = initialAcademicEvents
+        )
 
         _uiState = MutableStateFlow(
             AgendaUiState(
@@ -141,7 +148,8 @@ class AgendaViewModel(
                 studentProfile = initialStudentProfile,
                 hasCoursesInSemester = repository.listDisciplines(activeSemester, null).isNotEmpty(),
                 nextClassPreview = computeNextClassPreview(),
-                semesterRangeNotice = initialSemesterNotice,
+                academicTermStatus = initialTermStatus,
+                semesterRangeNotice = null,
                 actionErrorMessage = null,
                 displayedYearMonth = initialYearMonth,
                 semesterMonths = initialSemesterMonths,
@@ -150,7 +158,7 @@ class AgendaViewModel(
                     month = initialYearMonth.monthValue,
                     semester = activeSemester
                 ),
-                academicEvents = loadAcademicEvents(activeSemester),
+                academicEvents = initialAcademicEvents,
                 weekDaysWithEvents = computeWeekDaysWithEvents(initialOverview.weekDays),
                 urgentDeadlines = computeUrgentDeadlines(activeSemester)
             )
@@ -209,10 +217,17 @@ class AgendaViewModel(
             computeWeekDaysWithEvents(overview.weekDays)
         }
 
+        val updatedTermStatus = computeAcademicTermStatus(
+            isoDate = overview.isoDate,
+            profile = current.studentProfile,
+            calendarEvents = current.academicEvents
+        )
+
         _uiState.update { latest ->
             latest.copy(
                 selectedIsoDate = overview.isoDate,
                 dayOverview = overview,
+                academicTermStatus = updatedTermStatus,
                 displayedYearMonth = targetYm,
                 monthIndicators = indicators,
                 activeCheckIn = null,
@@ -650,6 +665,11 @@ class AgendaViewModel(
         val nextPreview = computeNextClassPreview()
         val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, activeSemester)
         val academicEvents = loadAcademicEvents(activeSemester)
+        val updatedTermStatus = computeAcademicTermStatus(
+            isoDate = currentIso,
+            profile = profile,
+            calendarEvents = academicEvents
+        )
         val weekDaysWithEvents = computeWeekDaysWithEvents(updatedOverview.weekDays)
         val urgentDeadlines = computeUrgentDeadlines(activeSemester)
 
@@ -663,6 +683,7 @@ class AgendaViewModel(
                 studentProfile = profile,
                 hasCoursesInSemester = hasCourses,
                 nextClassPreview = nextPreview,
+                academicTermStatus = if (latest.selectedIsoDate == currentIso) updatedTermStatus else latest.academicTermStatus,
                 semesterMonths = semesterMonths,
                 monthIndicators = if (latest.displayedYearMonth == ym) indicators else latest.monthIndicators,
                 academicEvents = academicEvents,
@@ -691,6 +712,23 @@ class AgendaViewModel(
         runCatching { repository.getAcademicCalendarEvents(semester) }
             .getOrDefault(emptyList())
             .sortedBy { it.eventDate }
+
+    private fun computeAcademicTermStatus(
+        isoDate: String,
+        profile: StudentProfile,
+        calendarEvents: List<AcademicCalendarEvent>
+    ): AcademicTermStatus {
+        val date = runCatching { LocalDate.parse(isoDate) }.getOrElse { LocalDate.now() }
+        val activeSemester = profile.activeSemester.ifBlank { "2026.2" }
+        val nextSemester = computeNextSemesterLabel(activeSemester)
+        val nextEvents = nextSemester?.let { loadAcademicEvents(it) }.orEmpty()
+        return resolveAcademicTermStatus(
+            date = date,
+            profile = profile,
+            calendarEvents = calendarEvents,
+            nextSemesterEvents = nextEvents
+        )
+    }
 
     private fun computeNextClassPreview(): NextClassPreview? {
         val today = LocalDate.now()

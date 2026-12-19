@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import br.ufop.campus.MainActivity
 import br.ufop.campus.R
+import br.ufop.campus.core.agenda.resolveAcademicTermStatus
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
@@ -413,9 +414,26 @@ object CampusNotificationScheduler {
             }
         }
 
+        val calendarEvents = runCatching { repository.getAcademicCalendarEvents(activeSemester) }
+            .getOrDefault(emptyList())
         val cancelledKeys = mutableSetOf<String>()
         for (offset in 0 until horizonDays.coerceIn(1, 14)) {
-            val iso = today.plusDays(offset.toLong()).format(ISO_DATE_FMT)
+            val targetDate = today.plusDays(offset.toLong())
+            val iso = targetDate.format(ISO_DATE_FMT)
+            val suppressClasses = profile != null && resolveAcademicTermStatus(
+                date = targetDate,
+                profile = profile,
+                calendarEvents = calendarEvents
+            ).shouldSuppressRegularClasses
+            if (suppressClasses) {
+                val targetDow = targetDate.dayOfWeek.value
+                for (slot in slots) {
+                    if (slot.dayOfWeek == targetDow) {
+                        cancelledKeys.add("${slot.slotId}@$iso")
+                    }
+                }
+                continue
+            }
             val dayOverview = runCatching { repository.getAgendaDay(iso) }.getOrNull() ?: continue
             for (item in dayOverview.items) {
                 val sid = item.slotId

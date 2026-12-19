@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.ufop.campus.core.agenda.AcademicTermPhase
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.TimelineItemKind
 import br.ufop.campus.core.map.MapMeetingFocusRequest
@@ -61,6 +62,7 @@ fun AgendaScreen(
     modifier: Modifier = Modifier,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
     onOpenUrgentDeadlines: () -> Unit = {},
+    onOpenTimetable: () -> Unit = {},
     viewModel: AgendaViewModel = viewModel(factory = AgendaViewModel.provideFactory(repository))
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -251,6 +253,19 @@ fun AgendaScreen(
                                 )
                             }
                         }
+                        uiState.academicTermStatus
+                            ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
+                            ?.let { termStatus ->
+                                item(key = "pane_left_term_status") {
+                                    AcademicTermStatusCard(
+                                        status = termStatus,
+                                        isDark = themeController.isDark,
+                                        largeTouchTargets = a11y.largeTouchTargets,
+                                        onOpenTimetable = onOpenTimetable,
+                                        onOpenActivities = onOpenUrgentDeadlines
+                                    )
+                                }
+                            }
                         if (uiState.urgentDeadlines.isNotEmpty()) {
                             item(key = "pane_left_urgent_deadlines") {
                                 UrgentDeadlinesRadarCard(
@@ -473,6 +488,21 @@ fun AgendaScreen(
                         onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                     )
                 }
+
+                // 3.0 Card contextual de Fim de Semestre / Exames Especiais / Férias / Recesso
+                uiState.academicTermStatus
+                    ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
+                    ?.let { termStatus ->
+                        item(key = "agenda_term_status") {
+                            AcademicTermStatusCard(
+                                status = termStatus,
+                                isDark = themeController.isDark,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onOpenTimetable = onOpenTimetable,
+                                onOpenActivities = onOpenUrgentDeadlines
+                            )
+                        }
+                    }
 
                 // 3a. Radar discreto de prazos urgentes (hoje/amanhã) -> salto para Estudos -> Atividades
                 if (uiState.urgentDeadlines.isNotEmpty()) {

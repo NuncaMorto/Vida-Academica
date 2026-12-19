@@ -92,6 +92,7 @@ object CampusRepositoryHolder {
                     },
                     asyncPersistence = true
                 )
+                DemoSeedBootstrap.seedIfDemoBuild(appContext, created)
                 instance = created
                 created
             }

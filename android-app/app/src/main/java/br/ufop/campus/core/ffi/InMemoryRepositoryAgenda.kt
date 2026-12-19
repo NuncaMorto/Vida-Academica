@@ -1,5 +1,7 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.core.agenda.AcademicTermPhase
+import br.ufop.campus.core.agenda.resolveAcademicTermStatus
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.temporal.IsoFields
@@ -71,6 +73,13 @@ internal fun InMemoryCampusRepository.getAgendaDayImpl(isoDate: String): AgendaD
             .filter { it.semester == activeSemester }
             .map { it.courseId }
             .toSet()
+        val calendarEvents = getAcademicCalendarEventsLocked(activeSemester)
+        val termStatus = resolveAcademicTermStatus(
+            date = date,
+            profile = studentProfile,
+            calendarEvents = calendarEvents
+        )
+        val suppressRegularClasses = termStatus.shouldSuppressRegularClasses
         val daySlots = slots.filter { it.dayOfWeek == dayOfWeek && it.courseId in semesterCourseIds }
         val slotsByCourse = daySlots.groupBy { it.courseId }
         val classItems = buildList {
@@ -78,6 +87,13 @@ internal fun InMemoryCampusRepository.getAgendaDayImpl(isoDate: String): AgendaD
                 val course = courses[courseId] ?: continue
                 val courseSlots = courseSlotsRaw.sortedBy { it.startTime }
                 val exam = findExamForCourseOnDateLocked(courseId, normalizedDate)
+                // Durante férias, recessos, feriados e período de Exames Especiais, suprime aulas regulares;
+                // mantém apenas prova/exame explicitamente agendado naquele dia durante Exames Especiais.
+                if (suppressRegularClasses) {
+                    if (termStatus.phase != AcademicTermPhase.SPECIAL_EXAMS || exam == null) {
+                        continue
+                    }
+                }
                 if (exam != null && courseSlots.isNotEmpty()) {
                     val primarySlot = courseSlots.first()
                     val mergedStart = courseSlots.minOf { it.startTime }
@@ -489,12 +505,23 @@ internal fun InMemoryCampusRepository.getMonthActivityIndicatorsImpl(
         endBound != null &&
         !endBound.isBefore(startBound)
 
+    val calendarEvents = getAcademicCalendarEventsLocked(cleanSemester)
     val result = linkedMapOf<Int, DayActivityIndicator>()
     for (day in 1..daysInMonth) {
         val date = ym.atDay(day)
         val iso = date.toString()
+        val termStatus = if (cleanSemester == studentProfile.activeSemester) {
+            resolveAcademicTermStatus(
+                date = date,
+                profile = studentProfile,
+                calendarEvents = calendarEvents
+            )
+        } else {
+            null
+        }
         val inBounds = if (enforceBounds) !date.isBefore(startBound) && !date.isAfter(endBound) else true
-        val daySlots = if (inBounds) slotsByDay[date.dayOfWeek.value].orEmpty() else emptyList()
+        val allowRegularClasses = inBounds && (termStatus?.shouldSuppressRegularClasses != true)
+        val daySlots = if (allowRegularClasses) slotsByDay[date.dayOfWeek.value].orEmpty() else emptyList()
         val dayCommitments = commitmentsByDate[iso].orEmpty()
         val dayAssessmentCourses = assessmentsByDate[iso].orEmpty()
 

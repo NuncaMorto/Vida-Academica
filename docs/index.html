@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261202-2" />
+  <link rel="stylesheet" href="styles.css?v=20261219-1" />
 </head>
 <body>
   <header class="site-header">
@@ -40,6 +40,7 @@
 
       <div class="header-right">
         <nav class="nav-links" aria-label="Seções da página">
+          <a href="#telas">Telas</a>
           <a href="#recursos">Recursos</a>
           <a href="#instalar">Instalar</a>
           <a href="#novidades">Novidades</a>
@@ -814,6 +815,180 @@
             <dd class="spec-label">Código aberto sob licença GNU GPLv3</dd>
           </div>
         </dl>
+      </div>
+    </section>
+
+    <section class="section showcase-section" id="telas">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-eyebrow">Telas reais</p>
+            <h2>Por dentro do Vida Acadêmica no Android</h2>
+            <p class="section-sub">Capturas reais do aplicativo em execução com Material 3, modo escuro nativo e núcleo offline em Rust.</p>
+          </div>
+        </div>
+
+        <div class="showcase-grid">
+          <div class="showcase-device-col">
+            <div class="android-mockup" id="showcase-mockup" aria-label="Mockup de smartphone Android exibindo telas reais do aplicativo">
+              <span class="android-btn android-btn-vol-up" aria-hidden="true"></span>
+              <span class="android-btn android-btn-vol-down" aria-hidden="true"></span>
+              <span class="android-btn android-btn-power" aria-hidden="true"></span>
+
+              <div class="android-bezel">
+                <div class="android-screen">
+                  <span class="android-punch-hole" aria-hidden="true"></span>
+                  <img
+                    id="showcase-img"
+                    class="android-screenshot"
+                    src="screenshots/hoje.jpg"
+                    alt="Tela Hoje do Vida Acadêmica exibindo agenda do dia, exames especiais, radar de prazos e compromisso de IC"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="showcase-controls">
+              <button class="showcase-arrow" type="button" id="showcase-prev" aria-label="Tela anterior">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <div class="showcase-counter-wrap">
+                <span class="showcase-counter tabular" id="showcase-counter">01 / 08</span>
+                <span class="showcase-active-title" id="showcase-active-title">Hoje · Agenda inteligente</span>
+              </div>
+              <button class="showcase-arrow" type="button" id="showcase-next" aria-label="Próxima tela">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="showcase-list" role="tablist" aria-label="Escolher captura de tela do aplicativo">
+            <button
+              class="showcase-item is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-shot-index="0"
+              data-src="screenshots/hoje.jpg"
+              data-title="Hoje · Agenda inteligente"
+              data-alt="Tela Hoje do Vida Acadêmica exibindo agenda do dia, exames especiais, radar de prazos e compromisso de IC"
+            >
+              <span class="showcase-item-badge">Hoje</span>
+              <strong class="showcase-item-title">Agenda do dia e radar de prazos</strong>
+              <span class="showcase-item-desc">Próxima aula, clima do campus, modo automático de exames/férias e compromissos de IC.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="1"
+              data-src="screenshots/materias.jpg"
+              data-title="Estudos · Matérias e faltas"
+              data-alt="Tela Estudos Matérias mostrando cards de disciplinas com contagem de faltas e limite de 25 por cento"
+            >
+              <span class="showcase-item-badge">Estudos</span>
+              <strong class="showcase-item-title">Matérias e limite de 25% de faltas</strong>
+              <span class="showcase-item-desc">Acompanhamento visual por disciplina com cores por departamento e barra de frequência.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="2"
+              data-src="screenshots/atividades.jpg"
+              data-title="Estudos · Atividades e provas"
+              data-alt="Tela Estudos Atividades listando provas, trabalhos e listas agrupados por semana"
+            >
+              <span class="showcase-item-badge">Estudos</span>
+              <strong class="showcase-item-title">Provas, trabalhos e entregas</strong>
+              <span class="showcase-item-desc">Prazos agrupados por horizonte com destaque para entregas da semana e filtros rápidos.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="3"
+              data-src="screenshots/grade.jpg"
+              data-title="Estudos · Grade semanal"
+              data-alt="Tela Grade Semanal com horários coloridos por departamento e compartilhamento de grade"
+            >
+              <span class="showcase-item-badge">Estudos</span>
+              <strong class="showcase-item-title">Grade semanal e comparação</strong>
+              <span class="showcase-item-desc">Visualização por blocos de horário com salas, legenda por departamento e troca entre amigos.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="4"
+              data-src="screenshots/mapa-campus.jpg"
+              data-title="Campus · Mapa 2D offline"
+              data-alt="Mapa 2D offline do Campus Morro do Cruzeiro mostrando ICEB, Escola de Minas, RU e pontos de ônibus"
+            >
+              <span class="showcase-item-badge">Campus</span>
+              <strong class="showcase-item-title">Mapa 2D offline do campus</strong>
+              <span class="showcase-item-desc">Motor vetorial em Rust com prédios, RU, pontos de ônibus, salas livres e filtros instantâneos.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="5"
+              data-src="screenshots/mapa-indoor.jpg"
+              data-title="Campus · Planta indoor por andar"
+              data-alt="Zoom indoor da Escola de Minas e Biblioteca BIBEM no mapa 2D offline com seletor de andares"
+            >
+              <span class="showcase-item-badge">Campus</span>
+              <strong class="showcase-item-title">Planta indoor e andares</strong>
+              <span class="showcase-item-desc">Zoom detalhado dentro dos prédios com salas, bibliotecas, cantina e seletor de pavimento.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="6"
+              data-src="screenshots/curso.jpg"
+              data-title="Curso · Grade Dinâmica e Matriz"
+              data-alt="Tela Curso exibindo CRE, integralização, Planejador de Semestre, Grade Dinâmica e Matriz Curricular"
+            >
+              <span class="showcase-item-badge">Curso</span>
+              <strong class="showcase-item-title">Grade Dinâmica, Matriz e CRE</strong>
+              <span class="showcase-item-desc">Planejador sem conflitos, catálogo dos 54 cursos, importação de PDFs e calendário oficial.</span>
+            </button>
+
+            <button
+              class="showcase-item"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-shot-index="7"
+              data-src="screenshots/perfil.jpg"
+              data-title="Perfil · Aparência e privacidade"
+              data-alt="Tela Perfil com identidade acadêmica, configurações de aparência, segurança e backup criptografado"
+            >
+              <span class="showcase-item-badge">Perfil</span>
+              <strong class="showcase-item-title">Identidade, 9 paletas e backup</strong>
+              <span class="showcase-item-desc">Configurações de temas, notificações, acessibilidade, atualizações e backup protegido por senha.</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -509,7 +509,101 @@ async function hydrateReleases() {
   }
 }
 
+function initScreenshotShowcase() {
+  const items = Array.from(document.querySelectorAll(".showcase-item[data-src]"));
+  const img = $("showcase-img");
+  const counterEl = $("showcase-counter");
+  const titleEl = $("showcase-active-title");
+  const prevBtn = $("showcase-prev");
+  const nextBtn = $("showcase-next");
+  const mockup = $("showcase-mockup");
+  if (!items.length || !img) return;
+
+  let activeIndex = 0;
+  let swapTimer = null;
+
+  // Pré-carrega discretamente as demais capturas para troca instantânea
+  items.slice(1).forEach((item) => {
+    const src = item.getAttribute("data-src");
+    if (src) {
+      const preload = new Image();
+      preload.src = src;
+    }
+  });
+
+  function renderIndex(nextIndex, animate = true) {
+    const total = items.length;
+    activeIndex = ((nextIndex % total) + total) % total;
+    const activeItem = items[activeIndex];
+    const nextSrc = activeItem.getAttribute("data-src") || "";
+    const nextAlt = activeItem.getAttribute("data-alt") || "";
+    const nextTitle = activeItem.getAttribute("data-title") || "";
+
+    items.forEach((btn, idx) => {
+      const isCurrent = idx === activeIndex;
+      btn.classList.toggle("is-active", isCurrent);
+      btn.setAttribute("aria-selected", isCurrent ? "true" : "false");
+    });
+
+    if (counterEl) {
+      counterEl.textContent = `${String(activeIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+    }
+    if (titleEl) {
+      titleEl.textContent = nextTitle;
+    }
+
+    if (swapTimer) {
+      clearTimeout(swapTimer);
+      swapTimer = null;
+    }
+
+    if (animate && img.getAttribute("src") !== nextSrc) {
+      img.classList.add("is-swapping");
+      swapTimer = setTimeout(() => {
+        img.src = nextSrc;
+        img.alt = nextAlt;
+        requestAnimationFrame(() => img.classList.remove("is-swapping"));
+      }, 90);
+    } else {
+      img.src = nextSrc;
+      img.alt = nextAlt;
+      img.classList.remove("is-swapping");
+    }
+  }
+
+  items.forEach((btn, idx) => {
+    btn.addEventListener("click", () => renderIndex(idx));
+  });
+
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => renderIndex(activeIndex - 1));
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => renderIndex(activeIndex + 1));
+  }
+
+  if (mockup) {
+    let touchStartX = null;
+    mockup.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+    mockup.addEventListener("touchend", (e) => {
+      if (touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 40) {
+        renderIndex(dx < 0 ? activeIndex + 1 : activeIndex - 1);
+      }
+    }, { passive: true });
+  }
+
+  renderIndex(0, false);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initThemeAndPreviewControls();
+  initScreenshotShowcase();
   hydrateReleases();
 });

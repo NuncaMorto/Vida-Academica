@@ -94,6 +94,16 @@ internal enum class CourseSubView(val title: String) {
     DOCUMENTS_PDF("Importar Documentos (PDF)")
 }
 
+internal data class CourseHubRouteState(
+    val subView: CourseSubView?
+) {
+    val depth: Int
+        get() = if (subView == null) 0 else 1
+}
+
+internal fun resolveParentCourseRouteState(state: CourseHubRouteState): CourseHubRouteState? =
+    if (state.subView != null) CourseHubRouteState(subView = null) else null
+
 private data class CourseCanonicalEntry(
     val id: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -631,16 +641,17 @@ fun CourseHubScreen(
         }
     } else {
         CampusPredictiveSubViewHost(
-            currentState = activeSubView,
-            parentStateOf = { current -> if (current != null) null else null },
-            depthOf = { current -> if (current == null) 0 else 1 },
+            currentState = CourseHubRouteState(activeSubView),
+            parentStateOf = ::resolveParentCourseRouteState,
+            depthOf = { it.depth },
             hasModalOverlay = hasCourseModalOverlay,
             reduceMotion = a11y.reduceMotion,
             useTwoPaneLayout = false,
             onBackCommit = { activeSubView = null },
             label = "CourseHubPredictiveSubViewHost",
             modifier = modifier.fillMaxSize()
-        ) { layerSubView ->
+        ) { routeState ->
+            val layerSubView = routeState.subView
             val layerScroll = if (layerSubView == null) overviewScrollState else contentScrollState
 
             Column(

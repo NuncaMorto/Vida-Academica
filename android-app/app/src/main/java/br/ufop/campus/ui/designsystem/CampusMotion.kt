@@ -127,6 +127,49 @@ object CampusMotion {
                     slideOutHorizontally(tween(140, easing = FastOutSlowInEasing)) { -dir * it / 16 })
         }
 
+    /**
+     * Transição hierárquica pai ↔ filho para sub-telas (`Perfil → Configurações → Seção`, `Curso → Subtela`).
+     *
+     * Mantém a tela mais profunda acima (`targetZIndex`) tanto na entrada quanto na saída, com
+     * desaceleração suave (`DecelerateEasing`) e `fadeOut` estendido no pop para evitar corte brusco.
+     */
+    fun hierarchicalSubViewTransform(
+        reduceMotion: Boolean,
+        forward: Boolean,
+        targetZIndex: Float = if (forward) 1f else 0f
+    ): ContentTransform =
+        if (reduceMotion) {
+            ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                targetContentZIndex = targetZIndex
+            )
+        } else if (forward) {
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    tween(220, easing = DecelerateEasing)
+                ) { it / 5 } + fadeIn(tween(170, easing = LinearOutSlowInEasing)),
+                initialContentExit = slideOutHorizontally(
+                    tween(220, easing = DecelerateEasing)
+                ) { -it / 16 } +
+                    scaleOut(tween(220, easing = DecelerateEasing), targetScale = 0.97f) +
+                    fadeOut(tween(180, easing = LinearOutSlowInEasing)),
+                targetContentZIndex = targetZIndex
+            )
+        } else {
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    tween(230, easing = DecelerateEasing)
+                ) { -it / 16 } +
+                    scaleIn(tween(230, easing = DecelerateEasing), initialScale = 0.97f) +
+                    fadeIn(tween(190, easing = LinearOutSlowInEasing)),
+                initialContentExit = slideOutHorizontally(
+                    tween(230, easing = DecelerateEasing)
+                ) { it / 4 } + fadeOut(tween(200, easing = LinearOutSlowInEasing)),
+                targetContentZIndex = targetZIndex
+            )
+        }
+
     fun iconPopTransform(reduceMotion: Boolean): ContentTransform =
         if (reduceMotion) {
             EnterTransition.None togetherWith ExitTransition.None

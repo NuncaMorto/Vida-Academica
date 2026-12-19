@@ -57,6 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
+import br.ufop.campus.core.agenda.AcademicTermPhase
+import br.ufop.campus.core.agenda.AcademicTermStatus
+import br.ufop.campus.ui.components.formatIsoToBrDate
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusLimits
@@ -647,3 +650,167 @@ internal fun UrgentDeadlinesRadarCard(
         }
     }
 }
+
+/**
+ * Card editorial contextual exibido na Agenda durante reta final de semestre, período de
+ * exames especiais, feriados/recessos ou férias — oferecendo contagem regressiva e atalho discreto.
+ */
+@Composable
+internal fun AcademicTermStatusCard(
+    status: AcademicTermStatus,
+    isDark: Boolean,
+    largeTouchTargets: Boolean,
+    onOpenTimetable: () -> Unit,
+    onOpenActivities: () -> Unit
+) {
+    if (status.phase == AcademicTermPhase.IN_TERM) return
+
+    val (badgeLabel, titleText, subtitleText, actionLabel, onActionClick) = when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM -> {
+            val nextLabel = status.nextSemesterLabel
+            val nextDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
+            val days = status.daysUntilNextSemester
+            val subtitle = if (nextLabel != null && nextDate != null && days != null) {
+                val daysPhrase = when (days) {
+                    0 -> "começa hoje"
+                    1 -> "falta 1 dia"
+                    else -> "faltam $days dias"
+                }
+                "Semestre ${status.activeSemester} encerrado · $daysPhrase para $nextLabel ($nextDate). Compromissos pessoais seguem ativos."
+            } else {
+                "Semestre ${status.activeSemester} encerrado · aulas regulares pausadas; compromissos pessoais seguem ativos."
+            }
+            TermCardCopy("FÉRIAS", "Boas férias!", subtitle, "Ver grade", onOpenTimetable)
+        }
+        AcademicTermPhase.PRE_TERM_BREAK -> {
+            val startDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
+            val days = status.daysUntilNextSemester
+            val subtitle = if (startDate != null && days != null) {
+                val daysPhrase = if (days == 1) "Falta 1 dia" else "Faltam $days dias"
+                "$daysPhrase para o início das aulas ($startDate). Compromissos pessoais seguem ativos."
+            } else {
+                "Aulas regulares ainda não começaram; compromissos pessoais seguem ativos."
+            }
+            TermCardCopy("RECESSO", "Aguardando ${status.activeSemester}", subtitle, "Ver grade", onOpenTimetable)
+        }
+        AcademicTermPhase.SPECIAL_EXAMS -> {
+            val days = status.daysRemainingInTerm
+            val suffix = when {
+                days == null -> ""
+                days == 0 -> " · último dia hoje"
+                days == 1 -> " · falta 1 dia"
+                else -> " · faltam $days dias"
+            }
+            TermCardCopy(
+                badge = "EXAMES ESPECIAIS",
+                title = "Aulas regulares encerradas",
+                subtitle = "Janela de exames especiais de ${status.activeSemester}$suffix. Exames agendados e compromissos pessoais seguem visíveis.",
+                actionLabel = "Ver atividades",
+                onAction = onOpenActivities
+            )
+        }
+        AcademicTermPhase.FINALS_STRETCH -> {
+            val days = status.daysRemainingInTerm ?: 0
+            val title = when (days) {
+                0 -> "Último dia de aulas regulares (${status.activeSemester})"
+                1 -> "Falta 1 dia para encerrar as aulas (${status.activeSemester})"
+                else -> "Faltam $days dias para encerrar as aulas (${status.activeSemester})"
+            }
+            TermCardCopy(
+                badge = "RETA FINAL",
+                title = title,
+                subtitle = "Revise provas, entregas e faltas antes do encerramento do período letivo.",
+                actionLabel = "Ver atividades",
+                onAction = onOpenActivities
+            )
+        }
+        AcademicTermPhase.HOLIDAY_OR_RECESS -> {
+            TermCardCopy(
+                badge = "SEM AULAS",
+                title = status.activeEventTitle ?: "Feriado ou recesso acadêmico",
+                subtitle = "Aulas regulares suspensas nesta data; compromissos pessoais seguem normalmente.",
+                actionLabel = "Ver grade",
+                onAction = onOpenTimetable
+            )
+        }
+        AcademicTermPhase.IN_TERM -> return
+    }
+
+    val accentBase = when (status.phase) {
+        AcademicTermPhase.FINALS_STRETCH, AcademicTermPhase.SPECIAL_EXAMS ->
+            if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val accentColor = accessibleTextColor(accentBase, isDarkSurface = isDark)
+    val minTouchHeight = if (largeTouchTargets) 56.dp else 48.dp
+
+    CampusSurfaceCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = minTouchHeight)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$badgeLabel: $titleText. $subtitleText Toque para $actionLabel."
+            },
+        useSurface2 = true,
+        onClick = onActionClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor
+                )
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+private data class TermCardCopy(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val actionLabel: String,
+    val onAction: () -> Unit
+)
