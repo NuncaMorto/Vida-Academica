@@ -1,6 +1,7 @@
 package br.ufop.campus.core.security
 
 import android.content.Context
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.ByteArrayInputStream
@@ -19,6 +20,27 @@ import java.util.Locale
 object SecurePdfProcessor {
 
     private const val MAX_SECURE_WIPE_BYTES = 2L * 1024L * 1024L
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var pdfBoxInitialized: Boolean = false
+
+    fun registerAppContext(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private fun ensurePdfBoxInitialized() {
+        if (pdfBoxInitialized) return
+        val ctx = appContext ?: return
+        synchronized(this) {
+            if (!pdfBoxInitialized) {
+                runCatching { PDFBoxResourceLoader.init(ctx) }
+                pdfBoxInitialized = true
+            }
+        }
+    }
 
     private val PROTECTED_DIRECTORIES = setOf(
         "feedback_queue",
@@ -42,6 +64,7 @@ object SecurePdfProcessor {
     }
 
     fun loadDocumentInMemoryOnly(pdfBytes: ByteArray): PDDocument {
+        ensurePdfBoxInitialized()
         return PDDocument.load(
             ByteArrayInputStream(pdfBytes),
             MemoryUsageSetting.setupMainMemoryOnly()

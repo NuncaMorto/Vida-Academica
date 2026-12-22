@@ -1,9 +1,11 @@
 package br.ufop.campus.core.agenda
 
 import br.ufop.campus.core.ffi.AcademicCalendarEvent
+import br.ufop.campus.core.ffi.DemoSeedBootstrap
 import br.ufop.campus.core.ffi.InMemoryCampusRepository
 import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.notifications.CampusNotificationScheduler
+import br.ufop.campus.ui.agenda.resolveAcademicTermBannerCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -218,5 +220,27 @@ class AcademicTermStatusTest {
                 "${slot.slotId}@2027-01-11" in planningInput.cancelledSlotDateKeys
             }
         )
+    }
+
+    @Test
+    fun bannerCopyHighlightsVacationReturnDateAndDemoSeedPopulatesTranscript() {
+        val vacation = resolveAcademicTermStatus(
+            date = LocalDate.of(2026, 12, 24),
+            profile = profile2026_2,
+            calendarEvents = events2026_2,
+            nextSemesterEvents = events2027_1
+        )
+        val copy = requireNotNull(resolveAcademicTermBannerCopy(vacation))
+        assertEquals("FÉRIAS", copy.badge)
+        assertTrue(copy.title.contains("Boas férias"))
+        assertTrue(copy.subtitle.contains("22/02/2027"))
+        assertTrue(copy.subtitle.contains("2027.1"))
+
+        val demoRepo = InMemoryCampusRepository()
+        DemoSeedBootstrap.seedDemoShowcase(demoRepo, today = LocalDate.of(2026, 12, 22))
+        val cre = demoRepo.getAcademicCreReport()
+        assertEquals(5, cre.totalApproved)
+        assertTrue(cre.overallCre > 8.0)
+        assertEquals("2026-12-23", demoRepo.getStudentProfile().semesterEndDate)
     }
 }

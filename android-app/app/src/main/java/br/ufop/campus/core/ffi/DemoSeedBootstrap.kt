@@ -30,8 +30,10 @@ object DemoSeedBootstrap {
     ) {
         if (repository.listDisciplines(DEMO_SEMESTER, null).isNotEmpty()) return
 
-        val semesterStart = today.minusDays(45).toString()
-        val semesterEnd = today.plusDays(65).toString()
+        val inOfficial2026_2Window = !today.isBefore(LocalDate.of(2026, 8, 1)) &&
+            today.isBefore(LocalDate.of(2027, 2, 22))
+        val semesterStart = if (inOfficial2026_2Window) "2026-08-24" else today.minusDays(45).toString()
+        val semesterEnd = if (inOfficial2026_2Window) "2026-12-23" else today.plusDays(65).toString()
 
         repository.saveStudentProfile(
             StudentProfile(
@@ -163,13 +165,14 @@ object DemoSeedBootstrap {
             HISTÓRICO ESCOLAR
             Aluno: Gabriel Moreira   Matrícula: 26.1.4018
             Curso: Engenharia de Controle e Automação
-            2026/1 ARQ700 EXPRESSAO GRAFICA 60 8.6 AP
-            2026/1 BCC703 FUNDAMENTOS DE PROGRAMACAO 60 9.2 AP
-            2026/1 CAT410 INTRODUCAO A ENGENHARIA DE CONTROLE E AUTOMACAO 30 9.5 AP
-            2026/1 MTM122 CALCULO DIFERENCIAL E INTEGRAL I 90 8.1 AP
-            2026/1 MTM730 GEOMETRIA ANALITICA E ALGEBRA LINEAR 60 8.4 AP
+            2026/1 ARQ700 - Expressão Gráfica 60/72 8,6 0/72 AP
+            2026/1 BCC703 - Fundamentos de Programação 60/72 9,2 0/72 AP
+            2026/1 CAT410 - Introdução à Engenharia de Controle e Automação 30/36 9,5 0/36 AP
+            2026/1 MTM122 - Cálculo Diferencial e Integral I 90/108 8,1 2/108 AP
+            2026/1 MTM730 - Geometria Analítica e Álgebra Linear 60/72 8,4 0/72 AP
         """.trimIndent()
         runCatching { repository.importAcademicTranscriptText(demoTranscriptText) }
+        runCatching { repository.setTotalRequiredHours(3390) }
 
         // 1 grade de amiga para demonstração da comparação de horários livres na Grade Semanal
         val friendPayload = """

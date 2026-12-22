@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -79,6 +82,12 @@ fun CampusMapScreen(
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
     var showBusSchedulesSheet by remember { mutableStateOf(false) }
 
+    LaunchedEffect(isActive) {
+        if (!isActive && showBusSchedulesSheet) {
+            showBusSchedulesSheet = false
+        }
+    }
+
     BackHandler(enabled = isActive && isPlaceDetailOpen && !showBusSchedulesSheet) {
         controller.clearSelection()
     }
@@ -87,7 +96,22 @@ fun CampusMapScreen(
         modifier = modifier
             .fillMaxSize()
             .focusProperties { canFocus = isActive }
-            .then(if (!isActive) Modifier.clearAndSetSemantics {} else Modifier)
+            .then(
+                if (!isActive) {
+                    Modifier
+                        .clearAndSetSemantics {}
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                } else {
+                    Modifier
+                }
+            )
     ) {
         CampusMapCanvas(
             controller = controller,
@@ -110,6 +134,7 @@ fun CampusMapScreen(
                 controller = controller,
                 hudStartPadding = hudStartPadding,
                 isDark = isDark,
+                isActive = isActive,
                 isBusScheduleOpen = showBusSchedulesSheet,
                 onOpenBusSchedules = { showBusSchedulesSheet = true }
             )
@@ -138,6 +163,7 @@ private fun CampusMapTopHud(
     controller: CampusMapController,
     hudStartPadding: Dp,
     isDark: Boolean,
+    isActive: Boolean,
     isBusScheduleOpen: Boolean,
     onOpenBusSchedules: () -> Unit,
     modifier: Modifier = Modifier
@@ -159,6 +185,7 @@ private fun CampusMapTopHud(
             query = topState.searchQuery,
             hasActiveFilters = topState.activePoiFilter != null || topState.isFreeRoomsModeEnabled,
             isDark = isDark,
+            isInteractive = isActive,
             onQueryChange = { newQuery ->
                 if (newQuery.isNotBlank() && topState.isFreeRoomsModeEnabled) {
                     controller.setFreeRoomsMode(false)

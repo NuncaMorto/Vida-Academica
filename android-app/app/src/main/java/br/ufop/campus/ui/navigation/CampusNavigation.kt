@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,8 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -191,6 +194,10 @@ fun CampusNavigation(
     var tabBackStackNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var selectedStudiesSegment by rememberSaveable { mutableStateOf(StudiesSegment.SUBJECTS) }
     var showDynamicGridModal by rememberSaveable { mutableStateOf(false) }
+    var showSemesterPlannerModal by rememberSaveable { mutableStateOf(false) }
+    var showCurriculumMatrixModal by rememberSaveable { mutableStateOf(false) }
+    var curriculumMatrixInitialQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var curriculumMatrixAllowSelection by rememberSaveable { mutableStateOf(true) }
     var showReleaseNotesDialog by rememberSaveable { mutableStateOf(false) }
     var checkedAutoReleaseNotes by rememberSaveable { mutableStateOf(false) }
     var pendingTimetableFriendId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -248,6 +255,7 @@ fun CampusNavigation(
     LaunchedEffect(repository, onboardingCompleted) {
         if (!onboardingCompleted) return@LaunchedEffect
         withFrameNanos { }
+        kotlinx.coroutines.delay(900L)
         val warmedVm = ensureProfileViewModel()
         warmedVm.ensureCatalogLoaded(context)
     }
@@ -290,6 +298,8 @@ fun CampusNavigation(
 
     val handleSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit = { tab, segment ->
         showDynamicGridModal = false
+        showSemesterPlannerModal = false
+        showCurriculumMatrixModal = false
         if (tab == CampusTab.STUDIES && segment != null) {
             selectedStudiesSegment = segment
         }
@@ -301,6 +311,8 @@ fun CampusNavigation(
 
     val openMeetingInMap: (MapMeetingFocusRequest) -> Unit = { request ->
         showDynamicGridModal = false
+        showSemesterPlannerModal = false
+        showCurriculumMatrixModal = false
         val controller = ensureMapController()
         controller.resolveMeetingAsync(
             courseCode = request.courseCode,
@@ -324,6 +336,8 @@ fun CampusNavigation(
     val isMapRenderVisible = isMapActive || !nonMapLayerVisibility.isIdle || !nonMapLayerVisibility.currentState
 
     val hasGlobalModalOverlay = showDynamicGridModal ||
+        showSemesterPlannerModal ||
+        showCurriculumMatrixModal ||
         shouldShowGuidedTour ||
         !onboardingCompleted ||
         showReleaseNotesDialog ||
@@ -377,6 +391,12 @@ fun CampusNavigation(
                         CourseHubScreen(
                             repository = repository,
                             onOpenDynamicGrid = { showDynamicGridModal = true },
+                            onOpenSemesterPlanner = { showSemesterPlannerModal = true },
+                            onOpenCurriculumMatrix = { courseQuery ->
+                                curriculumMatrixInitialQuery = courseQuery
+                                curriculumMatrixAllowSelection = true
+                                showCurriculumMatrixModal = true
+                            },
                             hasExternalModalOverlay = hasGlobalModalOverlay,
                             viewModel = activeProfileVm
                         )
@@ -554,6 +574,14 @@ fun CampusNavigation(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.background)
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Final)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
                                 .padding(start = adaptive.verticalIslandClearanceDp.dp)
                                 .statusBarsPadding()
                         ) {
@@ -603,6 +631,14 @@ fun CampusNavigation(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Final)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
                     ) {
                         Box(
                             modifier = Modifier
@@ -612,23 +648,34 @@ fun CampusNavigation(
                             renderNonMapTabContent()
                         }
 
-                        // Scrim Inferior contínuo na cor exata do Canvas para evitar vazamento de texto sob a barra flutuante
-                        Box(
+                        // Scrim Inferior contínuo cobrindo barra flutuante + navegação do sistema (gestos ou 3 botões)
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(124.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                                            MaterialTheme.colorScheme.background,
-                                            MaterialTheme.colorScheme.background
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(116.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                                MaterialTheme.colorScheme.background,
+                                                MaterialTheme.colorScheme.background
+                                            )
                                         )
                                     )
-                                )
-                        )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.background)
+                                    .navigationBarsPadding()
+                            )
+                        }
                     }
                 }
 
@@ -659,14 +706,21 @@ fun CampusNavigation(
                 onboardingCompleted = onboardingCompleted,
                 shouldShowGuidedTour = shouldShowGuidedTour,
                 showDynamicGridModal = showDynamicGridModal,
+                showSemesterPlannerModal = showSemesterPlannerModal,
+                showCurriculumMatrixModal = showCurriculumMatrixModal,
+                curriculumMatrixInitialQuery = curriculumMatrixInitialQuery,
+                curriculumMatrixAllowSelection = curriculumMatrixAllowSelection,
                 showReleaseNotesDialog = showReleaseNotesDialog,
                 appUpdateState = appUpdateState,
                 isUpdateDialogOpen = isUpdateDialogOpen,
                 pendingIncomingGrade = pendingIncomingGrade,
                 activeIncomingError = incomingGradeError ?: incomingImportErrorBanner,
                 largeTouchTargets = a11y.largeTouchTargets,
+                reduceMotion = a11y.reduceMotion,
                 tabBounds = tabBounds,
                 onDismissDynamicGridModal = { showDynamicGridModal = false },
+                onDismissSemesterPlannerModal = { showSemesterPlannerModal = false },
+                onDismissCurriculumMatrixModal = { showCurriculumMatrixModal = false },
                 onSelectTabWithSegment = handleSelectTabWithSegment,
                 onFinishGuidedTour = {
                     CampusRepositoryHolder.setGuidedTourCompleted(context, repository, true)

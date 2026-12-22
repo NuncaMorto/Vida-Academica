@@ -177,4 +177,28 @@ object CampusMotion {
             (fadeIn(tween(130, easing = LinearOutSlowInEasing)) + scaleIn(tween(150, easing = DecelerateEasing), initialScale = 0.84f)) togetherWith
                 (fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.88f))
         }
+
+    /**
+     * Entrada de telas full-screen sobrepostas (Planejador de Semestre, Grade Dinâmica e Matriz Curricular).
+     */
+    fun fullScreenOverlayEnter(reduceMotion: Boolean): EnterTransition =
+        if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            slideInHorizontally(tween(DurationEmphasizedMs, easing = DecelerateEasing)) { it / 6 } +
+                fadeIn(tween(180, easing = LinearOutSlowInEasing)) +
+                scaleIn(tween(DurationEmphasizedMs, easing = DecelerateEasing), initialScale = 0.985f)
+        }
+
+    /**
+     * Saída de telas full-screen sobrepostas (Planejador de Semestre, Grade Dinâmica e Matriz Curricular).
+     */
+    fun fullScreenOverlayExit(reduceMotion: Boolean): ExitTransition =
+        if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            slideOutHorizontally(tween(200, easing = AccelerateEasing)) { it / 5 } +
+                fadeOut(tween(160, easing = LinearOutSlowInEasing)) +
+                scaleOut(tween(200, easing = AccelerateEasing), targetScale = 0.985f)
+        }
 }

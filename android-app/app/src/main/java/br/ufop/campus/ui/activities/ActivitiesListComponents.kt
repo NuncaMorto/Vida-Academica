@@ -535,7 +535,10 @@ internal fun ConsolidatedAssessmentCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val cleanCourseLabel = if (courseCode.isNotBlank()) {
+                        val cleanCourseLabel = if (
+                            courseCode.isNotBlank() &&
+                            !entry.courseName.trim().startsWith(courseCode, ignoreCase = true)
+                        ) {
                             "$courseCode · ${entry.courseName}"
                         } else {
                             entry.courseName

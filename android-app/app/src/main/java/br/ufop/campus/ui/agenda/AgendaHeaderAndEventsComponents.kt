@@ -651,6 +651,112 @@ internal fun UrgentDeadlinesRadarCard(
     }
 }
 
+internal data class AcademicTermBannerCopy(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val actionLabel: String,
+    val isActivitiesAction: Boolean
+)
+
+internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): AcademicTermBannerCopy? {
+    return when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM -> {
+            val nextLabel = status.nextSemesterLabel
+            val nextDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
+            val days = status.daysUntilNextSemester
+            val subtitle = if (nextLabel != null && nextDate != null && days != null) {
+                val daysPhrase = when (days) {
+                    0 -> "começam hoje"
+                    1 -> "falta 1 dia"
+                    else -> "faltam $days dias"
+                }
+                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase). Seus compromissos pessoais seguem ativos por aqui."
+            } else if (nextLabel != null && nextDate != null) {
+                "As aulas de $nextLabel voltam em $nextDate. Seus compromissos pessoais seguem ativos por aqui."
+            } else {
+                "Aulas regulares pausadas durante as férias; seus compromissos pessoais seguem ativos por aqui."
+            }
+            AcademicTermBannerCopy(
+                badge = "FÉRIAS",
+                title = "Semestre ${status.activeSemester} encerrado · Boas férias!",
+                subtitle = subtitle,
+                actionLabel = "Ver grade",
+                isActivitiesAction = false
+            )
+        }
+        AcademicTermPhase.PRE_TERM_BREAK -> {
+            val startDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
+            val days = status.daysUntilNextSemester
+            val subtitle = if (startDate != null && days != null) {
+                val daysPhrase = when (days) {
+                    0 -> "começam hoje"
+                    1 -> "falta 1 dia"
+                    else -> "faltam $days dias"
+                }
+                "As aulas de ${status.activeSemester} voltam em $startDate ($daysPhrase). Seus compromissos pessoais seguem ativos."
+            } else {
+                "As aulas regulares ainda não começaram; seus compromissos pessoais seguem ativos."
+            }
+            AcademicTermBannerCopy(
+                badge = "RECESSO",
+                title = "Aguardando ${status.activeSemester}",
+                subtitle = subtitle,
+                actionLabel = "Ver grade",
+                isActivitiesAction = false
+            )
+        }
+        AcademicTermPhase.SPECIAL_EXAMS -> {
+            val days = status.daysRemainingInTerm
+            val suffix = when {
+                days == null -> ""
+                days == 0 -> " · último dia hoje"
+                days == 1 -> " · falta 1 dia"
+                else -> " · faltam $days dias"
+            }
+            val nextLabel = status.nextSemesterLabel
+            val nextDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
+            val returnPhrase = if (nextLabel != null && nextDate != null) {
+                " As aulas de $nextLabel voltam em $nextDate."
+            } else {
+                ""
+            }
+            AcademicTermBannerCopy(
+                badge = "EXAMES ESPECIAIS",
+                title = "Aulas regulares de ${status.activeSemester} encerradas",
+                subtitle = "Período de exames especiais$suffix.$returnPhrase Compromissos pessoais seguem visíveis.",
+                actionLabel = "Ver atividades",
+                isActivitiesAction = true
+            )
+        }
+        AcademicTermPhase.FINALS_STRETCH -> {
+            val days = status.daysRemainingInTerm ?: 0
+            val title = when (days) {
+                0 -> "Último dia de aulas regulares (${status.activeSemester})"
+                1 -> "Falta 1 dia para encerrar as aulas (${status.activeSemester})"
+                else -> "Faltam $days dias para encerrar as aulas (${status.activeSemester})"
+            }
+            AcademicTermBannerCopy(
+                badge = "RETA FINAL",
+                title = title,
+                subtitle = "Revise provas, entregas e faltas antes do encerramento do período letivo.",
+                actionLabel = "Ver atividades",
+                isActivitiesAction = true
+            )
+        }
+        AcademicTermPhase.HOLIDAY_OR_RECESS -> {
+            AcademicTermBannerCopy(
+                badge = "SEM AULAS",
+                title = status.activeEventTitle ?: "Feriado ou recesso acadêmico",
+                subtitle = "Aulas regulares suspensas nesta data; compromissos pessoais seguem normalmente.",
+                actionLabel = "Ver grade",
+                isActivitiesAction = false
+            )
+        }
+        AcademicTermPhase.IN_TERM -> null
+    }
+}
+
 /**
  * Card editorial contextual exibido na Agenda durante reta final de semestre, período de
  * exames especiais, feriados/recessos ou férias — oferecendo contagem regressiva e atalho discreto.
@@ -663,78 +769,12 @@ internal fun AcademicTermStatusCard(
     onOpenTimetable: () -> Unit,
     onOpenActivities: () -> Unit
 ) {
-    if (status.phase == AcademicTermPhase.IN_TERM) return
-
-    val (badgeLabel, titleText, subtitleText, actionLabel, onActionClick) = when (status.phase) {
-        AcademicTermPhase.VACATION_AFTER_TERM -> {
-            val nextLabel = status.nextSemesterLabel
-            val nextDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
-            val days = status.daysUntilNextSemester
-            val subtitle = if (nextLabel != null && nextDate != null && days != null) {
-                val daysPhrase = when (days) {
-                    0 -> "começa hoje"
-                    1 -> "falta 1 dia"
-                    else -> "faltam $days dias"
-                }
-                "Semestre ${status.activeSemester} encerrado · $daysPhrase para $nextLabel ($nextDate). Compromissos pessoais seguem ativos."
-            } else {
-                "Semestre ${status.activeSemester} encerrado · aulas regulares pausadas; compromissos pessoais seguem ativos."
-            }
-            TermCardCopy("FÉRIAS", "Boas férias!", subtitle, "Ver grade", onOpenTimetable)
-        }
-        AcademicTermPhase.PRE_TERM_BREAK -> {
-            val startDate = status.nextSemesterStartIso?.let { formatIsoToBrDate(it) }
-            val days = status.daysUntilNextSemester
-            val subtitle = if (startDate != null && days != null) {
-                val daysPhrase = if (days == 1) "Falta 1 dia" else "Faltam $days dias"
-                "$daysPhrase para o início das aulas ($startDate). Compromissos pessoais seguem ativos."
-            } else {
-                "Aulas regulares ainda não começaram; compromissos pessoais seguem ativos."
-            }
-            TermCardCopy("RECESSO", "Aguardando ${status.activeSemester}", subtitle, "Ver grade", onOpenTimetable)
-        }
-        AcademicTermPhase.SPECIAL_EXAMS -> {
-            val days = status.daysRemainingInTerm
-            val suffix = when {
-                days == null -> ""
-                days == 0 -> " · último dia hoje"
-                days == 1 -> " · falta 1 dia"
-                else -> " · faltam $days dias"
-            }
-            TermCardCopy(
-                badge = "EXAMES ESPECIAIS",
-                title = "Aulas regulares encerradas",
-                subtitle = "Janela de exames especiais de ${status.activeSemester}$suffix. Exames agendados e compromissos pessoais seguem visíveis.",
-                actionLabel = "Ver atividades",
-                onAction = onOpenActivities
-            )
-        }
-        AcademicTermPhase.FINALS_STRETCH -> {
-            val days = status.daysRemainingInTerm ?: 0
-            val title = when (days) {
-                0 -> "Último dia de aulas regulares (${status.activeSemester})"
-                1 -> "Falta 1 dia para encerrar as aulas (${status.activeSemester})"
-                else -> "Faltam $days dias para encerrar as aulas (${status.activeSemester})"
-            }
-            TermCardCopy(
-                badge = "RETA FINAL",
-                title = title,
-                subtitle = "Revise provas, entregas e faltas antes do encerramento do período letivo.",
-                actionLabel = "Ver atividades",
-                onAction = onOpenActivities
-            )
-        }
-        AcademicTermPhase.HOLIDAY_OR_RECESS -> {
-            TermCardCopy(
-                badge = "SEM AULAS",
-                title = status.activeEventTitle ?: "Feriado ou recesso acadêmico",
-                subtitle = "Aulas regulares suspensas nesta data; compromissos pessoais seguem normalmente.",
-                actionLabel = "Ver grade",
-                onAction = onOpenTimetable
-            )
-        }
-        AcademicTermPhase.IN_TERM -> return
-    }
+    val copy = resolveAcademicTermBannerCopy(status) ?: return
+    val badgeLabel = copy.badge
+    val titleText = copy.title
+    val subtitleText = copy.subtitle
+    val actionLabel = copy.actionLabel
+    val onActionClick = if (copy.isActivitiesAction) onOpenActivities else onOpenTimetable
 
     val accentBase = when (status.phase) {
         AcademicTermPhase.FINALS_STRETCH, AcademicTermPhase.SPECIAL_EXAMS ->
@@ -781,7 +821,7 @@ internal fun AcademicTermStatusCard(
                     text = subtitleText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -806,11 +846,3 @@ internal fun AcademicTermStatusCard(
         }
     }
 }
-
-private data class TermCardCopy(
-    val badge: String,
-    val title: String,
-    val subtitle: String,
-    val actionLabel: String,
-    val onAction: () -> Unit
-)

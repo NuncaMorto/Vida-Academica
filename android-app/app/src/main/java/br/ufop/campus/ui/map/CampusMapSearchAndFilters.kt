@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -147,6 +148,7 @@ internal fun CampusMapSearchBar(
     onQueryChange: (String) -> Unit,
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
+    isInteractive: Boolean = true,
     campuses: List<CampusMapSummary> = emptyList(),
     activeCampusId: String = "",
     onSelectCampus: (String) -> Unit = {}
@@ -157,6 +159,13 @@ internal fun CampusMapSearchBar(
     val a11y = LocalCampusAccessibility.current.settings
     val barHeight = if (a11y.largeTouchTargets) 54.dp else 48.dp
     var campusMenuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isInteractive) {
+        if (!isInteractive) {
+            campusMenuExpanded = false
+            focusManager.clearFocus(force = true)
+        }
+    }
     val activeCampus = campuses.firstOrNull { it.campusId == activeCampusId } ?: campuses.firstOrNull()
     val activeCampusShortLabel = when (activeCampus?.campusId) {
         "OP_MC" -> "Ouro Preto"
@@ -240,7 +249,12 @@ internal fun CampusMapSearchBar(
             if (campuses.isNotEmpty()) {
                 Box {
                     Surface(
-                        onClick = { campusMenuExpanded = true },
+                        onClick = {
+                            if (isInteractive) {
+                                campusMenuExpanded = true
+                            }
+                        },
+                        enabled = isInteractive,
                         modifier = Modifier.minimumInteractiveComponentSize(),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant,

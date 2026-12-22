@@ -195,6 +195,12 @@ fun AgendaScreen(
         }
     }
 
+    val mergeTermStatusIntoEmptyCard = dayOverview.items.isEmpty() &&
+        uiState.academicTermStatus?.shouldSuppressRegularClasses == true
+    val hideNextClassHero = uiState.academicTermStatus?.phase == AcademicTermPhase.VACATION_AFTER_TERM ||
+        uiState.academicTermStatus?.phase == AcademicTermPhase.SPECIAL_EXAMS ||
+        mergeTermStatusIntoEmptyCard
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -253,19 +259,21 @@ fun AgendaScreen(
                                 )
                             }
                         }
-                        uiState.academicTermStatus
-                            ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
-                            ?.let { termStatus ->
-                                item(key = "pane_left_term_status") {
-                                    AcademicTermStatusCard(
-                                        status = termStatus,
-                                        isDark = themeController.isDark,
-                                        largeTouchTargets = a11y.largeTouchTargets,
-                                        onOpenTimetable = onOpenTimetable,
-                                        onOpenActivities = onOpenUrgentDeadlines
-                                    )
+                        if (!mergeTermStatusIntoEmptyCard) {
+                            uiState.academicTermStatus
+                                ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
+                                ?.let { termStatus ->
+                                    item(key = "pane_left_term_status") {
+                                        AcademicTermStatusCard(
+                                            status = termStatus,
+                                            isDark = themeController.isDark,
+                                            largeTouchTargets = a11y.largeTouchTargets,
+                                            onOpenTimetable = onOpenTimetable,
+                                            onOpenActivities = onOpenUrgentDeadlines
+                                        )
+                                    }
                                 }
-                            }
+                        }
                         if (uiState.urgentDeadlines.isNotEmpty()) {
                             item(key = "pane_left_urgent_deadlines") {
                                 UrgentDeadlinesRadarCard(
@@ -276,19 +284,21 @@ fun AgendaScreen(
                                 )
                             }
                         }
-                        uiState.nextClassPreview
-                            ?.takeIf { it.isoDate != uiState.selectedIsoDate }
-                            ?.let { nextClass ->
-                                item(key = "pane_left_next_class") {
-                                    NextClassHeroCard(
-                                        preview = nextClass,
-                                        isSameSelectedDay = false,
-                                        isDark = themeController.isDark,
-                                        largeTouchTargets = a11y.largeTouchTargets,
-                                        onJumpToNextClass = { viewModel.jumpToNextClassDay() }
-                                    )
+                        if (!hideNextClassHero) {
+                            uiState.nextClassPreview
+                                ?.takeIf { it.isoDate != uiState.selectedIsoDate }
+                                ?.let { nextClass ->
+                                    item(key = "pane_left_next_class") {
+                                        NextClassHeroCard(
+                                            preview = nextClass,
+                                            isSameSelectedDay = false,
+                                            isDark = themeController.isDark,
+                                            largeTouchTargets = a11y.largeTouchTargets,
+                                            onJumpToNextClass = { viewModel.jumpToNextClassDay() }
+                                        )
+                                    }
                                 }
-                            }
+                        }
                         academicEventsAccordionItems(
                             keyPrefix = "pane_left",
                             model = academicEventsModel,
@@ -351,7 +361,11 @@ fun AgendaScreen(
                                 nextClassPreview = uiState.nextClassPreview,
                                 largeTouchTargets = a11y.largeTouchTargets,
                                 onJumpToNextClass = { viewModel.jumpToNextClassDay() },
-                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
+                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
+                                academicTermStatus = uiState.academicTermStatus,
+                                isDark = themeController.isDark,
+                                onOpenTimetable = onOpenTimetable,
+                                onOpenActivities = onOpenUrgentDeadlines
                             )
                         }
                     } else {
@@ -490,19 +504,22 @@ fun AgendaScreen(
                 }
 
                 // 3.0 Card contextual de Fim de Semestre / Exames Especiais / Férias / Recesso
-                uiState.academicTermStatus
-                    ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
-                    ?.let { termStatus ->
-                        item(key = "agenda_term_status") {
-                            AcademicTermStatusCard(
-                                status = termStatus,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                onOpenTimetable = onOpenTimetable,
-                                onOpenActivities = onOpenUrgentDeadlines
-                            )
+                // Quando não há itens no dia e o período suspende aulas regulares, o aviso é integrado ao quadro vazio.
+                if (!mergeTermStatusIntoEmptyCard) {
+                    uiState.academicTermStatus
+                        ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
+                        ?.let { termStatus ->
+                            item(key = "agenda_term_status") {
+                                AcademicTermStatusCard(
+                                    status = termStatus,
+                                    isDark = themeController.isDark,
+                                    largeTouchTargets = a11y.largeTouchTargets,
+                                    onOpenTimetable = onOpenTimetable,
+                                    onOpenActivities = onOpenUrgentDeadlines
+                                )
+                            }
                         }
-                    }
+                }
 
                 // 3a. Radar discreto de prazos urgentes (hoje/amanhã) -> salto para Estudos -> Atividades
                 if (uiState.urgentDeadlines.isNotEmpty()) {
@@ -516,22 +533,24 @@ fun AgendaScreen(
                     }
                 }
 
-                // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia
-                uiState.nextClassPreview
-                    ?.takeIf { it.isoDate != uiState.selectedIsoDate }
-                    ?.let { nextClass ->
-                        item(key = "agenda_next_class") {
-                            NextClassHeroCard(
-                                preview = nextClass,
-                                isSameSelectedDay = false,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                onJumpToNextClass = { viewModel.jumpToNextClassDay() }
-                            )
+                // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia letivo
+                if (!hideNextClassHero) {
+                    uiState.nextClassPreview
+                        ?.takeIf { it.isoDate != uiState.selectedIsoDate }
+                        ?.let { nextClass ->
+                            item(key = "agenda_next_class") {
+                                NextClassHeroCard(
+                                    preview = nextClass,
+                                    isSameSelectedDay = false,
+                                    isDark = themeController.isDark,
+                                    largeTouchTargets = a11y.largeTouchTargets,
+                                    onJumpToNextClass = { viewModel.jumpToNextClassDay() }
+                                )
+                            }
                         }
-                    }
+                }
 
-                // 4. Timeline de Cards ou Estado Vazio
+                // 4. Timeline de Cards ou Estado Vazio (com aviso de encerramento/férias integrado quando aplicável)
                 if (dayOverview.items.isEmpty()) {
                     item(key = "agenda_empty_state") {
                         AgendaEmptyStateCard(
@@ -539,7 +558,11 @@ fun AgendaScreen(
                             nextClassPreview = uiState.nextClassPreview,
                             largeTouchTargets = a11y.largeTouchTargets,
                             onJumpToNextClass = { viewModel.jumpToNextClassDay() },
-                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
+                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
+                            academicTermStatus = uiState.academicTermStatus,
+                            isDark = themeController.isDark,
+                            onOpenTimetable = onOpenTimetable,
+                            onOpenActivities = onOpenUrgentDeadlines
                         )
                     }
                 } else {

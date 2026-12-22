@@ -140,6 +140,7 @@ class AgendaViewModel(
             calendarEvents = initialAcademicEvents
         )
 
+        val isSyncTestMode = observerDispatcher != null
         _uiState = MutableStateFlow(
             AgendaUiState(
                 selectedIsoDate = initialIsoDate,
@@ -147,22 +148,63 @@ class AgendaViewModel(
                 activeCampus = initialAcademicSummary.activeCampus,
                 studentProfile = initialStudentProfile,
                 hasCoursesInSemester = repository.listDisciplines(activeSemester, null).isNotEmpty(),
-                nextClassPreview = computeNextClassPreview(),
+                nextClassPreview = if (isSyncTestMode) computeNextClassPreview() else null,
                 academicTermStatus = initialTermStatus,
                 semesterRangeNotice = null,
                 actionErrorMessage = null,
                 displayedYearMonth = initialYearMonth,
                 semesterMonths = initialSemesterMonths,
-                monthIndicators = repository.getMonthActivityIndicators(
+                monthIndicators = if (isSyncTestMode) {
+                    repository.getMonthActivityIndicators(
+                        year = initialYearMonth.year,
+                        month = initialYearMonth.monthValue,
+                        semester = activeSemester
+                    )
+                } else {
+                    emptyMap()
+                },
+                academicEvents = initialAcademicEvents,
+                weekDaysWithEvents = if (isSyncTestMode) {
+                    computeWeekDaysWithEvents(initialOverview.weekDays)
+                } else {
+                    emptySet()
+                },
+                urgentDeadlines = if (isSyncTestMode) {
+                    computeUrgentDeadlines(activeSemester)
+                } else {
+                    emptyList()
+                }
+            )
+        )
+
+        if (!isSyncTestMode) {
+            viewModelScope.launch(Dispatchers.Default) {
+                val nextPreview = computeNextClassPreview()
+                val monthInds = repository.getMonthActivityIndicators(
                     year = initialYearMonth.year,
                     month = initialYearMonth.monthValue,
                     semester = activeSemester
-                ),
-                academicEvents = initialAcademicEvents,
-                weekDaysWithEvents = computeWeekDaysWithEvents(initialOverview.weekDays),
-                urgentDeadlines = computeUrgentDeadlines(activeSemester)
-            )
-        )
+                )
+                val weekEvents = computeWeekDaysWithEvents(initialOverview.weekDays)
+                val urgent = computeUrgentDeadlines(activeSemester)
+                _uiState.update { latest ->
+                    latest.copy(
+                        nextClassPreview = nextPreview,
+                        monthIndicators = if (latest.displayedYearMonth == initialYearMonth && latest.monthIndicators.isEmpty()) {
+                            monthInds
+                        } else {
+                            latest.monthIndicators
+                        },
+                        weekDaysWithEvents = if (latest.selectedIsoDate == initialIsoDate && latest.weekDaysWithEvents.isEmpty()) {
+                            weekEvents
+                        } else {
+                            latest.weekDaysWithEvents
+                        },
+                        urgentDeadlines = urgent
+                    )
+                }
+            }
+        }
 
         val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
             repository.mutationVersion

@@ -1,6 +1,8 @@
 package br.ufop.campus
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
@@ -41,9 +43,11 @@ import br.ufop.campus.core.ffi.UfopGradeCodec
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.notifications.CampusNotificationChannels
 import br.ufop.campus.core.notifications.CampusNotificationScheduler
+import br.ufop.campus.core.planner.UfopOfferingsCatalog
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.navigation.CampusNavigation
 import br.ufop.campus.ui.navigation.CampusTab
@@ -55,8 +59,8 @@ import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.CampusTheme
 import br.ufop.campus.ui.theme.LocalCampusRepository
 import br.ufop.campus.widget.VidaAcademicaWidgetProvider
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -87,6 +91,13 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
+        val initialSystemDark =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !initialSystemDark
+            isAppearanceLightNavigationBars = !initialSystemDark
+        }
+
         syncWindowSecureFlag()
 
         isAppLockedState = if (savedInstanceState != null) {
@@ -99,10 +110,13 @@ class MainActivity : ComponentActivity() {
         }
         lastBackgroundElapsedMs = savedInstanceState?.getLong(STATE_KEY_LAST_BG_MS, 0L) ?: 0L
 
+        // Inicialização sob demanda do PDFBox (economiza RAM e tempo no cold start)
+        SecurePdfProcessor.registerAppContext(applicationContext)
+
+        // Posterga tarefas auxiliares de manutenção/notificação para após o 1º frame,
+        // eliminando contenção de lock com AgendaViewModel em aparelhos de 4 GB RAM.
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                PDFBoxResourceLoader.init(applicationContext)
-            }
+            delay(1800L)
             runCatching {
                 SecurePdfProcessor.purgeResidualPdfFiles(applicationContext)
             }
@@ -151,19 +165,15 @@ class MainActivity : ComponentActivity() {
             val themeAndPrefs by repository.themeAndPrefsState.collectAsState()
             val persistenceLoadError by repository.persistenceLoadError.collectAsState()
 
-            // Pré-aquece o catálogo de salas e o catálogo de cursos UFOP (~595 KB) em I/O fora da Main Thread.
+            // Pré-aquece o catálogo de salas em I/O após o 1º frame (evita contenção com CampusNavigation).
             LaunchedEffect(repository) {
                 launch(Dispatchers.IO) {
+                    delay(1200L)
                     runCatching {
                         CampusRepositoryHolder.warmUpRoomAllocationsOnIo(
                             context = applicationContext,
                             repository = repository
                         )
-                    }
-                }
-                launch(Dispatchers.IO) {
-                    runCatching {
-                        UfopCurriculumCatalog.getAllCourses(applicationContext)
                     }
                 }
             }
@@ -412,6 +422,17 @@ class MainActivity : ComponentActivity() {
         }
         runCatching {
             VidaAcademicaWidgetProvider.requestWidgetUpdate(applicationContext)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+        ) {
+            runCatching { UfopOfferingsCatalog.clearMemoryCache() }
+            runCatching { UfopBusScheduleCatalog.clearMemoryCache() }
         }
     }
 

@@ -243,7 +243,9 @@ internal fun DynamicGridLandscapeToolbar(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp)),
                             color = animatedProgressColor,
-                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                     }
 
@@ -352,7 +354,9 @@ internal fun DynamicGridSummaryCard(
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(999.dp)),
                             color = progressColor,
-                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                     }
 
@@ -423,7 +427,9 @@ internal fun DynamicGridSummaryCard(
                                 .height(7.dp)
                                 .clip(RoundedCornerShape(999.dp)),
                             color = progressColor,
-                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                         if (!autoMatchNote.isNullOrBlank()) {
                             Text(

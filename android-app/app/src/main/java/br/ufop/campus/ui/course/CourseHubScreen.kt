@@ -118,6 +118,8 @@ fun CourseHubScreen(
     repository: CampusCoreRepository,
     onOpenDynamicGrid: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSemesterPlanner: (() -> Unit)? = null,
+    onOpenCurriculumMatrix: ((initialCourseQuery: String) -> Unit)? = null,
     hasExternalModalOverlay: Boolean = false,
     viewModel: ProfileViewModel? = null
 ) {
@@ -263,6 +265,21 @@ fun CourseHubScreen(
         }
     }
 
+    val openPlannerAction: () -> Unit = {
+        if (onOpenSemesterPlanner != null) {
+            onOpenSemesterPlanner()
+        } else {
+            showSemesterPlannerModal = true
+        }
+    }
+    val openCurriculumMatrixAction: () -> Unit = {
+        if (onOpenCurriculumMatrix != null) {
+            onOpenCurriculumMatrix(studentProfile.courseName)
+        } else {
+            showCurriculumMatrixModal = true
+        }
+    }
+
     val canonicalEntries = listOf(
         CourseCanonicalEntry(
             id = "course_semester_planner",
@@ -270,7 +287,7 @@ fun CourseHubScreen(
             title = "Planejador de Semestre",
             subtitle = "Monte horários de ${activeSemester.replace('.', '/')} sem conflitos e aplique em Estudos",
             isSelected = false,
-            onClick = { showSemesterPlannerModal = true }
+            onClick = openPlannerAction
         ),
         CourseCanonicalEntry(
             id = "course_dynamic_grid",
@@ -286,7 +303,7 @@ fun CourseHubScreen(
             title = "Matriz Curricular",
             subtitle = matrixSubtitle,
             isSelected = false,
-            onClick = { showCurriculumMatrixModal = true }
+            onClick = openCurriculumMatrixAction
         ),
         CourseCanonicalEntry(
             id = "course_documents_pdf",
@@ -386,7 +403,9 @@ fun CourseHubScreen(
                         .height(6.dp)
                         .clip(CampusRadius.ChipShape),
                     color = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface),
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
 
                 Text(
@@ -420,7 +439,7 @@ fun CourseHubScreen(
                     transcriptFeedbackMessage = launchers.transcriptFeedbackMessage,
                     transcriptFeedbackIsError = launchers.transcriptFeedbackIsError,
                     onImportTranscriptPdf = launchers.launchTranscriptPdfPicker,
-                    onOpenCurriculumMatrix = { showCurriculumMatrixModal = true },
+                    onOpenCurriculumMatrix = openCurriculumMatrixAction,
                     onSelectTranscriptEntry = { entry -> editingTranscriptEntry = entry }
                 )
             }

@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.ufop.campus.core.agenda.AcademicTermPhase
+import br.ufop.campus.core.agenda.AcademicTermStatus
 import br.ufop.campus.core.ffi.AgendaTimelineItem
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.TimelineItemKind
@@ -400,15 +402,34 @@ internal fun NextClassHeroCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgendaEmptyStateCard(
     hasCoursesInSemester: Boolean,
     nextClassPreview: NextClassPreview?,
     largeTouchTargets: Boolean,
     onJumpToNextClass: () -> Unit,
-    onAddCommitmentClick: () -> Unit
+    onAddCommitmentClick: () -> Unit,
+    academicTermStatus: AcademicTermStatus? = null,
+    isDark: Boolean = false,
+    onOpenTimetable: () -> Unit = {},
+    onOpenActivities: () -> Unit = {}
 ) {
-    val actionableNextClass = if (hasCoursesInSemester) nextClassPreview else null
+    val embeddedTermCopy = academicTermStatus
+        ?.takeIf { it.shouldSuppressRegularClasses }
+        ?.let { resolveAcademicTermBannerCopy(it) }
+    val actionableNextClass = if (hasCoursesInSemester && embeddedTermCopy == null) {
+        nextClassPreview
+    } else {
+        null
+    }
+
+    val badgeAccentBase = when (academicTermStatus?.phase) {
+        AcademicTermPhase.SPECIAL_EXAMS, AcademicTermPhase.FINALS_STRETCH ->
+            if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val badgeAccentColor = accessibleTextColor(badgeAccentBase, isDark)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -423,57 +444,146 @@ internal fun AgendaEmptyStateCard(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = if (hasCoursesInSemester) {
-                    "Dia livre no campus"
-                } else {
-                    "Sua agenda está pronta para começar"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (hasCoursesInSemester) {
-                    "Nenhuma aula ou compromisso agendado para este dia."
-                } else {
-                    "Adicione um compromisso aqui ou importe seu Atestado de Matrícula (PDF) nas abas Disciplinas ou Perfil para preencher suas aulas."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Surface(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .defaultMinSize(minHeight = if (largeTouchTargets) 54.dp else 42.dp)
-                    .clip(RoundedCornerShape(50))
-                    .clickable(
-                        role = Role.Button,
-                        onClick = if (actionableNextClass != null) onJumpToNextClass else onAddCommitmentClick
-                    ),
-                shape = RoundedCornerShape(CampusPillRadius),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = campusCardBorder()
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            if (embeddedTermCopy != null) {
+                Surface(
+                    shape = RoundedCornerShape(CampusPillRadius),
+                    color = badgeAccentBase.copy(alpha = if (isDark) 0.20f else 0.12f)
+                ) {
                     Text(
-                        text = if (actionableNextClass != null) {
-                            "Ver próxima aula (${actionableNextClass.dayLabel})"
-                        } else {
-                            "+ Adicionar compromisso"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical = if (largeTouchTargets) 12.dp else 9.dp
-                        )
+                        text = embeddedTermCopy.badge,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = badgeAccentColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = embeddedTermCopy.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = embeddedTermCopy.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minHeight = if (largeTouchTargets) 54.dp else 42.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(
+                                role = Role.Button,
+                                onClick = onAddCommitmentClick
+                            ),
+                        shape = RoundedCornerShape(CampusPillRadius),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = campusCardBorder()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "+ Adicionar compromisso",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = if (largeTouchTargets) 12.dp else 9.dp
+                                )
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minHeight = if (largeTouchTargets) 54.dp else 42.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(
+                                role = Role.Button,
+                                onClick = if (embeddedTermCopy.isActivitiesAction) onOpenActivities else onOpenTimetable
+                            ),
+                        shape = RoundedCornerShape(CampusPillRadius),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = campusCardBorder()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = embeddedTermCopy.actionLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = if (largeTouchTargets) 12.dp else 9.dp
+                                )
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = if (hasCoursesInSemester) {
+                        "Dia livre no campus"
+                    } else {
+                        "Sua agenda está pronta para começar"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (hasCoursesInSemester) {
+                        "Nenhuma aula ou compromisso agendado para este dia."
+                    } else {
+                        "Adicione um compromisso aqui ou importe seu Atestado de Matrícula (PDF) nas abas Disciplinas ou Perfil para preencher suas aulas."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .defaultMinSize(minHeight = if (largeTouchTargets) 54.dp else 42.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable(
+                            role = Role.Button,
+                            onClick = if (actionableNextClass != null) onJumpToNextClass else onAddCommitmentClick
+                        ),
+                    shape = RoundedCornerShape(CampusPillRadius),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = campusCardBorder()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (actionableNextClass != null) {
+                                "Ver próxima aula (${actionableNextClass.dayLabel})"
+                            } else {
+                                "+ Adicionar compromisso"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = if (largeTouchTargets) 12.dp else 9.dp
+                            )
+                        )
+                    }
                 }
             }
         }

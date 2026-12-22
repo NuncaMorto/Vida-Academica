@@ -1124,7 +1124,9 @@ private fun PlannerTopBar(
                         .height(5.dp)
                         .clip(CampusRadius.ChipShape),
                     color = barColor,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
             }
 
@@ -1258,7 +1260,9 @@ private fun PortraitSummaryHeader(
                         .height(6.dp)
                         .clip(CampusRadius.ChipShape),
                     color = barColor,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
 
                 Row(

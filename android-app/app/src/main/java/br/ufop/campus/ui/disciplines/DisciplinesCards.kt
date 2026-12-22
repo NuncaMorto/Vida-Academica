@@ -426,7 +426,9 @@ internal fun DisciplineGridCard(
                             .height(5.dp)
                             .clip(RoundedCornerShape(999.dp)),
                         color = animatedRiskColor,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
                     )
                 }
             }
@@ -588,7 +590,9 @@ internal fun DisciplineListCard(
                         .height(4.dp)
                         .clip(RoundedCornerShape(999.dp)),
                     color = state.riskColor,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
             }
         }

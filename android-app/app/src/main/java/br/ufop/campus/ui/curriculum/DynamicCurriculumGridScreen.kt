@@ -157,7 +157,10 @@ fun DynamicCurriculumGridScreen(
     DisposableEffect(context) {
         val activity = context.findActivity()
         onDispose {
-            if (activity != null && activity.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+            if (activity != null &&
+                !activity.isChangingConfigurations &&
+                activity.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ) {
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
