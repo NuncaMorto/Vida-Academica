@@ -90,8 +90,7 @@ internal fun BoxScope.CampusNavigationOverlays(
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                            event.changes.forEach { it.consume() }
+                            awaitPointerEvent(PointerEventPass.Main)
                         }
                     }
                 }
@@ -117,8 +116,7 @@ internal fun BoxScope.CampusNavigationOverlays(
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                            event.changes.forEach { it.consume() }
+                            awaitPointerEvent(PointerEventPass.Main)
                         }
                     }
                 }
@@ -144,8 +142,7 @@ internal fun BoxScope.CampusNavigationOverlays(
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                            event.changes.forEach { it.consume() }
+                            awaitPointerEvent(PointerEventPass.Main)
                         }
                     }
                 }

@@ -10,14 +10,24 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.32"
+    public static let currentVersionString = "1.9.33"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.32",
-            title: "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
+            version: "v1.9.33",
+            title: "Correção de Toques e Cliques em Todas as Abas e Telas",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Sincronização de versão v1.9.33 (build 50) com o hotfix Android que corrige o cancelamento de toques nas abas Hoje, Estudos, Curso e Perfil e nas telas de Grade Dinâmica, Planejador de Semestre e Matriz Curricular.",
+                "Mantém a proteção contra vazamento de toque do Mapa 2D ao alternar entre abas."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.32",
+            title: "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Sincronização de versão v1.9.32 (build 49) com o lançamento Android que corrige o vazamento de toque Mapa → Estudos, adiciona animações no Planejador, Grade Dinâmica e Matriz Curricular e estabiliza a rotação na Grade Dinâmica.",
                 "Inclui o aviso unificado de encerramento do semestre/boas férias com data de retorno na aba Hoje, ícones de Android, Kotlin, Rust e Python no FAQ e otimizações de inicialização e memória para Android 10 (4 GB RAM)."

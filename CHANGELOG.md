@@ -10,6 +10,16 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.33 — Correção de Toques e Cliques em Todas as Abas e Telas
+
+- **Android (`1.9.33` · Beta) & iOS (`1.9.33`):**
+  - **Correção imediata de cliques ignorados no Android:** corrigido o problema introduzido na `v1.9.32` que cancelava toques em botões, cards e itens das abas **Hoje**, **Estudos**, **Curso**, **Perfil** e nas telas de **Grade Dinâmica**, **Planejador de Semestre** e **Matriz Curricular** (especialmente perceptível em telas de alta sensibilidade e 120 Hz).
+  - **Proteção contra vazamento do Mapa 2D mantida:** a troca entre a aba **Campus** e as demais abas continua isolando toques com segurança para o mapa ao fundo, sem interferir nos gestos dos componentes em primeiro plano.
+
+<!-- versionCode: 50 -->
+
+---
+
 ## v1.9.32 — Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10
 
 - **Android (`1.9.32` · Beta) & iOS (`1.9.32`):**

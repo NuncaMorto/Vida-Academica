@@ -63,10 +63,20 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.32",
-            title = "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
+            version = "v1.9.33",
+            title = "Correção de Toques e Cliques em Todas as Abas e Telas",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Toques e cliques restaurados em todo o app: corrigido o bug que cancelava toques em botões, cartões e listas nas abas Hoje, Estudos, Curso e Perfil, bem como na Grade Dinâmica, Planejador de Semestre e Matriz Curricular.",
+                "Isolamento do Mapa 2D preservado: alternar entre a aba Campus e as demais telas continua sem vazamento de toque para o mapa ao fundo."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.32",
+            title = "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Mapa e transições mais fluidos: corrigido o vazamento de toque do Mapa 2D sobre a aba Estudos, adicionadas animações de entrada e saída no Planejador, Grade Dinâmica e Matriz Curricular, e estabilizada a rotação na Grade Dinâmica.",
                 "Férias integradas na aba Hoje & ícones no FAQ: o aviso de encerramento do semestre e boas férias com a data de volta das aulas foi unificado na aba Hoje, e o FAQ agora exibe os ícones de Android, Kotlin, Rust e Python.",
