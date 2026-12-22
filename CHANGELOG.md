@@ -10,6 +10,16 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.34 — Hotfix de Toques e Cliques (Atualização Direta pelo App)
+
+- **Android (`1.9.34` · Beta) & iOS (`1.9.34`):**
+  - **Atualização consolidada com correção de toques em todas as telas:** inclui integralmente a correção que restaura cliques e toques em botões, cartões e listas das abas **Hoje**, **Estudos**, **Curso**, **Perfil** e nas telas de **Grade Dinâmica**, **Planejador de Semestre** e **Matriz Curricular**, mantendo o isolamento contra vazamento de toque do Mapa 2D.
+  - **Incremento de versão (`versionCode 51`):** garante detecção e atualização direta pelo atualizador interno mesmo sobre compilações locais anteriores da `v1.9.33`.
+
+<!-- versionCode: 51 -->
+
+---
+
 ## v1.9.33 — Correção de Toques e Cliques em Todas as Abas e Telas
 
 - **Android (`1.9.33` · Beta) & iOS (`1.9.33`):**

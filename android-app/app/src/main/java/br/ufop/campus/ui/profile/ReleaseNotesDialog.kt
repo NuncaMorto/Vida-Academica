@@ -63,10 +63,20 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.33",
-            title = "Correção de Toques e Cliques em Todas as Abas e Telas",
+            version = "v1.9.34",
+            title = "Hotfix de Toques e Cliques (Atualização Direta pelo App)",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Toques e cliques restaurados em todo o app: consolida a correção de toques ignorados em botões, cartões e listas nas abas Hoje, Estudos, Curso e Perfil e nas telas de Grade Dinâmica, Planejador de Semestre e Matriz Curricular, preservando o isolamento do Mapa 2D.",
+                "Build 51 (v1.9.34): garante atualização direta pelo atualizador interno sobre instalações anteriores da v1.9.33."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.33",
+            title = "Correção de Toques e Cliques em Todas as Abas e Telas",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Toques e cliques restaurados em todo o app: corrigido o bug que cancelava toques em botões, cartões e listas nas abas Hoje, Estudos, Curso e Perfil, bem como na Grade Dinâmica, Planejador de Semestre e Matriz Curricular.",
                 "Isolamento do Mapa 2D preservado: alternar entre a aba Campus e as demais telas continua sem vazamento de toque para o mapa ao fundo."
