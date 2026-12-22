@@ -103,7 +103,7 @@ internal struct ActivitiesListSectionView: View {
 
                             CampusAccordionChevronCapsule(
                                 isExpanded: isCompletedExpanded,
-                                reduceMotion: appearance.accessibility.reduceMotion
+                                reduceMotion: appearance?.accessibility.reduceMotion ?? false
                             )
                         }
                         .padding(.horizontal, CampusSpacing.md + 2)

@@ -329,7 +329,23 @@ jobs:
           set -euo pipefail
           chmod +x android-app/gradlew
           cd android-app
-          ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin :app:lintReportDebug --no-daemon
+          LOG_FILE="$(mktemp)"
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin :app:lintReportDebug --no-daemon 2>&1 | tee "${LOG_FILE}"; then
+              rm -f "${LOG_FILE}"
+              exit 0
+            fi
+            if [[ "${attempt}" -lt 3 ]] && grep -qiE "status code 429|Too Many Requests" "${LOG_FILE}"; then
+              WAIT_SECS=$((attempt * 20))
+              echo "::warning::Maven Central retornou HTTP 429 na tentativa ${attempt}; aguardando ${WAIT_SECS}s antes de tentar novamente..."
+              sleep "${WAIT_SECS}"
+            else
+              rm -f "${LOG_FILE}"
+              exit 1
+            fi
+          done
+          rm -f "${LOG_FILE}"
+          exit 1
 
       - name: Upload Android Lint report
         if: always()
