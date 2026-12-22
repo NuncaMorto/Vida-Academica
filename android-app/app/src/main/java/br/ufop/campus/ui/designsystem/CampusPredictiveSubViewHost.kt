@@ -5,16 +5,18 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,8 +37,20 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.map.CampusUiBreadcrumbs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+internal const val PREDICTIVE_GESTURE_ACTIVATION_THRESHOLD: Float = 0.01f
+internal const val PREDICTIVE_HANDOFF_SAFETY_TIMEOUT_MS: Long = 180L
+
+internal enum class PredictiveBackPhase {
+    IDLE,
+    DRAGGING,
+    SETTLING_CANCEL,
+    SETTLING_COMMIT,
+    AWAITING_COMMIT_HANDOFF
+}
 
 /**
  * Resolve se o `PredictiveBackHandler` de sub-tela hierárquica deve estar ativo.
@@ -64,12 +80,69 @@ internal fun computePredictiveBackSettleDurationMs(releaseProgress: Float): Int 
 }
 
 /**
+ * Limiar único para ativação do preview interativo e do *settle* contínuo, evitando zona morta
+ * onde a camada inferior monta mas não anima a saída.
+ */
+internal fun shouldActivatePredictivePreview(
+    progress: Float,
+    reduceMotion: Boolean,
+    hasParentState: Boolean
+): Boolean = !reduceMotion && hasParentState && progress >= PREDICTIVE_GESTURE_ACTIVATION_THRESHOLD
+
+/**
+ * Determina se o `AnimatedContent` deve suprimir a transição animada porque o gesto preditivo
+ * já concluiu visualmente a transição entre [initialState] e [targetState] (ou `reduceMotion`).
+ */
+internal fun <T> shouldSuppressSubViewTransition(
+    reduceMotion: Boolean,
+    suppressedFrom: T?,
+    suppressedTo: T?,
+    initialState: T,
+    targetState: T
+): Boolean {
+    if (reduceMotion) return true
+    return suppressedFrom != null &&
+        suppressedTo != null &&
+        initialState == suppressedFrom &&
+        targetState == suppressedTo
+}
+
+/**
+ * Garante que, em uma troca instantânea (gesto preditivo concluído ou `reduceMotion`), o conteúdo
+ * de destino fique sempre acima do conteúdo saindo no primeiro frame da composição.
+ */
+internal fun resolveInstantTransitionTargetZIndex(
+    initialDepth: Int,
+    targetDepth: Int
+): Float = maxOf(initialDepth, targetDepth).toFloat() + 1f
+
+/**
+ * Indica quando o `AnimatedContent` concluiu 100% a troca para o novo estado após um commit
+ * preditivo, permitindo remover o underlay da tela pai sem qualquer piscada.
+ */
+internal fun <T> isPredictiveBackHandoffReady(
+    phase: PredictiveBackPhase,
+    awaitingFromState: T?,
+    currentState: T,
+    transitionCurrentState: T,
+    transitionTargetState: T,
+    transitionIsRunning: Boolean
+): Boolean {
+    if (phase != PredictiveBackPhase.AWAITING_COMMIT_HANDOFF) return false
+    if (awaitingFromState != null && currentState == awaitingFromState) return false
+    return transitionCurrentState == currentState &&
+        transitionTargetState == currentState &&
+        !transitionIsRunning
+}
+
+/**
  * Container compartilhado em duas camadas estáveis para sub-telas hierárquicas (`Curso` e `Perfil`):
  * - Mantém `AnimatedContent` sempre montado na camada superior (sem remontagem/perda de scroll ao
  *   iniciar ou cancelar o gesto).
  * - No Android 14+ (gesto preditivo de voltar): exibe o nível pai por baixo enquanto a sub-tela
  *   ativa acompanha o `progress` (`0f..1f`) do dedo via `graphicsLayer`, animando suavemente o
- *   *settle* ao confirmar (evitando corte seco) e o retorno elástico ao cancelar (`CancellationException`).
+ *   *settle* ao confirmar e mantendo o underlay até o `Transition` do `AnimatedContent` assentar
+ *   no estado pai (handoff atômico sem piscada da tela anterior).
  * - No Android 8–13 (API 26–33) ou clique no botão voltar do cabeçalho: executa transição
  *   hierárquica suave (`CampusMotion.hierarchicalSubViewTransform`).
  */
@@ -95,6 +168,9 @@ fun <T> CampusPredictiveSubViewHost(
         hasModalOverlay = hasModalOverlay
     )
 
+    val currentStateRef by rememberUpdatedState(currentState)
+    val parentStateRef by rememberUpdatedState(parentState)
+    val reduceMotionRef by rememberUpdatedState(reduceMotion)
     val currentOnBackCommit by rememberUpdatedState(onBackCommit)
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -103,14 +179,74 @@ fun <T> CampusPredictiveSubViewHost(
 
     val gestureProgress = remember { Animatable(0f) }
     val commitSettleProgress = remember { Animatable(0f) }
-    var isGestureOverlayActive by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf(PredictiveBackPhase.IDLE) }
     var previewParentState by remember { mutableStateOf<T?>(null) }
+    var gestureSourceState by remember { mutableStateOf<T?>(null) }
+    var awaitingCommitFromState by remember { mutableStateOf<T?>(null) }
+    var suppressedTransitionFrom by remember { mutableStateOf<T?>(null) }
+    var suppressedTransitionTo by remember { mutableStateOf<T?>(null) }
     var cancelSettleJob by remember { mutableStateOf<Job?>(null) }
-    var skipNextPopTransition by remember { mutableStateOf(false) }
 
-    SideEffect {
-        if (skipNextPopTransition) {
-            skipNextPopTransition = false
+    val contentTransition = updateTransition(targetState = currentState, label = label)
+
+    // Handoff atômico: só remove o underlay da tela pai quando o AnimatedContent já está assentado no pai.
+    LaunchedEffect(
+        phase,
+        currentState,
+        contentTransition.currentState,
+        contentTransition.targetState,
+        contentTransition.isRunning
+    ) {
+        if (isPredictiveBackHandoffReady(
+                phase = phase,
+                awaitingFromState = awaitingCommitFromState,
+                currentState = currentState,
+                transitionCurrentState = contentTransition.currentState,
+                transitionTargetState = contentTransition.targetState,
+                transitionIsRunning = contentTransition.isRunning
+            )
+        ) {
+            phase = PredictiveBackPhase.IDLE
+            previewParentState = null
+            gestureSourceState = null
+            awaitingCommitFromState = null
+            suppressedTransitionFrom = null
+            suppressedTransitionTo = null
+            gestureProgress.snapTo(0f)
+            commitSettleProgress.snapTo(0f)
+        }
+    }
+
+    // Timeout de segurança caso onBackCommit não altere currentState (evita ficar preso em handoff).
+    LaunchedEffect(phase) {
+        if (phase == PredictiveBackPhase.AWAITING_COMMIT_HANDOFF) {
+            delay(PREDICTIVE_HANDOFF_SAFETY_TIMEOUT_MS)
+            if (phase == PredictiveBackPhase.AWAITING_COMMIT_HANDOFF) {
+                phase = PredictiveBackPhase.IDLE
+                previewParentState = null
+                gestureSourceState = null
+                awaitingCommitFromState = null
+                suppressedTransitionFrom = null
+                suppressedTransitionTo = null
+                gestureProgress.snapTo(0f)
+                commitSettleProgress.snapTo(0f)
+            }
+        }
+    }
+
+    // Se a rota mudar externamente durante arraste/cancelamento (ex.: deep link ou troca externa), limpa o gesto.
+    LaunchedEffect(currentState) {
+        if ((phase == PredictiveBackPhase.DRAGGING || phase == PredictiveBackPhase.SETTLING_CANCEL) &&
+            gestureSourceState != null &&
+            currentState != gestureSourceState
+        ) {
+            cancelSettleJob?.cancel()
+            cancelSettleJob = null
+            phase = PredictiveBackPhase.IDLE
+            previewParentState = null
+            gestureSourceState = null
+            gestureProgress.snapTo(0f)
+            commitSettleProgress.snapTo(0f)
         }
     }
 
@@ -118,44 +254,63 @@ fun <T> CampusPredictiveSubViewHost(
         cancelSettleJob?.cancel()
         cancelSettleJob = null
 
-        var maxObservedProgress = 0f
-        val snapshotParent = parentState
+        val sourceState = currentStateRef
+        val snapshotParent = parentStateRef
+        val isReduceMotion = reduceMotionRef
+
+        if (phase == PredictiveBackPhase.AWAITING_COMMIT_HANDOFF) {
+            phase = PredictiveBackPhase.IDLE
+            previewParentState = null
+            awaitingCommitFromState = null
+            suppressedTransitionFrom = null
+            suppressedTransitionTo = null
+        }
+
+        var activatedPreview = false
         try {
             gestureProgress.snapTo(0f)
             commitSettleProgress.snapTo(0f)
-            if (!reduceMotion && snapshotParent != null) {
+            if (!isReduceMotion && snapshotParent != null) {
                 previewParentState = snapshotParent
+                gestureSourceState = sourceState
             }
             progressFlow.collect { backEvent: BackEventCompat ->
                 val p = backEvent.progress.coerceIn(0f, 1f)
-                if (p > maxObservedProgress) {
-                    maxObservedProgress = p
-                }
-                if (!reduceMotion && snapshotParent != null && p > 0.001f) {
-                    isGestureOverlayActive = true
+                if (shouldActivatePredictivePreview(p, isReduceMotion, snapshotParent != null)) {
+                    activatedPreview = true
+                    phase = PredictiveBackPhase.DRAGGING
+                    gestureProgress.snapTo(p)
+                } else if (activatedPreview) {
                     gestureProgress.snapTo(p)
                 }
             }
 
-            val usedInteractivePreview =
-                !reduceMotion && snapshotParent != null && isGestureOverlayActive && maxObservedProgress > 0.02f
-            if (usedInteractivePreview) {
+            if (activatedPreview && !isReduceMotion && snapshotParent != null) {
+                phase = PredictiveBackPhase.SETTLING_COMMIT
                 val settleMs = computePredictiveBackSettleDurationMs(gestureProgress.value)
                 commitSettleProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = settleMs, easing = CampusMotion.DecelerateEasing)
                 )
-                skipNextPopTransition = true
+                awaitingCommitFromState = sourceState
+                suppressedTransitionFrom = sourceState
+                suppressedTransitionTo = snapshotParent
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF
+                CampusUiBreadcrumbs.record("predictive_back", "commit")
+                currentOnBackCommit()
+            } else {
+                phase = PredictiveBackPhase.IDLE
+                previewParentState = null
+                gestureSourceState = null
+                gestureProgress.snapTo(0f)
+                commitSettleProgress.snapTo(0f)
+                CampusUiBreadcrumbs.record("predictive_back", "commit")
+                currentOnBackCommit()
             }
-            isGestureOverlayActive = false
-            previewParentState = null
-            gestureProgress.snapTo(0f)
-            commitSettleProgress.snapTo(0f)
-            CampusUiBreadcrumbs.record("predictive_back", "commit")
-            currentOnBackCommit()
         } catch (_: CancellationException) {
             CampusUiBreadcrumbs.record("predictive_back", "cancel")
-            if (isGestureOverlayActive && !reduceMotion && gestureProgress.value > 0.001f) {
+            if (activatedPreview && !isReduceMotion && gestureProgress.value > 0.001f) {
+                phase = PredictiveBackPhase.SETTLING_CANCEL
                 cancelSettleJob = animScope.launch {
                     try {
                         commitSettleProgress.snapTo(0f)
@@ -164,13 +319,15 @@ fun <T> CampusPredictiveSubViewHost(
                             animationSpec = CampusMotion.snappySpring(reduceMotion = false)
                         )
                     } finally {
-                        isGestureOverlayActive = false
+                        phase = PredictiveBackPhase.IDLE
                         previewParentState = null
+                        gestureSourceState = null
                     }
                 }
             } else {
-                isGestureOverlayActive = false
+                phase = PredictiveBackPhase.IDLE
                 previewParentState = null
+                gestureSourceState = null
                 animScope.launch {
                     gestureProgress.snapTo(0f)
                     commitSettleProgress.snapTo(0f)
@@ -180,7 +337,9 @@ fun <T> CampusPredictiveSubViewHost(
     }
 
     val activePreviewParent = previewParentState
-    val showParentUnderlay = isGestureOverlayActive && !reduceMotion && activePreviewParent != null
+    val showParentUnderlay = phase != PredictiveBackPhase.IDLE && !reduceMotion && activePreviewParent != null
+    val blockTopLayerInteraction =
+        phase == PredictiveBackPhase.SETTLING_COMMIT || phase == PredictiveBackPhase.AWAITING_COMMIT_HANDOFF
 
     Box(
         modifier = modifier
@@ -191,7 +350,7 @@ fun <T> CampusPredictiveSubViewHost(
             val previewParent = requireNotNull(activePreviewParent)
             val parallaxMaxPx = with(density) { 28.dp.toPx() }
 
-            // Camada inferior: preview vivo da tela pai durante gesto e settle
+            // Camada inferior: preview vivo da tela pai durante gesto, settle e handoff
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -229,6 +388,21 @@ fun <T> CampusPredictiveSubViewHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .focusProperties { canFocus = !blockTopLayerInteraction }
+                .then(
+                    if (blockTopLayerInteraction) {
+                        Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
                 .graphicsLayer {
                     if (showParentUnderlay) {
                         val p = gestureProgress.value
@@ -247,26 +421,35 @@ fun <T> CampusPredictiveSubViewHost(
                     }
                 }
         ) {
-            AnimatedContent(
-                targetState = currentState,
+            contentTransition.AnimatedContent(
                 transitionSpec = {
-                    val targetZ = depthOf(targetState).toFloat()
-                    if (reduceMotion || skipNextPopTransition) {
+                    val initialDepth = depthOf(initialState)
+                    val targetDepth = depthOf(targetState)
+                    if (shouldSuppressSubViewTransition(
+                            reduceMotion = reduceMotion,
+                            suppressedFrom = suppressedTransitionFrom,
+                            suppressedTo = suppressedTransitionTo,
+                            initialState = initialState,
+                            targetState = targetState
+                        )
+                    ) {
                         ContentTransform(
                             targetContentEnter = EnterTransition.None,
-                            initialContentExit = ExitTransition.None,
-                            targetContentZIndex = targetZ
+                            initialContentExit = fadeOut(animationSpec = snap()),
+                            targetContentZIndex = resolveInstantTransitionTargetZIndex(
+                                initialDepth = initialDepth,
+                                targetDepth = targetDepth
+                            )
                         )
                     } else {
-                        val forward = depthOf(targetState) >= depthOf(initialState)
+                        val forward = targetDepth >= initialDepth
                         CampusMotion.hierarchicalSubViewTransform(
                             reduceMotion = false,
                             forward = forward,
-                            targetZIndex = targetZ
+                            targetZIndex = targetDepth.toFloat()
                         )
                     }
                 },
-                label = label,
                 modifier = Modifier.fillMaxSize()
             ) { target ->
                 Box(

@@ -10,14 +10,24 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.34"
+    public static let currentVersionString = "1.9.35"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.34",
-            title: "Hotfix de Toques e Cliques (Atualização Direta pelo App)",
+            version: "v1.9.35",
+            title: "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Sincronização de versão v1.9.35 (build 52) acompanhando a correção Android da piscada no gesto preditivo de voltar em Perfil e Curso.",
+                "Adição de gesto preditivo contínuo na Grade Dinâmica, Planejador de Semestre e Matriz Curricular, além de polimento nas transições de saída do Mapa."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.34",
+            title: "Hotfix de Toques e Cliques (Atualização Direta pelo App)",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Sincronização de versão v1.9.34 (build 51) consolidando o hotfix Android de correção de toques em todas as abas e telas sobrepostas.",
                 "Garante detecção automática pelo atualizador interno sobre instalações anteriores da v1.9.33."

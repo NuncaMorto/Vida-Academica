@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.35 — Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays
+
+- **Android (`1.9.35` · Beta) & iOS (`1.9.35`):**
+  - **Fim da piscada ao voltar com gestos no Android:** reestruturada a transição do gesto preditivo (*Predictive Back*) em **Perfil** (`Configurações`, sub-seções, `Feedback`, `Atualizações` e `FAQ`) e em **Curso** (`Métricas & CRE`, `Calendário Acadêmico` e `Importar Documentos PDF`) com *handoff* atômico sincronizado ao `Transition`, eliminando o flash da tela anterior e a dupla animação ao soltar o dedo.
+  - **Gesto preditivo contínuo nas telas sobrepostas:** adicionada animação contínua de arraste e retorno suave por gesto de voltar na **Grade Dinâmica**, **Planejador de Semestre** e **Matriz Curricular**.
+  - **Transições mais limpas na navegação:** evitado o salto de rolagem ao sair de sub-telas do Perfil e eliminado o flash de 1 frame ao sair da aba **Campus** (Mapa) para outra aba.
+
+<!-- versionCode: 52 -->
+
+---
+
 ## v1.9.34 — Hotfix de Toques e Cliques (Atualização Direta pelo App)
 
 - **Android (`1.9.34` · Beta) & iOS (`1.9.34`):**

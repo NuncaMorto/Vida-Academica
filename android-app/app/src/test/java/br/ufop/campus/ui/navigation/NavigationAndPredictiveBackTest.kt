@@ -3,8 +3,15 @@ package br.ufop.campus.ui.navigation
 import br.ufop.campus.ui.course.CourseHubRouteState
 import br.ufop.campus.ui.course.CourseSubView
 import br.ufop.campus.ui.course.resolveParentCourseRouteState
+import br.ufop.campus.ui.designsystem.PREDICTIVE_GESTURE_ACTIVATION_THRESHOLD
+import br.ufop.campus.ui.designsystem.PredictiveBackPhase
 import br.ufop.campus.ui.designsystem.computePredictiveBackSettleDurationMs
+import br.ufop.campus.ui.designsystem.isPredictiveBackHandoffReady
+import br.ufop.campus.ui.designsystem.isPredictiveOverlayHandoffReady
+import br.ufop.campus.ui.designsystem.resolveInstantTransitionTargetZIndex
+import br.ufop.campus.ui.designsystem.shouldActivatePredictivePreview
 import br.ufop.campus.ui.designsystem.shouldEnablePredictiveSubViewBack
+import br.ufop.campus.ui.designsystem.shouldSuppressSubViewTransition
 import br.ufop.campus.ui.profile.ProfileDestination
 import br.ufop.campus.ui.profile.ProfileSubViewRouteState
 import br.ufop.campus.ui.profile.SettingsSection
@@ -116,5 +123,185 @@ class NavigationAndPredictiveBackTest {
         assertTrue(lateRelease in 110..200)
         assertTrue(earlyRelease > midRelease)
         assertTrue(midRelease >= lateRelease)
+    }
+
+    @Test
+    fun predictivePreviewActivationUsesSingleThresholdWithoutDeadZone() {
+        assertFalse(
+            shouldActivatePredictivePreview(
+                progress = PREDICTIVE_GESTURE_ACTIVATION_THRESHOLD - 0.001f,
+                reduceMotion = false,
+                hasParentState = true
+            )
+        )
+        assertTrue(
+            shouldActivatePredictivePreview(
+                progress = PREDICTIVE_GESTURE_ACTIVATION_THRESHOLD,
+                reduceMotion = false,
+                hasParentState = true
+            )
+        )
+        assertFalse(
+            shouldActivatePredictivePreview(
+                progress = 0.5f,
+                reduceMotion = true,
+                hasParentState = true
+            )
+        )
+        assertFalse(
+            shouldActivatePredictivePreview(
+                progress = 0.5f,
+                reduceMotion = false,
+                hasParentState = false
+            )
+        )
+    }
+
+    @Test
+    fun suppressedTransitionMatchesOnlyExactCommittedPairOrReduceMotion() {
+        val settings = ProfileSubViewRouteState(ProfileDestination.SETTINGS, null)
+        val profileRoot = ProfileSubViewRouteState(null, null)
+        val faq = ProfileSubViewRouteState(ProfileDestination.FAQ, null)
+
+        assertTrue(
+            shouldSuppressSubViewTransition(
+                reduceMotion = false,
+                suppressedFrom = settings,
+                suppressedTo = profileRoot,
+                initialState = settings,
+                targetState = profileRoot
+            )
+        )
+        assertFalse(
+            shouldSuppressSubViewTransition(
+                reduceMotion = false,
+                suppressedFrom = settings,
+                suppressedTo = profileRoot,
+                initialState = profileRoot,
+                targetState = faq
+            )
+        )
+        assertFalse(
+            shouldSuppressSubViewTransition(
+                reduceMotion = false,
+                suppressedFrom = null,
+                suppressedTo = null,
+                initialState = settings,
+                targetState = profileRoot
+            )
+        )
+        assertTrue(
+            shouldSuppressSubViewTransition(
+                reduceMotion = true,
+                suppressedFrom = null,
+                suppressedTo = null,
+                initialState = profileRoot,
+                targetState = settings
+            )
+        )
+    }
+
+    @Test
+    fun instantTransitionTargetZIndexAlwaysSitsAboveExitingLayer() {
+        assertTrue(resolveInstantTransitionTargetZIndex(initialDepth = 1, targetDepth = 0) > 1f)
+        assertTrue(resolveInstantTransitionTargetZIndex(initialDepth = 2, targetDepth = 1) > 2f)
+        assertTrue(resolveInstantTransitionTargetZIndex(initialDepth = 0, targetDepth = 1) > 1f)
+    }
+
+    @Test
+    fun subViewHandoffWaitsUntilStateChangedAndTransitionSettled() {
+        val settings = ProfileSubViewRouteState(ProfileDestination.SETTINGS, null)
+        val profileRoot = ProfileSubViewRouteState(null, null)
+
+        // Ainda não mudou currentState após onBackCommit
+        assertFalse(
+            isPredictiveBackHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                awaitingFromState = settings,
+                currentState = settings,
+                transitionCurrentState = settings,
+                transitionTargetState = settings,
+                transitionIsRunning = false
+            )
+        )
+
+        // currentState mudou, mas Transition ainda está rodando no frame 0
+        assertFalse(
+            isPredictiveBackHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                awaitingFromState = settings,
+                currentState = profileRoot,
+                transitionCurrentState = settings,
+                transitionTargetState = profileRoot,
+                transitionIsRunning = true
+            )
+        )
+
+        // Transition assentou completamente no estado pai -> pronto para handoff sem piscada
+        assertTrue(
+            isPredictiveBackHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                awaitingFromState = settings,
+                currentState = profileRoot,
+                transitionCurrentState = profileRoot,
+                transitionTargetState = profileRoot,
+                transitionIsRunning = false
+            )
+        )
+
+        // Fora da fase de handoff nunca dispara
+        assertFalse(
+            isPredictiveBackHandoffReady(
+                phase = PredictiveBackPhase.SETTLING_COMMIT,
+                awaitingFromState = settings,
+                currentState = profileRoot,
+                transitionCurrentState = profileRoot,
+                transitionTargetState = profileRoot,
+                transitionIsRunning = false
+            )
+        )
+    }
+
+    @Test
+    fun overlayHandoffWaitsUntilAnimatedVisibilityFullyDismissed() {
+        assertFalse(
+            isPredictiveOverlayHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                visible = true,
+                transitionCurrentState = true,
+                transitionTargetState = true,
+                transitionIsIdle = true
+            )
+        )
+        assertFalse(
+            isPredictiveOverlayHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                visible = false,
+                transitionCurrentState = true,
+                transitionTargetState = false,
+                transitionIsIdle = false
+            )
+        )
+        assertTrue(
+            isPredictiveOverlayHandoffReady(
+                phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF,
+                visible = false,
+                transitionCurrentState = false,
+                transitionTargetState = false,
+                transitionIsIdle = true
+            )
+        )
+    }
+
+    @Test
+    fun displayedNonMapTabUpdatesImmediatelyWhenLeavingCampusMap() {
+        assertEquals(
+            CampusTab.PROFILE,
+            resolveDisplayedNonMapTab(selectedTab = CampusTab.PROFILE, lastNonMapTab = CampusTab.STUDIES)
+        )
+        assertEquals(
+            CampusTab.STUDIES,
+            resolveDisplayedNonMapTab(selectedTab = CampusTab.CAMPUS, lastNonMapTab = CampusTab.STUDIES)
+        )
     }
 }

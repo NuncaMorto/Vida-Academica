@@ -171,6 +171,11 @@ internal fun popTabBackStack(
     return null
 }
 
+internal fun resolveDisplayedNonMapTab(
+    selectedTab: CampusTab,
+    lastNonMapTab: CampusTab
+): CampusTab = if (selectedTab != CampusTab.CAMPUS) selectedTab else lastNonMapTab
+
 @Composable
 fun CampusNavigation(
     repository: CampusCoreRepository,
@@ -326,6 +331,10 @@ fun CampusNavigation(
 
     val isMapActive = selectedTab == CampusTab.CAMPUS
     var lastNonMapTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
+    val displayedNonMapTab = resolveDisplayedNonMapTab(
+        selectedTab = selectedTab,
+        lastNonMapTab = lastNonMapTab
+    )
     SideEffect {
         if (!isMapActive && lastNonMapTab != selectedTab) {
             lastNonMapTab = selectedTab
@@ -356,7 +365,7 @@ fun CampusNavigation(
 
     val renderNonMapTabContent: @Composable () -> Unit = {
         AnimatedContent(
-            targetState = lastNonMapTab,
+            targetState = displayedNonMapTab,
             transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
             label = "CampusMainTabTransition"
         ) { activeTab ->

@@ -1,11 +1,8 @@
 package br.ufop.campus.ui.navigation
 
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,8 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +35,7 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateUiState
-import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusPredictiveOverlayHost
 import br.ufop.campus.ui.profile.ReleaseNotesDialog
 import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.update.AppUpdateDialog
@@ -76,84 +71,57 @@ internal fun BoxScope.CampusNavigationOverlays(
     onConsumeIncomingGrade: () -> Unit,
     onDismissIncomingError: () -> Unit
 ) {
-    AnimatedVisibility(
+    val hasHigherPriorityOverlay = !onboardingCompleted ||
+        shouldShowGuidedTour ||
+        showReleaseNotesDialog ||
+        isUpdateDialogOpen ||
+        pendingIncomingGrade != null
+
+    CampusPredictiveOverlayHost(
         visible = showDynamicGridModal,
-        enter = CampusMotion.fullScreenOverlayEnter(reduceMotion),
-        exit = CampusMotion.fullScreenOverlayExit(reduceMotion),
+        reduceMotion = reduceMotion,
+        onDismiss = onDismissDynamicGridModal,
+        backEnabled = showDynamicGridModal && !hasHigherPriorityOverlay && !showSemesterPlannerModal && !showCurriculumMatrixModal,
         modifier = Modifier.fillMaxSize(),
         label = "DynamicCurriculumGridOverlay"
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Main)
-                        }
-                    }
-                }
-        ) {
-            br.ufop.campus.ui.curriculum.DynamicCurriculumGridScreen(
-                repository = repository,
-                onDismiss = onDismissDynamicGridModal
-            )
-        }
+        br.ufop.campus.ui.curriculum.DynamicCurriculumGridScreen(
+            repository = repository,
+            onDismiss = onDismissDynamicGridModal,
+            enableBackHandler = false
+        )
     }
 
-    AnimatedVisibility(
+    CampusPredictiveOverlayHost(
         visible = showSemesterPlannerModal,
-        enter = CampusMotion.fullScreenOverlayEnter(reduceMotion),
-        exit = CampusMotion.fullScreenOverlayExit(reduceMotion),
+        reduceMotion = reduceMotion,
+        onDismiss = onDismissSemesterPlannerModal,
+        backEnabled = showSemesterPlannerModal && !hasHigherPriorityOverlay && !showCurriculumMatrixModal,
         modifier = Modifier.fillMaxSize(),
         label = "SemesterPlannerOverlay"
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Main)
-                        }
-                    }
-                }
-        ) {
-            br.ufop.campus.ui.planner.SemesterPlannerScreen(
-                repository = repository,
-                onDismiss = onDismissSemesterPlannerModal
-            )
-        }
+        br.ufop.campus.ui.planner.SemesterPlannerScreen(
+            repository = repository,
+            onDismiss = onDismissSemesterPlannerModal,
+            enableBackHandler = false
+        )
     }
 
-    AnimatedVisibility(
+    CampusPredictiveOverlayHost(
         visible = showCurriculumMatrixModal,
-        enter = CampusMotion.fullScreenOverlayEnter(reduceMotion),
-        exit = CampusMotion.fullScreenOverlayExit(reduceMotion),
+        reduceMotion = reduceMotion,
+        onDismiss = onDismissCurriculumMatrixModal,
+        backEnabled = showCurriculumMatrixModal && !hasHigherPriorityOverlay,
         modifier = Modifier.fillMaxSize(),
         label = "CurriculumMatrixOverlay"
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent(PointerEventPass.Main)
-                        }
-                    }
-                }
-        ) {
-            br.ufop.campus.ui.curriculum.CurriculumMatrixModal(
-                repository = repository,
-                initialCourseQuery = curriculumMatrixInitialQuery,
-                allowCourseSelection = curriculumMatrixAllowSelection,
-                onDismiss = onDismissCurriculumMatrixModal
-            )
-        }
+        br.ufop.campus.ui.curriculum.CurriculumMatrixModal(
+            repository = repository,
+            initialCourseQuery = curriculumMatrixInitialQuery,
+            allowCourseSelection = curriculumMatrixAllowSelection,
+            onDismiss = onDismissCurriculumMatrixModal,
+            enableBackHandler = false
+        )
     }
 
     if (shouldShowGuidedTour) {

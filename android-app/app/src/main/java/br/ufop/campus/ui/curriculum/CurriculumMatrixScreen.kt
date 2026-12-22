@@ -193,9 +193,10 @@ fun CurriculumMatrixModal(
     repository: CampusCoreRepository,
     initialCourseQuery: String? = null,
     allowCourseSelection: Boolean = false,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    enableBackHandler: Boolean = true
 ) {
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = enableBackHandler, onBack = onDismiss)
 
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark

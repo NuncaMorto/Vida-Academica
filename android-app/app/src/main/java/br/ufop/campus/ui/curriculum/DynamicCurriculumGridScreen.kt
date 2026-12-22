@@ -60,7 +60,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun DynamicCurriculumGridScreen(
     repository: CampusCoreRepository,
     onDismiss: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enableBackHandler: Boolean = true
 ) {
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
@@ -174,7 +175,7 @@ fun DynamicCurriculumGridScreen(
         onDismiss()
     }
 
-    BackHandler(onBack = handleDismiss)
+    BackHandler(enabled = enableBackHandler, onBack = handleDismiss)
 
     val completedCodes = remember(mutationVersion, activeMatrix.id) {
         DynamicGridEngine.sanitizeCompleted(

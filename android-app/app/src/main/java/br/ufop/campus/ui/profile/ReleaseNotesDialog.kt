@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.34",
-            title = "Hotfix de Toques e Cliques (Atualização Direta pelo App)",
+            version = "v1.9.35",
+            title = "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Fim da piscada ao voltar por gestos no Android: corrigido o handoff do gesto preditivo em todas as sub-telas de Perfil (Configurações e suas seções, Feedback, Atualizações e FAQ) e Curso (Métricas & CRE, Calendário e PDFs).",
+                "Gesto preditivo contínuo nas telas full-screen: Grade Dinâmica, Planejador de Semestre e Matriz Curricular agora acompanham suavemente o arraste de voltar sem piscar ao fechar.",
+                "Polimento extra de navegação: eliminado o salto de rolagem ao fechar sub-telas do Perfil e o flash rápido ao sair da aba Campus (Mapa) para outra aba."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.34",
+            title = "Hotfix de Toques e Cliques (Atualização Direta pelo App)",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Toques e cliques restaurados em todo o app: consolida a correção de toques ignorados em botões, cartões e listas nas abas Hoje, Estudos, Curso e Perfil e nas telas de Grade Dinâmica, Planejador de Semestre e Matriz Curricular, preservando o isolamento do Mapa 2D.",
                 "Build 51 (v1.9.34): garante atualização direta pelo atualizador interno sobre instalações anteriores da v1.9.33."

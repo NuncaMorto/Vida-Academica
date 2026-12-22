@@ -168,7 +168,11 @@ fun ProfilePlaceholderScreen(
 
     val contentScrollState = rememberScrollState()
     LaunchedEffect(activeDestination, activeSettingsSection) {
-        contentScrollState.scrollTo(0)
+        if (activeDestination != null &&
+            (activeDestination != ProfileDestination.SETTINGS || activeSettingsSection != null)
+        ) {
+            contentScrollState.scrollTo(0)
+        }
     }
 
     val renderOverviewPane: @Composable () -> Unit = {

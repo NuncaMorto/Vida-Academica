@@ -139,9 +139,10 @@ private sealed interface ActivePlannerSheet {
 fun SemesterPlannerScreen(
     repository: CampusCoreRepository,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enableBackHandler: Boolean = true
 ) {
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = enableBackHandler, onBack = onDismiss)
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
