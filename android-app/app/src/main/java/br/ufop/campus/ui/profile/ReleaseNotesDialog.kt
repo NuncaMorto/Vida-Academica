@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.31",
-            title = "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
+            version = "v1.9.32",
+            title = "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Mapa e transições mais fluidos: corrigido o vazamento de toque do Mapa 2D sobre a aba Estudos, adicionadas animações de entrada e saída no Planejador, Grade Dinâmica e Matriz Curricular, e estabilizada a rotação na Grade Dinâmica.",
+                "Férias integradas na aba Hoje & ícones no FAQ: o aviso de encerramento do semestre e boas férias com a data de volta das aulas foi unificado na aba Hoje, e o FAQ agora exibe os ícones de Android, Kotlin, Rust e Python.",
+                "Mais leve em aparelhos de 4 GB: correções visuais e otimizações de inicialização e uso de memória focadas em dispositivos Android 10 com 4 GB de RAM."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.31",
+            title = "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Dia de Prova unificado & Substitutiva: quando uma disciplina tem prova no dia, os horários dela na Agenda viram um único cartão destacado com opção de marcar Substitutiva sem somar falta em Disciplinas.",
                 "Check-in corrigido sem reabrir sozinho: eliminada a corrida de atualização que fazia o modal de falta/presença fechar e reabrir ao tocar em Concluído ou no X, além de corrigir a contagem de prazos pendentes ao alternar para Estudos → Atividades.",

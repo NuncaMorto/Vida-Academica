@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.32 — Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10
+
+- **Android (`1.9.32` · Beta) & iOS (`1.9.32`):**
+  - **Correção de toque entre Mapa e Estudos & transições suaves (Android):** eliminado o vazamento de toque do Mapa 2D sobre a aba Estudos ao alternar de aba, adicionadas animações fluidas de entrada e saída no Planejador de Semestre, na Grade Dinâmica e na Matriz Curricular, e estabilizada a rotação de tela na Grade Dinâmica.
+  - **Aviso de férias integrado na aba Hoje & ícones no FAQ:** o cartão de encerramento do semestre e boas férias com a data de retorno das aulas agora aparece integrado diretamente na aba Hoje, e o FAQ passou a exibir os ícones das tecnologias do app (Android, Kotlin, Rust e Python).
+  - **Correções visuais & desempenho em dispositivos mais antigos:** ajustes visuais gerais e otimizações de inicialização e consumo de memória para oferecer abertura mais rápida e navegação estável em aparelhos Android 10 com 4 GB de RAM.
+
+<!-- versionCode: 49 -->
+
+---
+
 ## v1.9.31 — Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas
 
 - **Android (`1.9.31` · Beta) & iOS (`1.9.31`):**

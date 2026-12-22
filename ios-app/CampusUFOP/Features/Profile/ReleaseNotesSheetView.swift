@@ -10,14 +10,24 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.31"
+    public static let currentVersionString = "1.9.32"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.31",
-            title: "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
+            version: "v1.9.32",
+            title: "Estabilidade no Mapa, Transições Suaves & Otimizações para Android 10",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Sincronização de versão v1.9.32 (build 49) com o lançamento Android que corrige o vazamento de toque Mapa → Estudos, adiciona animações no Planejador, Grade Dinâmica e Matriz Curricular e estabiliza a rotação na Grade Dinâmica.",
+                "Inclui o aviso unificado de encerramento do semestre/boas férias com data de retorno na aba Hoje, ícones de Android, Kotlin, Rust e Python no FAQ e otimizações de inicialização e memória para Android 10 (4 GB RAM)."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.31",
+            title: "Dia de Prova Unificado, Check-in Estável & Animações mais Fluidas",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Sincronização de versão v1.9.31 (build 48) com o lançamento Android que traz unificação de cartões em dias de prova com opção de Substitutiva sem somar falta.",
                 "Correção de estabilidade no fechamento do cartão de check-in e otimizações de fluidez nas animações."
