@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Refresh
@@ -71,6 +72,8 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.PersistenceLoadErrorState
 import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.profile.isFeedbackEndpointConfigured
+import br.ufop.campus.ui.profile.sendPersistenceErrorReport
 import br.ufop.campus.ui.profile.syncThemeAndA11yAfterBackupRestore
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
@@ -301,6 +304,39 @@ fun PersistenceRecoveryScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Restaurar backup (.ufopbackup)")
+                }
+
+                if (isFeedbackEndpointConfigured()) {
+                    OutlinedButton(
+                        onClick = {
+                            if (isBusy) return@OutlinedButton
+                            isBusy = true
+                            feedbackMessage = null
+                            scope.launch {
+                                val result = sendPersistenceErrorReport(
+                                    context = context,
+                                    reason = errorState.reason,
+                                    quarantinedFiles = errorState.quarantinedFiles
+                                )
+                                isBusy = false
+                                feedbackIsError = result.isError
+                                feedbackMessage = result.statusMessage
+                            }
+                        },
+                        enabled = !isBusy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = minTouchTarget),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BugReport,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Enviar relatório técnico do erro")
+                    }
                 }
 
                 TextButton(

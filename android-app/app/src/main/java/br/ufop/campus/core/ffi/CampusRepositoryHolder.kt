@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.curriculum.UfopRoomAllocationCatalog
 import br.ufop.campus.core.map.MapInactivityResetPrefs
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.core.notifications.CampusNotificationScheduler
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.security.SecurePdfProcessor
@@ -991,6 +992,7 @@ object CampusRepositoryHolder {
         runCatching { File(appContext.filesDir, "profile_avatar.jpg").delete() }
         runCatching { File(appContext.cacheDir, "profile_avatar.jpg").delete() }
         runCatching { File(appContext.filesDir, "feedback_queue").deleteRecursively() }
+        runCatching { CrashDiagnosticsStore.clearAll(appContext) }
         runCatching { File(appContext.cacheDir, "shared_grades").deleteRecursively() }
         runCatching { File(appContext.filesDir, "shared_grades").deleteRecursively() }
         runCatching { File(appContext.cacheDir, "shared_backups").deleteRecursively() }

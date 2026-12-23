@@ -74,6 +74,7 @@ object SecurePdfProcessor {
 
     private val PROTECTED_DIRECTORIES = setOf(
         "feedback_queue",
+        "crash_reports",
         "shared_grades",
         "shared_backups"
     )

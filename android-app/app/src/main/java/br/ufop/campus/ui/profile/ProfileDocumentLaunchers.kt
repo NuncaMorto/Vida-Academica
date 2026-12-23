@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.core.ffi.AcademicCalendarUpdatePackage
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.security.SecurePdfProcessor
@@ -108,6 +109,7 @@ internal fun rememberProfileDocumentLaunchers(
                 adminFeedbackMessage =
                     "Calendário ${pkg.semester} importado e verificado (${pkg.events.size} eventos)."
             }.onFailure { error ->
+                CrashDiagnosticsStore.recordNonFatal(context, "calendar_pdf_import", error)
                 adminFeedbackIsError = true
                 adminFeedbackMessage =
                     error.message ?: "Falha ao processar o PDF do Calendário Acadêmico."
@@ -232,6 +234,7 @@ internal fun rememberProfileDocumentLaunchers(
                     "$coursesCount disciplinas importadas do atestado $semester!"
                 }
             }.onFailure { error ->
+                CrashDiagnosticsStore.recordNonFatal(context, "enrollment_pdf_import", error)
                 pdfFeedbackIsError = true
                 pdfFeedbackMessage = error.message ?: "Falha ao processar o Atestado de Matrícula (PDF)."
             }
@@ -264,6 +267,7 @@ internal fun rememberProfileDocumentLaunchers(
                 transcriptFeedbackMessage =
                     "Histórico importado: ${report.semesters.size} semestres · $totalCourses registros · CRE ${formatScore(report.overallCre, 2)}."
             }.onFailure { error ->
+                CrashDiagnosticsStore.recordNonFatal(context, "transcript_pdf_import", error)
                 transcriptFeedbackIsError = true
                 transcriptFeedbackMessage =
                     error.message ?: "Falha ao processar o Histórico Escolar (PDF)."

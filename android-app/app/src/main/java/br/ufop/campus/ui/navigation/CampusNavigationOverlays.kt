@@ -30,12 +30,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.core.diagnostics.CrashReportRecord
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.designsystem.CampusPredictiveOverlayHost
+import br.ufop.campus.ui.profile.CrashReportDialog
 import br.ufop.campus.ui.profile.ReleaseNotesDialog
 import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.update.AppUpdateDialog
@@ -53,6 +55,8 @@ internal fun BoxScope.CampusNavigationOverlays(
     showCurriculumMatrixModal: Boolean,
     curriculumMatrixInitialQuery: String?,
     curriculumMatrixAllowSelection: Boolean,
+    pendingCrashReport: CrashReportRecord?,
+    pendingCrashCampusLabel: String,
     showReleaseNotesDialog: Boolean,
     appUpdateState: AppUpdateUiState,
     isUpdateDialogOpen: Boolean,
@@ -67,6 +71,8 @@ internal fun BoxScope.CampusNavigationOverlays(
     onSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit,
     onFinishGuidedTour: () -> Unit,
     onOnboardingCompleted: () -> Unit,
+    onConsumePendingCrashReport: () -> Unit,
+    onDismissCrashReportDialog: () -> Unit,
     onDismissReleaseNotes: () -> Unit,
     onConfirmIncomingGrade: (IncomingGradePreview) -> Unit,
     onConsumeIncomingGrade: () -> Unit,
@@ -74,6 +80,7 @@ internal fun BoxScope.CampusNavigationOverlays(
 ) {
     val hasHigherPriorityOverlay = !onboardingCompleted ||
         shouldShowGuidedTour ||
+        pendingCrashReport != null ||
         showReleaseNotesDialog ||
         isUpdateDialogOpen ||
         pendingIncomingGrade != null
@@ -141,7 +148,16 @@ internal fun BoxScope.CampusNavigationOverlays(
         )
     }
 
-    if (showReleaseNotesDialog) {
+    if (onboardingCompleted && !shouldShowGuidedTour && pendingCrashReport != null) {
+        CrashReportDialog(
+            report = pendingCrashReport,
+            campusLabel = pendingCrashCampusLabel,
+            onReportConsumed = onConsumePendingCrashReport,
+            onDismissDialog = onDismissCrashReportDialog
+        )
+    }
+
+    if (showReleaseNotesDialog && pendingCrashReport == null) {
         ReleaseNotesDialog(
             onDismiss = {
                 onDismissReleaseNotes()

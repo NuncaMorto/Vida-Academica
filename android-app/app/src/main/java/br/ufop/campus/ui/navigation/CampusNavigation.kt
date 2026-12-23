@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
+import br.ufop.campus.core.diagnostics.CrashReportRecord
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
@@ -206,6 +208,9 @@ fun CampusNavigation(
     var curriculumMatrixAllowSelection by rememberSaveable { mutableStateOf(true) }
     var showReleaseNotesDialog by rememberSaveable { mutableStateOf(false) }
     var checkedAutoReleaseNotes by rememberSaveable { mutableStateOf(false) }
+    var pendingCrashReport by remember { mutableStateOf<CrashReportRecord?>(null) }
+    var checkedPendingCrash by rememberSaveable { mutableStateOf(false) }
+    var pendingCrashCampusLabel by remember { mutableStateOf("") }
     var pendingTimetableFriendId by rememberSaveable { mutableStateOf<String?>(null) }
     var incomingImportErrorBanner by remember { mutableStateOf<String?>(null) }
 
@@ -291,6 +296,7 @@ fun CampusNavigation(
         if (tab == CampusTab.CAMPUS) {
             ensureMapController()
         }
+        CrashDiagnosticsStore.recordBreadcrumb("nav", tab.name)
         selectedTab = tab
     }
 
@@ -342,6 +348,7 @@ fun CampusNavigation(
         showCurriculumMatrixModal ||
         shouldShowGuidedTour ||
         !onboardingCompleted ||
+        pendingCrashReport != null ||
         showReleaseNotesDialog ||
         isUpdateDialogOpen ||
         pendingIncomingGrade != null
@@ -516,8 +523,38 @@ fun CampusNavigation(
         }
     }
 
-    LaunchedEffect(onboardingCompleted, shouldShowGuidedTour, themeAndPrefs.lastSeenReleaseVersion) {
-        if (onboardingCompleted && !shouldShowGuidedTour && !checkedAutoReleaseNotes) {
+    LaunchedEffect(onboardingCompleted, shouldShowGuidedTour) {
+        if (onboardingCompleted && !shouldShowGuidedTour && !checkedPendingCrash) {
+            val foundCrash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                CrashDiagnosticsStore.checkAndRecordHistoricalExitCrash(context)
+            }
+            if (foundCrash != null) {
+                val profile = runCatching { repository.getStudentProfile() }.getOrNull()
+                val semester = profile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2"
+                val campusSummary = runCatching {
+                    val active = repository.getAcademicProfileSummary(semester).activeCampus
+                    "${active.city} · ${active.name} · Semestre $semester"
+                }.getOrDefault(profile?.campusName?.ifBlank { "UFOP" } ?: "UFOP")
+                pendingCrashCampusLabel = campusSummary
+                pendingCrashReport = foundCrash
+            }
+            checkedPendingCrash = true
+        }
+    }
+
+    LaunchedEffect(
+        onboardingCompleted,
+        shouldShowGuidedTour,
+        checkedPendingCrash,
+        pendingCrashReport,
+        themeAndPrefs.lastSeenReleaseVersion
+    ) {
+        if (onboardingCompleted &&
+            !shouldShowGuidedTour &&
+            checkedPendingCrash &&
+            pendingCrashReport == null &&
+            !checkedAutoReleaseNotes
+        ) {
             checkedAutoReleaseNotes = true
             val lastSeenVersion = CampusRepositoryHolder.getLastSeenReleaseVersion(context, repository)
             if (lastSeenVersion != CampusRepositoryHolder.CURRENT_APP_VERSION) {
@@ -713,6 +750,8 @@ fun CampusNavigation(
                 showCurriculumMatrixModal = showCurriculumMatrixModal,
                 curriculumMatrixInitialQuery = curriculumMatrixInitialQuery,
                 curriculumMatrixAllowSelection = curriculumMatrixAllowSelection,
+                pendingCrashReport = pendingCrashReport,
+                pendingCrashCampusLabel = pendingCrashCampusLabel,
                 showReleaseNotesDialog = showReleaseNotesDialog,
                 appUpdateState = appUpdateState,
                 isUpdateDialogOpen = isUpdateDialogOpen,
@@ -730,6 +769,10 @@ fun CampusNavigation(
                     tourDismissTick += 1
                 },
                 onOnboardingCompleted = { onboardingRefreshTick += 1 },
+                onConsumePendingCrashReport = {
+                    CrashDiagnosticsStore.dismissPendingCrash(context)
+                },
+                onDismissCrashReportDialog = { pendingCrashReport = null },
                 onDismissReleaseNotes = { showReleaseNotesDialog = false },
                 onConfirmIncomingGrade = { preview ->
                     runCatching {

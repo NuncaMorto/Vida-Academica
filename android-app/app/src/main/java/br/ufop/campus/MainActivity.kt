@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
@@ -530,6 +531,7 @@ class MainActivity : ComponentActivity() {
                         pendingIncomingGrade = preview
                     }
                     .onFailure { err ->
+                        CrashDiagnosticsStore.recordNonFatal(applicationContext, "incoming_grade_parse", err)
                         pendingIncomingGrade = null
                         incomingGradeError = err.message?.takeIf { it.isNotBlank() }
                             ?: "Não foi possível ler o arquivo .ufopgrade recebido."

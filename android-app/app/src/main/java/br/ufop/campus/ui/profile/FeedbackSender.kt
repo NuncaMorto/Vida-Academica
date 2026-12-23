@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import br.ufop.campus.BuildConfig
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
+import br.ufop.campus.core.diagnostics.CrashReportRecord
+import br.ufop.campus.core.diagnostics.DiagnosticsSanitizer
 import br.ufop.campus.core.security.CampusCryptoEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,8 +38,11 @@ private const val CONNECT_TIMEOUT_MS = 15_000
 private const val READ_TIMEOUT_MS = 25_000
 
 internal const val FEEDBACK_MAX_SCREENSHOTS = MAX_SCREENSHOTS
+internal const val DIAGNOSTIC_LOG_FILENAME = "diagnostico_erro.txt"
 
 private fun feedbackEndpoint(): String = BuildConfig.FEEDBACK_ENDPOINT.trim()
+
+fun isFeedbackEndpointConfigured(): Boolean = feedbackEndpoint().isNotBlank()
 
 data class FeedbackSendResult(
     val sentImmediately: Boolean,
@@ -52,7 +58,11 @@ internal class FeedbackPayload(
     val senderName: String,
     val campusLabel: String,
     val device: String,
-    val screenshots: List<ByteArray>
+    val screenshots: List<ByteArray>,
+    val subjectOverride: String? = null,
+    val technicalSummary: String? = null,
+    val technicalLogFilename: String? = null,
+    val technicalLogText: String? = null
 )
 
 internal sealed interface QueuedPayloadReadResult {
@@ -90,10 +100,14 @@ internal fun compressScreenshotToJpeg(context: Context, uri: Uri): ByteArray? {
     }
 }
 
-private fun deviceDescription(): String =
-    "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
+private fun deviceDescription(): String = runCatching {
+    val manufacturer = Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Android"
+    val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Device"
+    val release = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "?"
+    "$manufacturer $model (Android $release)"
+}.getOrDefault("Dispositivo Android")
 
-private fun buildMultipartBody(payload: FeedbackPayload, boundary: String): ByteArray {
+internal fun buildMultipartBody(payload: FeedbackPayload, boundary: String): ByteArray {
     val out = ByteArrayOutputStream()
     fun writeText(text: String) = out.write(text.toByteArray(Charsets.UTF_8))
     fun field(name: String, value: String) {
@@ -104,7 +118,9 @@ private fun buildMultipartBody(payload: FeedbackPayload, boundary: String): Byte
         writeText("\r\n")
     }
 
-    field("_subject", "[Vida Acadêmica] Feedback: ${payload.category}")
+    val subject = payload.subjectOverride?.takeIf { it.isNotBlank() }
+        ?: "[Vida Acadêmica] Feedback: ${payload.category}"
+    field("_subject", subject)
     field("_captcha", "false")
     field("_template", "table")
     field("categoria", payload.category)
@@ -114,7 +130,16 @@ private fun buildMultipartBody(payload: FeedbackPayload, boundary: String): Byte
     field("dispositivo", payload.device)
     field("campus", payload.campusLabel)
 
-    payload.screenshots.take(MAX_SCREENSHOTS).forEachIndexed { index, bytes ->
+    val summaryField = payload.technicalSummary?.takeIf { it.isNotBlank() }
+        ?: payload.technicalLogText?.takeIf { it.isNotBlank() }?.let { raw ->
+            DiagnosticsSanitizer.sanitizeText(raw, maxChars = 700, preserveNewlines = true)
+        }
+    if (!summaryField.isNullOrBlank()) {
+        field("resumo_tecnico", summaryField)
+    }
+
+    val attachedScreenshots = payload.screenshots.take(MAX_SCREENSHOTS)
+    attachedScreenshots.forEachIndexed { index, bytes ->
         val fieldName = if (index == 0) "attachment" else "attachment${index + 1}"
         writeText("--$boundary\r\n")
         writeText("Content-Disposition: form-data; name=\"$fieldName\"; filename=\"print_${index + 1}.jpg\"\r\n")
@@ -122,6 +147,24 @@ private fun buildMultipartBody(payload: FeedbackPayload, boundary: String): Byte
         out.write(bytes)
         writeText("\r\n")
     }
+
+    val logText = payload.technicalLogText?.takeIf { it.isNotBlank() }
+    if (logText != null) {
+        val logFieldName = if (attachedScreenshots.isEmpty()) {
+            "attachment"
+        } else {
+            "attachment${attachedScreenshots.size + 1}"
+        }
+        val safeFilename = payload.technicalLogFilename
+            ?.takeIf { it.isNotBlank() }
+            ?: DIAGNOSTIC_LOG_FILENAME
+        writeText("--$boundary\r\n")
+        writeText("Content-Disposition: form-data; name=\"$logFieldName\"; filename=\"$safeFilename\"\r\n")
+        writeText("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
+        out.write(logText.toByteArray(Charsets.UTF_8))
+        writeText("\r\n")
+    }
+
     writeText("--$boundary--\r\n")
     return out.toByteArray()
 }
@@ -164,10 +207,15 @@ private fun postPayload(payload: FeedbackPayload) {
     }
 }
 
-private fun enqueuePayload(context: Context, payload: FeedbackPayload): Boolean {
+private fun enqueuePayload(context: Context, payload: FeedbackPayload): Boolean =
+    enqueuePayloadToDir(queueDir(context), payload)
+
+internal fun enqueuePayloadToDir(queueRoot: File, payload: FeedbackPayload): Boolean {
     return try {
-        val dir = File(queueDir(context), "fb_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}")
+        if (!queueRoot.exists()) queueRoot.mkdirs()
+        val dir = File(queueRoot, "fb_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}")
         dir.mkdirs()
+        val hasLog = !payload.technicalLogText.isNullOrBlank()
         val meta = JSONObject()
             .put("category", payload.category)
             .put("message", payload.message)
@@ -175,8 +223,18 @@ private fun enqueuePayload(context: Context, payload: FeedbackPayload): Boolean 
             .put("campus", payload.campusLabel)
             .put("device", payload.device)
             .put("screenshots", payload.screenshots.size)
+            .put("hasTechnicalLog", hasLog)
+        payload.subjectOverride?.takeIf { it.isNotBlank() }?.let { meta.put("subjectOverride", it) }
+        payload.technicalSummary?.takeIf { it.isNotBlank() }?.let { meta.put("technicalSummary", it) }
+        payload.technicalLogFilename?.takeIf { it.isNotBlank() }?.let { meta.put("technicalLogFilename", it) }
+
         payload.screenshots.forEachIndexed { index, bytes ->
             File(dir, "img$index.jpg").writeBytes(CampusCryptoEngine.encryptBytes(bytes))
+        }
+        if (hasLog) {
+            File(dir, "log.txt").writeBytes(
+                CampusCryptoEngine.encryptBytes(payload.technicalLogText!!.toByteArray(Charsets.UTF_8))
+            )
         }
         File(dir, "meta.json").writeBytes(
             CampusCryptoEngine.encryptBytes(meta.toString().toByteArray(Charsets.UTF_8))
@@ -243,6 +301,28 @@ internal fun readQueuedPayload(dir: File): QueuedPayloadReadResult {
         shots.add(decryptedShot)
     }
 
+    var technicalLogText: String? = null
+    if (meta.optBoolean("hasTechnicalLog", false)) {
+        val logFile = File(dir, "log.txt")
+        if (logFile.exists() && logFile.isFile) {
+            val rawLog = try {
+                logFile.readBytes()
+            } catch (_: Throwable) {
+                return QueuedPayloadReadResult.TransientFailure
+            }
+            val decryptedLog = try {
+                CampusCryptoEngine.decryptBytesIfNeeded(rawLog)
+            } catch (_: SecurityException) {
+                return QueuedPayloadReadResult.TransientFailure
+            } catch (_: GeneralSecurityException) {
+                return QueuedPayloadReadResult.TransientFailure
+            } catch (_: Throwable) {
+                return QueuedPayloadReadResult.TransientFailure
+            }
+            technicalLogText = decryptedLog.toString(Charsets.UTF_8)
+        }
+    }
+
     return QueuedPayloadReadResult.Loaded(
         FeedbackPayload(
             category = meta.optString("category", "Outro"),
@@ -250,7 +330,11 @@ internal fun readQueuedPayload(dir: File): QueuedPayloadReadResult {
             senderName = meta.optString("sender"),
             campusLabel = meta.optString("campus"),
             device = meta.optString("device", deviceDescription()),
-            screenshots = shots
+            screenshots = shots,
+            subjectOverride = meta.optString("subjectOverride").takeIf { it.isNotBlank() },
+            technicalSummary = meta.optString("technicalSummary").takeIf { it.isNotBlank() },
+            technicalLogFilename = meta.optString("technicalLogFilename").takeIf { it.isNotBlank() },
+            technicalLogText = technicalLogText
         )
     )
 }
@@ -260,14 +344,15 @@ fun getPendingFeedbackCount(context: Context): Int {
     return dirs.count { it.isDirectory && File(it, "meta.json").exists() }
 }
 
-/** Envia o feedback (com até 3 prints comprimidos). Em caso de falha de rede, enfileira localmente. */
+/** Envia o feedback (com até 3 prints comprimidos e log técnico opcional). Em caso de falha de rede, enfileira localmente. */
 suspend fun sendFeedback(
     context: Context,
     category: String,
     message: String,
     senderName: String,
     campusLabel: String,
-    screenshotUris: List<Uri>
+    screenshotUris: List<Uri>,
+    includeRecentDiagnosticLog: Boolean = false
 ): FeedbackSendResult = withContext(Dispatchers.IO) {
     if (feedbackEndpoint().isBlank()) {
         return@withContext FeedbackSendResult(
@@ -280,13 +365,20 @@ suspend fun sendFeedback(
     val screenshots = screenshotUris.take(MAX_SCREENSHOTS).mapNotNull {
         compressScreenshotToJpeg(appContext, it)
     }
+    val recentDiagnosticLog = if (includeRecentDiagnosticLog) {
+        CrashDiagnosticsStore.buildRecentDiagnosticsBundleText(appContext)
+    } else {
+        null
+    }
     val payload = FeedbackPayload(
         category = category,
         message = message.trim(),
         senderName = senderName.trim(),
         campusLabel = campusLabel,
         device = deviceDescription(),
-        screenshots = screenshots
+        screenshots = screenshots,
+        technicalLogFilename = if (recentDiagnosticLog != null) DIAGNOSTIC_LOG_FILENAME else null,
+        technicalLogText = recentDiagnosticLog
     )
     try {
         postPayload(payload)
@@ -310,6 +402,140 @@ suspend fun sendFeedback(
             )
         }
     }
+}
+
+/**
+ * Envia relatório de crash/erro sanitizado para o mesmo canal do Feedback (com fila offline se sem rede).
+ */
+suspend fun sendCrashReport(
+    context: Context,
+    report: CrashReportRecord,
+    userNotes: String,
+    senderName: String,
+    campusLabel: String
+): FeedbackSendResult = withContext(Dispatchers.IO) {
+    if (feedbackEndpoint().isBlank()) {
+        return@withContext FeedbackSendResult(
+            sentImmediately = false,
+            queuedOffline = false,
+            statusMessage = "Envio direto não configurado nesta compilação. Você pode copiar os detalhes técnicos."
+        )
+    }
+    val appContext = context.applicationContext
+    val cleanNotes = DiagnosticsSanitizer.sanitizeText(
+        userNotes,
+        maxChars = 1_200,
+        preserveNewlines = true
+    )
+    val shortException = report.exceptionType.substringAfterLast('.').ifBlank { "Erro" }
+    val summaryForBody = report.shortSummaryForEmail()
+    val technicalReportText = report.toTechnicalReportText(userNotes = cleanNotes)
+    val messageBody = buildString {
+        if (cleanNotes.isNotBlank()) {
+            appendLine("Relato do usuário:")
+            appendLine(cleanNotes)
+            appendLine()
+        }
+        appendLine("Resumo automático:")
+        appendLine(summaryForBody)
+        val firstLines = report.stackTrace.lineSequence().take(8).joinToString("\n")
+        if (firstLines.isNotBlank()) {
+            appendLine()
+            appendLine("Trecho inicial do stack trace:")
+            append(firstLines)
+        }
+    }.trim()
+
+    val payload = FeedbackPayload(
+        category = "Relatório de Erro / Crash",
+        message = messageBody,
+        senderName = senderName.trim(),
+        campusLabel = campusLabel.ifBlank { "Não informado" },
+        device = report.device.ifBlank { deviceDescription() },
+        screenshots = emptyList(),
+        subjectOverride = "[Vida Acadêmica] Relatório de Erro: $shortException",
+        technicalSummary = summaryForBody,
+        technicalLogFilename = DIAGNOSTIC_LOG_FILENAME,
+        technicalLogText = technicalReportText
+    )
+
+    try {
+        postPayload(payload)
+        FeedbackSendResult(
+            sentImmediately = true,
+            queuedOffline = false,
+            statusMessage = "Relatório de erro enviado! Obrigado por ajudar a corrigir o problema."
+        )
+    } catch (_: Throwable) {
+        if (enqueuePayload(appContext, payload)) {
+            FeedbackSendResult(
+                sentImmediately = false,
+                queuedOffline = true,
+                statusMessage = "Sem conexão agora. Relatório salvo na fila offline e pode ser reenviado em Perfil → Feedback & Suporte."
+            )
+        } else {
+            FeedbackSendResult(
+                sentImmediately = false,
+                queuedOffline = false,
+                statusMessage = "Não foi possível enviar nem salvar o relatório agora. Tente copiar os detalhes técnicos."
+            )
+        }
+    }
+}
+
+/**
+ * Envia diagnóstico sanitizado quando o app abre na tela de recuperação de persistência.
+ */
+suspend fun sendPersistenceErrorReport(
+    context: Context,
+    reason: String?,
+    quarantinedFiles: List<String>,
+    userNotes: String = ""
+): FeedbackSendResult {
+    val cleanReason = DiagnosticsSanitizer.sanitizeText(
+        reason ?: "Falha ao descriptografar ou decodificar dados locais na inicialização.",
+        maxChars = 320
+    )
+    val safeQuarantined = quarantinedFiles.map { fileName ->
+        DiagnosticsSanitizer.sanitizeCodeIdentifier(fileName.substringAfterLast('/').substringAfterLast('\\'), 64)
+    }
+    val recentBundle = withContext(Dispatchers.IO) {
+        CrashDiagnosticsStore.buildRecentDiagnosticsBundleText(context)
+    }
+    val traceBody = buildString {
+        appendLine("Tela: PersistenceRecoveryScreen")
+        appendLine("Motivo: $cleanReason")
+        if (safeQuarantined.isNotEmpty()) {
+            appendLine("Arquivos em quarentena: ${safeQuarantined.joinToString(", ")}")
+        }
+        if (!recentBundle.isNullOrBlank()) {
+            appendLine()
+            appendLine(recentBundle)
+        }
+    }.trim()
+
+    val syntheticReport = CrashReportRecord(
+        id = "persist_${System.currentTimeMillis()}",
+        occurredAtEpochMs = System.currentTimeMillis(),
+        kind = br.ufop.campus.core.diagnostics.CrashKind.NON_FATAL,
+        exceptionType = "PersistenceLoadError",
+        summary = cleanReason,
+        threadName = "startup_persistence",
+        stackTrace = traceBody,
+        breadcrumbs = CrashDiagnosticsStore.snapshotBreadcrumbs(),
+        appVersion = FEEDBACK_APP_VERSION,
+        versionCode = runCatching { BuildConfig.VERSION_CODE }.getOrDefault(0),
+        device = deviceDescription(),
+        androidSdkInt = runCatching { Build.VERSION.SDK_INT }.getOrDefault(0),
+        fingerprint = DiagnosticsSanitizer.computeFingerprint("PersistenceLoadError", cleanReason)
+    )
+    return sendCrashReport(
+        context = context,
+        report = syntheticReport,
+        userNotes = userNotes,
+        senderName = "",
+        campusLabel = "Recuperação de dados"
+    )
 }
 
 /** Reenvia todos os relatórios pendentes na fila local. */

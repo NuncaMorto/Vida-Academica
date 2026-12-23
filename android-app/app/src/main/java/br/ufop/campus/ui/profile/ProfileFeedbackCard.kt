@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Button
@@ -36,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,9 +60,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.DepartmentMathBlue
@@ -91,9 +97,22 @@ internal fun FeedbackSupportCard(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
     var pendingFeedbackCount by remember { mutableIntStateOf(0) }
+    var includeDiagnosticLog by rememberSaveable { mutableStateOf(false) }
+    var showDiagnosticPreview by rememberSaveable { mutableStateOf(false) }
+    var recentDiagnosticCount by remember { mutableIntStateOf(0) }
+    var recentDiagnosticPreview by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
+        val (pendingCount, diagCount, diagPreview) = withContext(Dispatchers.IO) {
+            Triple(
+                getPendingFeedbackCount(context),
+                CrashDiagnosticsStore.getRecentNonFatalCount(context),
+                CrashDiagnosticsStore.buildRecentDiagnosticsBundleText(context)
+            )
+        }
+        pendingFeedbackCount = pendingCount
+        recentDiagnosticCount = diagCount
+        recentDiagnosticPreview = diagPreview
     }
 
     val screenshotPickerLauncher = rememberLauncherForActivityResult(
@@ -256,11 +275,116 @@ internal fun FeedbackSupportCard(
                 }
             }
 
+            if (recentDiagnosticPreview != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = campusCardBorder()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouchTarget),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.BugReport,
+                                contentDescription = null,
+                                tint = accessibleBlue,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Anexar log técnico recente",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (recentDiagnosticCount > 0) {
+                                        "$recentDiagnosticCount erro(s) técnico(s) recente(s) sem dados pessoais."
+                                    } else {
+                                        "Inclui apenas versão, aparelho e ações genéricas (sem dados pessoais)."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = includeDiagnosticLog,
+                                onCheckedChange = { includeDiagnosticLog = it },
+                                enabled = !isSendingFeedback
+                            )
+                        }
+
+                        if (includeDiagnosticLog) {
+                            Surface(
+                                onClick = { showDiagnosticPreview = !showDiagnosticPreview },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = minTouchTarget),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (showDiagnosticPreview) {
+                                            "Ocultar prévia do log"
+                                        } else {
+                                            "Ver o que será anexado"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Icon(
+                                        imageVector = if (showDiagnosticPreview) {
+                                            Icons.Outlined.ExpandLess
+                                        } else {
+                                            Icons.Outlined.ExpandMore
+                                        },
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            if (showDiagnosticPreview) {
+                                Text(
+                                    text = recentDiagnosticPreview.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 18,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             Button(
                 onClick = {
                     isSendingFeedback = true
                     statusMessage = null
                     val picked = screenshots.toList()
+                    val attachLog = includeDiagnosticLog && recentDiagnosticPreview != null
                     scope.launch {
                         val result = sendFeedback(
                             context = context,
@@ -268,7 +392,8 @@ internal fun FeedbackSupportCard(
                             message = message,
                             senderName = senderName,
                             campusLabel = campusLabel,
-                            screenshotUris = picked
+                            screenshotUris = picked,
+                            includeRecentDiagnosticLog = attachLog
                         )
                         isSendingFeedback = false
                         statusIsError = result.isError
@@ -276,6 +401,8 @@ internal fun FeedbackSupportCard(
                         if (result.sentImmediately || result.queuedOffline) {
                             message = ""
                             screenshots.clear()
+                            includeDiagnosticLog = false
+                            showDiagnosticPreview = false
                         }
                         pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
                     }
