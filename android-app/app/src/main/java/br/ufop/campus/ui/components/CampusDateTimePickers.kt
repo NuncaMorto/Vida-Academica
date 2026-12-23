@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.components
 
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.outlined.Edit
@@ -33,6 +37,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,10 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusCardBorder
@@ -54,10 +62,56 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val PT_BR_LOCALE: Locale = Locale("pt", "BR")
+private val PT_BR_HEADLINE_MONTHS = arrayOf(
+    "jan.", "fev.", "mar.", "abr.", "mai.", "jun.",
+    "jul.", "ago.", "set.", "out.", "nov.", "dez."
+)
+
 private val SHORT_MONTHS_PT_BR = arrayOf(
     "JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
     "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"
 )
+
+/**
+ * Formata o cabeçalho do `DatePicker` sempre em português do Brasil (ex.: `"16 de dez. de 2026"`),
+ * independentemente do idioma configurado no sistema operacional (ex.: `en_US`).
+ */
+internal fun formatDatePickerHeadlinePtBr(utcMillis: Long?): String {
+    if (utcMillis == null) return "Selecione uma data"
+    return runCatching {
+        val date = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        val monthShort = PT_BR_HEADLINE_MONTHS[date.monthValue - 1]
+        "${date.dayOfMonth} de $monthShort de ${date.year}"
+    }.getOrDefault("Selecione uma data")
+}
+
+@Composable
+private fun rememberPtBrConfiguration(): Configuration {
+    val baseConfig = LocalConfiguration.current
+    return remember(baseConfig) {
+        Configuration(baseConfig).apply {
+            setLocale(PT_BR_LOCALE)
+            setLocales(LocaleList(PT_BR_LOCALE))
+        }
+    }
+}
+
+@Composable
+private fun ProvidePtBrPickerContent(
+    localizedConfig: Configuration,
+    content: @Composable () -> Unit
+) {
+    val baseContext = LocalContext.current
+    val localizedContext = remember(baseContext, localizedConfig) {
+        runCatching { baseContext.createConfigurationContext(localizedConfig) }.getOrDefault(baseContext)
+    }
+    CompositionLocalProvider(
+        LocalConfiguration provides localizedConfig,
+        LocalContext provides localizedContext,
+        content = content
+    )
+}
 
 /**
  * Retorna a data de hoje no formato ISO-8601 ("AAAA-MM-DD").
@@ -224,41 +278,72 @@ fun CampusDatePickerField(
     }
 
     if (showDialog) {
+        val localizedConfig = rememberPtBrConfiguration()
         val initialMillis = remember(isoDate) { isoDateToUtcMillis(isoDate) }
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialMillis
-        )
 
-        DatePickerDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            onIsoDateSelected(utcMillisToIsoDate(millis))
+        CompositionLocalProvider(LocalConfiguration provides localizedConfig) {
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = initialMillis
+            )
+
+            DatePickerDialog(
+                onDismissRequest = { showDialog = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                onIsoDateSelected(utcMillisToIsoDate(millis))
+                            }
+                            showDialog = false
                         }
-                        showDialog = false
+                    ) {
+                        Text(
+                            text = "Confirmar",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                ) {
-                    Text(
-                        text = "Confirmar",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showDialog = false }
+                    ) {
+                        Text(
+                            text = "Cancelar",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDialog = false }
-                ) {
-                    Text(
-                        text = "Cancelar",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            ) {
+                SyncDialogSystemBars()
+                ProvidePtBrPickerContent(localizedConfig = localizedConfig) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        DatePicker(
+                            state = datePickerState,
+                            title = {
+                                Text(
+                                    text = "Selecionar data",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                                )
+                            },
+                            headline = {
+                                Text(
+                                    text = formatDatePickerHeadlinePtBr(datePickerState.selectedDateMillis),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp)
+                                )
+                            }
+                        )
+                    }
                 }
             }
-        ) {
-            DatePicker(state = datePickerState)
         }
     }
 }
@@ -347,74 +432,83 @@ fun CampusTimePickerField(
     }
 
     if (showDialog) {
+        val localizedConfig = rememberPtBrConfiguration()
         val parsedTime = remember(time24h) { parseHourMinuteOrNull(time24h) }
         val initialHour = parsedTime?.first ?: 8
         val initialMinute = parsedTime?.second ?: 0
-        val timePickerState = rememberTimePickerState(
-            initialHour = initialHour,
-            initialMinute = initialMinute,
-            is24Hour = true
-        )
-        var showingPicker by remember { mutableStateOf(true) }
 
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val formatted = String.format(Locale.ROOT, "%02d:%02d", timePickerState.hour, timePickerState.minute)
-                        onTimeSelected(formatted)
-                        showDialog = false
-                    }
-                ) {
-                    Text(
-                        text = "Confirmar",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { showingPicker = !showingPicker }
-                    ) {
-                        Icon(
-                            imageVector = if (showingPicker) Icons.Outlined.Edit else Icons.Outlined.Schedule,
-                            contentDescription = if (showingPicker) "Alternar para entrada por teclado" else "Alternar para relógio",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
+        CompositionLocalProvider(LocalConfiguration provides localizedConfig) {
+            val timePickerState = rememberTimePickerState(
+                initialHour = initialHour,
+                initialMinute = initialMinute,
+                is24Hour = true
+            )
+            var showingPicker by remember { mutableStateOf(true) }
+
+            AlertDialog(
+                onDismissRequest = { showDialog = false },
+                confirmButton = {
                     TextButton(
-                        onClick = { showDialog = false }
+                        onClick = {
+                            val formatted = String.format(Locale.ROOT, "%02d:%02d", timePickerState.hour, timePickerState.minute)
+                            onTimeSelected(formatted)
+                            showDialog = false
+                        }
                     ) {
                         Text(
-                            text = "Cancelar",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Confirmar",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
-            },
-            title = {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (showingPicker) {
-                        TimePicker(state = timePickerState)
-                    } else {
-                        TimeInput(state = timePickerState)
+                },
+                dismissButton = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { showingPicker = !showingPicker }
+                        ) {
+                            Icon(
+                                imageVector = if (showingPicker) Icons.Outlined.Edit else Icons.Outlined.Schedule,
+                                contentDescription = if (showingPicker) "Alternar para entrada por teclado" else "Alternar para relógio",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        TextButton(
+                            onClick = { showDialog = false }
+                        ) {
+                            Text(
+                                text = "Cancelar",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                title = {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    SyncDialogSystemBars()
+                    ProvidePtBrPickerContent(localizedConfig = localizedConfig) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (showingPicker) {
+                                TimePicker(state = timePickerState)
+                            } else {
+                                TimeInput(state = timePickerState)
+                            }
+                        }
                     }
                 }
-            }
-        )
+            )
+        }
     }
 }

@@ -275,6 +275,7 @@ internal fun DisciplineEditAbsencesDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DisciplineAddAssessmentFormCard(
     courseName: String,
@@ -323,9 +324,10 @@ internal fun DisciplineAddAssessmentFormCard(
                 shape = RoundedCornerShape(14.dp)
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf("Prova", "Trabalho", "Seminário").forEach { kindOption ->
                     val selected = newKind == kindOption

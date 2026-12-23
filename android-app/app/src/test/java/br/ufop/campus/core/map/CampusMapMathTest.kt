@@ -321,4 +321,100 @@ class CampusMapMathTest {
         }
         assertEquals(21, buffer.placedCount)
     }
+
+    @Test
+    fun applyPanAndZoomRejectsNonFiniteInputsWithoutPoisoningTransform() {
+        val valid = MapViewportTransform(offsetX = 120f, offsetY = 240f, zoomDpPerMeter = 2.0f)
+
+        val cases = listOf(
+            CampusMapMath.applyPanAndZoom(valid, Float.NaN, 0f, 1.5f, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, Float.POSITIVE_INFINITY, 1.5f, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, Float.NaN, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, Float.POSITIVE_INFINITY, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, 0f, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, -2f, 300f, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, 1.2f, Float.NaN, 400f, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, 1.2f, 300f, Float.NEGATIVE_INFINITY, 2f),
+            CampusMapMath.applyPanAndZoom(valid, 10f, 10f, 1.2f, 300f, 400f, Float.NaN)
+        )
+
+        cases.forEach { result ->
+            assertEquals(valid, result)
+            assertTrue(result.offsetX.isFinite())
+            assertTrue(result.offsetY.isFinite())
+            assertTrue(result.zoomDpPerMeter.isFinite())
+        }
+
+        // Mesmo se o transform atual vier corrompido com NaN, recupera para valores finitos
+        val poisoned = MapViewportTransform(
+            offsetX = Float.NaN,
+            offsetY = Float.POSITIVE_INFINITY,
+            zoomDpPerMeter = Float.NaN
+        )
+        val recovered = CampusMapMath.applyPanAndZoom(
+            current = poisoned,
+            panDeltaX = Float.NaN,
+            panDeltaY = 0f,
+            zoomFactor = 1f,
+            centroidX = 100f,
+            centroidY = 100f,
+            density = 2f
+        )
+        assertTrue(recovered.offsetX.isFinite())
+        assertTrue(recovered.offsetY.isFinite())
+        assertTrue(recovered.zoomDpPerMeter.isFinite())
+    }
+
+    @Test
+    fun computeCameraTargetProtectsAgainstNonFiniteAndInvertedBounds() {
+        val nonFiniteBounds = listOf(
+            MapRect2D(Float.NaN, 0f, 100f, 100f),
+            MapRect2D(0f, Float.NEGATIVE_INFINITY, 100f, 100f),
+            MapRect2D(0f, 0f, Float.POSITIVE_INFINITY, 100f),
+            MapRect2D(0f, 0f, 100f, Float.NaN)
+        )
+        nonFiniteBounds.forEach { bounds ->
+            val target = CampusMapMath.computeCameraTarget(
+                bounds = bounds,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 1920f,
+                density = 3.0f
+            )
+            assertTrue(target.offsetX.isFinite())
+            assertTrue(target.offsetY.isFinite())
+            assertTrue(target.zoomDpPerMeter.isFinite())
+            assertTrue(target.zoomDpPerMeter in CampusMapMath.MIN_ZOOM_DP_PER_METER..CampusMapMath.MAX_ZOOM_DP_PER_METER)
+        }
+
+        // Inputs não finitos no viewport/density/insets também retornam transform finito
+        val nonFiniteViewport = CampusMapMath.computeCameraTarget(
+            bounds = MapRect2D(-20f, -20f, 40f, 60f),
+            viewportWidthPx = Float.NaN,
+            viewportHeightPx = Float.POSITIVE_INFINITY,
+            density = Float.NaN,
+            paddingDp = Float.POSITIVE_INFINITY,
+            topInsetDp = Float.NaN,
+            bottomInsetDp = Float.NEGATIVE_INFINITY
+        )
+        assertTrue(nonFiniteViewport.offsetX.isFinite())
+        assertTrue(nonFiniteViewport.offsetY.isFinite())
+        assertTrue(nonFiniteViewport.zoomDpPerMeter.isFinite())
+
+        // Bounds invertidos (min > max) produzem o mesmo enquadramento válido dos bounds ordenados
+        val normal = CampusMapMath.computeCameraTarget(
+            bounds = MapRect2D(10f, 20f, 110f, 220f),
+            viewportWidthPx = 1080f,
+            viewportHeightPx = 1920f,
+            density = 2.0f
+        )
+        val inverted = CampusMapMath.computeCameraTarget(
+            bounds = MapRect2D(110f, 220f, 10f, 20f),
+            viewportWidthPx = 1080f,
+            viewportHeightPx = 1920f,
+            density = 2.0f
+        )
+        assertEquals(normal.offsetX, inverted.offsetX, 0.01f)
+        assertEquals(normal.offsetY, inverted.offsetY, 0.01f)
+        assertEquals(normal.zoomDpPerMeter, inverted.zoomDpPerMeter, 0.001f)
+    }
 }

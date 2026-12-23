@@ -232,7 +232,8 @@ class CampusPersistenceAndParsersTest {
         var persistCallbackCount = 0
         val repo1 = InMemoryCampusRepository(
             stateFile = stateFile,
-            onStatePersisted = { persistCallbackCount += 1 }
+            onStatePersisted = { persistCallbackCount += 1 },
+            configuredAdminPin = "TEST-ADMIN-PIN"
         )
 
         repo1.saveStudentProfile(
@@ -284,7 +285,7 @@ class CampusPersistenceAndParsersTest {
         repo1.updateTranscriptOrCourseGrade("2026.1", "BCC201", 8.7, 2)
         repo1.updateTranscriptOrCourseGrade("2026.2", course.courseId, 9.2, null)
 
-        assertTrue(repo1.unlockAdminMode("UFOP2026"))
+        assertTrue(repo1.unlockAdminMode("TEST-ADMIN-PIN"))
         val calJson = repo1.exportCalendarUpdateJson()
         val importedCal = repo1.importCalendarUpdateJson(calJson)
         assertNotNull(repo1.getPendingCalendarUpdate())

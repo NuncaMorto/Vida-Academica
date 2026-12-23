@@ -187,10 +187,10 @@ fun CourseHubScreen(
         when {
             matchedCourse != null && matchedCourse.subjects.isNotEmpty() -> {
                 val versionSuffix = matchedCourse.curriculumVersion.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                "${matchedCourse.code}$versionSuffix · ${matchedCourse.subjects.size} componentes · ${formatCurriculumHours(matchedCourse.chTotal)}h"
+                "${matchedCourse.code}$versionSuffix · ${matchedCourse.subjects.size} componentes · ${formatCurriculumHours(matchedCourse.chTotal)}h total"
             }
             matchedCourse != null -> {
-                "${matchedCourse.code} · ${matchedCourse.name} · ${formatCurriculumHours(matchedCourse.chTotal)}h"
+                "${matchedCourse.code} · ${matchedCourse.name} · ${formatCurriculumHours(matchedCourse.chTotal)}h total"
             }
             studentProfile.courseName.isNotBlank() -> {
                 "${normalizeUfopPortugueseText(studentProfile.courseName)} · 54 cursos UFOP"
@@ -200,13 +200,15 @@ fun CourseHubScreen(
     }
 
     val dynamicGridSubtitle = remember(dynamicGridResolution, dynamicGridSummary, studentProfile.courseName) {
+        val completedStr = formatCurriculumHours(dynamicGridSummary.completedHours)
+        val gridTotalStr = formatCurriculumHours(dynamicGridSummary.totalGridHours)
         when {
             dynamicGridResolution.isCourseMatched ->
-                "${activeDynamicMatrix.courseName} · ${activeDynamicMatrix.curriculumLabel} · ${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h (${dynamicGridSummary.completionPercent}%)"
+                "${activeDynamicMatrix.courseName} · ${activeDynamicMatrix.curriculumLabel} · $completedStr/${gridTotalStr}h em disciplinas (${dynamicGridSummary.completionPercent}%)"
             studentProfile.courseName.isNotBlank() ->
                 "Detalhamento pendente para ${studentProfile.courseName.trim()} · Toque para explorar"
             else ->
-                "${activeDynamicMatrix.courseName} · ${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h (${dynamicGridSummary.completionPercent}%)"
+                "${activeDynamicMatrix.courseName} · $completedStr/${gridTotalStr}h em disciplinas (${dynamicGridSummary.completionPercent}%)"
         }
     }
 
@@ -220,26 +222,34 @@ fun CourseHubScreen(
     } else {
         formatScore(creReport.overallCre, 2)
     }
-    val integralPercent = remember(creReport.completedHours, creReport.totalRequiredHours, dynamicGridSummary.completionPercent) {
-        if (creReport.completedHours > 0) {
-            ((creReport.completedHours.toDouble() / creReport.totalRequiredHours.coerceAtLeast(1)) * 100.0)
-                .toInt()
-                .coerceIn(0, 100)
-        } else {
-            dynamicGridSummary.completionPercent
+    val resolvedCompletedHours = remember(creReport.completedHours, dynamicGridSummary.completedHours) {
+        if (creReport.completedHours > 0) creReport.completedHours else dynamicGridSummary.completedHours
+    }
+    val resolvedTotalCourseHours = remember(
+        creReport.completedHours,
+        creReport.totalRequiredHours,
+        matchedCourse?.chTotal,
+        dynamicGridResolution.isCourseMatched,
+        activeDynamicMatrix.totalCourseHours,
+        dynamicGridSummary.totalGridHours
+    ) {
+        when {
+            creReport.completedHours > 0 && creReport.totalRequiredHours > 0 -> creReport.totalRequiredHours
+            matchedCourse != null && matchedCourse.chTotal > 0 -> matchedCourse.chTotal
+            dynamicGridResolution.isCourseMatched && activeDynamicMatrix.totalCourseHours > 0 -> activeDynamicMatrix.totalCourseHours
+            else -> dynamicGridSummary.totalGridHours.coerceAtLeast(1)
         }
     }
-    val integralHoursLabel = if (creReport.completedHours > 0) {
-        "${creReport.completedHours}/${creReport.totalRequiredHours}h"
-    } else {
-        "${dynamicGridSummary.completedHours}/${dynamicGridSummary.totalGridHours}h"
+    val integralPercent = remember(resolvedCompletedHours, resolvedTotalCourseHours) {
+        ((resolvedCompletedHours.toDouble() / resolvedTotalCourseHours.coerceAtLeast(1)) * 100.0)
+            .toInt()
+            .coerceIn(0, 100)
     }
-    val completionRatio = remember(creReport.completedHours, creReport.totalRequiredHours, integralPercent) {
-        if (creReport.completedHours > 0) {
-            (creReport.completedHours.toFloat() / creReport.totalRequiredHours.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-        } else {
-            (integralPercent / 100f).coerceIn(0f, 1f)
-        }
+    val integralHoursLabel = remember(resolvedCompletedHours, resolvedTotalCourseHours) {
+        "${formatCurriculumHours(resolvedCompletedHours)}/${formatCurriculumHours(resolvedTotalCourseHours)}h"
+    }
+    val completionRatio = remember(resolvedCompletedHours, resolvedTotalCourseHours) {
+        (resolvedCompletedHours.toFloat() / resolvedTotalCourseHours.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     }
 
     val courseHeaderSubtitle = remember(studentProfile.courseName, activeSemester) {
@@ -409,7 +419,7 @@ fun CourseHubScreen(
                 )
 
                 Text(
-                    text = "$integralHoursLabel concluídas · ${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas no semestre $activeSemester",
+                    text = "$integralHoursLabel do curso · ${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas no semestre $activeSemester",
                     style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

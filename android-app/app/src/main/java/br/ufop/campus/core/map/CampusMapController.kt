@@ -165,6 +165,7 @@ class CampusMapController private constructor(
     private val engineLock = Any()
     private val stateLock = Any()
     private val inactivityLock = Any()
+    private val jobLock = Any()
     private var nativeEngine: CampusMapEngineGateway? = null
     @Volatile
     private var closed: Boolean = false
@@ -172,8 +173,11 @@ class CampusMapController private constructor(
     private val controllerScope: CoroutineScope? = workDispatcher?.let {
         CoroutineScope(SupervisorJob() + it)
     }
+    @Volatile
     private var loadJob: Job? = null
+    @Volatile
     private var searchJob: Job? = null
+    @Volatile
     private var mapActionJob: Job? = null
     private val navigationGeneration = AtomicLong(0L)
     private val tapGeneration = AtomicLong(0L)
@@ -277,8 +281,40 @@ class CampusMapController private constructor(
         }
     }
 
+    private fun cancelSearchJob() {
+        synchronized(jobLock) {
+            searchJob?.cancel()
+            searchJob = null
+        }
+    }
+
+    private fun replaceSearchJob(newJob: Job) {
+        synchronized(jobLock) {
+            searchJob?.cancel()
+            searchJob = newJob
+        }
+    }
+
+    private fun replaceMapActionJob(newJob: Job) {
+        synchronized(jobLock) {
+            mapActionJob?.cancel()
+            mapActionJob = newJob
+        }
+    }
+
+    private fun cancelAllJobs() {
+        synchronized(jobLock) {
+            searchJob?.cancel()
+            searchJob = null
+            mapActionJob?.cancel()
+            mapActionJob = null
+            loadJob?.cancel()
+            loadJob = null
+        }
+    }
+
     fun selectCampus(campusId: String) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             selectCampusLocked(campusId)
@@ -286,12 +322,13 @@ class CampusMapController private constructor(
         }
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
-        mapActionJob?.cancel()
-        mapActionJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            selectCampusLocked(campusId, expectedGeneration = gen)
-        }
+        replaceMapActionJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+                selectCampusLocked(campusId, expectedGeneration = gen)
+            }
+        )
     }
 
     private fun selectCampusLocked(campusId: String, expectedGeneration: Long? = null) {
@@ -340,7 +377,7 @@ class CampusMapController private constructor(
     }
 
     fun selectFloor(floor: Int) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             selectFloorLocked(floor)
@@ -350,14 +387,15 @@ class CampusMapController private constructor(
         if (previousFloor == floor) return
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
-        mapActionJob?.cancel()
         // Atualização otimista imediata da pílula de andar (paridade com iOS, 0ms de delay).
         commitState { prev -> prev.copy(activeFloor = floor, errorMessage = null) }
-        mapActionJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            selectFloorLocked(floor, expectedGeneration = gen, rollbackFloor = previousFloor)
-        }
+        replaceMapActionJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+                selectFloorLocked(floor, expectedGeneration = gen, rollbackFloor = previousFloor)
+            }
+        )
     }
 
     private fun selectFloorLocked(
@@ -458,7 +496,7 @@ class CampusMapController private constructor(
     }
 
     fun updateSearchQuery(query: String) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             synchronized(engineLock) {
@@ -491,45 +529,47 @@ class CampusMapController private constructor(
             return
         }
         commitState { it.copy(searchQuery = query) }
-        searchJob = scope.launch {
-            if (searchDebounceMs > 0L) {
-                delay(searchDebounceMs)
-            }
-            loadJob?.join()
-            if (!isActive || closed) return@launch
-            synchronized(engineLock) {
-                if (!isActive || closed) return@synchronized
-                val engine = nativeEngine
-                if (engine == null) {
-                    commitState { it.copy(searchResults = emptyList()) }
-                    return@synchronized
+        replaceSearchJob(
+            scope.launch {
+                if (searchDebounceMs > 0L) {
+                    delay(searchDebounceMs)
                 }
-                val current = _state.value
-                if (current.searchQuery != query) return@synchronized
-                val campusAtStart = current.activeCampusId
-                val floorAtStart = current.activeFloor
-                val results = runSearchIfActiveLocked(
-                    engine = engine,
-                    query = query,
-                    poiFilter = current.activePoiFilter,
-                    activeFloor = floorAtStart
-                )
-                commitState { latest ->
-                    if (latest.searchQuery == query &&
-                        latest.activeCampusId == campusAtStart &&
-                        latest.activeFloor == floorAtStart
-                    ) {
-                        latest.copy(searchResults = results)
-                    } else {
-                        latest
+                loadJob?.join()
+                if (!isActive || closed) return@launch
+                synchronized(engineLock) {
+                    if (!isActive || closed) return@synchronized
+                    val engine = nativeEngine
+                    if (engine == null) {
+                        commitState { it.copy(searchResults = emptyList()) }
+                        return@synchronized
+                    }
+                    val current = _state.value
+                    if (current.searchQuery != query) return@synchronized
+                    val campusAtStart = current.activeCampusId
+                    val floorAtStart = current.activeFloor
+                    val results = runSearchIfActiveLocked(
+                        engine = engine,
+                        query = query,
+                        poiFilter = current.activePoiFilter,
+                        activeFloor = floorAtStart
+                    )
+                    commitState { latest ->
+                        if (latest.searchQuery == query &&
+                            latest.activeCampusId == campusAtStart &&
+                            latest.activeFloor == floorAtStart
+                        ) {
+                            latest.copy(searchResults = results)
+                        } else {
+                            latest
+                        }
                     }
                 }
             }
-        }
+        )
     }
 
     fun togglePoiFilter(poiType: PoiType) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             synchronized(engineLock) {
@@ -572,38 +612,40 @@ class CampusMapController private constructor(
         if (nextFilterNow == null && queryNow.isBlank()) {
             return
         }
-        searchJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed) return@launch
-            synchronized(engineLock) {
-                if (!isActive || closed) return@synchronized
-                val engine = nativeEngine ?: return@synchronized
-                val current = _state.value
-                val campusAtStart = current.activeCampusId
-                val floorAtStart = current.activeFloor
-                val results = runSearchIfActiveLocked(
-                    engine = engine,
-                    query = current.searchQuery,
-                    poiFilter = current.activePoiFilter,
-                    activeFloor = floorAtStart
-                )
-                commitState { latest ->
-                    if (latest.activePoiFilter == current.activePoiFilter &&
-                        latest.searchQuery == current.searchQuery &&
-                        latest.activeCampusId == campusAtStart &&
-                        latest.activeFloor == floorAtStart
-                    ) {
-                        latest.copy(searchResults = results)
-                    } else {
-                        latest
+        replaceSearchJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed) return@launch
+                synchronized(engineLock) {
+                    if (!isActive || closed) return@synchronized
+                    val engine = nativeEngine ?: return@synchronized
+                    val current = _state.value
+                    val campusAtStart = current.activeCampusId
+                    val floorAtStart = current.activeFloor
+                    val results = runSearchIfActiveLocked(
+                        engine = engine,
+                        query = current.searchQuery,
+                        poiFilter = current.activePoiFilter,
+                        activeFloor = floorAtStart
+                    )
+                    commitState { latest ->
+                        if (latest.activePoiFilter == current.activePoiFilter &&
+                            latest.searchQuery == current.searchQuery &&
+                            latest.activeCampusId == campusAtStart &&
+                            latest.activeFloor == floorAtStart
+                        ) {
+                            latest.copy(searchResults = results)
+                        } else {
+                            latest
+                        }
                     }
                 }
             }
-        }
+        )
     }
 
     fun clearSearchAndFilters() {
-        searchJob?.cancel()
+        cancelSearchJob()
         commitState {
             it.copy(
                 searchQuery = "",
@@ -614,7 +656,7 @@ class CampusMapController private constructor(
     }
 
     fun selectSearchResult(result: SearchResult) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             synchronized(engineLock) {
@@ -723,7 +765,7 @@ class CampusMapController private constructor(
         defaultCampusId: String? = null
     ) {
         if (!isActive) {
-            searchJob?.cancel()
+            cancelSearchJob()
             synchronized(inactivityLock) {
                 if (isMapTabActive && lastInactiveMonotonicMs == null) {
                     lastInactiveMonotonicMs = monotonicClockMs()
@@ -749,7 +791,7 @@ class CampusMapController private constructor(
         defaultCampusId: String? = null
     ) {
         if (!isForeground) {
-            searchJob?.cancel()
+            cancelSearchJob()
             synchronized(inactivityLock) {
                 if (isAppInForeground && lastInactiveMonotonicMs == null) {
                     lastInactiveMonotonicMs = monotonicClockMs()
@@ -802,7 +844,7 @@ class CampusMapController private constructor(
         resetPrefs: MapInactivityResetPrefs,
         defaultCampusId: String?
     ) {
-        searchJob?.cancel()
+        cancelSearchJob()
         val scope = controllerScope
         if (scope == null) {
             applyInactivityResetLocked(resetPrefs, defaultCampusId)
@@ -810,12 +852,13 @@ class CampusMapController private constructor(
         }
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
-        mapActionJob?.cancel()
-        mapActionJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            applyInactivityResetLocked(resetPrefs, defaultCampusId, expectedGeneration = gen)
-        }
+        replaceMapActionJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+                applyInactivityResetLocked(resetPrefs, defaultCampusId, expectedGeneration = gen)
+            }
+        )
     }
 
     private fun applyInactivityResetLocked(
@@ -965,7 +1008,7 @@ class CampusMapController private constructor(
     }
 
     private fun prepareExternalMeetingFocus(): Long {
-        searchJob?.cancel()
+        cancelSearchJob()
         val nextFocusGen = focusGeneration.incrementAndGet()
         synchronized(inactivityLock) {
             lastInactiveMonotonicMs = null
@@ -1058,15 +1101,16 @@ class CampusMapController private constructor(
         }
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
-        mapActionJob?.cancel()
-        mapActionJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            synchronized(engineLock) {
-                if (!isActive || closed || navigationGeneration.get() != gen) return@synchronized
-                focusFeatureLocked(featureId)
+        replaceMapActionJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+                synchronized(engineLock) {
+                    if (!isActive || closed || navigationGeneration.get() != gen) return@synchronized
+                    focusFeatureLocked(featureId)
+                }
             }
-        }
+        )
     }
 
     private fun focusFeatureLocked(featureId: String) {
@@ -1120,20 +1164,21 @@ class CampusMapController private constructor(
         prepareExternalMeetingFocus()
         val gen = navigationGeneration.incrementAndGet()
         tapGeneration.incrementAndGet()
-        mapActionJob?.cancel()
-        mapActionJob = scope.launch {
-            loadJob?.join()
-            if (!isActive || closed || navigationGeneration.get() != gen) return@launch
-            resolveMeeting(
-                courseCode = courseCode,
-                section = section,
-                weekday = weekday,
-                startTime = startTime,
-                fallbackBuildingRaw = fallbackBuildingRaw,
-                expectedNavGen = gen,
-                alreadyPreparedExternalFocus = true
-            )
-        }
+        replaceMapActionJob(
+            scope.launch {
+                loadJob?.join()
+                if (!isActive || closed || navigationGeneration.get() != gen) return@launch
+                resolveMeeting(
+                    courseCode = courseCode,
+                    section = section,
+                    weekday = weekday,
+                    startTime = startTime,
+                    fallbackBuildingRaw = fallbackBuildingRaw,
+                    expectedNavGen = gen,
+                    alreadyPreparedExternalFocus = true
+                )
+            }
+        )
     }
 
     fun resolveMeeting(
@@ -1365,9 +1410,7 @@ class CampusMapController private constructor(
 
     override fun close() {
         closed = true
-        searchJob?.cancel()
-        mapActionJob?.cancel()
-        loadJob?.cancel()
+        cancelAllJobs()
         controllerScope?.cancel()
         synchronized(engineLock) {
             nativeEngine?.close()

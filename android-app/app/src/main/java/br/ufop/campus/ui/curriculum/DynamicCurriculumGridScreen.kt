@@ -20,21 +20,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.core.curriculum.DynamicCourseEvaluation
 import br.ufop.campus.core.curriculum.DynamicCourseNode
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
+import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.core.curriculum.DynamicGridEngine
 import br.ufop.campus.core.curriculum.DynamicGridPeriodCompletionResult
+import br.ufop.campus.core.curriculum.DynamicGridSummary
 import br.ufop.campus.core.curriculum.DynamicGridToggleAction
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
@@ -43,12 +46,41 @@ import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal data class DynamicGridFeedbackState(
     val message: String,
     val isBlockedWarning: Boolean
 )
+
+private data class DynamicGridBoardSnapshot(
+    val matrixId: String,
+    val completedCodes: Set<String>,
+    val summary: DynamicGridSummary,
+    val evaluations: Map<String, DynamicCourseEvaluation>
+)
+
+private fun buildBoardSnapshot(
+    matrix: DynamicCurriculumMatrix,
+    sanitizedCompletedCodes: Set<String>
+): DynamicGridBoardSnapshot {
+    return DynamicGridBoardSnapshot(
+        matrixId = matrix.id,
+        completedCodes = sanitizedCompletedCodes,
+        summary = DynamicGridEngine.summarize(
+            matrix = matrix,
+            completedCodes = sanitizedCompletedCodes,
+            alreadySanitized = true
+        ),
+        evaluations = DynamicGridEngine.evaluateAll(
+            matrix = matrix,
+            completedCodes = sanitizedCompletedCodes
+        )
+    )
+}
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -61,16 +93,18 @@ fun DynamicCurriculumGridScreen(
     repository: CampusCoreRepository,
     onDismiss: () -> Unit = {},
     modifier: Modifier = Modifier,
+    backContentDescription: String = "Voltar",
     enableBackHandler: Boolean = true
 ) {
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
     val adaptive = LocalCampusAdaptiveLayout.current
-    val mutationVersion by repository.mutationVersion.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+    val gridActionMutex = remember { Mutex() }
 
-    val studentProfile = remember(mutationVersion) { repository.getStudentProfile() }
-    val creReport = remember(mutationVersion) { repository.getAcademicCreReport() }
+    val studentProfile = remember(repository) { repository.getStudentProfile() }
+    val creReport = remember(repository) { repository.getAcademicCreReport() }
     val catalogCourses by produceState(
         initialValue = UfopCurriculumCatalog.peekCachedCourses().orEmpty(),
         key1 = context
@@ -105,13 +139,23 @@ fun DynamicCurriculumGridScreen(
                     ?.let { (year, sem) -> year * 10 + sem }
                     ?: Int.MAX_VALUE
             }
+        val preferredVersion = catalogCourses.takeIf { it.isNotEmpty() }?.let { courses ->
+            UfopCurriculumCatalog.findCourse(courses, studentProfile.courseName, studentProfile.campusName)
+                ?.code
+                ?.let { code -> repository.getSelectedCurriculumVersion(code) }
+        }
         DynamicCurriculumCatalog.resolveMatrixForStudent(
             courseName = studentProfile.courseName,
             registrationNumber = studentProfile.registrationNumber,
             earliestTranscriptSemester = earliestSemester,
             catalogCourses = catalogCourses,
-            campusHint = studentProfile.campusName
+            campusHint = studentProfile.campusName,
+            preferredCurriculumVersion = preferredVersion
         )
+    }
+
+    val transcriptApprovedCodes = remember(creReport) {
+        DynamicCurriculumCatalog.extractApprovedTranscriptCodes(creReport)
     }
 
     var selectedMatrixId by rememberSaveable(autoResolution.matrix.id) {
@@ -177,101 +221,157 @@ fun DynamicCurriculumGridScreen(
 
     BackHandler(enabled = enableBackHandler, onBack = handleDismiss)
 
-    val completedCodes = remember(mutationVersion, activeMatrix.id) {
-        DynamicGridEngine.sanitizeCompleted(
+    var boardSnapshot by remember(activeMatrix.id) {
+        val initialSanitized = DynamicGridEngine.sanitizeCompleted(
             matrix = activeMatrix,
             completedCodes = DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(activeMatrix) { id ->
                 repository.getDynamicGridCompletedCodes(id)
             }
         )
+        mutableStateOf(buildBoardSnapshot(activeMatrix, initialSanitized))
     }
-    val summary = remember(activeMatrix, completedCodes) {
-        DynamicGridEngine.summarize(activeMatrix, completedCodes, alreadySanitized = true)
+
+    LaunchedEffect(autoResolution, transcriptApprovedCodes, activeMatrix.id) {
+        if (autoResolution.isCourseMatched && transcriptApprovedCodes.isNotEmpty()) {
+            val synced = withContext(Dispatchers.Default) {
+                gridActionMutex.withLock {
+                    DynamicCurriculumCatalog.syncTranscriptApprovedCodesIfNeeded(
+                        repository = repository,
+                        resolution = autoResolution,
+                        creReport = creReport
+                    )
+                }
+            }
+            if (activeMatrix.id == autoResolution.matrix.id && synced != boardSnapshot.completedCodes) {
+                val updatedSnapshot = withContext(Dispatchers.Default) {
+                    buildBoardSnapshot(activeMatrix, synced)
+                }
+                boardSnapshot = updatedSnapshot
+            }
+        }
     }
+
+    val completedCodes = boardSnapshot.completedCodes
+    val summary = boardSnapshot.summary
+    val courseEvaluations = boardSnapshot.evaluations
     val coursesByPeriod = remember(activeMatrix) {
         activeMatrix.courses.groupBy { it.period }
     }
 
-    val handleCourseClick: (DynamicCourseNode) -> Unit = { node ->
-        val result = DynamicGridEngine.toggleCourse(
-            matrix = activeMatrix,
-            courseCode = node.code,
-            currentCompleted = completedCodes
-        )
-        when (result.action) {
-            DynamicGridToggleAction.MARKED_COMPLETED -> {
-                repository.saveDynamicGridCompletedCodes(
-                    activeMatrix.id,
-                    result.updatedCompletedCodes,
-                    legacyIdsToClear = activeMatrix.legacyIds
-                )
-                feedbackState = null
-            }
-            DynamicGridToggleAction.UNMARKED_WITH_CASCADE -> {
-                repository.saveDynamicGridCompletedCodes(
-                    activeMatrix.id,
-                    result.updatedCompletedCodes,
-                    legacyIdsToClear = activeMatrix.legacyIds
-                )
-                feedbackState = if (result.cascadeRemovedCodes.isNotEmpty()) {
-                    DynamicGridFeedbackState(
-                        message = "Desmarcada com ${result.cascadeRemovedCodes.size} dependente(s): ${result.cascadeRemovedCodes.joinToString(", ")}",
-                        isBlockedWarning = false
-                    )
-                } else {
-                    null
+    val handleCourseClick: (DynamicCourseNode) -> Unit = remember(activeMatrix, repository, transcriptApprovedCodes) {
+        { node ->
+            coroutineScope.launch {
+                val outcome = withContext(Dispatchers.Default) {
+                    gridActionMutex.withLock {
+                        val currentCompleted = boardSnapshot.completedCodes
+                        val result = DynamicGridEngine.toggleCourse(
+                            matrix = activeMatrix,
+                            courseCode = node.code,
+                            currentCompleted = currentCompleted
+                        )
+                        when (result.action) {
+                            DynamicGridToggleAction.MARKED_COMPLETED -> {
+                                DynamicCurriculumCatalog.markTranscriptSyncHandledForMatrix(
+                                    repository = repository,
+                                    matrixId = activeMatrix.id,
+                                    approvedTranscriptCodes = transcriptApprovedCodes
+                                )
+                                repository.saveDynamicGridCompletedCodes(
+                                    activeMatrix.id,
+                                    result.updatedCompletedCodes,
+                                    legacyIdsToClear = activeMatrix.legacyIds
+                                )
+                                buildBoardSnapshot(activeMatrix, result.updatedCompletedCodes) to null
+                            }
+                            DynamicGridToggleAction.UNMARKED_WITH_CASCADE -> {
+                                DynamicCurriculumCatalog.markTranscriptSyncHandledForMatrix(
+                                    repository = repository,
+                                    matrixId = activeMatrix.id,
+                                    approvedTranscriptCodes = transcriptApprovedCodes
+                                )
+                                repository.saveDynamicGridCompletedCodes(
+                                    activeMatrix.id,
+                                    result.updatedCompletedCodes,
+                                    legacyIdsToClear = activeMatrix.legacyIds
+                                )
+                                val banner = if (result.cascadeRemovedCodes.isNotEmpty()) {
+                                    DynamicGridFeedbackState(
+                                        message = "Desmarcada com ${result.cascadeRemovedCodes.size} dependente(s): ${result.cascadeRemovedCodes.joinToString(", ")}",
+                                        isBlockedWarning = false
+                                    )
+                                } else {
+                                    null
+                                }
+                                buildBoardSnapshot(activeMatrix, result.updatedCompletedCodes) to banner
+                            }
+                            DynamicGridToggleAction.BLOCKED_BY_PREREQUISITES -> {
+                                val missingDetails = buildList {
+                                    if (result.missingPrerequisites.isNotEmpty()) {
+                                        add(result.missingPrerequisites.joinToString(", "))
+                                    }
+                                    if (result.missingHours > 0) {
+                                        add("${result.missingHours}h mínimas pendentes")
+                                    }
+                                }.joinToString(" e ").ifBlank { "pré-requisitos pendentes" }
+                                null to DynamicGridFeedbackState(
+                                    message = "Bloqueada · Conclua primeiro: $missingDetails",
+                                    isBlockedWarning = true
+                                )
+                            }
+                            DynamicGridToggleAction.NO_CHANGE -> null to null
+                        }
+                    }
+                }
+                outcome.first?.let { updatedSnapshot ->
+                    boardSnapshot = updatedSnapshot
+                }
+                if (outcome.first != null || outcome.second != null) {
+                    feedbackState = outcome.second
                 }
             }
-            DynamicGridToggleAction.BLOCKED_BY_PREREQUISITES -> {
-                val missingDetails = buildList {
-                    if (result.missingPrerequisites.isNotEmpty()) {
-                        add(result.missingPrerequisites.joinToString(", "))
-                    }
-                    if (result.missingHours > 0) {
-                        add("${result.missingHours}h mínimas pendentes")
-                    }
-                }.joinToString(" e ").ifBlank { "pré-requisitos pendentes" }
-                feedbackState = DynamicGridFeedbackState(
-                    message = "Bloqueada · Conclua primeiro: $missingDetails",
-                    isBlockedWarning = true
-                )
-            }
-            DynamicGridToggleAction.NO_CHANGE -> Unit
         }
     }
 
-    val handlePeriodClick: (Int) -> Unit = { period ->
-        val preview = DynamicGridEngine.completePeriod(
-            matrix = activeMatrix,
-            period = period,
-            currentCompleted = completedCodes
-        )
-        when {
-            preview.newlyCompletedCodes.isNotEmpty() -> {
-                pendingPeriodCompletion = preview
-            }
-            preview.blockedCodes.isNotEmpty() -> {
-                pendingPeriodCompletion = null
-                val blockedCount = preview.blockedCodes.size
-                val blockedLabel = if (blockedCount == 1) "disciplina bloqueada" else "disciplinas bloqueadas"
-                feedbackState = DynamicGridFeedbackState(
-                    message = "${period}º Período sem disciplinas disponíveis · $blockedCount $blockedLabel por pré-requisitos ou carga horária mínima.",
-                    isBlockedWarning = true
-                )
-            }
-            preview.alreadyCompletedCodes.isEmpty() -> {
-                pendingPeriodCompletion = null
-                feedbackState = DynamicGridFeedbackState(
-                    message = "Nenhuma disciplina cadastrada no ${period}º Período.",
-                    isBlockedWarning = false
-                )
-            }
-            else -> {
-                pendingPeriodCompletion = null
-                feedbackState = DynamicGridFeedbackState(
-                    message = "Todas as disciplinas do ${period}º Período já estão concluídas.",
-                    isBlockedWarning = false
-                )
+    val handlePeriodClick: (Int) -> Unit = remember(activeMatrix) {
+        { period ->
+            coroutineScope.launch {
+                val preview = withContext(Dispatchers.Default) {
+                    gridActionMutex.withLock {
+                        DynamicGridEngine.completePeriod(
+                            matrix = activeMatrix,
+                            period = period,
+                            currentCompleted = boardSnapshot.completedCodes
+                        )
+                    }
+                }
+                when {
+                    preview.newlyCompletedCodes.isNotEmpty() -> {
+                        pendingPeriodCompletion = preview
+                    }
+                    preview.blockedCodes.isNotEmpty() -> {
+                        pendingPeriodCompletion = null
+                        val blockedCount = preview.blockedCodes.size
+                        val blockedLabel = if (blockedCount == 1) "disciplina bloqueada" else "disciplinas bloqueadas"
+                        feedbackState = DynamicGridFeedbackState(
+                            message = "${period}º Período sem disciplinas disponíveis · $blockedCount $blockedLabel por pré-requisitos ou carga horária mínima.",
+                            isBlockedWarning = true
+                        )
+                    }
+                    preview.alreadyCompletedCodes.isEmpty() -> {
+                        pendingPeriodCompletion = null
+                        feedbackState = DynamicGridFeedbackState(
+                            message = "Nenhuma disciplina cadastrada no ${period}º Período.",
+                            isBlockedWarning = false
+                        )
+                    }
+                    else -> {
+                        pendingPeriodCompletion = null
+                        feedbackState = DynamicGridFeedbackState(
+                            message = "Todas as disciplinas do ${period}º Período já estão concluídas.",
+                            isBlockedWarning = false
+                        )
+                    }
+                }
             }
         }
     }
@@ -284,22 +384,30 @@ fun DynamicCurriculumGridScreen(
     }
 
     val handleConfirmClear: () -> Unit = {
-        repository.saveDynamicGridCompletedCodes(
-            activeMatrix.id,
-            emptySet(),
-            legacyIdsToClear = activeMatrix.legacyIds
-        )
+        showClearConfirmDialog = false
         pendingPeriodCompletion = null
         feedbackState = null
-        showClearConfirmDialog = false
+        coroutineScope.launch {
+            val clearedSnapshot = withContext(Dispatchers.Default) {
+                gridActionMutex.withLock {
+                    DynamicCurriculumCatalog.markTranscriptSyncHandledForMatrix(
+                        repository = repository,
+                        matrixId = activeMatrix.id,
+                        approvedTranscriptCodes = transcriptApprovedCodes
+                    )
+                    repository.saveDynamicGridCompletedCodes(
+                        activeMatrix.id,
+                        emptySet(),
+                        legacyIdsToClear = activeMatrix.legacyIds
+                    )
+                    buildBoardSnapshot(activeMatrix, emptySet())
+                }
+            }
+            boardSnapshot = clearedSnapshot
+        }
     }
 
     val handleConfirmCompletePeriod: (DynamicGridPeriodCompletionResult) -> Unit = { preview ->
-        repository.saveDynamicGridCompletedCodes(
-            activeMatrix.id,
-            preview.updatedCompletedCodes,
-            legacyIdsToClear = activeMatrix.legacyIds
-        )
         pendingPeriodCompletion = null
         val newlyCount = preview.newlyCompletedCodes.size
         val newlyLabel = if (newlyCount == 1) "disciplina concluída" else "disciplinas concluídas"
@@ -315,6 +423,19 @@ fun DynamicCurriculumGridScreen(
                 message = "${preview.period}º Período concluído ($newlyCount $newlyLabel).",
                 isBlockedWarning = false
             )
+        }
+        coroutineScope.launch {
+            val updatedSnapshot = withContext(Dispatchers.Default) {
+                gridActionMutex.withLock {
+                    repository.saveDynamicGridCompletedCodes(
+                        activeMatrix.id,
+                        preview.updatedCompletedCodes,
+                        legacyIdsToClear = activeMatrix.legacyIds
+                    )
+                    buildBoardSnapshot(activeMatrix, preview.updatedCompletedCodes)
+                }
+            }
+            boardSnapshot = updatedSnapshot
         }
     }
 
@@ -347,6 +468,7 @@ fun DynamicCurriculumGridScreen(
                     reduceMotion = a11y.reduceMotion,
                     autoMatchNote = autoMatchNote,
                     isAutoCourseMatched = autoResolution.isCourseMatched,
+                    backContentDescription = backContentDescription,
                     onBack = handleDismiss,
                     onToggleCollapsed = { isHeaderCollapsed = !isHeaderCollapsed },
                     onOpenMatrixPicker = { showMatrixPickerDialog = true },
@@ -355,6 +477,7 @@ fun DynamicCurriculumGridScreen(
                 )
             } else {
                 DynamicGridPortraitTopBar(
+                    backContentDescription = backContentDescription,
                     onBack = handleDismiss
                 )
 
@@ -395,6 +518,7 @@ fun DynamicCurriculumGridScreen(
                 matrix = activeMatrix,
                 coursesByPeriod = coursesByPeriod,
                 completedCodes = completedCodes,
+                courseEvaluations = courseEvaluations,
                 isHorizontal = isHorizontal,
                 isDark = isDark,
                 highContrast = a11y.highContrastMode,

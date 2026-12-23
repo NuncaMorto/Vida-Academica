@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -351,19 +352,23 @@ internal fun FriendAvatarBadge(
     val imageBitmap = remember(decodedBitmap) {
         decodedBitmap?.asImageBitmap()
     }
+    val density = LocalDensity.current
+    val effectiveSize = resolveAvatarBadgeSize(baseSize = size, fontScale = density.fontScale)
     if (imageBitmap != null) {
         Image(
             bitmap = imageBitmap,
             contentDescription = "Foto de $friendName",
             contentScale = ContentScale.Crop,
             modifier = modifier
-                .size(size)
+                .size(effectiveSize)
                 .clip(CircleShape)
                 .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), CircleShape)
         )
     } else {
+        val initialsFontSize = with(density) { (effectiveSize * 0.40f).toSp() }
+        val initialsLineHeight = with(density) { (effectiveSize * 0.44f).toSp() }
         Surface(
-            modifier = modifier.size(size),
+            modifier = modifier.size(effectiveSize),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
@@ -371,9 +376,14 @@ internal fun FriendAvatarBadge(
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = buildInitials(friendName),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = initialsFontSize,
+                        lineHeight = initialsLineHeight
+                    ),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

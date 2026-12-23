@@ -2,6 +2,7 @@ package br.ufop.campus.core.ffi
 
 import br.ufop.campus.core.security.SecurePdfProcessor
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.time.Instant
 
 internal fun InMemoryCampusRepository.createAssessmentImpl(
@@ -11,8 +12,12 @@ internal fun InMemoryCampusRepository.createAssessmentImpl(
     dueDate: String,
     dueTime: String
 ): AssessmentItem = synchronized(lock) {
-    val targetCourse = courses[courseId] ?: courses.values.first()
-    val (isoDueDate, dayNumber, monthShort) = parseDueDateParts(dueDate)
+    val targetCourse = courses[courseId]
+        ?: throw IllegalArgumentException("Disciplina não encontrada: $courseId")
+    val (isoDueDate, dayNumber, monthShort) = parseDueDateParts(
+        dueDateInput = dueDate,
+        defaultYear = resolveSemesterDefaultYear(targetCourse.semester)
+    )
     val cleanTitle = title.trim().ifBlank { "Nova avaliação" }
     val cleanKind = kind.trim().ifBlank { "Trabalho" }
     val cleanTime = dueTime.trim().ifBlank { "18:00" }
@@ -33,7 +38,6 @@ internal fun InMemoryCampusRepository.createAssessmentImpl(
     val list = assessmentsByCourseId.getOrPut(targetCourse.courseId) { mutableListOf() }
     list.add(newItem)
     persistStateLocked()
-    _mutationVersion.value += 1L
     newItem
 }
 
@@ -62,15 +66,17 @@ internal fun InMemoryCampusRepository.updateAssessmentImpl(
         throw IllegalArgumentException("Avaliação não encontrada: $assessmentId")
     }
 
-    val targetCourseId = if (courseId in courses) {
-        courseId
-    } else if (foundCourseId in courses) {
-        foundCourseId
-    } else {
-        courses.keys.firstOrNull() ?: existing.courseId
+    val targetCourseId = when {
+        courseId in courses -> courseId
+        foundCourseId in courses -> foundCourseId
+        else -> throw IllegalArgumentException("Disciplina não encontrada: $courseId")
     }
 
-    val (isoDueDate, dayNumber, monthShort) = parseDueDateParts(dueDate)
+    val targetCourseSemester = courses[targetCourseId]?.semester ?: studentProfile.activeSemester
+    val (isoDueDate, dayNumber, monthShort) = parseDueDateParts(
+        dueDateInput = dueDate,
+        defaultYear = resolveSemesterDefaultYear(targetCourseSemester)
+    )
     val cleanTitle = title.trim().ifBlank { existing.title }
     val cleanKind = kind.trim().ifBlank { existing.kind }
     val cleanTime = dueTime.trim().ifBlank { existing.dueTime }
@@ -95,7 +101,6 @@ internal fun InMemoryCampusRepository.updateAssessmentImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     updated
 }
 
@@ -109,14 +114,10 @@ internal fun InMemoryCampusRepository.toggleAssessmentCompletedImpl(
             val updated = list[idx].copy(completed = completed)
             list[idx] = updated
             persistStateLocked()
-            _mutationVersion.value += 1L
             return@synchronized updated
         }
     }
-    val fallback = assessmentsByCourseId.values.flatten().first().copy(completed = completed)
-    persistStateLocked()
-    _mutationVersion.value += 1L
-    fallback
+    throw IllegalArgumentException("Avaliação não encontrada: $assessmentId")
 }
 
 internal fun InMemoryCampusRepository.deleteAssessmentImpl(assessmentId: String) {
@@ -129,7 +130,6 @@ internal fun InMemoryCampusRepository.deleteAssessmentImpl(assessmentId: String)
         }
         if (removedAny) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }
@@ -275,11 +275,16 @@ internal fun InMemoryCampusRepository.isAdminUnlockedImpl(): Boolean = synchroni
 
 internal fun InMemoryCampusRepository.unlockAdminModeImpl(pin: String): Boolean = synchronized(lock) {
     val cleanPin = pin.trim()
-    val ok = cleanPin == "UFOP2026" || cleanPin == "2421165"
+    val expectedPin = configuredAdminPin.trim()
+    val ok = expectedPin.isNotEmpty() &&
+        cleanPin.isNotEmpty() &&
+        MessageDigest.isEqual(
+            cleanPin.toByteArray(Charsets.UTF_8),
+            expectedPin.toByteArray(Charsets.UTF_8)
+        )
     if (ok && !adminUnlocked) {
         adminUnlocked = true
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
     ok
 }
@@ -329,7 +334,6 @@ internal fun InMemoryCampusRepository.adminPublishCalendarPdfImpl(
         latestPublishedCalendarUpdate = pkg
         exportCalendarUpdateJsonLocked()
         persistStateLocked()
-        _mutationVersion.value += 1L
         pkg
     }
 }
@@ -396,7 +400,6 @@ internal fun InMemoryCampusRepository.importCalendarUpdateJsonImpl(
     pendingCalendarUpdate = pkg
     latestPublishedCalendarUpdate = pkg
     persistStateLocked()
-    _mutationVersion.value += 1L
     pkg
 }
 
@@ -409,7 +412,6 @@ internal fun InMemoryCampusRepository.applyPendingCalendarUpdateImpl(): Int = sy
     calendarEventsBySemester[cleanSemester] = pending.events.sortedBy { it.eventDate }.toMutableList()
     pendingCalendarUpdate = null
     persistStateLocked()
-    _mutationVersion.value += 1L
     pending.events.size
 }
 
@@ -501,7 +503,6 @@ internal fun InMemoryCampusRepository.updateTranscriptOrCourseGradeImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     getAcademicCreReportLocked()
 }
 

@@ -97,6 +97,7 @@ internal fun SecurityAndPrivacySubView(
 
     var showEnableLockDialog by remember { mutableStateOf(false) }
     var showDisableLockDialog by remember { mutableStateOf(false) }
+    var isUpdatingLock by remember { mutableStateOf(false) }
 
     var showExportBackupDialog by remember { mutableStateOf(false) }
     var isExportingBackup by remember { mutableStateOf(false) }
@@ -254,44 +255,30 @@ internal fun SecurityAndPrivacySubView(
 
                 if (!lockStatus.lockEnabled) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = minTouchTarget)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { showEnableLockDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Ativar bloqueio por senha",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (lockStatus.biometricHardwareAvailable) {
-                                        "Senha de pelo menos 4 caracteres + opção de Digital / Biometria"
-                                    } else {
-                                        "Senha de pelo menos 4 caracteres salva no aparelho"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = false,
-                                onCheckedChange = { showEnableLockDialog = true },
-                                modifier = Modifier.heightIn(min = minTouchTarget),
-                                colors = campusSwitchColors()
+                            Text(
+                                text = "Bloqueio desativado",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (lockStatus.biometricHardwareAvailable) {
+                                    "Defina uma senha de pelo menos 4 caracteres, com opção de desbloqueio por Digital / Biometria."
+                                } else {
+                                    "Defina uma senha de pelo menos 4 caracteres salva apenas neste aparelho."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -389,25 +376,30 @@ internal fun SecurityAndPrivacySubView(
                             Spacer(modifier = Modifier.width(8.dp))
                             Switch(
                                 checked = lockStatus.biometricEnabled,
-                                enabled = lockStatus.biometricHardwareAvailable,
+                                enabled = lockStatus.biometricHardwareAvailable && !isUpdatingLock,
                                 onCheckedChange = { enableBio ->
-                                    val res = AppLockManager.setBiometricEnabled(
-                                        context = context,
-                                        currentPasswordOrNull = null,
-                                        enabled = enableBio
-                                    )
-                                    res.onSuccess {
-                                        lockStatus = AppLockManager.getStatus(context)
-                                        securityFeedbackIsError = false
-                                        securityFeedbackMessage = if (enableBio) {
-                                            "Desbloqueio por Digital / Biometria ativado."
-                                        } else {
-                                            "Desbloqueio por Digital / Biometria desativado."
+                                    if (isUpdatingLock) return@Switch
+                                    isUpdatingLock = true
+                                    scope.launch {
+                                        val res = AppLockManager.setBiometricEnabledAsync(
+                                            context = context,
+                                            currentPasswordOrNull = null,
+                                            enabled = enableBio
+                                        )
+                                        isUpdatingLock = false
+                                        res.onSuccess {
+                                            lockStatus = AppLockManager.getStatus(context)
+                                            securityFeedbackIsError = false
+                                            securityFeedbackMessage = if (enableBio) {
+                                                "Desbloqueio por Digital / Biometria ativado."
+                                            } else {
+                                                "Desbloqueio por Digital / Biometria desativado."
+                                            }
+                                            onAppSecurityChanged()
+                                        }.onFailure { err ->
+                                            securityFeedbackIsError = true
+                                            securityFeedbackMessage = err.message ?: "Não foi possível alterar a biometria."
                                         }
-                                        onAppSecurityChanged()
-                                    }.onFailure { err ->
-                                        securityFeedbackIsError = true
-                                        securityFeedbackMessage = err.message ?: "Não foi possível alterar a biometria."
                                     }
                                 },
                                 modifier = Modifier.heightIn(min = minTouchTarget),
@@ -563,22 +555,28 @@ internal fun SecurityAndPrivacySubView(
     if (showEnableLockDialog) {
         EnableAppLockDialog(
             biometricAvailable = lockStatus.biometricHardwareAvailable,
-            onDismiss = { showEnableLockDialog = false },
+            isUpdating = isUpdatingLock,
+            onDismiss = { if (!isUpdatingLock) showEnableLockDialog = false },
             onConfirm = { password, allowBiometric ->
-                val result = AppLockManager.enableLock(context, password, allowBiometric)
-                result.onSuccess {
-                    lockStatus = AppLockManager.getStatus(context)
-                    showEnableLockDialog = false
-                    securityFeedbackIsError = false
-                    securityFeedbackMessage = if (allowBiometric && lockStatus.biometricHardwareAvailable) {
-                        "Bloqueio por senha e digital ativado!"
-                    } else {
-                        "Bloqueio por senha ativado!"
+                if (isUpdatingLock) return@EnableAppLockDialog
+                isUpdatingLock = true
+                scope.launch {
+                    val result = AppLockManager.enableLockAsync(context, password, allowBiometric)
+                    isUpdatingLock = false
+                    result.onSuccess {
+                        lockStatus = AppLockManager.getStatus(context)
+                        showEnableLockDialog = false
+                        securityFeedbackIsError = false
+                        securityFeedbackMessage = if (allowBiometric && lockStatus.biometricHardwareAvailable) {
+                            "Bloqueio por senha e digital ativado!"
+                        } else {
+                            "Bloqueio por senha ativado!"
+                        }
+                        onAppSecurityChanged()
+                    }.onFailure { err ->
+                        securityFeedbackIsError = true
+                        securityFeedbackMessage = err.message ?: "Não foi possível ativar o bloqueio."
                     }
-                    onAppSecurityChanged()
-                }.onFailure { err ->
-                    securityFeedbackIsError = true
-                    securityFeedbackMessage = err.message ?: "Não foi possível ativar o bloqueio."
                 }
             }
         )
@@ -586,23 +584,30 @@ internal fun SecurityAndPrivacySubView(
 
     if (showDisableLockDialog) {
         DisableAppLockDialog(
-            onDismiss = { showDisableLockDialog = false },
-            onVerifyAndDisable = { currentPassword ->
-                when (val verify = AppLockManager.disableLock(context, currentPassword)) {
-                    is AppLockManager.VerifyLockResult.Success -> {
-                        lockStatus = AppLockManager.getStatus(context)
-                        showDisableLockDialog = false
-                        securityFeedbackIsError = false
-                        securityFeedbackMessage = "Bloqueio por senha desativado."
-                        onAppSecurityChanged()
-                        null
-                    }
-                    is AppLockManager.VerifyLockResult.Failed -> {
-                        if (verify.lockoutMs > 0L) {
-                            val seconds = (verify.lockoutMs + 999L) / 1000L
-                            "Muitas tentativas incorretas. Aguarde ${seconds}s."
-                        } else {
-                            "Senha incorreta (${verify.attemptsRemaining} tentativas restantes)."
+            isUpdating = isUpdatingLock,
+            onDismiss = { if (!isUpdatingLock) showDisableLockDialog = false },
+            onVerifyAndDisable = { currentPassword, onError ->
+                if (isUpdatingLock) return@DisableAppLockDialog
+                isUpdatingLock = true
+                scope.launch {
+                    val verify = AppLockManager.disableLockAsync(context, currentPassword)
+                    isUpdatingLock = false
+                    when (verify) {
+                        is AppLockManager.VerifyLockResult.Success -> {
+                            lockStatus = AppLockManager.getStatus(context)
+                            showDisableLockDialog = false
+                            securityFeedbackIsError = false
+                            securityFeedbackMessage = "Bloqueio por senha desativado."
+                            onAppSecurityChanged()
+                        }
+                        is AppLockManager.VerifyLockResult.Failed -> {
+                            val errorMsg = if (verify.lockoutMs > 0L) {
+                                val seconds = (verify.lockoutMs + 999L) / 1000L
+                                "Muitas tentativas incorretas. Aguarde ${seconds}s."
+                            } else {
+                                "Senha incorreta (${verify.attemptsRemaining} tentativas restantes)."
+                            }
+                            onError(errorMsg)
                         }
                     }
                 }

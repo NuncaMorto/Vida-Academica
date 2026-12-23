@@ -86,7 +86,7 @@ internal fun BusLinesListView(
     onSearchQueryChange: (String) -> Unit,
     onCategorySelect: (BusCategoryFilter) -> Unit,
     onToggleFavorite: (String) -> Unit,
-    onSelectLine: (BusLine) -> Unit,
+    onSelectLine: (BusLine, String?) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -331,7 +331,7 @@ internal fun BusLinesListView(
                         nowMinutes = nowMinutes,
                         isDark = isDark,
                         onToggleFavorite = { onToggleFavorite(line.id) },
-                        onClick = { onSelectLine(line) }
+                        onClick = { previewDirectionId -> onSelectLine(line, previewDirectionId) }
                     )
                 }
             }
@@ -347,7 +347,7 @@ private fun BusLineListCard(
     nowMinutes: Int,
     isDark: Boolean,
     onToggleFavorite: () -> Unit,
-    onClick: () -> Unit
+    onClick: (String?) -> Unit
 ) {
     val preview = remember(line.id, todayType, nowMinutes) {
         UfopBusScheduleCatalog.findLinePreviewNextDeparture(
@@ -368,7 +368,7 @@ private fun BusLineListCard(
             .fillMaxWidth()
             .defaultMinSize(minHeight = CampusLimits.MinTouchTarget)
             .clip(CampusRadius.CardShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = { onClick(preview?.first?.id) }),
         shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = campusCardBorder(),

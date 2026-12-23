@@ -36,10 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.core.curriculum.DynamicCourseEvaluation
 import br.ufop.campus.core.curriculum.DynamicCourseNode
 import br.ufop.campus.core.curriculum.DynamicCourseStatus
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
-import br.ufop.campus.core.curriculum.DynamicGridEngine
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusAttendingGreen
@@ -52,6 +52,7 @@ internal fun DynamicGridScrollableBoard(
     matrix: DynamicCurriculumMatrix,
     coursesByPeriod: Map<Int, List<DynamicCourseNode>>,
     completedCodes: Set<String>,
+    courseEvaluations: Map<String, DynamicCourseEvaluation>,
     isHorizontal: Boolean,
     isDark: Boolean,
     highContrast: Boolean,
@@ -63,17 +64,6 @@ internal fun DynamicGridScrollableBoard(
 ) {
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
-    val courseEvaluations = remember(matrix, completedCodes) {
-        matrix.courses.associate { course ->
-            val status = DynamicGridEngine.statusOf(matrix, course.code, completedCodes)
-            val missing = if (status == DynamicCourseStatus.LOCKED) {
-                DynamicGridEngine.missingPrerequisites(matrix, course.code, completedCodes)
-            } else {
-                emptyList()
-            }
-            course.code to (status to missing)
-        }
-    }
 
     Box(
         modifier = modifier
@@ -93,6 +83,7 @@ internal fun DynamicGridScrollableBoard(
                     for (period in 1..matrix.totalPeriods) {
                         val periodCourses = coursesByPeriod[period].orEmpty()
                         val doneInPeriod = periodCourses.count { it.code.uppercase() in completedCodes }
+                        val periodClick = remember(period, onPeriodClick) { { onPeriodClick(period) } }
                         Column(
                             modifier = Modifier.width(136.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -102,20 +93,26 @@ internal fun DynamicGridScrollableBoard(
                                 completedCount = doneInPeriod,
                                 totalCount = periodCourses.size,
                                 isDark = isDark,
-                                onClick = { onPeriodClick(period) },
+                                onClick = periodClick,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             periodCourses.forEach { course ->
-                                val (status, missing) = courseEvaluations[course.code]
-                                    ?: (DynamicCourseStatus.AVAILABLE to emptyList())
+                                val evaluation = courseEvaluations[course.code.trim().uppercase()]
+                                val status = evaluation?.status ?: DynamicCourseStatus.AVAILABLE
+                                val missingText = if (status == DynamicCourseStatus.LOCKED) {
+                                    evaluation?.missingPrerequisites.orEmpty().joinToString(", ")
+                                } else {
+                                    ""
+                                }
+                                val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
                                 DynamicCourseCard(
                                     course = course,
                                     status = status,
-                                    missingPrerequisites = missing,
+                                    missingPrerequisitesText = missingText,
                                     isDark = isDark,
                                     highContrast = highContrast,
                                     fontScaleMultiplier = fontScaleMultiplier,
-                                    onClick = { onCourseClick(course) }
+                                    onClick = courseClick
                                 )
                             }
                         }
@@ -128,6 +125,7 @@ internal fun DynamicGridScrollableBoard(
                     for (period in 1..matrix.totalPeriods) {
                         val periodCourses = coursesByPeriod[period].orEmpty()
                         val doneInPeriod = periodCourses.count { it.code.uppercase() in completedCodes }
+                        val periodClick = remember(period, onPeriodClick) { { onPeriodClick(period) } }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -138,23 +136,29 @@ internal fun DynamicGridScrollableBoard(
                                 totalCount = periodCourses.size,
                                 totalHours = periodCourses.sumOf { it.workloadHours },
                                 isDark = isDark,
-                                onClick = { onPeriodClick(period) }
+                                onClick = periodClick
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 periodCourses.forEach { course ->
-                                    val (status, missing) = courseEvaluations[course.code]
-                                        ?: (DynamicCourseStatus.AVAILABLE to emptyList())
+                                    val evaluation = courseEvaluations[course.code.trim().uppercase()]
+                                    val status = evaluation?.status ?: DynamicCourseStatus.AVAILABLE
+                                    val missingText = if (status == DynamicCourseStatus.LOCKED) {
+                                        evaluation?.missingPrerequisites.orEmpty().joinToString(", ")
+                                    } else {
+                                        ""
+                                    }
+                                    val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
                                     DynamicCourseCard(
                                         course = course,
                                         status = status,
-                                        missingPrerequisites = missing,
+                                        missingPrerequisitesText = missingText,
                                         isDark = isDark,
                                         highContrast = highContrast,
                                         fontScaleMultiplier = fontScaleMultiplier,
-                                        onClick = { onCourseClick(course) }
+                                        onClick = courseClick
                                     )
                                 }
                             }

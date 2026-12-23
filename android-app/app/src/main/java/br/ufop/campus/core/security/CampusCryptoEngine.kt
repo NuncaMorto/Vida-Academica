@@ -20,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * - Estado local (`campus_ufop_state.json`) e arquivos binários internos (`feedback_queue`):
  *   AES-256-GCM autenticado com chave protegida no `AndroidKeyStore` (hardware-backed quando disponível).
- * - Backups portáteis (`.ufopbak`):
+ * - Backups portáteis (`.ufopbackup`):
  *   Derivação PBKDF2-HMAC-SHA256 (120.000 iterações, salt aleatório de 16 bytes) + AES-256-GCM.
  *
  * Utiliza `java.util.Base64` (disponível desde Android API 26 e em JVM pura), evitando falhas de stub

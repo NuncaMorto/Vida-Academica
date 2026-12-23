@@ -11,6 +11,8 @@ import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -129,21 +131,29 @@ object AppLockManager {
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     (pm.hasSystemFeature(PackageManager.FEATURE_FACE) ||
                         pm.hasSystemFeature(PackageManager.FEATURE_IRIS)))
-            if (!hasBiometricFeature) {
-                return@runCatching false
-            }
-            // Em API 28, verifica enrollment quando a permissão legada estiver presente;
-            // caso contrário, confia na presença de hardware biométrico e deixa o BiometricPrompt validar.
-            runCatching {
+            evaluateLegacyApi28BiometricAvailability(hasBiometricFeature) {
                 @Suppress("DEPRECATION")
-                val fm = appContext.getSystemService(android.hardware.fingerprint.FingerprintManager::class.java)
-                if (fm != null) {
-                    fm.isHardwareDetected && fm.hasEnrolledFingerprints()
-                } else {
-                    true
+                run {
+                    val fm = appContext.getSystemService(android.hardware.fingerprint.FingerprintManager::class.java)
+                    fm != null && fm.isHardwareDetected && fm.hasEnrolledFingerprints()
                 }
-            }.getOrDefault(true)
+            }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Avalia a disponibilidade biométrica na API 28 (fallback legado via `FingerprintManager`).
+     * Falhas de permissão (`SecurityException`), ausência de serviço ou erro de hardware
+     * retornam `false` para não oferecer/disparar um prompt biométrico fadado a falhar.
+     */
+    internal fun evaluateLegacyApi28BiometricAvailability(
+        hasBiometricFeature: Boolean,
+        checkFingerprintEnrolled: () -> Boolean
+    ): Boolean {
+        if (!hasBiometricFeature) {
+            return false
+        }
+        return runCatching { checkFingerprintEnrolled() }.getOrDefault(false)
     }
 
     fun enableLock(
@@ -293,6 +303,36 @@ object AppLockManager {
             attemptsRemaining = remaining,
             lockoutMs = 0L
         )
+    }
+
+    suspend fun enableLockAsync(
+        context: Context,
+        password: String,
+        allowBiometric: Boolean
+    ): Result<Unit> = withContext(Dispatchers.Default) {
+        enableLock(context, password, allowBiometric)
+    }
+
+    suspend fun setBiometricEnabledAsync(
+        context: Context,
+        currentPasswordOrNull: String? = null,
+        enabled: Boolean
+    ): Result<Unit> = withContext(Dispatchers.Default) {
+        setBiometricEnabled(context, currentPasswordOrNull, enabled)
+    }
+
+    suspend fun disableLockAsync(
+        context: Context,
+        currentPassword: String
+    ): VerifyLockResult = withContext(Dispatchers.Default) {
+        disableLock(context, currentPassword)
+    }
+
+    suspend fun verifyPasswordAsync(
+        context: Context,
+        candidatePassword: String
+    ): VerifyLockResult = withContext(Dispatchers.Default) {
+        verifyPassword(context, candidatePassword)
     }
 
     fun clearAllLockData(context: Context) {

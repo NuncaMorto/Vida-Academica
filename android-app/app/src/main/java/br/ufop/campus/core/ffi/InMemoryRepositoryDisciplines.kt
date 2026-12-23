@@ -1,7 +1,6 @@
 package br.ufop.campus.core.ffi
 
 import br.ufop.campus.core.curriculum.UfopRoomAllocationIndex
-import kotlinx.coroutines.flow.update
 
 internal fun InMemoryCampusRepository.listDepartmentsImpl(): List<DepartmentColorOption> =
     departmentSwatches
@@ -47,26 +46,8 @@ internal fun InMemoryCampusRepository.listDisciplinesImpl(
 
 internal fun InMemoryCampusRepository.getDisciplineDetailImpl(courseId: String): DisciplineDetail =
     synchronized(lock) {
-        val course = courses[courseId] ?: courses.values.firstOrNull()
-        if (course == null) {
-            val fallbackDept = resolveDepartmentOption("decom")
-            return@synchronized DisciplineDetail(
-                summary = DisciplineSummaryCard(
-                    courseId = courseId,
-                    name = "Disciplina removida",
-                    departmentId = fallbackDept.id,
-                    departmentName = fallbackDept.name,
-                    colorHex = fallbackDept.colorHex,
-                    workloadHours = 60,
-                    currentAbsences = 0,
-                    maxAbsences = 18,
-                    cancelledClasses = 0
-                ),
-                semester = "2026.2",
-                assessments = emptyList(),
-                notes = ""
-            )
-        }
+        val course = courses[courseId]
+            ?: throw IllegalArgumentException("Disciplina não encontrada: $courseId")
         val courseAssessments = assessmentsByCourseId[course.courseId]
             ?.sortedWith(compareBy<AssessmentItem> { it.dueDate }.thenBy { it.dueTime })
             ?: course.assessments
@@ -87,7 +68,6 @@ internal fun InMemoryCampusRepository.updateDisciplineNotesImpl(courseId: String
         if (courseId in courses) {
             notesByCourseId[courseId] = notes
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }
@@ -136,7 +116,6 @@ internal fun InMemoryCampusRepository.createCourseImpl(
     notesByCourseId[courseId] = ""
     assessmentsByCourseId[courseId] = mutableListOf()
     persistStateLocked()
-    _mutationVersion.value += 1L
     buildDisciplineSummaryLocked(newCourse)
 }
 
@@ -171,7 +150,6 @@ internal fun InMemoryCampusRepository.updateCourseImpl(
     courses[courseId] = updated
     courseColorOverrides.remove(courseId)
     persistStateLocked()
-    _mutationVersion.value += 1L
     buildDisciplineSummaryLocked(updated)
 }
 
@@ -200,7 +178,6 @@ internal fun InMemoryCampusRepository.updateCourseAbsencesImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     buildDisciplineSummaryLocked(updatedCourse)
 }
 
@@ -219,7 +196,6 @@ internal fun InMemoryCampusRepository.deleteCourseImpl(courseId: String) {
         assessmentsByCourseId.remove(courseId)
         if (removed || removedSlots) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }
@@ -272,7 +248,6 @@ internal fun InMemoryCampusRepository.addScheduleSlotImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     toCourseScheduleSlotItem(newSlot)
 }
 
@@ -322,7 +297,6 @@ internal fun InMemoryCampusRepository.updateScheduleSlotImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     toCourseScheduleSlotItem(updated)
 }
 
@@ -377,7 +351,6 @@ internal fun InMemoryCampusRepository.deleteScheduleSlotImpl(slotId: String) {
         checkInStatusBySessionKey.keys.removeAll { it.startsWith("${slotId}_") }
         if (removed) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }
@@ -471,7 +444,6 @@ internal fun InMemoryCampusRepository.applyUfopTemplateImpl(
     }
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     template.courses.size
 }
 
@@ -486,7 +458,6 @@ internal fun InMemoryCampusRepository.applyRoomAllocationIndexImpl(
     val updatedCount = enrichExistingRoomAllocationsLocked(index)
     if (updatedCount > 0) {
         persistStateLocked()
-        _mutationVersion.update { it + 1L }
     }
     updatedCount
 }

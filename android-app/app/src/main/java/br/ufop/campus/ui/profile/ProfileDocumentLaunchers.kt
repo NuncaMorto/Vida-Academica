@@ -68,11 +68,16 @@ internal fun rememberProfileDocumentLaunchers(
     val avatarPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val savedPath = copyUriToProfileAvatarFile(context, uri)
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                copyUriToProfileAvatarFile(context, uri)
+            }
             if (savedPath != null) {
-                val latestProfile = repository.getStudentProfile()
-                repository.saveStudentProfile(latestProfile.copy(avatarPath = savedPath))
+                withContext(Dispatchers.IO) {
+                    val latestProfile = repository.getStudentProfile()
+                    repository.saveStudentProfile(latestProfile.copy(avatarPath = savedPath))
+                }
                 onAvatarUpdated()
             }
         }

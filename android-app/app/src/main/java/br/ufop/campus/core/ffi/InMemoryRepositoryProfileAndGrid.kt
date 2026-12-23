@@ -27,7 +27,6 @@ internal fun InMemoryCampusRepository.setActiveCampusImpl(campusId: String): Ufo
         activeCampusId = target.id
         studentProfile = studentProfile.copy(campusName = target.city)
         persistStateLocked()
-        _mutationVersion.value += 1L
         activeCampusLocked()
     }
 
@@ -84,7 +83,6 @@ internal fun InMemoryCampusRepository.saveStudentProfileImpl(profile: StudentPro
             syncThemeAndPrefsLocked(bumpAvatarVersion = true)
         }
         persistStateLocked()
-        _mutationVersion.value += 1L
         studentProfile
     }
 
@@ -126,7 +124,6 @@ internal fun InMemoryCampusRepository.setDarkThemePreferenceImpl(mode: String) {
         }
         darkThemePreference = normalized
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -150,7 +147,6 @@ internal fun InMemoryCampusRepository.setAccentColorPreferenceImpl(accentKey: St
     synchronized(lock) {
         accentColorPreference = normalizeAccentColorKey(accentKey)
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -172,7 +168,6 @@ internal fun InMemoryCampusRepository.setAccessibilitySettingsImpl(settings: Cam
     synchronized(lock) {
         accessibilitySettings = normalizeAccessibilitySettings(settings)
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -183,7 +178,6 @@ internal fun InMemoryCampusRepository.setGuidedTourCompletedImpl(completed: Bool
     synchronized(lock) {
         guidedTourCompleted = completed
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -194,7 +188,6 @@ internal fun InMemoryCampusRepository.setLastSeenReleaseVersionImpl(version: Str
     synchronized(lock) {
         lastSeenReleaseVersion = version.trim()
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -267,7 +260,6 @@ internal fun InMemoryCampusRepository.saveDynamicGridCompletedCodesImpl(
 
     if (!mutated) return@synchronized
     persistStateLocked()
-    _mutationVersion.value += 1L
     onMutation?.invoke()
 }
 
@@ -285,7 +277,6 @@ internal fun InMemoryCampusRepository.setAttendanceIndicatorStyleImpl(style: Str
         if (attendanceIndicatorStyle == normalized) return@synchronized
         attendanceIndicatorStyle = normalized
         persistStateLocked()
-        _mutationVersion.value += 1L
         onMutation?.invoke()
     }
 }
@@ -313,7 +304,6 @@ internal fun InMemoryCampusRepository.setSelectedCurriculumVersionImpl(
         selectedCurriculumVersionsByCourse[key] = cleanVersion
     }
     persistStateLocked()
-    _mutationVersion.value += 1L
     onMutation?.invoke()
 }
 
@@ -331,7 +321,6 @@ internal fun InMemoryCampusRepository.setNotificationPreferencesImpl(prefs: Noti
         if (notificationPreferences == normalized) return@synchronized
         notificationPreferences = normalized
         persistStateLocked()
-        _mutationVersion.value += 1L
         onMutation?.invoke()
     }
 }
@@ -368,7 +357,6 @@ internal fun InMemoryCampusRepository.setExportFolderConfigImpl(
     exportFolderTreeUri = cleanUri
     exportFolderDisplayLabel = cleanLabel
     persistStateLocked()
-    _mutationVersion.value += 1L
     ExportFolderConfig(treeUri = cleanUri, displayLabel = cleanLabel)
 }
 
@@ -376,7 +364,6 @@ internal fun InMemoryCampusRepository.setTotalRequiredHoursImpl(hours: Int) {
     synchronized(lock) {
         totalRequiredHours = hours.coerceIn(100, 10000)
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 }
 
@@ -503,7 +490,6 @@ internal fun InMemoryCampusRepository.importFriendScheduleJsonImpl(
     )
     friendSchedules.add(entry)
     persistStateLocked()
-    _mutationVersion.value += 1L
     toFriendScheduleInfoLocked(entry)
 }
 
@@ -512,7 +498,6 @@ internal fun InMemoryCampusRepository.removeFriendScheduleImpl(friendId: String)
         val removed = friendSchedules.removeAll { it.id == friendId }
         if (removed) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }
@@ -635,7 +620,6 @@ private fun InMemoryCampusRepository.performWeatherFetch(campusId: String) {
             campusWeatherById[campusId] = InMemoryCampusRepository.CampusWeather(tempC = tempC, condition = condition)
             lastWeatherFetchEpochMs = System.currentTimeMillis()
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
         onMutation?.invoke()
     } catch (_: Throwable) {

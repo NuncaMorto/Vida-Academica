@@ -19,7 +19,21 @@ private val NON_ALNUM_REGEX = Regex("""[^a-z0-9]+""")
 internal fun normalizeSearchText(value: String): String =
     stripDiacriticsLower(value).trim()
 
-internal fun parseDueDateParts(dueDateInput: String): Triple<String, String, String> {
+internal fun resolveYearFromSemesterLabel(
+    semester: String?,
+    fallbackYear: Int = LocalDate.now().year
+): Int {
+    val parsed = semester?.let {
+        Regex("""(\d{4})""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+    return if (parsed != null && parsed in 1990..2100) parsed else fallbackYear.coerceIn(1990, 2100)
+}
+
+internal fun parseDueDateParts(
+    dueDateInput: String,
+    defaultYear: Int = LocalDate.now().year
+): Triple<String, String, String> {
+    val safeYear = defaultYear.coerceIn(1990, 2100)
     val trimmed = dueDateInput.trim()
     val monthNumToShort = mapOf(
         "01" to "JAN", "02" to "FEV", "03" to "MAR", "04" to "ABR",
@@ -37,7 +51,7 @@ internal fun parseDueDateParts(dueDateInput: String): Triple<String, String, Str
         return Triple("${isoParts[0]}-$monthNum-$dayNum", dayNum, monthShort)
     }
 
-    // Formato DD/MM ou DD MMM
+    // Formato DD/MM, DD/MM/YYYY ou DD MMM
     val tokens = trimmed.replace("/", " ").split(Regex("\\s+")).filter { it.isNotBlank() }
     if (tokens.size >= 2) {
         val dayNum = tokens[0].filter { it.isDigit() }.padStart(2, '0').ifBlank { "28" }
@@ -45,16 +59,19 @@ internal fun parseDueDateParts(dueDateInput: String): Triple<String, String, Str
         val monthShort = when {
             second in monthShortToNum -> second
             second.padStart(2, '0') in monthNumToShort -> monthNumToShort[second.padStart(2, '0')] ?: "NOV"
-            second.startsWith("DEZ") -> "DEZ"
-            second.startsWith("NOV") -> "NOV"
-            second.startsWith("OUT") -> "OUT"
-            else -> "NOV"
+            else -> monthShortToNum.keys.firstOrNull { second.startsWith(it) } ?: "NOV"
         }
         val monthNum = monthShortToNum[monthShort] ?: "11"
-        return Triple("2026-$monthNum-$dayNum", dayNum, monthShort)
+        val explicitYear = tokens.getOrNull(2)
+            ?.filter { it.isDigit() }
+            ?.takeIf { it.length == 4 }
+            ?.toIntOrNull()
+            ?.takeIf { it in 1990..2100 }
+        val resolvedYear = explicitYear ?: safeYear
+        return Triple("$resolvedYear-$monthNum-$dayNum", dayNum, monthShort)
     }
 
-    return Triple("2026-11-28", "28", "NOV")
+    return Triple("$safeYear-11-28", "28", "NOV")
 }
 
 internal fun parseOfficialCalendarEvents(
@@ -222,7 +239,10 @@ internal fun parseCalendarPackageFromJson(obj: JSONObject?): AcademicCalendarUpd
         val eventDate = evObj.optNonNullString("eventDate").trim()
         val title = evObj.optNonNullString("title").trim()
         if (evId.isEmpty() || eventDate.isEmpty() || title.isEmpty()) continue
-        val (_, parsedDay, parsedMonth) = parseDueDateParts(eventDate)
+        val (_, parsedDay, parsedMonth) = parseDueDateParts(
+            dueDateInput = eventDate,
+            defaultYear = resolveYearFromSemesterLabel(evSemester)
+        )
         parsedEvents.add(
             AcademicCalendarEvent(
                 id = evId,

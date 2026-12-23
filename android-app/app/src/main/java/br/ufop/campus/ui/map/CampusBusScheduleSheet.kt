@@ -2,7 +2,10 @@ package br.ufop.campus.ui.map
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,7 @@ internal fun CampusBusScheduleSheet(
     var searchQuery by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf(BusCategoryFilter.ALL) }
     var selectedLineId by remember { mutableStateOf<String?>(null) }
+    var selectedInitialDirectionId by remember { mutableStateOf<String?>(null) }
     var nowMinutes by remember { mutableIntStateOf(UfopBusScheduleCatalog.currentMinutesOfDay()) }
 
     LaunchedEffect(Unit) {
@@ -85,13 +89,16 @@ internal fun CampusBusScheduleSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .navigationBarsPadding()
         ) {
             if (selectedLine == null) {
@@ -112,8 +119,9 @@ internal fun CampusBusScheduleSheet(
                     onToggleFavorite = { lineId ->
                         favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, lineId)
                     },
-                    onSelectLine = { line ->
+                    onSelectLine = { line, previewDirectionId ->
                         refreshFeedback = null
+                        selectedInitialDirectionId = previewDirectionId
                         selectedLineId = line.id
                     },
                     onRefresh = {
@@ -145,9 +153,13 @@ internal fun CampusBusScheduleSheet(
                     line = selectedLine,
                     isFavorite = selectedLine.id in favoriteIds,
                     initialDayType = todayType,
+                    initialDirectionId = selectedInitialDirectionId,
                     nowMinutes = nowMinutes,
                     isDark = isDark,
-                    onBack = { selectedLineId = null },
+                    onBack = {
+                        selectedLineId = null
+                        selectedInitialDirectionId = null
+                    },
                     onToggleFavorite = {
                         favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, selectedLine.id)
                     },

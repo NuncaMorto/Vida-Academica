@@ -9,12 +9,14 @@ import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.security.CampusCryptoEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.GeneralSecurityException
 import java.util.UUID
 
 /**
@@ -44,7 +46,7 @@ data class FeedbackSendResult(
     val isError: Boolean get() = !sentImmediately && !queuedOffline
 }
 
-private class FeedbackPayload(
+internal class FeedbackPayload(
     val category: String,
     val message: String,
     val senderName: String,
@@ -52,6 +54,12 @@ private class FeedbackPayload(
     val device: String,
     val screenshots: List<ByteArray>
 )
+
+internal sealed interface QueuedPayloadReadResult {
+    data class Loaded(val payload: FeedbackPayload) : QueuedPayloadReadResult
+    data object PermanentlyCorrupt : QueuedPayloadReadResult
+    data object TransientFailure : QueuedPayloadReadResult
+}
 
 private fun queueDir(context: Context): File =
     File(context.filesDir, "feedback_queue").apply { if (!exists()) mkdirs() }
@@ -179,18 +187,63 @@ private fun enqueuePayload(context: Context, payload: FeedbackPayload): Boolean 
     }
 }
 
-private fun readQueuedPayload(dir: File): FeedbackPayload? {
-    return try {
-        val metaFile = File(dir, "meta.json")
-        if (!metaFile.exists()) return null
-        val decryptedMetaBytes = CampusCryptoEngine.decryptBytesIfNeeded(metaFile.readBytes())
-        val meta = JSONObject(decryptedMetaBytes.toString(Charsets.UTF_8))
-        val count = meta.optInt("screenshots", 0).coerceIn(0, MAX_SCREENSHOTS)
-        val shots = (0 until count).mapNotNull { index ->
-            File(dir, "img$index.jpg").takeIf { it.exists() }?.readBytes()?.let { raw ->
-                CampusCryptoEngine.decryptBytesIfNeeded(raw)
-            }
+internal fun readQueuedPayload(dir: File): QueuedPayloadReadResult {
+    val metaFile = File(dir, "meta.json")
+    if (!metaFile.exists() || !metaFile.isFile || metaFile.length() == 0L) {
+        return QueuedPayloadReadResult.PermanentlyCorrupt
+    }
+
+    val rawMetaBytes = try {
+        metaFile.readBytes()
+    } catch (_: IOException) {
+        return QueuedPayloadReadResult.TransientFailure
+    } catch (_: SecurityException) {
+        return QueuedPayloadReadResult.TransientFailure
+    } catch (_: Throwable) {
+        return QueuedPayloadReadResult.TransientFailure
+    }
+
+    val decryptedMetaBytes = try {
+        CampusCryptoEngine.decryptBytesIfNeeded(rawMetaBytes)
+    } catch (_: SecurityException) {
+        return QueuedPayloadReadResult.TransientFailure
+    } catch (_: GeneralSecurityException) {
+        return QueuedPayloadReadResult.TransientFailure
+    } catch (_: Throwable) {
+        return QueuedPayloadReadResult.TransientFailure
+    }
+
+    val meta = try {
+        JSONObject(decryptedMetaBytes.toString(Charsets.UTF_8))
+    } catch (_: JSONException) {
+        return QueuedPayloadReadResult.PermanentlyCorrupt
+    } catch (_: Throwable) {
+        return QueuedPayloadReadResult.PermanentlyCorrupt
+    }
+
+    val count = meta.optInt("screenshots", 0).coerceIn(0, MAX_SCREENSHOTS)
+    val shots = mutableListOf<ByteArray>()
+    for (index in 0 until count) {
+        val shotFile = File(dir, "img$index.jpg")
+        if (!shotFile.exists() || !shotFile.isFile) continue
+        val rawShot = try {
+            shotFile.readBytes()
+        } catch (_: Throwable) {
+            return QueuedPayloadReadResult.TransientFailure
         }
+        val decryptedShot = try {
+            CampusCryptoEngine.decryptBytesIfNeeded(rawShot)
+        } catch (_: SecurityException) {
+            return QueuedPayloadReadResult.TransientFailure
+        } catch (_: GeneralSecurityException) {
+            return QueuedPayloadReadResult.TransientFailure
+        } catch (_: Throwable) {
+            return QueuedPayloadReadResult.TransientFailure
+        }
+        shots.add(decryptedShot)
+    }
+
+    return QueuedPayloadReadResult.Loaded(
         FeedbackPayload(
             category = meta.optString("category", "Outro"),
             message = meta.optString("message"),
@@ -199,9 +252,7 @@ private fun readQueuedPayload(dir: File): FeedbackPayload? {
             device = meta.optString("device", deviceDescription()),
             screenshots = shots
         )
-    } catch (_: Throwable) {
-        null
-    }
+    )
 }
 
 fun getPendingFeedbackCount(context: Context): Int {
@@ -263,30 +314,52 @@ suspend fun sendFeedback(
 
 /** Reenvia todos os relatórios pendentes na fila local. */
 suspend fun retryPendingFeedback(context: Context): FeedbackSendResult = withContext(Dispatchers.IO) {
-    val dirs = File(context.applicationContext.filesDir, "feedback_queue")
+    retryPendingFeedbackInDir(
+        queueRoot = File(context.applicationContext.filesDir, "feedback_queue"),
+        sender = ::postPayload
+    )
+}
+
+internal fun retryPendingFeedbackInDir(
+    queueRoot: File,
+    sender: (FeedbackPayload) -> Unit
+): FeedbackSendResult {
+    val dirs = queueRoot
         .listFiles()
         ?.filter { it.isDirectory }
         .orEmpty()
     if (dirs.isEmpty()) {
-        return@withContext FeedbackSendResult(true, false, "Nenhum feedback pendente.")
+        return FeedbackSendResult(true, false, "Nenhum feedback pendente.")
     }
     var sent = 0
     var failed = 0
     for (dir in dirs) {
-        val payload = readQueuedPayload(dir)
-        if (payload == null) {
-            dir.deleteRecursively()
-            continue
-        }
-        try {
-            postPayload(payload)
-            dir.deleteRecursively()
-            sent++
-        } catch (_: Throwable) {
-            failed++
+        when (val readResult = readQueuedPayload(dir)) {
+            QueuedPayloadReadResult.PermanentlyCorrupt -> {
+                // Remove apenas pastas com corrupção estrutural permanente (ex.: meta.json ausente/JSON inválido).
+                dir.deleteRecursively()
+            }
+            QueuedPayloadReadResult.TransientFailure -> {
+                // Preserva a pasta na fila quando o Keystore/I/O falha transitoriamente.
+                failed++
+            }
+            is QueuedPayloadReadResult.Loaded -> {
+                try {
+                    sender(readResult.payload)
+                    dir.deleteRecursively()
+                    sent++
+                } catch (_: Throwable) {
+                    failed++
+                }
+            }
         }
     }
-    when {
+    return when {
+        failed == 0 && sent == 0 -> FeedbackSendResult(
+            sentImmediately = true,
+            queuedOffline = false,
+            statusMessage = "Nenhum feedback pendente."
+        )
         failed == 0 -> FeedbackSendResult(
             sentImmediately = true,
             queuedOffline = false,

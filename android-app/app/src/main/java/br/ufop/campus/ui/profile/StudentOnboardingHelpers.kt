@@ -59,6 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
+import java.io.InputStream
 
 internal val UFOP_CAMPUS_OPTIONS = listOf("Ouro Preto", "Mariana", "João Monlevade")
 internal fun resolveUfopCampusOption(rawCampus: String, fallback: String): String {
@@ -368,34 +370,127 @@ private fun UfopCourseCatalogPickerDialog(
         }
     )
 }
+internal const val MAX_PROFILE_AVATAR_INPUT_BYTES: Int = 12 * 1024 * 1024
+internal const val MAX_PROFILE_AVATAR_SIDE_PX: Int = 720
+
+private class BoundedAvatarInputStream(
+    delegate: InputStream,
+    private val maxBytes: Int
+) : FilterInputStream(delegate) {
+    private var bytesRead: Long = 0L
+    var exceededLimit: Boolean = false
+        private set
+
+    override fun read(): Int {
+        if (bytesRead >= maxBytes) {
+            exceededLimit = true
+            return -1
+        }
+        val value = super.read()
+        if (value >= 0) {
+            bytesRead += 1L
+        }
+        return value
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (len <= 0) return 0
+        val remaining = maxBytes - bytesRead
+        if (remaining <= 0L) {
+            exceededLimit = true
+            return -1
+        }
+        val toRead = minOf(len.toLong(), remaining).toInt()
+        val count = super.read(b, off, toRead)
+        if (count > 0) {
+            bytesRead += count.toLong()
+        }
+        return count
+    }
+
+    override fun skip(n: Long): Long {
+        if (n <= 0L) return 0L
+        val remaining = maxBytes - bytesRead
+        if (remaining <= 0L) {
+            exceededLimit = true
+            return 0L
+        }
+        val skipped = super.skip(minOf(n, remaining))
+        if (skipped > 0L) {
+            bytesRead += skipped
+        }
+        return skipped
+    }
+}
+
+internal fun computeProfileAvatarSampleSize(width: Int, height: Int, maxSidePx: Int = MAX_PROFILE_AVATAR_SIDE_PX): Int {
+    if (width <= 0 || height <= 0 || maxSidePx <= 0) return 1
+    val maxDim = maxOf(width, height)
+    var sampleSize = 1
+    while ((maxDim / sampleSize) > maxSidePx) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 internal fun copyUriToProfileAvatarFile(context: Context, uri: Uri): String? {
+    val tempFile = File(context.filesDir, "profile_avatar.jpg.tmp")
     return try {
-        val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: return null
-        if (rawBytes.isEmpty()) return null
-
-        val avatarFile = File(context.filesDir, "profile_avatar.jpg")
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
-
-        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-        var sampleSize = 1
-        while (maxDim > 0 && (maxDim / sampleSize) > 720) {
-            sampleSize *= 2
+        val declaredSize = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+        }.getOrNull() ?: -1L
+        if (declaredSize > MAX_PROFILE_AVATAR_INPUT_BYTES.toLong()) {
+            return null
         }
 
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
-        if (decoded != null) {
-            FileOutputStream(avatarFile).use { out ->
-                decoded.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsValid = context.contentResolver.openInputStream(uri)?.use { raw ->
+            val bounded = BoundedAvatarInputStream(raw, MAX_PROFILE_AVATAR_INPUT_BYTES)
+            BitmapFactory.decodeStream(bounded, null, bounds)
+            !bounded.exceededLimit && bounds.outWidth > 0 && bounds.outHeight > 0
+        } ?: false
+        if (!boundsValid) return null
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = computeProfileAvatarSampleSize(
+                width = bounds.outWidth,
+                height = bounds.outHeight,
+                maxSidePx = MAX_PROFILE_AVATAR_SIDE_PX
+            )
+        }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { raw ->
+            val bounded = BoundedAvatarInputStream(raw, MAX_PROFILE_AVATAR_INPUT_BYTES)
+            val bitmap = BitmapFactory.decodeStream(bounded, null, decodeOpts)
+            if (bounded.exceededLimit) {
+                bitmap?.recycle()
+                null
+            } else {
+                bitmap
             }
+        } ?: return null
+
+        try {
+            FileOutputStream(tempFile).use { out ->
+                if (!decoded.compress(Bitmap.CompressFormat.JPEG, 90, out)) {
+                    tempFile.delete()
+                    return null
+                }
+            }
+        } finally {
             decoded.recycle()
-        } else {
-            avatarFile.writeBytes(rawBytes)
+        }
+
+        val avatarFile = File(context.filesDir, "profile_avatar.jpg")
+        if (avatarFile.exists() && !avatarFile.delete()) {
+            tempFile.copyTo(avatarFile, overwrite = true)
+            tempFile.delete()
+        } else if (!tempFile.renameTo(avatarFile)) {
+            tempFile.copyTo(avatarFile, overwrite = true)
+            tempFile.delete()
         }
         avatarFile.absolutePath
     } catch (_: Throwable) {
+        tempFile.delete()
         null
     }
 }

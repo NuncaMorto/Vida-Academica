@@ -59,6 +59,7 @@ class ProfileViewModel(
         val registrationNumber: String,
         val campusName: String,
         val earliestSemester: String?,
+        val preferredCurriculumVersion: String?,
         val catalogIdentity: Int,
         val catalogSize: Int,
         val legacyCatalogRevision: Int
@@ -282,11 +283,24 @@ class ProfileViewModel(
 
             val earliestSemester = resolveEarliestSemesterFromReport(creReport)
             val activeCatalog = catalogCourses
+            val baseCatalogCourse = if (studentProfile.courseName.isBlank() || activeCatalog.isEmpty()) {
+                null
+            } else {
+                UfopCurriculumCatalog.findCourse(
+                    activeCatalog,
+                    studentProfile.courseName,
+                    studentProfile.campusName
+                )
+            }
+            val preferredCurriculumVersion = baseCatalogCourse?.code?.let { code ->
+                repository.getSelectedCurriculumVersion(code)
+            }
             val matrixKey = MatrixResolutionKey(
                 courseName = studentProfile.courseName,
                 registrationNumber = studentProfile.registrationNumber,
                 campusName = studentProfile.campusName,
                 earliestSemester = earliestSemester,
+                preferredCurriculumVersion = preferredCurriculumVersion,
                 catalogIdentity = System.identityHashCode(activeCatalog),
                 catalogSize = activeCatalog.size,
                 legacyCatalogRevision = UfopCurriculumCatalog.legacyCatalogRevision
@@ -298,31 +312,27 @@ class ProfileViewModel(
                     registrationNumber = studentProfile.registrationNumber,
                     earliestTranscriptSemester = earliestSemester,
                     catalogCourses = activeCatalog,
-                    campusHint = studentProfile.campusName
+                    campusHint = studentProfile.campusName,
+                    preferredCurriculumVersion = preferredCurriculumVersion
                 )
-                cachedMatchedCatalogCourse = if (studentProfile.courseName.isBlank() || activeCatalog.isEmpty()) {
-                    null
-                } else {
-                    UfopCurriculumCatalog.findCourse(
-                        activeCatalog,
-                        studentProfile.courseName,
-                        studentProfile.campusName
-                    )?.let { found ->
-                        UfopCurriculumCatalog.resolveCourseForStudent(
+                cachedMatchedCatalogCourse = baseCatalogCourse?.let { found ->
+                    val availableVersions = UfopCurriculumCatalog.getCourseVersions(found)
+                    availableVersions.firstOrNull { it.curriculumVersion == preferredCurriculumVersion }
+                        ?: UfopCurriculumCatalog.resolveCourseForStudent(
                             baseCourse = found,
                             registrationNumber = studentProfile.registrationNumber,
                             earliestTranscriptSemester = earliestSemester
                         )
-                    }
                 }
                 lastMatrixKey = matrixKey
                 matrixResolutionCount += 1
             }
 
             val activeMatrix = cachedResolution.matrix
-            val rawCompleted = DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(
-                matrix = activeMatrix,
-                reader = repository::getDynamicGridCompletedCodes
+            val rawCompleted = DynamicCurriculumCatalog.syncTranscriptApprovedCodesIfNeeded(
+                repository = repository,
+                resolution = cachedResolution,
+                creReport = creReport
             )
             if (activeMatrix.id != lastSummaryMatrixId || rawCompleted != lastRawCompletedCodes) {
                 cachedGridSummary = DynamicGridEngine.summarize(activeMatrix, rawCompleted)

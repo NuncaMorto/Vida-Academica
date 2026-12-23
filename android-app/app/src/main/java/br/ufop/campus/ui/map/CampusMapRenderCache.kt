@@ -110,11 +110,53 @@ internal data class CachedLabelSpec(
     val labelX: Float,
     val labelY: Float,
     val bboxMinX: Float,
+    val bboxMinY: Float,
     val bboxMaxX: Float,
+    val bboxMaxY: Float,
     val minZoom: Float,
     val primaryText: String,
     val secondaryText: String?
 )
+
+/**
+ * Calcula o enquadramento útil do núcleo do campus (terreno, zonas e prédios), ignorando
+ * caudas distantes de trajetos de ônibus (`BUS_ROUTE`) que afastam excessivamente a câmera inicial.
+ */
+internal fun computeCampusCoreBounds(batch: RenderBatch): MapRect2D {
+    var minX = Float.POSITIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    var found = false
+
+    for (item in batch.items) {
+        val isCoreLayer = item.layer == MapLayer.BUILDING ||
+            item.layer == MapLayer.CAMPUS_ZONE ||
+            item.layer == MapLayer.CAMPUS_GROUND
+        if (!isCoreLayer) continue
+        if (!item.bboxMinX.isFinite() || !item.bboxMinY.isFinite() ||
+            !item.bboxMaxX.isFinite() || !item.bboxMaxY.isFinite()
+        ) {
+            continue
+        }
+        minX = min(minX, item.bboxMinX)
+        minY = min(minY, item.bboxMinY)
+        maxX = max(maxX, item.bboxMaxX)
+        maxY = max(maxY, item.bboxMaxY)
+        found = true
+    }
+
+    return if (found && minX.isFinite() && minY.isFinite() && maxX.isFinite() && maxY.isFinite()) {
+        MapRect2D(minX = minX, minY = minY, maxX = maxX, maxY = maxY)
+    } else {
+        MapRect2D(
+            minX = batch.bounds.minX,
+            minY = batch.bounds.minY,
+            maxX = batch.bounds.maxX,
+            maxY = batch.bounds.maxY
+        )
+    }
+}
 
 /**
  * Cache geométrico imutável de um [RenderBatch], desacoplado de ocupação/seleção/filtros.
@@ -173,7 +215,9 @@ internal class CampusMapGeometryCache(
                         labelX = item.labelX,
                         labelY = item.labelY,
                         bboxMinX = item.bboxMinX,
+                        bboxMinY = item.bboxMinY,
                         bboxMaxX = item.bboxMaxX,
+                        bboxMaxY = item.bboxMaxY,
                         minZoom = item.minZoom,
                         primaryText = item.primaryLabel,
                         secondaryText = if (item.layer == MapLayer.BUILDING && item.secondaryLabel.isNotBlank()) {
@@ -294,7 +338,14 @@ internal class CampusMapGeometryCache(
                 }
             }
 
-            orderedLabelSpecs.sortBy { labelPriority(it.layer) }
+            orderedLabelSpecs.sortWith(
+                compareBy<CachedLabelSpec> { labelPriority(it.layer) }
+                    .thenByDescending { spec ->
+                        val w = (spec.bboxMaxX - spec.bboxMinX).coerceAtLeast(0f)
+                        val h = (spec.bboxMaxY - spec.bboxMinY).coerceAtLeast(0f)
+                        w * h
+                    }
+            )
 
             return CampusMapGeometryCache(
                 sourceBatch = batch,

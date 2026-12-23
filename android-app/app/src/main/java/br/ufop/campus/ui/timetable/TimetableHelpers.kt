@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import android.util.LruCache
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,6 +16,7 @@ import br.ufop.campus.core.ffi.TimetableRow
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
 import br.ufop.campus.core.map.isEadMapLocation
 import java.io.File
+import java.util.Base64
 import kotlin.math.max
 
 internal val TIME_COLUMN_WIDTH: Dp = 64.dp
@@ -25,6 +25,54 @@ internal val HEADER_ROW_HEIGHT: Dp = 36.dp
 internal val REDUCED_HEADER_ROW_HEIGHT: Dp = 28.dp
 internal val CELL_ROW_HEIGHT: Dp = 76.dp
 internal val REDUCED_CELL_ROW_HEIGHT: Dp = 48.dp
+
+/**
+ * Escala métricas verticais/horizontais da grade semanal conforme `fontScale` (>= 1.0x),
+ * evitando cortes em fontes grandes (1.3x–1.95x) mantendo o alinhamento entre coluna de horários e dias.
+ */
+internal fun scaledTimetableMetric(
+    base: Dp,
+    fontScale: Float,
+    maxScale: Float = 1.55f
+): Dp {
+    val factor = fontScale.coerceIn(1f, maxScale)
+    return (base.value * factor).dp
+}
+
+/**
+ * Ajusta o diâmetro mínimo do badge circular de avatar para acomodar 2 iniciais (ex.: "GM")
+ * sem corte sob `fontScale` aumentado.
+ */
+internal fun resolveAvatarBadgeSize(
+    baseSize: Dp,
+    fontScale: Float,
+    maxScale: Float = 1.35f
+): Dp {
+    val factor = fontScale.coerceIn(1f, maxScale)
+    return (baseSize.value * factor).dp
+}
+
+/**
+ * Preserva o semestre escolhido manualmente pelo usuário na Grade Semanal durante
+ * recomposições por bloqueio do app ou mudança de tema/fonte, atualizando automaticamente
+ * apenas quando o semestre ativo do perfil realmente mudar ou o semestre salvo não existir mais.
+ */
+internal fun resolveTimetableSemesterAfterProfileUpdate(
+    currentSelectedSemester: String,
+    previousProfileSemester: String,
+    newProfileSemester: String,
+    availableSemesters: List<String>
+): String {
+    if (previousProfileSemester != newProfileSemester) {
+        return newProfileSemester
+    }
+    if (currentSelectedSemester in availableSemesters) {
+        return currentSelectedSemester
+    }
+    return newProfileSemester.takeIf { it in availableSemesters }
+        ?: availableSemesters.firstOrNull()
+        ?: newProfileSemester
+}
 
 internal val FULL_WEEK_DAYS = listOf(
     1 to "SEG",
@@ -141,8 +189,24 @@ private val STANDARD_UFOP_TIME_SLOTS = listOf(
     "20:50" to "22:30"
 )
 
-internal val friendAvatarBitmapCache = LruCache<String, Bitmap>(16)
-internal val localAvatarBitmapCache = LruCache<String, Bitmap>(8)
+internal const val MAX_FRIEND_AVATAR_BASE64_CHARS: Int = 1_500_000
+internal const val MAX_FRIEND_AVATAR_DECODED_BYTES: Int = 1_024 * 1024
+internal const val FRIEND_AVATAR_MAX_SIDE_PX: Int = 192
+internal const val FRIEND_AVATAR_CACHE_MAX_KB: Int = 4 * 1024
+internal const val LOCAL_AVATAR_CACHE_MAX_KB: Int = 2 * 1024
+
+internal val friendAvatarBitmapCache: LruCache<String, Bitmap> by lazy {
+    object : LruCache<String, Bitmap>(FRIEND_AVATAR_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+}
+internal val localAvatarBitmapCache: LruCache<String, Bitmap> by lazy {
+    object : LruCache<String, Bitmap>(LOCAL_AVATAR_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+}
 
 internal data class GradeAvatarSource(
     val displayName: String,
@@ -183,11 +247,11 @@ internal fun buildTimetableHeaderSubtitle(
     }
 }
 
-private fun computeSampleSize(width: Int, height: Int, maxSidePx: Int): Int {
+internal fun computeAvatarSampleSize(width: Int, height: Int, maxSidePx: Int): Int {
+    if (width <= 0 || height <= 0 || maxSidePx <= 0) return 1
     var sample = 1
-    var longest = max(width, height)
-    while (longest / 2 >= maxSidePx) {
-        longest /= 2
+    val longest = max(width, height)
+    while ((longest / sample) > maxSidePx) {
         sample *= 2
     }
     return sample
@@ -204,7 +268,11 @@ internal fun decodeLocalAvatarFile(avatarPath: String?): Bitmap? {
         BitmapFactory.decodeFile(cleanPath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val opts = BitmapFactory.Options().apply {
-            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, 192)
+            inSampleSize = computeAvatarSampleSize(
+                width = bounds.outWidth,
+                height = bounds.outHeight,
+                maxSidePx = FRIEND_AVATAR_MAX_SIDE_PX
+            )
         }
         BitmapFactory.decodeFile(cleanPath, opts)?.also { decoded ->
             localAvatarBitmapCache.put(cacheKey, decoded)
@@ -245,13 +313,37 @@ internal fun sanitizeFilenameToken(raw: String): String {
     return normalized.ifBlank { "ufop" }
 }
 
+internal fun decodeFriendAvatarBase64Bytes(
+    avatarBase64: String?,
+    maxBase64Chars: Int = MAX_FRIEND_AVATAR_BASE64_CHARS,
+    maxDecodedBytes: Int = MAX_FRIEND_AVATAR_DECODED_BYTES
+): ByteArray? {
+    val clean = avatarBase64?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val rawPayload = clean.substringAfter("base64,", clean).trim()
+    if (rawPayload.isEmpty() || rawPayload.length > maxBase64Chars) return null
+    val bytes = runCatching { Base64.getMimeDecoder().decode(rawPayload) }.getOrNull() ?: return null
+    if (bytes.isEmpty() || bytes.size > maxDecodedBytes) return null
+    return bytes
+}
+
 internal fun decodeAvatarBase64(avatarBase64: String?): Bitmap? {
     val clean = avatarBase64?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    friendAvatarBitmapCache.get(clean)?.let { return it }
+    val rawPayload = clean.substringAfter("base64,", clean).trim()
+    if (rawPayload.isEmpty() || rawPayload.length > MAX_FRIEND_AVATAR_BASE64_CHARS) return null
+    runCatching { friendAvatarBitmapCache.get(clean) }.getOrNull()?.let { return it }
+    val bytes = decodeFriendAvatarBase64Bytes(clean) ?: return null
     return runCatching {
-        val rawPayload = clean.substringAfter("base64,", clean)
-        val bytes = Base64.decode(rawPayload, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { decoded ->
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = computeAvatarSampleSize(
+                width = bounds.outWidth,
+                height = bounds.outHeight,
+                maxSidePx = FRIEND_AVATAR_MAX_SIDE_PX
+            )
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.also { decoded ->
             friendAvatarBitmapCache.put(clean, decoded)
         }
     }.getOrNull()

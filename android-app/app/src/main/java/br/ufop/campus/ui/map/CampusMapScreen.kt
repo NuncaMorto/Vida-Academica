@@ -2,6 +2,7 @@ package br.ufop.campus.ui.map
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -116,12 +120,29 @@ fun CampusMapScreen(
         CampusMapCanvas(
             controller = controller,
             showBuiltInHud = false,
-            topHudInsetDp = if (isPlaceDetailOpen) 16.dp else 112.dp,
-            bottomHudInsetDp = bottomBarClearanceDp + 52.dp,
+            topHudInsetDp = if (isPlaceDetailOpen) 36.dp else 128.dp,
+            bottomHudInsetDp = if (isPlaceDetailOpen) bottomBarClearanceDp + 188.dp else bottomBarClearanceDp + 52.dp,
             startHudInsetDp = startBarClearanceDp,
             isActive = isActive,
             isRenderVisible = isRenderVisible,
             modifier = Modifier.fillMaxSize()
+        )
+
+        // Proteção sutil na faixa da status bar para que contornos do mapa não cruzem o relógio ao dar zoom.
+        val statusScrimBase = MaterialTheme.colorScheme.background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to statusScrimBase.copy(alpha = if (isDark) 0.88f else 0.92f),
+                        0.68f to statusScrimBase.copy(alpha = if (isDark) 0.62f else 0.70f),
+                        1.0f to Color.Transparent
+                    )
+                )
+                .statusBarsPadding()
+                .height(14.dp)
         )
 
         AnimatedVisibility(

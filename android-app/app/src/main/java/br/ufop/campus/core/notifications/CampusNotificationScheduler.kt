@@ -59,6 +59,8 @@ object CampusNotificationScheduler {
     const val EXTRA_ASSESSMENT_ID = "extra_assessment_id"
 
     const val LIVE_CARD_NOTIFICATION_ID = 41001
+    internal const val MAX_TOTAL_SCHEDULED_ALARMS = 400
+    private const val LIVE_CARD_TICK_TRACK_KEY = "active_tick"
     private const val CLASS_NOTIFICATION_BASE_ID = 42000
     private const val DEADLINE_NOTIFICATION_BASE_ID = 43000
     private const val ABSENCE_NOTIFICATION_BASE_ID = 44000
@@ -138,7 +140,12 @@ object CampusNotificationScheduler {
             val zone = ZoneId.systemDefault()
 
             if (alarmManager != null) {
+                fun canScheduleMoreAlarms(): Boolean = trackedSpecs.size < MAX_TOTAL_SCHEDULED_ALARMS
+
+                // Ordem de prioridade estrita (garante lembretes críticos bem abaixo do teto de 500 alarmes):
+                // 1) Lembretes de aula, 2) Prazos, 3) Resumos matinais, 4) Fronteiras de widget, 5) Fronteiras START/END do Cartão ao Vivo.
                 for (reminder in plan.classReminders) {
+                    if (!canScheduleMoreAlarms()) break
                     val reqCode = stableRequestCode("class", reminder.id)
                     val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
                         action = ACTION_ALARM_CLASS_REMINDER
@@ -168,34 +175,8 @@ object CampusNotificationScheduler {
                     trackedSpecs.add(CampusNotificationTrackingStore.TrackedAlarmSpec(reqCode, ACTION_ALARM_CLASS_REMINDER))
                 }
 
-                for (liveEvent in plan.liveCardEvents) {
-                    val reqCode = stableRequestCode("live", liveEvent.id)
-                    val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
-                        action = ACTION_ALARM_LIVE_CARD
-                        putExtra(EXTRA_ALARM_ID, liveEvent.id)
-                        putExtra(EXTRA_LIVE_KIND, liveEvent.kind.name)
-                        putExtra(EXTRA_SLOT_ID, liveEvent.slotId)
-                        putExtra(EXTRA_COURSE_ID, liveEvent.courseId)
-                        putExtra(EXTRA_TITLE, liveEvent.courseName)
-                        putExtra(EXTRA_ROOM_PILL, liveEvent.roomPill)
-                        putExtra(EXTRA_START_TIME, liveEvent.startTime)
-                        putExtra(EXTRA_END_TIME, liveEvent.endTime)
-                        putExtra(EXTRA_LIVE_COUNTDOWN, liveEvent.countdownLabel)
-                        putExtra(EXTRA_LIVE_ONGOING, liveEvent.isOngoing)
-                        putExtra(EXTRA_LIVE_PROGRESS, liveEvent.progressPercent)
-                    }
-                    val pi = PendingIntent.getBroadcast(
-                        appContext,
-                        reqCode,
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    val triggerMillis = liveEvent.triggerAt.atZone(zone).toInstant().toEpochMilli()
-                    scheduleAlarmSafely(alarmManager, triggerMillis, pi)
-                    trackedSpecs.add(CampusNotificationTrackingStore.TrackedAlarmSpec(reqCode, ACTION_ALARM_LIVE_CARD))
-                }
-
                 for (deadline in plan.deadlineReminders) {
+                    if (!canScheduleMoreAlarms()) break
                     val reqCode = stableRequestCode("deadline", deadline.id)
                     val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
                         action = ACTION_ALARM_DEADLINE
@@ -218,6 +199,7 @@ object CampusNotificationScheduler {
                 }
 
                 for (morning in plan.morningSummaries) {
+                    if (!canScheduleMoreAlarms()) break
                     val reqCode = stableRequestCode("morning", morning.id)
                     val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
                         action = ACTION_ALARM_MORNING_SUMMARY
@@ -239,6 +221,7 @@ object CampusNotificationScheduler {
                 }
 
                 for (boundary in plan.widgetBoundaries) {
+                    if (!canScheduleMoreAlarms()) break
                     val reqCode = stableRequestCode("widget", boundary.id)
                     val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
                         action = ACTION_ALARM_WIDGET_BOUNDARY
@@ -254,6 +237,21 @@ object CampusNotificationScheduler {
                     scheduleAlarmSafely(alarmManager, triggerMillis, pi)
                     trackedSpecs.add(CampusNotificationTrackingStore.TrackedAlarmSpec(reqCode, ACTION_ALARM_WIDGET_BOUNDARY))
                 }
+
+                for (liveEvent in plan.liveCardEvents) {
+                    if (!canScheduleMoreAlarms()) break
+                    val reqCode = stableRequestCode("live", liveEvent.id)
+                    val intent = buildLiveCardAlarmIntent(appContext, liveEvent)
+                    val pi = PendingIntent.getBroadcast(
+                        appContext,
+                        reqCode,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val triggerMillis = liveEvent.triggerAt.atZone(zone).toInstant().toEpochMilli()
+                    scheduleAlarmSafely(alarmManager, triggerMillis, pi)
+                    trackedSpecs.add(CampusNotificationTrackingStore.TrackedAlarmSpec(reqCode, ACTION_ALARM_LIVE_CARD))
+                }
             }
 
             CampusNotificationTrackingStore.saveScheduledAlarms(appContext, trackedSpecs)
@@ -265,6 +263,12 @@ object CampusNotificationScheduler {
             )
             if (activeLive != null) {
                 postOrUpdateLiveCard(appContext, activeLive)
+                scheduleNextLiveCardTick(
+                    context = appContext,
+                    input = input,
+                    now = now,
+                    prefs = prefs
+                )
             } else {
                 cancelLiveCard(appContext)
             }
@@ -600,10 +604,89 @@ object CampusNotificationScheduler {
     }
 
     internal fun cancelLiveCard(context: Context) {
-        CampusNotificationTrackingStore.setActiveLiveSlotId(context, null)
+        val appContext = context.applicationContext ?: context
+        cancelNextLiveCardTick(appContext)
+        CampusNotificationTrackingStore.setActiveLiveSlotId(appContext, null)
         runCatching {
-            NotificationManagerCompat.from(context).cancel(LIVE_CARD_NOTIFICATION_ID)
+            NotificationManagerCompat.from(appContext).cancel(LIVE_CARD_NOTIFICATION_ID)
         }
+    }
+
+    /**
+     * Encadeia apenas o próximo tick de atualização (5 min ou início exato da aula) enquanto
+     * uma aula estiver na janela pré-aula ou em andamento, reutilizando um único requestCode.
+     */
+    internal fun scheduleNextLiveCardTick(
+        context: Context,
+        input: CampusNotificationPlanner.NotificationPlanningInput,
+        now: LocalDateTime,
+        prefs: NotificationPreferences,
+        excludeSlotId: String? = null
+    ): Boolean {
+        val appContext = context.applicationContext ?: context
+        val nextTick = CampusNotificationPlanner.planNextLiveCardTick(
+            input = input,
+            now = now,
+            prefs = prefs,
+            excludeSlotId = excludeSlotId
+        )
+        if (nextTick == null) {
+            cancelNextLiveCardTick(appContext)
+            return false
+        }
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        val reqCode = stableRequestCode("live_tick", LIVE_CARD_TICK_TRACK_KEY)
+        val intent = buildLiveCardAlarmIntent(appContext, nextTick)
+        val pi = PendingIntent.getBroadcast(
+            appContext,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val triggerMillis = nextTick.triggerAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        scheduleAlarmSafely(alarmManager, triggerMillis, pi)
+        CampusNotificationTrackingStore.addScheduledAlarm(
+            appContext,
+            CampusNotificationTrackingStore.TrackedAlarmSpec(reqCode, ACTION_ALARM_LIVE_CARD)
+        )
+        return true
+    }
+
+    internal fun cancelNextLiveCardTick(context: Context) {
+        val appContext = context.applicationContext ?: context
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val reqCode = stableRequestCode("live_tick", LIVE_CARD_TICK_TRACK_KEY)
+        val intent = Intent(appContext, CampusNotificationAlarmReceiver::class.java).apply {
+            action = ACTION_ALARM_LIVE_CARD
+        }
+        val existingPi = PendingIntent.getBroadcast(
+            appContext,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (existingPi != null) {
+            runCatching { alarmManager.cancel(existingPi) }
+            runCatching { existingPi.cancel() }
+        }
+    }
+
+    private fun buildLiveCardAlarmIntent(
+        context: Context,
+        liveEvent: CampusNotificationPlanner.PlannedLiveCardEvent
+    ): Intent = Intent(context, CampusNotificationAlarmReceiver::class.java).apply {
+        action = ACTION_ALARM_LIVE_CARD
+        putExtra(EXTRA_ALARM_ID, liveEvent.id)
+        putExtra(EXTRA_LIVE_KIND, liveEvent.kind.name)
+        putExtra(EXTRA_SLOT_ID, liveEvent.slotId)
+        putExtra(EXTRA_COURSE_ID, liveEvent.courseId)
+        putExtra(EXTRA_TITLE, liveEvent.courseName)
+        putExtra(EXTRA_ROOM_PILL, liveEvent.roomPill)
+        putExtra(EXTRA_START_TIME, liveEvent.startTime)
+        putExtra(EXTRA_END_TIME, liveEvent.endTime)
+        putExtra(EXTRA_LIVE_COUNTDOWN, liveEvent.countdownLabel)
+        putExtra(EXTRA_LIVE_ONGOING, liveEvent.isOngoing)
+        putExtra(EXTRA_LIVE_PROGRESS, liveEvent.progressPercent)
     }
 
     internal fun postDeadlineReminder(
@@ -748,16 +831,43 @@ object CampusNotificationScheduler {
         }
     }
 
+    /**
+     * Decide se deve usar alarme exato (`setExactAndAllowWhileIdle`).
+     *
+     * Decisão arquitetural (BUG-37): o aplicativo **não** declara `SCHEDULE_EXACT_ALARM` nem
+     * `USE_EXACT_ALARM` no `AndroidManifest.xml` (restrições de política da Play Store e fricção de
+     * acesso especial na API 33+). Portanto, na API 31+ (`Android 12+`), `canScheduleExactAlarms()`
+     * retorna `false` por padrão e o agendador usa intencionalmente o fallback `setAndAllowWhileIdle`
+     * (alarme inexato compatível com Doze, suficiente para avisos de aula com antecedência de 10–30 min,
+     * prazos e resumo matinal). Na API 26–30, `setExactAndAllowWhileIdle` permanece disponível sem
+     * permissão especial.
+     */
+    internal fun shouldUseExactAlarm(
+        sdkInt: Int,
+        canScheduleExactAlarms: () -> Boolean
+    ): Boolean {
+        return if (sdkInt >= Build.VERSION_CODES.S) {
+            runCatching { canScheduleExactAlarms() }.getOrDefault(false)
+        } else {
+            true
+        }
+    }
+
+    /**
+     * Agenda um alarme de forma segura para API 26–35:
+     * - API 26–30 (ou API 31+ caso o sistema conceda `canScheduleExactAlarms()`): usa
+     *   `setExactAndAllowWhileIdle`.
+     * - API 31+ sem `SCHEDULE_EXACT_ALARM` (comportamento padrão intencional): faz fallback para
+     *   `setAndAllowWhileIdle`, evitando `SecurityException` em dispositivos Android 12+.
+     */
     private fun scheduleAlarmSafely(
         alarmManager: AlarmManager,
         triggerAtMillis: Long,
         pendingIntent: PendingIntent
     ) {
         val safeTrigger = triggerAtMillis.coerceAtLeast(System.currentTimeMillis() + 1_000L)
-        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
-        } else {
-            true
+        val canExact = shouldUseExactAlarm(Build.VERSION.SDK_INT) {
+            alarmManager.canScheduleExactAlarms()
         }
 
         if (canExact) {

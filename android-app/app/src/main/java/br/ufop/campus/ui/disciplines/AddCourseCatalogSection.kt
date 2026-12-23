@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.parseHexColor
 
 internal val LEGACY_DEPARTMENT_ALIASES = mapOf(
@@ -270,6 +271,7 @@ internal fun UfopDepartmentPickerDialog(
     onSelectDepartment: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val minTouchTarget = campusTouchTargetSize()
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredDepartments = remember(departments, searchQuery) {
@@ -322,12 +324,15 @@ internal fun UfopDepartmentPickerDialog(
                         {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.defaultMinSize(
+                                    minWidth = minTouchTarget,
+                                    minHeight = minTouchTarget
+                                )
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Limpar pesquisa",
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -416,7 +421,10 @@ internal fun UfopDepartmentPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = minTouchTarget)
+            ) {
                 Text(
                     text = "Fechar",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -434,6 +442,7 @@ internal fun UfopBuildingPickerDialog(
     onSelectBuilding: (UfopBuildingOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val minTouchTarget = campusTouchTargetSize()
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(buildings, searchQuery) {
         val q = searchQuery.trim()
@@ -548,7 +557,10 @@ internal fun UfopBuildingPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = minTouchTarget)
+            ) {
                 Text(
                     text = "Fechar",
                     color = MaterialTheme.colorScheme.onSurfaceVariant

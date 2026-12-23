@@ -719,14 +719,20 @@ public enum SemesterPlannerEngine {
         }
     }
 
-    // MARK: - Gerador de Combinações Sem Conflito (Backtracking até 24)
+    // MARK: - Gerador de Combinações Sem Conflito (Backtracking MRV com teto de nós)
+
+    public static let defaultMaxBacktrackNodes: Int = 50_000
 
     public static func computeValidCombinations(
         scenario: PlannerScenario,
         offeringsByCode: [String: UfopOfferingCourse],
-        maxResults: Int = 24
+        maxResults: Int = 24,
+        maxNodesVisited: Int = defaultMaxBacktrackNodes,
+        isCancelled: () -> Bool = { false }
     ) -> [[PlannerCombinationChoice]] {
-        guard !scenario.items.isEmpty else { return [] }
+        guard !scenario.items.isEmpty, maxResults > 0, maxNodesVisited > 0, !isCancelled() else {
+            return []
+        }
         let blocked = Set(scenario.blockedSlots)
 
         struct CandidateOption {
@@ -736,49 +742,69 @@ public enum SemesterPlannerEngine {
         }
 
         var optionsPerItem: [[CandidateOption]] = []
+        optionsPerItem.reserveCapacity(scenario.items.count)
         for item in scenario.items {
             guard let course = offeringsByCode[item.code.uppercased()] else {
                 return []
             }
+            let rawOptions: [CandidateOption]
             if item.status == .enrolled {
                 guard let lockedTurma = course.turmas.first(where: { $0.id == item.turmaId }) else {
                     return []
                 }
-                optionsPerItem.append([
+                rawOptions = [
                     CandidateOption(
                         code: item.code,
                         turmaId: lockedTurma.id,
                         slotKeys: lockedTurma.slots.map(\.slotKey)
                     )
-                ])
+                ]
             } else {
-                let opts = course.turmas.map { turma in
+                rawOptions = course.turmas.map { turma in
                     CandidateOption(
                         code: item.code,
                         turmaId: turma.id,
                         slotKeys: turma.slots.map(\.slotKey)
                     )
                 }
-                guard !opts.isEmpty else { return [] }
-                optionsPerItem.append(opts)
             }
+            let filtered = blocked.isEmpty
+                ? rawOptions
+                : rawOptions.filter { opt in opt.slotKeys.allSatisfy { !blocked.contains($0) } }
+            guard !filtered.isEmpty else { return [] }
+            optionsPerItem.append(filtered)
+        }
+
+        // Heurística MRV (Minimum Remaining Values): avalia primeiro disciplinas com menos opções válidas
+        let searchOrder = optionsPerItem.indices.sorted { lhs, rhs in
+            if optionsPerItem[lhs].count != optionsPerItem[rhs].count {
+                return optionsPerItem[lhs].count < optionsPerItem[rhs].count
+            }
+            return lhs < rhs
         }
 
         var results: [[PlannerCombinationChoice]] = []
         var usedSlots: Set<String> = []
-        var chosen: [PlannerCombinationChoice] = []
+        var chosenByOriginalIndex: [PlannerCombinationChoice?] = Array(repeating: nil, count: optionsPerItem.count)
+        var visitedNodes = 0
 
-        func backtrack(_ index: Int) {
-            if results.count >= maxResults { return }
-            if index == optionsPerItem.count {
-                results.append(chosen)
+        func backtrack(_ depth: Int) {
+            if results.count >= maxResults || visitedNodes >= maxNodesVisited || isCancelled() { return }
+            visitedNodes += 1
+            if depth == searchOrder.count {
+                let ordered = chosenByOriginalIndex.compactMap { $0 }
+                if ordered.count == optionsPerItem.count {
+                    results.append(ordered)
+                }
                 return
             }
 
-            for opt in optionsPerItem[index] {
+            let itemIndex = searchOrder[depth]
+            for opt in optionsPerItem[itemIndex] {
+                if results.count >= maxResults || visitedNodes >= maxNodesVisited || isCancelled() { return }
                 var ok = true
                 for key in opt.slotKeys {
-                    if usedSlots.contains(key) || blocked.contains(key) {
+                    if usedSlots.contains(key) {
                         ok = false
                         break
                     }
@@ -788,13 +814,12 @@ public enum SemesterPlannerEngine {
                 for key in opt.slotKeys {
                     usedSlots.insert(key)
                 }
-                chosen.append(PlannerCombinationChoice(code: opt.code, turmaId: opt.turmaId))
-                backtrack(index + 1)
-                chosen.removeLast()
+                chosenByOriginalIndex[itemIndex] = PlannerCombinationChoice(code: opt.code, turmaId: opt.turmaId)
+                backtrack(depth + 1)
+                chosenByOriginalIndex[itemIndex] = nil
                 for key in opt.slotKeys {
                     usedSlots.remove(key)
                 }
-                if results.count >= maxResults { return }
             }
         }
 

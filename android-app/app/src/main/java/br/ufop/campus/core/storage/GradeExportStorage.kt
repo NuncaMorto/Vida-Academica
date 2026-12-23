@@ -22,7 +22,7 @@ data class GradeExportResult(
 
 /**
  * Gerenciador seguro de salvamento, leitura e compartilhamento de arquivos `.ufopgrade` (JSON da grade)
- * e `.ufopbak` (backup completo criptografado com AES-256-GCM).
+ * e `.ufopbackup` (backup completo criptografado com AES-256-GCM).
  * Suporta pasta personalizada escolhida via SAF (`OpenDocumentTree`), salvamento direto via `MediaStore`
  * (API 29+) ou armazenamento do app (API 26-28), além de geração de `FileProvider` URI isolada em cache.
  */
@@ -30,6 +30,7 @@ object GradeExportStorage {
 
     const val DEFAULT_FOLDER_LABEL = "Documentos/VidaAcademica/Grades"
     const val DEFAULT_BACKUP_FOLDER_LABEL = "Documentos/VidaAcademica/Backups"
+    internal const val DEFAULT_BACKUP_FALLBACK_FILENAME = "backup_vida_academica.ufopbackup"
 
     private const val SHARED_CACHE_DIR = "shared_grades"
     private const val SHARED_BACKUPS_CACHE_DIR = "shared_backups"
@@ -68,7 +69,7 @@ object GradeExportStorage {
             context = context,
             repository = repository,
             filename = filename,
-            fallbackFilename = "backup_vida_academica.ufopbak",
+            fallbackFilename = DEFAULT_BACKUP_FALLBACK_FILENAME,
             payload = encryptedPayload,
             cacheSubDir = SHARED_BACKUPS_CACHE_DIR,
             documentsSubFolder = BACKUPS_SUBFOLDER,
@@ -354,6 +355,17 @@ object GradeExportStorage {
         }
     }
 
+    internal fun buildExactMediaStoreQuery(
+        relativePath: String,
+        displayName: String
+    ): Pair<String, Array<String>> {
+        val normalizedPath = relativePath.trim().trimEnd('/')
+        val selection =
+            "(${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?) AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+        val selectionArgs = arrayOf(normalizedPath, "$normalizedPath/", displayName)
+        return selection to selectionArgs
+    }
+
     private fun saveToDefaultMediaStore(
         context: Context,
         safeFilename: String,
@@ -369,8 +381,7 @@ object GradeExportStorage {
 
         var existingUri: Uri? = null
         val projection = arrayOf(MediaStore.MediaColumns._ID)
-        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
-        val selectionArgs = arrayOf("$relativePath%", safeFilename)
+        val (selection, selectionArgs) = buildExactMediaStoreQuery(relativePath, safeFilename)
         runCatching {
             resolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {

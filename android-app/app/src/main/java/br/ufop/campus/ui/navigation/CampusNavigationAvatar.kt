@@ -83,7 +83,7 @@ internal fun ProfileTabAvatarIcon(
 
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(24.dp)
             .clip(CircleShape)
             .background(
                 if (isSelected) {

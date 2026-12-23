@@ -185,7 +185,7 @@ private fun DynamicLegendChip(
 internal fun DynamicCourseCard(
     course: DynamicCourseNode,
     status: DynamicCourseStatus,
-    missingPrerequisites: List<String>,
+    missingPrerequisitesText: String,
     isDark: Boolean,
     highContrast: Boolean,
     fontScaleMultiplier: Float,
@@ -196,8 +196,7 @@ internal fun DynamicCourseCard(
         DynamicCourseStatus.COMPLETED -> "Concluída. Toque para desmarcar"
         DynamicCourseStatus.AVAILABLE -> "Disponível. Toque para marcar como concluída"
         DynamicCourseStatus.LOCKED -> {
-            val missing = missingPrerequisites.joinToString(", ")
-            if (missing.isNotBlank()) "Bloqueada. Pré-requisitos pendentes: $missing" else "Bloqueada"
+            if (missingPrerequisitesText.isNotBlank()) "Bloqueada. Pré-requisitos pendentes: $missingPrerequisitesText" else "Bloqueada"
         }
     }
     val electiveText = if (course.isElective) ", eletiva" else ""

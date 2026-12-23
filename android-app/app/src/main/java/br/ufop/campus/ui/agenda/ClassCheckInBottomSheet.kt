@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -111,10 +115,10 @@ fun ClassCheckInBottomSheet(
     ) -> Boolean
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedStatus by remember(detail.slotId, detail.status) {
+    var selectedStatus by rememberSaveable(detail.slotId, detail.status) {
         mutableStateOf(detail.status)
     }
-    var isEditing by remember(detail.slotId) { mutableStateOf(false) }
+    var isEditing by rememberSaveable(detail.slotId) { mutableStateOf(false) }
 
     val parsedBuildingRoom = remember(detail.buildingAndRoom, slotItem) {
         if (slotItem != null) {
@@ -129,22 +133,22 @@ fun ClassCheckInBottomSheet(
         }
     }
 
-    var editCourseName by remember(detail.courseId, detail.courseName) {
+    var editCourseName by rememberSaveable(detail.courseId, detail.courseName) {
         mutableStateOf(detail.courseName)
     }
-    var editProfessor by remember(detail.courseId, detail.professor) {
+    var editProfessor by rememberSaveable(detail.courseId, detail.professor) {
         mutableStateOf(detail.professor)
     }
-    var editStartTime by remember(detail.slotId, detail.startTime) {
+    var editStartTime by rememberSaveable(detail.slotId, detail.startTime) {
         mutableStateOf(detail.startTime)
     }
-    var editEndTime by remember(detail.slotId, detail.endTime) {
+    var editEndTime by rememberSaveable(detail.slotId, detail.endTime) {
         mutableStateOf(detail.endTime)
     }
-    var editBuilding by remember(detail.slotId, parsedBuildingRoom) {
+    var editBuilding by rememberSaveable(detail.slotId, parsedBuildingRoom) {
         mutableStateOf(parsedBuildingRoom.first)
     }
-    var editRoom by remember(detail.slotId, parsedBuildingRoom) {
+    var editRoom by rememberSaveable(detail.slotId, parsedBuildingRoom) {
         mutableStateOf(parsedBuildingRoom.second)
     }
 
@@ -173,13 +177,16 @@ fun ClassCheckInBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 6.dp)
                 .navigationBarsPadding()
@@ -680,9 +687,9 @@ fun ClassCheckInBottomSheet(
 
                         Text(
                             text = if (isExamDay) {
-                                "Em dias de prova normalmente não há chamada — escolher Substitutiva não soma falta em Disciplinas."
+                                "Em dias de prova normalmente não há chamada — escolher Substitutiva não soma falta em Estudos."
                             } else {
-                                "Aula cancelada não conta como falta. Confirme em Concluído para atualizar o relatório em Disciplinas."
+                                "Aula cancelada não conta como falta. Confirme em Concluído para atualizar o relatório em Estudos."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

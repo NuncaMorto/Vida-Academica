@@ -1,5 +1,7 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
+import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.uniffi.ParsedEnrollmentCertificate
 import br.ufop.campus.core.uniffi.ParsedSyllabusAssessment
@@ -43,8 +45,16 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
 ): Int {
     val semester = parsed.semester.ifBlank { "2026.2" }
 
-    // Remove apenas disciplinas e horários do semestre sendo reimportado (preserva semestres anteriores).
-    clearSemesterCoursesAndSlotsLocked(semester)
+    // Reconcilia por código normalizado: preserva avaliações, anotações, faltas e check-ins das
+    // disciplinas mantidas no semestre e remove apenas disciplinas que saíram do atestado.
+    val retainedNormalizedCodes = parsed.courses
+        .map { it.code.trim().uppercase() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    val preservedByCode = captureAndPruneSemesterCoursesLocked(
+        semester = semester,
+        retainedNormalizedCodes = retainedNormalizedCodes
+    )
 
     parsed.campusId?.let { cid ->
         activeCampusId = cid
@@ -58,6 +68,9 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
     val semesterSlug = semester.replace(".", "_")
 
     for (row in parsed.courses) {
+        val normalizedCode = row.code.trim().uppercase()
+        val preserved = preservedByCode[normalizedCode]
+
         val courseCoordTokens = coordTokensByCourse[row.code].orEmpty()
         val courseRustTokens = rustTokensByCourse[row.code].orEmpty()
         val weeklySlotsCount = if (useCoordTokens) courseCoordTokens.size else courseRustTokens.size
@@ -85,7 +98,9 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
         val knownTranscriptProfessor = transcriptEntries.firstOrNull {
             it.semester == semester && it.code.equals(row.code, ignoreCase = true) && it.professor.isNotBlank()
         }?.professor?.trim()
-        val professorLabel = knownTranscriptProfessor.orEmpty()
+        val professorLabel = knownTranscriptProfessor
+            ?.takeIf { it.isNotBlank() }
+            ?: preserved?.course?.professor.orEmpty()
 
         val mergedSlots: List<MergedGridSlot> = if (useCoordTokens) {
             mergeConsecutiveGridTokens(courseCoordTokens)
@@ -158,6 +173,62 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
             createdCourseSlots.firstOrNull { it.room.isNotBlank() }?.shortLocation ?: shortLoc
         }
 
+        val preservedAssessments = preserved?.assessments
+            ?.map { it.copy(courseId = courseId) }
+            ?.toMutableList()
+            ?: mutableListOf()
+
+        var foldedAbsences = 0
+        var foldedCancelled = 0
+        if (preserved != null && preserved.checkIns.isNotEmpty()) {
+            val examDates = preservedAssessments
+                .filter { isExamAssessment(it) }
+                .map { it.dueDate }
+                .toSet()
+            val countedCancelledExamDates = mutableSetOf<String>()
+            for (record in preserved.checkIns) {
+                val matchedSlot = createdCourseSlots.firstOrNull {
+                    it.dayOfWeek == record.oldSlot.dayOfWeek &&
+                        it.startTime == record.oldSlot.startTime &&
+                        it.endTime == record.oldSlot.endTime
+                } ?: createdCourseSlots.firstOrNull {
+                    it.dayOfWeek == record.oldSlot.dayOfWeek &&
+                        it.startTime == record.oldSlot.startTime
+                }
+
+                if (matchedSlot != null) {
+                    checkInStatusBySessionKey[sessionKey(matchedSlot.slotId, record.isoDate)] = record.status
+                } else {
+                    val isExamDay = record.isoDate in examDates
+                    when (record.status) {
+                        AttendanceStatus.ATTENDING -> Unit
+                        AttendanceStatus.ABSENT -> {
+                            if (!isExamDay) {
+                                foldedAbsences += record.oldSlot.classWeight.coerceAtLeast(1)
+                            }
+                        }
+                        AttendanceStatus.CANCELLED -> {
+                            if (!isExamDay || countedCancelledExamDates.add(record.isoDate)) {
+                                foldedCancelled += 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val generatedInitialNotes =
+            "Código: ${row.code} · Turma ${row.turma} · ${normalizeUfopPortugueseText(row.language)}"
+        val resolvedNotes = if (
+            preserved != null &&
+            preserved.notes.isNotBlank() &&
+            preserved.notes != preserved.course.initialNotes
+        ) {
+            preserved.notes
+        } else {
+            generatedInitialNotes
+        }
+
         courses[courseId] = CourseSeed(
             courseId = courseId,
             semester = semester,
@@ -166,18 +237,18 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
             departmentName = dept.name,
             defaultColorHex = dept.colorHex,
             workloadHours = workloadHours,
-            baseAbsences = 0,
+            baseAbsences = (preserved?.course?.baseAbsences ?: 0) + foldedAbsences,
             maxAbsences = maxAbsences,
-            baseCancelledClasses = 0,
+            baseCancelledClasses = (preserved?.course?.baseCancelledClasses ?: 0) + foldedCancelled,
             professor = professorLabel,
             buildingAndRoom = buildingAndRoomLabel,
             shortLocation = resolvedCourseShortLoc,
             assessments = emptyList(),
-            initialNotes = "Código: ${row.code} · Turma ${row.turma} · ${normalizeUfopPortugueseText(row.language)}",
-            code = row.code.uppercase()
+            initialNotes = generatedInitialNotes,
+            code = normalizedCode
         )
-        notesByCourseId[courseId] = courses[courseId]?.initialNotes.orEmpty()
-        assessmentsByCourseId[courseId] = mutableListOf()
+        notesByCourseId[courseId] = resolvedNotes
+        assessmentsByCourseId[courseId] = preservedAssessments
     }
 
     val defaultBounds = resolveDefaultSemesterBounds(semester)
@@ -193,7 +264,6 @@ private fun InMemoryCampusRepository.applyImportedCertificateLocked(
     )
 
     persistStateLocked()
-    _mutationVersion.value += 1L
     return parsed.courses.size
 }
 
@@ -228,7 +298,6 @@ internal fun InMemoryCampusRepository.importCourseSyllabusTextImpl(
         val importedCount = appendSyllabusAssessmentsLocked(courseId, parsed.assessments)
         if (importedCount > 0) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
         importedCount
     }
@@ -352,7 +421,6 @@ private fun InMemoryCampusRepository.applyParsedSyllabusReportLocked(
 
     if (professorUpdated || importedCount > 0) {
         persistStateLocked()
-        _mutationVersion.value += 1L
     }
 
     return SyllabusImportReport(
@@ -533,7 +601,56 @@ private fun InMemoryCampusRepository.applyImportedTranscriptLocked(
         }
     }
 
+    // Sincroniza automaticamente as disciplinas aprovadas do Histórico com a Grade Dinâmica
+    dynamicGridSyncedTranscriptSignatureByMatrix.clear()
+    val approvedCodes = DynamicCurriculumCatalog.extractApprovedTranscriptCodes(entries)
+    if (approvedCodes.isNotEmpty()) {
+        val earliestSemester = entries
+            .mapNotNull { it.semester.trim().takeIf { s -> s.isNotEmpty() } }
+            .minByOrNull { raw ->
+                DynamicCurriculumCatalog.parseSemesterTerm(raw)
+                    ?.let { (year, sem) -> year * 10 + sem }
+                    ?: Int.MAX_VALUE
+            }
+        val cachedCatalog = UfopCurriculumCatalog.peekCachedCourses().orEmpty()
+        val matchedCourseCode = cachedCatalog.takeIf { it.isNotEmpty() }?.let { catalog ->
+            UfopCurriculumCatalog.findCourse(catalog, studentProfile.courseName, studentProfile.campusName)?.code
+        }
+        val preferredVersion = matchedCourseCode?.let { code ->
+            selectedCurriculumVersionsByCourse[code.trim().uppercase()]
+        }
+        val resolution = DynamicCurriculumCatalog.resolveMatrixForStudent(
+            courseName = studentProfile.courseName,
+            registrationNumber = studentProfile.registrationNumber,
+            earliestTranscriptSemester = earliestSemester,
+            catalogCourses = cachedCatalog,
+            campusHint = studentProfile.campusName,
+            preferredCurriculumVersion = preferredVersion
+        )
+        if (resolution.isCourseMatched) {
+            val matrix = resolution.matrix
+            val existing = dynamicGridCompletedByMatrix[matrix.id]?.toSet()
+                ?: matrix.legacyIds.firstNotNullOfOrNull { legacyId ->
+                    dynamicGridCompletedByMatrix[legacyId]?.toSet()?.takeIf { it.isNotEmpty() }
+                }
+                ?: emptySet()
+            val synced = DynamicCurriculumCatalog.computeTranscriptSyncCodesForMatrix(
+                matrix = matrix,
+                existingCompleted = existing,
+                approvedTranscriptCodes = approvedCodes
+            )
+            if (synced.isNotEmpty()) {
+                dynamicGridCompletedByMatrix[matrix.id] = LinkedHashSet(synced)
+                val legacyTargetsLower = matrix.legacyIds.map { it.trim().lowercase() }.toSet()
+                dynamicGridCompletedByMatrix.keys
+                    .filter { it != matrix.id && it.trim().lowercase() in legacyTargetsLower }
+                    .forEach { dynamicGridCompletedByMatrix.remove(it) }
+            }
+            dynamicGridSyncedTranscriptSignatureByMatrix[matrix.id] =
+                DynamicCurriculumCatalog.buildTranscriptSyncSignature(approvedCodes)
+        }
+    }
+
     persistStateLocked()
-    _mutationVersion.value += 1L
     return getAcademicCreReportLocked()
 }

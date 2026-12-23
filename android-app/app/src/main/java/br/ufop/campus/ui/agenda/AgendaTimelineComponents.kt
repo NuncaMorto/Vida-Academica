@@ -39,7 +39,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import java.time.ZoneId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -157,6 +166,42 @@ internal fun buildCompactDaySummary(
     )
 }
 
+@Composable
+internal fun rememberCurrentLocalDate(): LocalDate {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var today by remember { mutableStateOf(LocalDate.now()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val current = LocalDate.now()
+                if (current != today) {
+                    today = current
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(today) {
+        val nextMidnightMs = today.plusDays(1)
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        val delayMs = (nextMidnightMs - System.currentTimeMillis() + 1_000L).coerceAtLeast(1_000L)
+        delay(delayMs)
+        val current = LocalDate.now()
+        if (current != today) {
+            today = current
+        }
+    }
+
+    return today
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DaySummaryHeader(
@@ -167,7 +212,7 @@ internal fun DaySummaryHeader(
     largeTouchTargets: Boolean,
     onAddCommitmentClick: () -> Unit
 ) {
-    val todayIso = remember { LocalDate.now().toString() }
+    val todayIso = rememberCurrentLocalDate().toString()
     val summary = remember(selectedIsoDate, formattedDate, classesCount, commitmentsCount, todayIso) {
         buildCompactDaySummary(
             selectedIsoDate = selectedIsoDate,

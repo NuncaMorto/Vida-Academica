@@ -383,18 +383,39 @@ internal fun InMemoryCampusRepository.restoreFullAccountSnapshotJsonImpl(rawJson
             root.has("dynamicGridCompletedByMatrix")
         if (!hasValidData) return@synchronized false
 
+        val wasBlocked = persistenceBlockedDueToLoadError
+        val previousLoadError = _persistenceLoadError.value
+        val previousSnapshotJson = if (!wasBlocked) {
+            runCatching { buildPersistedJsonLocked() }.getOrNull()
+        } else {
+            null
+        }
+
         val restored = runCatching {
             restoreStateFromJsonLocked(root)
             true
         }.getOrDefault(false)
-        if (!restored) return@synchronized false
+        if (!restored) {
+            if (wasBlocked) {
+                applyVirginStateLocked()
+            } else if (previousSnapshotJson != null) {
+                runCatching { restoreStateFromJsonLocked(previousSnapshotJson) }
+            }
+            syncThemeAndPrefsLocked()
+            return@synchronized false
+        }
 
-        val wasBlocked = persistenceBlockedDueToLoadError
         persistenceBlockedDueToLoadError = false
-        val persisted = persistStateLocked(synchronous = true)
-        if (wasBlocked && stateFile != null && !persisted) {
-            persistenceBlockedDueToLoadError = true
-            applyVirginStateLocked()
+        val persisted = persistStateLocked(synchronous = true, bumpMutationVersion = false)
+        if (stateFile != null && !persisted) {
+            persistenceBlockedDueToLoadError = wasBlocked
+            _persistenceLoadError.value = previousLoadError
+            if (wasBlocked) {
+                applyVirginStateLocked()
+            } else if (previousSnapshotJson != null) {
+                runCatching { restoreStateFromJsonLocked(previousSnapshotJson) }
+            }
+            syncThemeAndPrefsLocked()
             return@synchronized false
         }
         _persistenceLoadError.value = PersistenceLoadErrorState()
@@ -538,7 +559,11 @@ internal fun InMemoryCampusRepository.loadPersistedStateOrFallbackLocked(
                     }
                 }
                 // Migração v1.7.5 -> v1.8.0: regrava imediatamente criptografado em disco.
-                persistStateLocked(encryptExistingPlaintextBackup = true, synchronous = true)
+                persistStateLocked(
+                    encryptExistingPlaintextBackup = true,
+                    synchronous = true,
+                    bumpMutationVersion = false
+                )
             } else if (candidate != file) {
                 runCatching {
                     Files.copy(
@@ -609,10 +634,13 @@ internal fun InMemoryCampusRepository.flushImpl() {
 
 internal fun InMemoryCampusRepository.persistStateLocked(
     encryptExistingPlaintextBackup: Boolean = false,
-    synchronous: Boolean = false
+    synchronous: Boolean = false,
+    bumpMutationVersion: Boolean = true
 ): Boolean {
     syncThemeAndPrefsLocked()
-    _mutationVersion.update { it + 1L }
+    if (bumpMutationVersion) {
+        _mutationVersion.update { it + 1L }
+    }
     if (persistenceBlockedDueToLoadError) return false
     if (stateFile == null) return true
     val snapshot = capturePersistedStateSnapshotLocked()

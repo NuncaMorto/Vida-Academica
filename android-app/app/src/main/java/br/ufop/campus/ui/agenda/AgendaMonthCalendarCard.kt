@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -87,9 +88,11 @@ internal fun ExpandableSemesterCalendarCard(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null
 ) {
-    val today = remember { LocalDate.now() }
+    val today = rememberCurrentLocalDate()
     val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val needsScrollFallback = density.fontScale >= 1.3f
+    val maxExpandedCardHeightDp = (screenHeightDp * 0.72f).coerceAtLeast(480f).dp
     val selectedBg = MaterialTheme.colorScheme.primaryContainer
     val selectedText = MaterialTheme.colorScheme.onPrimaryContainer
 
@@ -159,7 +162,7 @@ internal fun ExpandableSemesterCalendarCard(
                 .then(
                     if (needsScrollFallback) {
                         Modifier
-                            .heightIn(max = 420.dp)
+                            .heightIn(max = maxExpandedCardHeightDp)
                             .verticalScroll(rememberScrollState())
                     } else {
                         Modifier
@@ -372,29 +375,34 @@ private fun CalendarDayCell(
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
+                .defaultMinSize(minWidth = 32.dp, minHeight = 32.dp)
+                .clip(RoundedCornerShape(999.dp))
                 .background(cellBg)
                 .then(
                     if (isToday && !isSelected) {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp))
                     } else {
                         Modifier
                     }
-                ),
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = dayNumber.toString(),
                 style = MaterialTheme.typography.bodySmall.tabularNums(),
                 color = cellTextColor,
-                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
             )
         }
 
+        Spacer(modifier = Modifier.height(2.dp))
+
         // Pontos/barras indicadoras abaixo do número do dia
         Row(
-            modifier = Modifier.height(6.dp),
+            modifier = Modifier.heightIn(min = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

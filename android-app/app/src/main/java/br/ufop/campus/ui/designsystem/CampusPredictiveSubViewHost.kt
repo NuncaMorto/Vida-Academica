@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -136,6 +137,58 @@ internal fun <T> isPredictiveBackHandoffReady(
 }
 
 /**
+ * Indica se o fechamento externo de um overlay (`visible == false`) deve abortar e limpar
+ * qualquer gesto preditivo em andamento, incluindo `SETTLING_COMMIT`.
+ */
+internal fun shouldResetPredictiveOverlayOnExternalHide(
+    visible: Boolean,
+    phase: PredictiveBackPhase
+): Boolean = !visible && (
+    phase == PredictiveBackPhase.DRAGGING ||
+        phase == PredictiveBackPhase.SETTLING_CANCEL ||
+        phase == PredictiveBackPhase.SETTLING_COMMIT
+)
+
+/**
+ * Indica se uma troca externa de `currentState` deve abortar e limpar um gesto preditivo
+ * ativo em sub-tela, incluindo `SETTLING_COMMIT`.
+ */
+internal fun shouldResetPredictiveSubViewOnExternalChange(
+    phase: PredictiveBackPhase,
+    gestureSourceState: Any?,
+    currentState: Any?
+): Boolean = (
+    phase == PredictiveBackPhase.DRAGGING ||
+        phase == PredictiveBackPhase.SETTLING_CANCEL ||
+        phase == PredictiveBackPhase.SETTLING_COMMIT
+) && gestureSourceState != null && currentState != gestureSourceState
+
+/**
+ * Decide se o `catch (CancellationException)` deve animar a mola de retorno para `0f`.
+ * Bloqueia a animação quando o overlay/sub-tela já mudou externamente ou um novo gesto assumiu.
+ */
+internal fun shouldAnimatePredictiveCancelSettle(
+    activatedPreview: Boolean,
+    reduceMotion: Boolean,
+    gestureProgress: Float,
+    stillOnSource: Boolean,
+    isCurrentGestureToken: Boolean
+): Boolean = activatedPreview &&
+    !reduceMotion &&
+    gestureProgress > 0.001f &&
+    stillOnSource &&
+    isCurrentGestureToken
+
+/**
+ * Protege o bloco `finally` de `cancelSettleJob` contra sobrescrever um novo gesto `DRAGGING`
+ * iniciado antes do término da mola do gesto anterior.
+ */
+internal fun shouldFinalizePredictiveCancelSettle(
+    currentGestureToken: Long,
+    settleGestureToken: Long
+): Boolean = currentGestureToken == settleGestureToken
+
+/**
  * Container compartilhado em duas camadas estáveis para sub-telas hierárquicas (`Curso` e `Perfil`):
  * - Mantém `AnimatedContent` sempre montado na camada superior (sem remontagem/perda de scroll ao
  *   iniciar ou cancelar o gesto).
@@ -186,6 +239,7 @@ fun <T> CampusPredictiveSubViewHost(
     var suppressedTransitionFrom by remember { mutableStateOf<T?>(null) }
     var suppressedTransitionTo by remember { mutableStateOf<T?>(null) }
     var cancelSettleJob by remember { mutableStateOf<Job?>(null) }
+    var gestureToken by remember { mutableLongStateOf(0L) }
 
     val contentTransition = updateTransition(targetState = currentState, label = label)
 
@@ -234,23 +288,31 @@ fun <T> CampusPredictiveSubViewHost(
         }
     }
 
-    // Se a rota mudar externamente durante arraste/cancelamento (ex.: deep link ou troca externa), limpa o gesto.
+    // Se a rota mudar externamente durante arraste/cancelamento/commit (ex.: deep link ou troca externa), limpa o gesto.
     LaunchedEffect(currentState) {
-        if ((phase == PredictiveBackPhase.DRAGGING || phase == PredictiveBackPhase.SETTLING_CANCEL) &&
-            gestureSourceState != null &&
-            currentState != gestureSourceState
+        if (shouldResetPredictiveSubViewOnExternalChange(
+                phase = phase,
+                gestureSourceState = gestureSourceState,
+                currentState = currentState
+            )
         ) {
+            gestureToken += 1L
             cancelSettleJob?.cancel()
             cancelSettleJob = null
             phase = PredictiveBackPhase.IDLE
             previewParentState = null
             gestureSourceState = null
+            awaitingCommitFromState = null
+            suppressedTransitionFrom = null
+            suppressedTransitionTo = null
             gestureProgress.snapTo(0f)
             commitSettleProgress.snapTo(0f)
         }
     }
 
     PredictiveBackHandler(enabled = backEnabled) { progressFlow ->
+        val myToken = gestureToken + 1L
+        gestureToken = myToken
         cancelSettleJob?.cancel()
         cancelSettleJob = null
 
@@ -309,7 +371,14 @@ fun <T> CampusPredictiveSubViewHost(
             }
         } catch (_: CancellationException) {
             CampusUiBreadcrumbs.record("predictive_back", "cancel")
-            if (activatedPreview && !isReduceMotion && gestureProgress.value > 0.001f) {
+            if (shouldAnimatePredictiveCancelSettle(
+                    activatedPreview = activatedPreview,
+                    reduceMotion = isReduceMotion,
+                    gestureProgress = gestureProgress.value,
+                    stillOnSource = currentStateRef == sourceState,
+                    isCurrentGestureToken = shouldFinalizePredictiveCancelSettle(gestureToken, myToken)
+                )
+            ) {
                 phase = PredictiveBackPhase.SETTLING_CANCEL
                 cancelSettleJob = animScope.launch {
                     try {
@@ -319,18 +388,23 @@ fun <T> CampusPredictiveSubViewHost(
                             animationSpec = CampusMotion.snappySpring(reduceMotion = false)
                         )
                     } finally {
-                        phase = PredictiveBackPhase.IDLE
-                        previewParentState = null
-                        gestureSourceState = null
+                        if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
+                            phase = PredictiveBackPhase.IDLE
+                            previewParentState = null
+                            gestureSourceState = null
+                            cancelSettleJob = null
+                        }
                     }
                 }
-            } else {
+            } else if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
                 phase = PredictiveBackPhase.IDLE
                 previewParentState = null
                 gestureSourceState = null
                 animScope.launch {
-                    gestureProgress.snapTo(0f)
-                    commitSettleProgress.snapTo(0f)
+                    if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
+                        gestureProgress.snapTo(0f)
+                        commitSettleProgress.snapTo(0f)
+                    }
                 }
             }
         }

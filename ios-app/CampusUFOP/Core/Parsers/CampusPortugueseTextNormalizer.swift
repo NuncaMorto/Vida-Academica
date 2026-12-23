@@ -8,14 +8,40 @@ import CampusCoreFFI
 
 public enum CampusPortugueseTextNormalizer {
 
+    private static let extraPreservedAcronyms: Set<String> = [
+        "AB", "CD", "EF", "QA", "TI", "BD", "SO", "UI", "UX", "IA", "AI", "ML", "DL",
+        "IC", "CG", "RC", "SD", "LP", "ES", "SI", "RH", "CI",
+        "TCC", "EAD", "POO", "PID", "CLP", "PLC", "CAD", "CAM", "CNC",
+        "API", "SQL", "HTTP", "HTTPS", "JSON", "HTML", "CSS", "XML", "PDF", "JWT",
+        "SSH", "TCP", "UDP", "DNS", "CLI", "SDK", "FFI", "JVM", "CPU", "GPU", "RAM", "ROM",
+        "LED", "IOT", "NLP", "LLM", "RU", "PET", "ENEM", "SISU", "ABNT", "NBR", "ISO",
+        "IEEE", "ACM", "DNA", "RNA", "ATP", "SUS", "OMS", "ONU", "OAB", "CREA",
+        "BCC", "UFOP", "ICEB", "ICEA", "ICHS", "ICSA", "NTI", "CGTI",
+        "PROGRAD", "PROPP", "PROEX", "PRACE",
+        "DECOM", "DECAT", "DEFIS", "DEMAT", "DEQUI", "DEPRO", "DECIV", "DEMEC",
+        "DEGEO", "DEMIN", "DEMET", "DEAMB", "DEELT", "DECEA", "DECSI", "DEENP"
+    ]
+
+    private static let portugueseLowercaseParticles: Set<String> = [
+        "A", "O", "E", "AS", "OS", "AO", "AOS", "DE", "DA", "DO", "DAS", "DOS",
+        "EM", "NA", "NO", "NAS", "NOS", "OU", "UM", "UMA", "SE", "COM", "POR",
+        "PARA", "PELA", "PELO", "SOB", "SEM"
+    ]
+
+    private static let titleAbbreviationPrefixes: Set<String> = [
+        "prof", "profa", "dr", "dra", "sr", "sra", "eng", "me", "msc", "phd"
+    ]
+
     /// Normaliza textos acadêmicos da UFOP (nomes de disciplinas, cursos e departamentos)
     /// para PT-BR com acentuação restaurada, preservando siglas e algarismos romanos.
     public static func normalizeUfopPortugueseText(_ raw: String) -> String {
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
         #if canImport(CampusCoreFFI)
-        return CampusCoreFFI.normalizeUfopPortugueseText(raw: raw)
+        let normalized = CampusCoreFFI.normalizeUfopPortugueseText(raw: raw)
         #else
-        return fallbackNormalizeUfopPortugueseText(raw)
+        let normalized = fallbackNormalizeUfopPortugueseText(raw)
         #endif
+        return restorePreservedAcronyms(raw: raw, normalized: normalized)
     }
 
     /// Remove acentos/diacríticos e converte para minúsculas de forma estável em PT-BR.
@@ -33,11 +59,13 @@ public enum CampusPortugueseTextNormalizer {
     /// Formata títulos de avaliações importados em CAIXA ALTA para Title Case amigável em PT-BR,
     /// preservando siglas acadêmicas (EDO, P1, P2, TP1, TCC, códigos de disciplina) e romanos.
     public static func formatAcademicAssessmentTitle(_ raw: String) -> String {
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
         #if canImport(CampusCoreFFI)
-        return CampusCoreFFI.formatAcademicAssessmentTitle(raw: raw)
+        let formatted = CampusCoreFFI.formatAcademicAssessmentTitle(raw: raw)
         #else
-        return CampusUFOPFallbackAssessmentFormatter.format(raw)
+        let formatted = fallbackNormalizeUfopPortugueseText(raw)
         #endif
+        return restorePreservedAcronyms(raw: raw, normalized: formatted)
     }
 
     /// Extrai a sigla do departamento antes de separadores (`·`, `-`, `–`, `—` ou `/`).
@@ -89,6 +117,130 @@ public enum CampusPortugueseTextNormalizer {
         #endif
     }
 
+    // MARK: - Preservação de Siglas (Paridade Android ↔ iOS)
+
+    private static func extractAlnumCore(_ token: String) -> String? {
+        guard let first = token.firstIndex(where: { $0.isLetter || $0.isNumber }),
+              let last = token.lastIndex(where: { $0.isLetter || $0.isNumber }) else {
+            return nil
+        }
+        return String(token[first...last])
+    }
+
+    private static func isAsciiUpperAcronymCore(_ core: String) -> Bool {
+        guard (2...5).contains(core.count) else { return false }
+        return core.unicodeScalars.allSatisfy { $0.value >= 65 && $0.value <= 90 }
+    }
+
+    private static func hasMixedCaseProseContext(_ rawTokens: [String]) -> Bool {
+        rawTokens.contains { token in
+            guard let core = extractAlnumCore(token) else { return false }
+            guard core.contains(where: { $0.isLowercase }) else { return false }
+            if core.contains(where: { $0.isNumber }) { return false }
+            let asciiLower = stripDiacriticsLower(core)
+            let isAbbrev = token.contains(".") && titleAbbreviationPrefixes.contains(asciiLower)
+            return !isAbbrev && core.count >= 2
+        }
+    }
+
+    private static func restoreSingleTokenAcronym(
+        rawToken: String,
+        normalizedToken: String,
+        preserveUserShortUpper: Bool
+    ) -> String {
+        guard let first = normalizedToken.firstIndex(where: { $0.isLetter || $0.isNumber }),
+              let last = normalizedToken.lastIndex(where: { $0.isLetter || $0.isNumber }) else {
+            return normalizedToken
+        }
+        let normPrefix = String(normalizedToken[..<first])
+        let normCore = String(normalizedToken[first...last])
+        let normSuffix = String(normalizedToken[normalizedToken.index(after: last)...])
+
+        let normCoreUpper = normCore.uppercased()
+        if extraPreservedAcronyms.contains(normCoreUpper) && normCore != normCoreUpper {
+            return "\(normPrefix)\(normCoreUpper)\(normSuffix)"
+        }
+
+        if preserveUserShortUpper,
+           let rawCore = extractAlnumCore(rawToken),
+           isAsciiUpperAcronymCore(rawCore),
+           !portugueseLowercaseParticles.contains(rawCore),
+           normCore.caseInsensitiveCompare(rawCore) == .orderedSame {
+            return "\(normPrefix)\(rawCore)\(normSuffix)"
+        }
+        return normalizedToken
+    }
+
+    private static func splitWithDelimiters(_ value: String) -> (parts: [String], delimiters: [Character]) {
+        var parts: [String] = []
+        var delimiters: [Character] = []
+        var current = ""
+        for ch in value {
+            if ch == "-" || ch == "/" {
+                parts.append(current)
+                delimiters.append(ch)
+                current = ""
+            } else {
+                current.append(ch)
+            }
+        }
+        parts.append(current)
+        return (parts, delimiters)
+    }
+
+    private static func restoreAcronymsInSubTokens(
+        rawToken: String,
+        normalizedToken: String,
+        preserveUserShortUpper: Bool
+    ) -> String {
+        if rawToken == normalizedToken { return normalizedToken }
+        let rawSplit = splitWithDelimiters(rawToken)
+        let normSplit = splitWithDelimiters(normalizedToken)
+        guard rawSplit.parts.count == normSplit.parts.count, normSplit.parts.count > 1 else {
+            return restoreSingleTokenAcronym(
+                rawToken: rawToken,
+                normalizedToken: normalizedToken,
+                preserveUserShortUpper: preserveUserShortUpper
+            )
+        }
+        var rebuilt = ""
+        for idx in normSplit.parts.indices {
+            if idx > 0 {
+                rebuilt.append(normSplit.delimiters[idx - 1])
+            }
+            rebuilt.append(
+                restoreSingleTokenAcronym(
+                    rawToken: rawSplit.parts[idx],
+                    normalizedToken: normSplit.parts[idx],
+                    preserveUserShortUpper: preserveUserShortUpper
+                )
+            )
+        }
+        return rebuilt
+    }
+
+    private static func restorePreservedAcronyms(raw: String, normalized: String) -> String {
+        let rawTokens = raw.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+        let normTokens = normalized.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+        guard rawTokens.count == normTokens.count, !normTokens.isEmpty else {
+            return normalized
+        }
+        let preserveUserShortUpper = hasMixedCaseProseContext(rawTokens)
+        var changed = false
+        var result: [String] = []
+        result.reserveCapacity(normTokens.count)
+        for idx in normTokens.indices {
+            let updated = restoreAcronymsInSubTokens(
+                rawToken: rawTokens[idx],
+                normalizedToken: normTokens[idx],
+                preserveUserShortUpper: preserveUserShortUpper
+            )
+            if updated != normTokens[idx] { changed = true }
+            result.append(updated)
+        }
+        return changed ? result.joined(separator: " ") : normalized
+    }
+
     // MARK: - Fallback puro Swift (usado apenas quando CampusCoreFFI não está linkado)
 
     private static func fallbackNormalizeUfopPortugueseText(_ raw: String) -> String {
@@ -131,13 +283,5 @@ public enum CampusPortugueseTextNormalizer {
             let base = accents[folded] ?? token.lowercased()
             return base.prefix(1).uppercased() + base.dropFirst()
         }.joined(separator: " ")
-    }
-}
-
-private enum CampusUFOPFallbackAssessmentFormatter {
-    static func format(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        return formatAcademicAssessmentTitle(trimmed)
     }
 }

@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -123,26 +127,26 @@ fun AddCommitmentBottomSheet(
     val isEditMode = editingCommitment != null
     val errorTextColor = accessibleTextColor(StatusAbsentRed, isDark)
 
-    var selectedCategory by remember(editingCommitment?.id) { mutableStateOf<String?>(null) }
-    var title by remember(editingCommitment?.id) {
+    var selectedCategory by rememberSaveable(editingCommitment?.id) { mutableStateOf<String?>(null) }
+    var title by rememberSaveable(editingCommitment?.id) {
         mutableStateOf(editingCommitment?.title ?: "")
     }
-    var commitmentDate by remember(editingCommitment?.id, selectedIsoDate) {
+    var commitmentDate by rememberSaveable(editingCommitment?.id, selectedIsoDate) {
         mutableStateOf(selectedIsoDate.ifBlank { defaultTodayIsoDate() })
     }
-    var startTime by remember(editingCommitment?.id) {
+    var startTime by rememberSaveable(editingCommitment?.id) {
         mutableStateOf(editingCommitment?.startTime ?: "14:00")
     }
-    var endTime by remember(editingCommitment?.id) {
+    var endTime by rememberSaveable(editingCommitment?.id) {
         mutableStateOf(editingCommitment?.endTime ?: "15:30")
     }
-    var location by remember(editingCommitment?.id) {
+    var location by rememberSaveable(editingCommitment?.id) {
         mutableStateOf(editingCommitment?.location ?: "")
     }
-    var description by remember(editingCommitment?.id) {
+    var description by rememberSaveable(editingCommitment?.id) {
         mutableStateOf(editingCommitment?.subtitle ?: "")
     }
-    var showTitleError by remember { mutableStateOf(false) }
+    var showTitleError by rememberSaveable(editingCommitment?.id) { mutableStateOf(false) }
     val isTimeRangeValid = isEndTimeAfterStart(startTime, endTime)
 
     val activeTitlePlaceholder = ufopCategoryChips
@@ -153,13 +157,16 @@ fun AddCommitmentBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 6.dp)
                 .navigationBarsPadding()
@@ -468,13 +475,16 @@ fun CommitmentDetailBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 6.dp)
                 .navigationBarsPadding()

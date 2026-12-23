@@ -13,13 +13,21 @@ import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.ffi.UfopBuildingOption
 import br.ufop.campus.core.ffi.stripDiacriticsLower
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 data class InitialCourseSlotInput(
     val dayOfWeek: Int,
@@ -98,12 +106,20 @@ class DisciplinesViewModel(
     @Volatile
     private var lastHandledMutationVersion: Long = repository.mutationVersion.value
 
+    private val notesIoDispatcher: CoroutineDispatcher = observerDispatcher ?: Dispatchers.IO
+    private val ownNotesWriteDepth = AtomicInteger(0)
+    private var pendingNotesJob: Job? = null
+    @Volatile
+    private var pendingNotesEntry: Pair<String, String>? = null
+
     init {
         val mutationCollectorBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
             repository.mutationVersion
                 .drop(1)
                 .collectLatest { version ->
-                    if (version == lastHandledMutationVersion) return@collectLatest
+                    if (version == lastHandledMutationVersion || ownNotesWriteDepth.get() > 0) {
+                        return@collectLatest
+                    }
                     if (observerDispatcher != null) {
                         refreshDisciplinesAndDetail()
                     } else {
@@ -195,7 +211,8 @@ class DisciplinesViewModel(
     }
 
     fun openDisciplineDetail(courseId: String) {
-        val detail = repository.getDisciplineDetail(courseId)
+        flushPendingDisciplineNotes()
+        val detail = runCatching { repository.getDisciplineDetail(courseId) }.getOrNull() ?: return
         val slots = repository.listCourseSlots(courseId)
         val history = repository.listAbsenceHistory(courseId)
         _uiState.update {
@@ -208,6 +225,7 @@ class DisciplinesViewModel(
     }
 
     fun dismissDisciplineDetail() {
+        flushPendingDisciplineNotes()
         _uiState.update {
             it.copy(
                 activeDetail = null,
@@ -331,23 +349,84 @@ class DisciplinesViewModel(
         refreshDisciplinesAndDetail()
     }
 
+    fun scheduleDisciplineNotesSave(
+        courseId: String,
+        notes: String,
+        debounceMs: Long = DEFAULT_NOTES_DEBOUNCE_MS
+    ) {
+        updateActiveDetailNotesInMemory(courseId, notes)
+        pendingNotesEntry = courseId to notes
+        pendingNotesJob?.cancel()
+        pendingNotesJob = viewModelScope.launch(notesIoDispatcher) {
+            if (debounceMs > 0L) {
+                delay(debounceMs)
+            }
+            val latest = pendingNotesEntry
+            if (latest != null && latest.first == courseId && latest.second == notes) {
+                pendingNotesEntry = null
+                withContext(NonCancellable) {
+                    persistDisciplineNotesNow(courseId = courseId, notes = notes)
+                }
+            }
+        }
+    }
+
+    fun flushPendingDisciplineNotes() {
+        val pending = pendingNotesEntry ?: return
+        pendingNotesEntry = null
+        pendingNotesJob?.cancel()
+        pendingNotesJob = null
+        if (viewModelScope.isActive) {
+            viewModelScope.launch(notesIoDispatcher + NonCancellable) {
+                persistDisciplineNotesNow(courseId = pending.first, notes = pending.second)
+            }
+        } else {
+            CoroutineScope(notesIoDispatcher).launch {
+                persistDisciplineNotesNow(courseId = pending.first, notes = pending.second)
+            }
+        }
+    }
+
     fun saveDisciplineNotes(courseId: String, notes: String) {
-        repository.updateDisciplineNotes(courseId = courseId, notes = notes)
-        lastHandledMutationVersion = repository.mutationVersion.value
-        val refreshedDetail = repository.getDisciplineDetail(courseId)
-        val refreshedSlots = repository.listCourseSlots(courseId)
-        val refreshedHistory = repository.listAbsenceHistory(courseId)
+        pendingNotesJob?.cancel()
+        pendingNotesJob = null
+        pendingNotesEntry = null
+        updateActiveDetailNotesInMemory(courseId, notes)
+        if (viewModelScope.isActive) {
+            viewModelScope.launch(notesIoDispatcher + NonCancellable) {
+                persistDisciplineNotesNow(courseId = courseId, notes = notes)
+            }
+        } else {
+            CoroutineScope(notesIoDispatcher).launch {
+                persistDisciplineNotesNow(courseId = courseId, notes = notes)
+            }
+        }
+    }
+
+    private fun updateActiveDetailNotesInMemory(courseId: String, notes: String) {
         _uiState.update { current ->
-            if (current.activeDetail?.summary?.courseId == courseId) {
-                current.copy(
-                    activeDetail = refreshedDetail,
-                    activeDetailSlots = refreshedSlots,
-                    activeDetailHistory = refreshedHistory
-                )
+            val detail = current.activeDetail
+            if (detail != null && detail.summary.courseId == courseId && detail.notes != notes) {
+                current.copy(activeDetail = detail.copy(notes = notes))
             } else {
                 current
             }
         }
+    }
+
+    private fun persistDisciplineNotesNow(courseId: String, notes: String) {
+        ownNotesWriteDepth.incrementAndGet()
+        try {
+            repository.updateDisciplineNotes(courseId = courseId, notes = notes)
+            lastHandledMutationVersion = repository.mutationVersion.value
+        } finally {
+            ownNotesWriteDepth.decrementAndGet()
+        }
+    }
+
+    override fun onCleared() {
+        flushPendingDisciplineNotes()
+        super.onCleared()
     }
 
     fun updateCourseAbsences(
@@ -521,7 +600,7 @@ class DisciplinesViewModel(
         val activeCourseId = current.activeDetail?.summary?.courseId
         val updatedDetail = activeCourseId
             ?.takeIf { id -> allSemesterDisciplines.any { it.courseId == id } }
-            ?.let { id -> repository.getDisciplineDetail(id) }
+            ?.let { id -> runCatching { repository.getDisciplineDetail(id) }.getOrNull() }
         val updatedSlots = if (updatedDetail != null) {
             cachedSlotsByCourseId[updatedDetail.summary.courseId]
                 ?: repository.listCourseSlots(updatedDetail.summary.courseId)
@@ -559,6 +638,8 @@ class DisciplinesViewModel(
     }
 
     companion object {
+        const val DEFAULT_NOTES_DEBOUNCE_MS: Long = 400L
+
         fun provideFactory(repository: CampusCoreRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

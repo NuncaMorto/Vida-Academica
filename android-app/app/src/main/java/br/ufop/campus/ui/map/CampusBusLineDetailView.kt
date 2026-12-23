@@ -52,11 +52,36 @@ import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
+internal fun resolveInitialBusDirectionIndex(
+    line: BusLine,
+    dayType: BusDayType,
+    nowMinutes: Int,
+    preferredDirectionId: String? = null
+): Int {
+    val directions = line.daySchedule(dayType).directions
+    if (directions.isEmpty()) return 0
+    if (!preferredDirectionId.isNullOrBlank()) {
+        val preferredIdx = directions.indexOfFirst { it.id == preferredDirectionId }
+        if (preferredIdx >= 0) return preferredIdx
+    }
+    val previewDirectionId = UfopBusScheduleCatalog.findLinePreviewNextDeparture(
+        line = line,
+        dayType = dayType,
+        nowMinutes = nowMinutes
+    )?.first?.id
+    if (!previewDirectionId.isNullOrBlank()) {
+        val previewIdx = directions.indexOfFirst { it.id == previewDirectionId }
+        if (previewIdx >= 0) return previewIdx
+    }
+    return 0
+}
+
 @Composable
 internal fun BusLineDetailView(
     line: BusLine,
     isFavorite: Boolean,
     initialDayType: BusDayType,
+    initialDirectionId: String? = null,
     nowMinutes: Int,
     isDark: Boolean,
     onBack: () -> Unit,
@@ -65,7 +90,17 @@ internal fun BusLineDetailView(
     onDismiss: () -> Unit
 ) {
     var selectedDayType by remember(line.id) { mutableStateOf(initialDayType) }
-    var selectedDirectionIndex by remember(line.id, selectedDayType) { mutableIntStateOf(0) }
+    var selectedDirectionIndex by remember(line.id, selectedDayType) {
+        val preferredId = if (selectedDayType == initialDayType) initialDirectionId else null
+        mutableIntStateOf(
+            resolveInitialBusDirectionIndex(
+                line = line,
+                dayType = selectedDayType,
+                nowMinutes = nowMinutes,
+                preferredDirectionId = preferredId
+            )
+        )
+    }
     val daySchedule: BusDaySchedule = remember(line, selectedDayType) {
         line.daySchedule(selectedDayType)
     }

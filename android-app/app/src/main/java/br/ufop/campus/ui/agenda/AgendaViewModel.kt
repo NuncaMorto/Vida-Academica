@@ -364,7 +364,9 @@ class AgendaViewModel(
 
     fun openClassCheckIn(slotId: String) {
         val currentIso = _uiState.value.selectedIsoDate
-        val detail = repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)
+        val detail = runCatching {
+            repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)
+        }.getOrNull() ?: return
         val workload = if (detail.courseId.isNotBlank()) {
             runCatching { repository.getDisciplineDetail(detail.courseId).summary.workloadHours }
                 .getOrDefault(60)
@@ -485,16 +487,20 @@ class AgendaViewModel(
         room: String
     ): Boolean {
         return try {
+            val cleanCourseName = courseName.trim()
+            require(cleanCourseName.isNotEmpty()) {
+                "Informe o nome da disciplina."
+            }
             require(isEndTimeAfterStart(startTime, endTime)) {
                 "O horário de término deve ser após o início."
             }
-            repository.updateCourse(
-                courseId = courseId,
-                name = courseName,
-                professor = professor,
-                departmentId = departmentId,
-                workloadHours = workloadHours
-            )
+            // Garante existência da disciplina e captura o horário original antes de qualquer escrita.
+            repository.getDisciplineDetail(courseId)
+            val originalSlot = runCatching {
+                repository.listCourseSlots(courseId).find { it.slotId == slotId }
+            }.getOrNull()
+
+            // Atualiza o horário primeiro (valida conflitos de grade sem alterar o curso em caso de erro).
             repository.updateScheduleSlot(
                 slotId = slotId,
                 dayOfWeek = dayOfWeek,
@@ -504,6 +510,31 @@ class AgendaViewModel(
                 room = room,
                 shortLocation = buildShortLocation(building, room)
             )
+            try {
+                repository.updateCourse(
+                    courseId = courseId,
+                    name = cleanCourseName,
+                    professor = professor,
+                    departmentId = departmentId,
+                    workloadHours = workloadHours
+                )
+            } catch (courseError: Exception) {
+                if (originalSlot != null) {
+                    runCatching {
+                        repository.updateScheduleSlot(
+                            slotId = originalSlot.slotId,
+                            dayOfWeek = originalSlot.dayOfWeek,
+                            startTime = originalSlot.startTime,
+                            endTime = originalSlot.endTime,
+                            building = originalSlot.building,
+                            room = originalSlot.room,
+                            shortLocation = originalSlot.shortLocation
+                        )
+                    }
+                }
+                lastHandledMutationVersion = repository.mutationVersion.value
+                throw courseError
+            }
             lastHandledMutationVersion = repository.mutationVersion.value
             val currentIso = _uiState.value.selectedIsoDate
             val updatedDetail = repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)

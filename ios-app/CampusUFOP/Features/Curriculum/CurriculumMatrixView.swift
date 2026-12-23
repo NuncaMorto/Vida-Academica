@@ -507,7 +507,9 @@ public struct CurriculumMatrixView: View {
                             Text(
                                 entryRefs.isEmpty
                                     ? "Links oficiais do curso na UFOP"
-                                    : "\(entryRefs.count) referência(s) oficial(is) para consulta"
+                                    : (entryRefs.count == 1
+                                        ? "1 referência oficial para consulta"
+                                        : "\(entryRefs.count) referências oficiais para consulta")
                             )
                             .font(CampusTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))

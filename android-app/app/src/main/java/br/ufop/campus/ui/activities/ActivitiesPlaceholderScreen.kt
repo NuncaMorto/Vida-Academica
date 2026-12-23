@@ -44,6 +44,8 @@ import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,9 +73,9 @@ fun ActivitiesPlaceholderScreen(
     var onlyCompleted by rememberSaveable { mutableStateOf(false) }
     var selectedFilterCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
-    var activeAssessmentDetailId by remember { mutableStateOf<String?>(null) }
-    var activeCourseDetailId by remember { mutableStateOf<String?>(null) }
-    var showCreateAssessmentSheet by remember { mutableStateOf(false) }
+    var activeAssessmentDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeCourseDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCreateAssessmentSheet by rememberSaveable { mutableStateOf(false) }
     var emptyCoursesNotice by remember { mutableStateOf(false) }
     var syllabusImportBannerMessage by remember { mutableStateOf<String?>(null) }
     var syllabusImportBannerIsWarning by remember { mutableStateOf(false) }
@@ -137,7 +139,9 @@ fun ActivitiesPlaceholderScreen(
     }
 
     val activeDetail: DisciplineDetail? = remember(activeCourseDetailId, mutationVersion) {
-        activeCourseDetailId?.let { repository.getDisciplineDetail(it) }
+        activeCourseDetailId?.let { id ->
+            runCatching { repository.getDisciplineDetail(id) }.getOrNull()
+        }
     }
 
     val pendingCount = allSemesterEntries.count { !it.assessment.completed }
@@ -255,10 +259,12 @@ fun ActivitiesPlaceholderScreen(
                                         isDark = isDark,
                                         minTouchTarget = minTouchTarget,
                                         onToggleCompleted = {
-                                            repository.toggleAssessmentCompleted(
-                                                assessmentId = entry.assessment.id,
-                                                completed = !entry.assessment.completed
-                                            )
+                                            runCatching {
+                                                repository.toggleAssessmentCompleted(
+                                                    assessmentId = entry.assessment.id,
+                                                    completed = !entry.assessment.completed
+                                                )
+                                            }
                                         },
                                         onClick = { activeAssessmentDetailId = entry.assessment.id }
                                     )
@@ -280,10 +286,12 @@ fun ActivitiesPlaceholderScreen(
                             isDark = isDark,
                             minTouchTarget = minTouchTarget,
                             onToggleCompleted = {
-                                repository.toggleAssessmentCompleted(
-                                    assessmentId = entry.assessment.id,
-                                    completed = !entry.assessment.completed
-                                )
+                                runCatching {
+                                    repository.toggleAssessmentCompleted(
+                                        assessmentId = entry.assessment.id,
+                                        completed = !entry.assessment.completed
+                                    )
+                                }
                             },
                             onClick = { activeAssessmentDetailId = entry.assessment.id }
                         )
@@ -318,10 +326,12 @@ fun ActivitiesPlaceholderScreen(
                                             isDark = isDark,
                                             minTouchTarget = minTouchTarget,
                                             onToggleCompleted = {
-                                                repository.toggleAssessmentCompleted(
-                                                    assessmentId = entry.assessment.id,
-                                                    completed = !entry.assessment.completed
-                                                )
+                                                runCatching {
+                                                    repository.toggleAssessmentCompleted(
+                                                        assessmentId = entry.assessment.id,
+                                                        completed = !entry.assessment.completed
+                                                    )
+                                                }
                                             },
                                             onClick = { activeAssessmentDetailId = entry.assessment.id }
                                         )
@@ -385,10 +395,12 @@ fun ActivitiesPlaceholderScreen(
                                                 isDark = isDark,
                                                 minTouchTarget = minTouchTarget,
                                                 onToggleCompleted = {
-                                                    repository.toggleAssessmentCompleted(
-                                                        assessmentId = entry.assessment.id,
-                                                        completed = !entry.assessment.completed
-                                                    )
+                                                    runCatching {
+                                                        repository.toggleAssessmentCompleted(
+                                                            assessmentId = entry.assessment.id,
+                                                            completed = !entry.assessment.completed
+                                                        )
+                                                    }
                                                 },
                                                 onClick = { activeAssessmentDetailId = entry.assessment.id }
                                             )
@@ -410,10 +422,12 @@ fun ActivitiesPlaceholderScreen(
                                     isDark = isDark,
                                     minTouchTarget = minTouchTarget,
                                     onToggleCompleted = {
-                                        repository.toggleAssessmentCompleted(
-                                            assessmentId = entry.assessment.id,
-                                            completed = !entry.assessment.completed
-                                        )
+                                        runCatching {
+                                            repository.toggleAssessmentCompleted(
+                                                assessmentId = entry.assessment.id,
+                                                completed = !entry.assessment.completed
+                                            )
+                                        }
                                     },
                                     onClick = { activeAssessmentDetailId = entry.assessment.id }
                                 )
@@ -448,10 +462,12 @@ fun ActivitiesPlaceholderScreen(
                 disciplines = disciplines,
                 onDismiss = { activeAssessmentDetailId = null },
                 onToggleCompleted = { completed ->
-                    repository.toggleAssessmentCompleted(
-                        assessmentId = activeAssessmentEntry.assessment.id,
-                        completed = completed
-                    )
+                    runCatching {
+                        repository.toggleAssessmentCompleted(
+                            assessmentId = activeAssessmentEntry.assessment.id,
+                            completed = completed
+                        )
+                    }
                 },
                 onSaveEdit = { courseId, title, kind, dueDate, dueTime, completed ->
                     repository.updateAssessment(
@@ -477,15 +493,17 @@ fun ActivitiesPlaceholderScreen(
                             duration = SnackbarDuration.Long
                         )
                         if (result == SnackbarResult.ActionPerformed) {
-                            val restored = repository.createAssessment(
-                                courseId = deletedItem.courseId,
-                                title = deletedItem.title,
-                                kind = deletedItem.kind,
-                                dueDate = deletedItem.dueDate,
-                                dueTime = deletedItem.dueTime
-                            )
-                            if (deletedItem.completed) {
-                                repository.toggleAssessmentCompleted(restored.id, true)
+                            runCatching {
+                                val restored = repository.createAssessment(
+                                    courseId = deletedItem.courseId,
+                                    title = deletedItem.title,
+                                    kind = deletedItem.kind,
+                                    dueDate = deletedItem.dueDate,
+                                    dueTime = deletedItem.dueTime
+                                )
+                                if (deletedItem.completed) {
+                                    repository.toggleAssessmentCompleted(restored.id, true)
+                                }
                             }
                         }
                     }
@@ -499,29 +517,38 @@ fun ActivitiesPlaceholderScreen(
         }
 
         if (activeDetail != null) {
+            val detailCourseId = activeDetail.summary.courseId
             DisciplineDetailBottomSheet(
                 detail = activeDetail,
                 onDismiss = { activeCourseDetailId = null },
                 onSaveNotes = { notes ->
-                    repository.updateDisciplineNotes(
-                        courseId = activeDetail.summary.courseId,
-                        notes = notes
-                    )
+                    scope.launch(Dispatchers.IO + NonCancellable) {
+                        runCatching {
+                            repository.updateDisciplineNotes(
+                                courseId = detailCourseId,
+                                notes = notes
+                            )
+                        }
+                    }
                 },
                 onToggleAssessmentCompleted = { assessmentId, completed ->
-                    repository.toggleAssessmentCompleted(
-                        assessmentId = assessmentId,
-                        completed = completed
-                    )
+                    runCatching {
+                        repository.toggleAssessmentCompleted(
+                            assessmentId = assessmentId,
+                            completed = completed
+                        )
+                    }
                 },
                 onCreateAssessment = { title, kind, dueDate, dueTime ->
-                    repository.createAssessment(
-                        courseId = activeDetail.summary.courseId,
-                        title = title,
-                        kind = kind,
-                        dueDate = dueDate,
-                        dueTime = dueTime
-                    )
+                    runCatching {
+                        repository.createAssessment(
+                            courseId = activeDetail.summary.courseId,
+                            title = title,
+                            kind = kind,
+                            dueDate = dueDate,
+                            dueTime = dueTime
+                        )
+                    }
                 },
                 onDeleteAssessment = { assessmentId ->
                     repository.deleteAssessment(assessmentId)
@@ -591,13 +618,15 @@ fun ActivitiesPlaceholderScreen(
                     showCreateAssessmentSheet = false
                 },
                 onSave = { courseId, title, kind, dueDate, dueTime ->
-                    repository.createAssessment(
-                        courseId = courseId,
-                        title = title,
-                        kind = kind,
-                        dueDate = dueDate,
-                        dueTime = dueTime
-                    )
+                    runCatching {
+                        repository.createAssessment(
+                            courseId = courseId,
+                            title = title,
+                            kind = kind,
+                            dueDate = dueDate,
+                            dueTime = dueTime
+                        )
+                    }
                     showCreateAssessmentSheet = false
                 }
             )

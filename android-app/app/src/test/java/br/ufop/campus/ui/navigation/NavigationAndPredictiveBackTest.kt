@@ -10,7 +10,11 @@ import br.ufop.campus.ui.designsystem.isPredictiveBackHandoffReady
 import br.ufop.campus.ui.designsystem.isPredictiveOverlayHandoffReady
 import br.ufop.campus.ui.designsystem.resolveInstantTransitionTargetZIndex
 import br.ufop.campus.ui.designsystem.shouldActivatePredictivePreview
+import br.ufop.campus.ui.designsystem.shouldAnimatePredictiveCancelSettle
 import br.ufop.campus.ui.designsystem.shouldEnablePredictiveSubViewBack
+import br.ufop.campus.ui.designsystem.shouldFinalizePredictiveCancelSettle
+import br.ufop.campus.ui.designsystem.shouldResetPredictiveOverlayOnExternalHide
+import br.ufop.campus.ui.designsystem.shouldResetPredictiveSubViewOnExternalChange
 import br.ufop.campus.ui.designsystem.shouldSuppressSubViewTransition
 import br.ufop.campus.ui.profile.ProfileDestination
 import br.ufop.campus.ui.profile.ProfileSubViewRouteState
@@ -303,5 +307,67 @@ class NavigationAndPredictiveBackTest {
             CampusTab.STUDIES,
             resolveDisplayedNonMapTab(selectedTab = CampusTab.CAMPUS, lastNonMapTab = CampusTab.STUDIES)
         )
+    }
+
+    @Test
+    fun externalHideResetsOverlayAcrossDraggingCancelAndSettlingCommit() {
+        assertTrue(shouldResetPredictiveOverlayOnExternalHide(visible = false, phase = PredictiveBackPhase.DRAGGING))
+        assertTrue(shouldResetPredictiveOverlayOnExternalHide(visible = false, phase = PredictiveBackPhase.SETTLING_CANCEL))
+        assertTrue(shouldResetPredictiveOverlayOnExternalHide(visible = false, phase = PredictiveBackPhase.SETTLING_COMMIT))
+
+        assertFalse(shouldResetPredictiveOverlayOnExternalHide(visible = false, phase = PredictiveBackPhase.IDLE))
+        assertFalse(shouldResetPredictiveOverlayOnExternalHide(visible = false, phase = PredictiveBackPhase.AWAITING_COMMIT_HANDOFF))
+        assertFalse(shouldResetPredictiveOverlayOnExternalHide(visible = true, phase = PredictiveBackPhase.SETTLING_COMMIT))
+    }
+
+    @Test
+    fun externalRouteChangeResetsSubViewAcrossDraggingCancelAndSettlingCommit() {
+        val settings = ProfileSubViewRouteState(ProfileDestination.SETTINGS, null)
+        val faq = ProfileSubViewRouteState(ProfileDestination.FAQ, null)
+
+        assertTrue(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.DRAGGING, settings, faq))
+        assertTrue(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.SETTLING_CANCEL, settings, faq))
+        assertTrue(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.SETTLING_COMMIT, settings, faq))
+
+        assertFalse(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.SETTLING_COMMIT, settings, settings))
+        assertFalse(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.AWAITING_COMMIT_HANDOFF, settings, faq))
+        assertFalse(shouldResetPredictiveSubViewOnExternalChange(PredictiveBackPhase.DRAGGING, null, faq))
+    }
+
+    @Test
+    fun cancelSettleSkipsSpringBackWhenDismissedExternallyOrSupersededByNewGesture() {
+        assertTrue(
+            shouldAnimatePredictiveCancelSettle(
+                activatedPreview = true,
+                reduceMotion = false,
+                gestureProgress = 0.35f,
+                stillOnSource = true,
+                isCurrentGestureToken = true
+            )
+        )
+        assertFalse(
+            shouldAnimatePredictiveCancelSettle(
+                activatedPreview = true,
+                reduceMotion = false,
+                gestureProgress = 0.35f,
+                stillOnSource = false,
+                isCurrentGestureToken = true
+            )
+        )
+        assertFalse(
+            shouldAnimatePredictiveCancelSettle(
+                activatedPreview = true,
+                reduceMotion = false,
+                gestureProgress = 0.35f,
+                stillOnSource = true,
+                isCurrentGestureToken = false
+            )
+        )
+    }
+
+    @Test
+    fun staleCancelSettleFinallyDoesNotFinalizeNewGestureToken() {
+        assertTrue(shouldFinalizePredictiveCancelSettle(currentGestureToken = 4L, settleGestureToken = 4L))
+        assertFalse(shouldFinalizePredictiveCancelSettle(currentGestureToken = 5L, settleGestureToken = 4L))
     }
 }

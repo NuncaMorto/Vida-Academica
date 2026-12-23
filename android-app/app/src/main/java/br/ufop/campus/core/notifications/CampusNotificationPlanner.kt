@@ -19,7 +19,8 @@ object CampusNotificationPlanner {
 
     private val ISO_DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
-    private const val LIVE_CARD_TICK_MINUTES = 5L
+    internal const val LIVE_CARD_TICK_MINUTES = 5L
+    internal const val LIVE_CARD_NEXT_TICK_EVENT_ID = "live_update_active_tick"
 
     data class NotificationCourseSnapshot(
         val courseId: String,
@@ -145,7 +146,14 @@ object CampusNotificationPlanner {
         val deadlineReminders: List<PlannedDeadlineReminder> = emptyList(),
         val morningSummaries: List<PlannedMorningSummary> = emptyList(),
         val widgetBoundaries: List<PlannedWidgetBoundaryRefresh> = emptyList()
-    )
+    ) {
+        val totalAlarmCount: Int
+            get() = classReminders.size +
+                deadlineReminders.size +
+                morningSummaries.size +
+                widgetBoundaries.size +
+                liveCardEvents.size
+    }
 
     private data class ResolvedClassOccurrence(
         val date: LocalDate,
@@ -282,6 +290,9 @@ object CampusNotificationPlanner {
             if (normalizedPrefs.liveActivityEnabled) {
                 val windowStart = occ.startDateTime.minusMinutes(leadMinutesLong)
                 if (occ.endDateTime.isAfter(now)) {
+                    // Agenda apenas fronteiras START e END; os ticks intermediários de 5 min são
+                    // encadeados dinamicamente um a um enquanto a aula estiver ativa (evita estourar
+                    // o limite de 500 alarmes do AlarmManagerService).
                     if (windowStart.isAfter(now)) {
                         liveCardEvents.add(
                             buildLiveCardEvent(
@@ -290,38 +301,6 @@ object CampusNotificationPlanner {
                                 kind = LiveCardEventKind.START
                             )
                         )
-                    }
-
-                    // Atualiza contagem regressiva e progresso periodicamente na janela pré-aula e durante a aula
-                    var tick = if (windowStart.isAfter(now)) {
-                        windowStart.plusMinutes(LIVE_CARD_TICK_MINUTES)
-                    } else {
-                        now.plusMinutes(LIVE_CARD_TICK_MINUTES)
-                    }
-                    while (tick.isBefore(occ.endDateTime)) {
-                        liveCardEvents.add(
-                            buildLiveCardEvent(
-                                occ = occ,
-                                at = tick,
-                                kind = LiveCardEventKind.UPDATE
-                            )
-                        )
-                        tick = tick.plusMinutes(LIVE_CARD_TICK_MINUTES)
-                    }
-
-                    if (occ.startDateTime.isAfter(now)) {
-                        val hasExactStart = liveCardEvents.any {
-                            it.slotId == occ.slot.slotId && it.triggerAt == occ.startDateTime
-                        }
-                        if (!hasExactStart) {
-                            liveCardEvents.add(
-                                buildLiveCardEvent(
-                                    occ = occ,
-                                    at = occ.startDateTime,
-                                    kind = LiveCardEventKind.UPDATE
-                                )
-                            )
-                        }
                     }
 
                     liveCardEvents.add(
@@ -373,8 +352,59 @@ object CampusNotificationPlanner {
     fun resolveCurrentLiveCard(
         input: NotificationPlanningInput,
         now: LocalDateTime,
-        prefs: NotificationPreferences
+        prefs: NotificationPreferences,
+        excludeSlotId: String? = null
     ): PlannedLiveCardEvent? {
+        val current = resolveActiveLiveOccurrence(
+            input = input,
+            now = now,
+            prefs = prefs,
+            excludeSlotId = excludeSlotId
+        ) ?: return null
+        return buildLiveCardEvent(occ = current, at = now, kind = LiveCardEventKind.UPDATE)
+    }
+
+    /**
+     * Planeja exclusivamente o próximo tick de atualização (a cada 5 min, ou na transição exata de
+     * início da aula) para o Cartão ao Vivo atualmente ativo/na janela pré-aula.
+     * Retorna `null` quando nenhuma aula está ativa ou quando o próximo marco já é o fim (`END`).
+     */
+    fun planNextLiveCardTick(
+        input: NotificationPlanningInput,
+        now: LocalDateTime,
+        prefs: NotificationPreferences,
+        excludeSlotId: String? = null
+    ): PlannedLiveCardEvent? {
+        val current = resolveActiveLiveOccurrence(
+            input = input,
+            now = now,
+            prefs = prefs,
+            excludeSlotId = excludeSlotId
+        ) ?: return null
+
+        val fiveMinutesLater = now.plusMinutes(LIVE_CARD_TICK_MINUTES)
+        val nextTickAt = if (now.isBefore(current.startDateTime) && current.startDateTime.isBefore(fiveMinutesLater)) {
+            current.startDateTime
+        } else {
+            fiveMinutesLater
+        }
+        if (!nextTickAt.isBefore(current.endDateTime)) {
+            return null
+        }
+
+        return buildLiveCardEvent(
+            occ = current,
+            at = nextTickAt,
+            kind = LiveCardEventKind.UPDATE
+        ).copy(id = LIVE_CARD_NEXT_TICK_EVENT_ID)
+    }
+
+    private fun resolveActiveLiveOccurrence(
+        input: NotificationPlanningInput,
+        now: LocalDateTime,
+        prefs: NotificationPreferences,
+        excludeSlotId: String? = null
+    ): ResolvedClassOccurrence? {
         val normalizedPrefs = prefs.normalized()
         if (!normalizedPrefs.liveActivityEnabled) return null
 
@@ -385,7 +415,11 @@ object CampusNotificationPlanner {
         val leadMinutes = normalizedPrefs.classLeadMinutes.toLong()
 
         val activeCandidates = input.slots
-            .filter { it.dayOfWeek == dayOfWeek && it.courseId in coursesById }
+            .filter {
+                it.dayOfWeek == dayOfWeek &&
+                    it.courseId in coursesById &&
+                    (excludeSlotId == null || it.slotId != excludeSlotId)
+            }
             .sortedBy { it.startTime }
             .mapNotNull { slot ->
                 if ("${slot.slotId}@$isoDate" in input.cancelledSlotDateKeys) return@mapNotNull null
@@ -427,11 +461,8 @@ object CampusNotificationPlanner {
                 )
             }
 
-        val current = activeCandidates.firstOrNull { !now.isBefore(it.startDateTime) }
+        return activeCandidates.firstOrNull { !now.isBefore(it.startDateTime) }
             ?: activeCandidates.firstOrNull()
-            ?: return null
-
-        return buildLiveCardEvent(occ = current, at = now, kind = LiveCardEventKind.UPDATE)
     }
 
     private fun buildLiveCardEvent(

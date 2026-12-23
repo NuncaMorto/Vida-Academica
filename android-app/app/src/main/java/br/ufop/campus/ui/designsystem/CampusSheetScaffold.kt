@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -61,13 +63,18 @@ fun rememberAnimatedSheetDismiss(
             if (!isDismissing) {
                 isDismissing = true
                 if (reduceMotion) {
-                    currentOnDismiss()
+                    try {
+                        currentOnDismiss()
+                    } finally {
+                        isDismissing = false
+                    }
                 } else {
                     scope.launch {
                         try {
                             sheetState.hide()
-                        } finally {
                             currentOnDismiss()
+                        } finally {
+                            isDismissing = false
                         }
                     }
                 }
@@ -101,7 +108,7 @@ fun CampusSheetScaffold(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = modifier,
+        modifier = modifier.statusBarsPadding(),
         shape = CampusRadius.SheetTopShape,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -111,6 +118,7 @@ fun CampusSheetScaffold(
             null
         }
     ) {
+        SyncDialogSystemBars()
         CampusSheetScaffoldContent(
             title = title,
             subtitle = subtitle,
@@ -142,6 +150,7 @@ fun CampusSheetScaffoldContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .imePadding()
             .navigationBarsPadding()
     ) {
         Row(

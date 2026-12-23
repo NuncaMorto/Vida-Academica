@@ -392,7 +392,7 @@ internal fun ExpressiveSelectorPill(
                 FriendAvatarBadge(
                     friendName = leadingAvatarName,
                     avatarBase64 = leadingAvatarBase64,
-                    size = 20.dp,
+                    size = 24.dp,
                     avatarFilePath = leadingAvatarFilePath
                 )
             }

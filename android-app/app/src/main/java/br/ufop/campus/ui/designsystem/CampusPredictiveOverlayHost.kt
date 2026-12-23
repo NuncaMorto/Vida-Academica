@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,6 +72,7 @@ fun CampusPredictiveOverlayHost(
     content: @Composable () -> Unit
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val visibleRef by rememberUpdatedState(visible)
     val reduceMotionRef by rememberUpdatedState(reduceMotion)
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -85,6 +87,7 @@ fun CampusPredictiveOverlayHost(
     var phase by remember { mutableStateOf(PredictiveBackPhase.IDLE) }
     var suppressExitAnimation by remember { mutableStateOf(false) }
     var cancelSettleJob by remember { mutableStateOf<Job?>(null) }
+    var gestureToken by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(
         phase,
@@ -110,11 +113,13 @@ fun CampusPredictiveOverlayHost(
 
     LaunchedEffect(visible) {
         if (visible && phase == PredictiveBackPhase.AWAITING_COMMIT_HANDOFF) {
+            gestureToken += 1L
             phase = PredictiveBackPhase.IDLE
             suppressExitAnimation = false
             gestureProgress.snapTo(0f)
             commitSettleProgress.snapTo(0f)
-        } else if (!visible && (phase == PredictiveBackPhase.DRAGGING || phase == PredictiveBackPhase.SETTLING_CANCEL)) {
+        } else if (shouldResetPredictiveOverlayOnExternalHide(visible = visible, phase = phase)) {
+            gestureToken += 1L
             cancelSettleJob?.cancel()
             cancelSettleJob = null
             phase = PredictiveBackPhase.IDLE
@@ -137,6 +142,8 @@ fun CampusPredictiveOverlayHost(
     }
 
     PredictiveBackHandler(enabled = visible && backEnabled) { progressFlow ->
+        val myToken = gestureToken + 1L
+        gestureToken = myToken
         cancelSettleJob?.cancel()
         cancelSettleJob = null
 
@@ -177,7 +184,14 @@ fun CampusPredictiveOverlayHost(
             }
         } catch (_: CancellationException) {
             CampusUiBreadcrumbs.record("predictive_back_overlay", "cancel")
-            if (activatedPreview && !isReduceMotion && gestureProgress.value > 0.001f) {
+            if (shouldAnimatePredictiveCancelSettle(
+                    activatedPreview = activatedPreview,
+                    reduceMotion = isReduceMotion,
+                    gestureProgress = gestureProgress.value,
+                    stillOnSource = visibleRef,
+                    isCurrentGestureToken = shouldFinalizePredictiveCancelSettle(gestureToken, myToken)
+                )
+            ) {
                 phase = PredictiveBackPhase.SETTLING_CANCEL
                 cancelSettleJob = animScope.launch {
                     try {
@@ -187,15 +201,20 @@ fun CampusPredictiveOverlayHost(
                             animationSpec = CampusMotion.snappySpring(reduceMotion = false)
                         )
                     } finally {
-                        phase = PredictiveBackPhase.IDLE
+                        if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
+                            phase = PredictiveBackPhase.IDLE
+                            cancelSettleJob = null
+                        }
                     }
                 }
-            } else {
+            } else if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
                 phase = PredictiveBackPhase.IDLE
                 suppressExitAnimation = false
                 animScope.launch {
-                    gestureProgress.snapTo(0f)
-                    commitSettleProgress.snapTo(0f)
+                    if (shouldFinalizePredictiveCancelSettle(gestureToken, myToken)) {
+                        gestureProgress.snapTo(0f)
+                        commitSettleProgress.snapTo(0f)
+                    }
                 }
             }
         }

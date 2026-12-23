@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,16 +85,31 @@ fun AddCourseBottomSheet(
             ?: resolvedDepartments.first().id
     }
 
-    var name by remember { mutableStateOf("") }
-    var professor by remember { mutableStateOf("") }
-    var selectedDepartmentId by remember { mutableStateOf(normalizedInitialDeptId) }
-    var showDepartmentPickerDialog by remember { mutableStateOf(false) }
-    var selectedWorkloadHours by remember { mutableIntStateOf(60) }
-    var isCustomWorkload by remember { mutableStateOf(false) }
-    var customWorkloadText by remember { mutableStateOf("60") }
-    var includeInitialSlot by remember { mutableStateOf(false) }
-    var slotDraft by remember { mutableStateOf(ScheduleSlotDraft()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val slotDraftSaver = remember {
+        listSaver<ScheduleSlotDraft, Any>(
+            save = { listOf(it.dayOfWeek, it.startTime, it.endTime, it.building, it.room) },
+            restore = { saved ->
+                ScheduleSlotDraft(
+                    dayOfWeek = saved.getOrNull(0) as? Int ?: 1,
+                    startTime = saved.getOrNull(1) as? String ?: "08:00",
+                    endTime = saved.getOrNull(2) as? String ?: "09:40",
+                    building = saved.getOrNull(3) as? String ?: "ICEB (III)",
+                    room = saved.getOrNull(4) as? String ?: "Sala 204"
+                )
+            }
+        )
+    }
+
+    var name by rememberSaveable { mutableStateOf("") }
+    var professor by rememberSaveable { mutableStateOf("") }
+    var selectedDepartmentId by rememberSaveable { mutableStateOf(normalizedInitialDeptId) }
+    var showDepartmentPickerDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedWorkloadHours by rememberSaveable { mutableIntStateOf(60) }
+    var isCustomWorkload by rememberSaveable { mutableStateOf(false) }
+    var customWorkloadText by rememberSaveable { mutableStateOf("60") }
+    var includeInitialSlot by rememberSaveable { mutableStateOf(false) }
+    var slotDraft by rememberSaveable(stateSaver = slotDraftSaver) { mutableStateOf(ScheduleSlotDraft()) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val selectedDepartment = resolvedDepartments.find { it.id == selectedDepartmentId }
         ?: resolvedDepartments.first()
@@ -123,13 +143,16 @@ fun AddCourseBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding()

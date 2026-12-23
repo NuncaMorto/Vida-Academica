@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="app_window_background">#F6F7F9</color>
     <color name="ic_launcher_background">#4A0E1C</color>
     <color name="launcher_facet_emerald">#183526</color>
     <color name="launcher_accent_cobalt">#5E8BFF</color>

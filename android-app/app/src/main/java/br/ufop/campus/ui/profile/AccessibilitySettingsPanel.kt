@@ -317,7 +317,11 @@ fun AccessibilitySettingsPanel(
                                         }
                                         .semantics(mergeDescendants = true) {
                                             role = Role.RadioButton
-                                            contentDescription = "${step.label}. ${if (isSelected) "Selecionado." else ""}"
+                                            contentDescription = if (isSelected) {
+                                                "${step.label}. Selecionado."
+                                            } else {
+                                                step.label
+                                            }
                                         },
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.primaryContainer
@@ -497,6 +501,21 @@ fun AccessibilitySettingsPanel(
     }
 }
 
+internal fun buildAccessibilitySwitchContentDescription(
+    title: String,
+    subtitle: String,
+    checked: Boolean
+): String {
+    val cleanTitle = title.trim().trimEnd('.')
+    val cleanSubtitle = subtitle.trim().trimEnd('.')
+    val stateLabel = if (checked) "Ativado." else "Desativado."
+    return if (cleanSubtitle.isNotEmpty()) {
+        "$cleanTitle. $cleanSubtitle. $stateLabel"
+    } else {
+        "$cleanTitle. $stateLabel"
+    }
+}
+
 @Composable
 private fun AccessibilitySwitchRow(
     icon: ImageVector,
@@ -515,7 +534,11 @@ private fun AccessibilitySwitchRow(
             .clickable { onCheckedChange(!checked) }
             .semantics(mergeDescendants = true) {
                 role = Role.Switch
-                contentDescription = "$title. $subtitle. ${if (checked) "Ativado." else "Desativado."}"
+                contentDescription = buildAccessibilitySwitchContentDescription(
+                    title = title,
+                    subtitle = subtitle,
+                    checked = checked
+                )
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

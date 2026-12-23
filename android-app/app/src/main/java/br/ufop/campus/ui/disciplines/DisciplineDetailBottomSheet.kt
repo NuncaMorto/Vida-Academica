@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,10 +24,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,7 +55,13 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val NOTES_AUTOSAVE_DEBOUNCE_MS = 400L
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -120,14 +132,10 @@ fun DisciplineDetailBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
-    val animatedDismiss = rememberAnimatedSheetDismiss(
-        sheetState = sheetState,
-        reduceMotion = a11y.reduceMotion,
-        onDismiss = onDismiss
-    )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val secondaryControlHeight = if (a11y.largeTouchTargets) minTouchTarget else 38.dp
     val secondaryChipHeight = if (a11y.largeTouchTargets) minTouchTarget else 36.dp
@@ -137,7 +145,9 @@ fun DisciplineDetailBottomSheet(
     val fallbackVersion by (localRepo?.mutationVersion ?: remember { MutableStateFlow(0L) })
         .collectAsState()
     val effectiveDetail = remember(detail.summary.courseId, fallbackVersion, detail, localRepo) {
-        localRepo?.getDisciplineDetail(detail.summary.courseId) ?: detail
+        localRepo?.let { repo ->
+            runCatching { repo.getDisciplineDetail(detail.summary.courseId) }.getOrNull()
+        } ?: detail
     }
     val effectiveSummary = effectiveDetail.summary
     val accentColor = remember(effectiveSummary.colorHex) { parseHexColor(effectiveSummary.colorHex) }
@@ -147,9 +157,58 @@ fun DisciplineDetailBottomSheet(
     var notesDraft by remember(detail.summary.courseId) {
         mutableStateOf(effectiveDetail.notes)
     }
+    var lastPersistedNotes by remember(detail.summary.courseId) {
+        mutableStateOf(effectiveDetail.notes)
+    }
     var savedConfirmation by remember(detail.summary.courseId) {
         mutableStateOf(false)
     }
+
+    LaunchedEffect(effectiveDetail.notes) {
+        if (notesDraft == lastPersistedNotes && effectiveDetail.notes != lastPersistedNotes) {
+            notesDraft = effectiveDetail.notes
+            lastPersistedNotes = effectiveDetail.notes
+        }
+    }
+
+    val latestNotesDraft by rememberUpdatedState(notesDraft)
+    val latestLastPersistedNotes by rememberUpdatedState(lastPersistedNotes)
+    val latestOnSaveNotes by rememberUpdatedState(onSaveNotes)
+
+    fun flushNotes(targetNotes: String = notesDraft, showConfirmation: Boolean = false) {
+        if (targetNotes != lastPersistedNotes) {
+            lastPersistedNotes = targetNotes
+            onSaveNotes(targetNotes)
+        }
+        if (showConfirmation) {
+            savedConfirmation = true
+        }
+    }
+
+    LaunchedEffect(detail.summary.courseId, notesDraft) {
+        if (notesDraft == lastPersistedNotes) return@LaunchedEffect
+        delay(NOTES_AUTOSAVE_DEBOUNCE_MS)
+        flushNotes(notesDraft, showConfirmation = false)
+    }
+
+    DisposableEffect(detail.summary.courseId) {
+        onDispose {
+            val pending = latestNotesDraft
+            if (pending != latestLastPersistedNotes) {
+                latestOnSaveNotes(pending)
+            }
+        }
+    }
+
+    val dismissWithNotesFlush: () -> Unit = {
+        flushNotes(notesDraft, showConfirmation = false)
+        onDismiss()
+    }
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        reduceMotion = a11y.reduceMotion,
+        onDismiss = dismissWithNotesFlush
+    )
 
     val resolvedScheduleSlots = scheduleSlots ?: remember(detail.summary.courseId, fallbackVersion, localRepo) {
         localRepo?.listCourseSlots(detail.summary.courseId).orEmpty()
@@ -188,35 +247,51 @@ fun DisciplineDetailBottomSheet(
         }
     }
 
+    var isImportingSyllabus by remember(detail.summary.courseId) { mutableStateOf(false) }
     var syllabusFeedbackMessage by remember(detail.summary.courseId) { mutableStateOf<String?>(null) }
     var syllabusFeedbackTone by remember(detail.summary.courseId) { mutableStateOf(SyllabusFeedbackTone.SUCCESS) }
 
     val syllabusPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                try {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IllegalArgumentException("Não foi possível ler o arquivo PDF selecionado.")
-                    when {
-                        localRepo != null -> localRepo.importCourseSyllabusDetailedPdf(detail.summary.courseId, bytes)
-                        onImportSyllabusPdf != null -> {
-                            val imported = onImportSyllabusPdf(bytes).getOrThrow()
-                            SyllabusImportReport(
-                                importedCount = imported,
-                                matchedCourse = true,
-                                hasGradeDistribution = imported > 0,
-                                hasAssessmentDates = imported > 0
-                            )
+        if (uri == null || isImportingSyllabus) return@rememberLauncherForActivityResult
+        isImportingSyllabus = true
+        syllabusFeedbackMessage = null
+        val targetCourseId = detail.summary.courseId
+        val targetCourseName = effectiveSummary.name
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    try {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                            SecurePdfProcessor.readPdfStreamBounded(stream)
+                        } ?: throw IllegalArgumentException("Não foi possível ler o arquivo PDF selecionado.")
+                        SecurePdfProcessor.withZeroedPdfBytes(bytes) { safeBytes ->
+                            when {
+                                localRepo != null -> localRepo.importCourseSyllabusDetailedPdf(
+                                    targetCourseId,
+                                    safeBytes
+                                )
+                                onImportSyllabusPdf != null -> {
+                                    val imported = onImportSyllabusPdf(safeBytes).getOrThrow()
+                                    SyllabusImportReport(
+                                        importedCount = imported,
+                                        matchedCourse = true,
+                                        hasGradeDistribution = imported > 0,
+                                        hasAssessmentDates = imported > 0
+                                    )
+                                }
+                                else -> throw IllegalStateException("Repositório indisponível.")
+                            }
                         }
-                        else -> throw IllegalStateException("Repositório indisponível.")
+                    } finally {
+                        runCatching { SecurePdfProcessor.purgeResidualPdfFiles(context) }
                     }
-                } finally {
-                    runCatching { SecurePdfProcessor.purgeResidualPdfFiles(context) }
                 }
-            }.onSuccess { report ->
-                val (tone, msg) = formatSyllabusImportFeedback(report, effectiveSummary.name)
+            }
+            isImportingSyllabus = false
+            result.onSuccess { report ->
+                val (tone, msg) = formatSyllabusImportFeedback(report, targetCourseName)
                 syllabusFeedbackTone = tone
                 syllabusFeedbackMessage = msg
             }.onFailure { err ->
@@ -347,10 +422,12 @@ fun DisciplineDetailBottomSheet(
         if (onToggleAssessmentCompleted != null) {
             onToggleAssessmentCompleted(item.id, targetCompleted)
         } else {
-            localRepo?.toggleAssessmentCompleted(
-                assessmentId = item.id,
-                completed = targetCompleted
-            )
+            runCatching {
+                localRepo?.toggleAssessmentCompleted(
+                    assessmentId = item.id,
+                    completed = targetCompleted
+                )
+            }
         }
     }
 
@@ -362,13 +439,15 @@ fun DisciplineDetailBottomSheet(
             if (onCreateAssessment != null) {
                 onCreateAssessment(cleanTitle, newKind, formattedDueDate, formattedDueTime)
             } else {
-                localRepo?.createAssessment(
-                    courseId = detail.summary.courseId,
-                    title = cleanTitle,
-                    kind = newKind,
-                    dueDate = formattedDueDate,
-                    dueTime = formattedDueTime
-                )
+                runCatching {
+                    localRepo?.createAssessment(
+                        courseId = detail.summary.courseId,
+                        title = cleanTitle,
+                        kind = newKind,
+                        dueDate = formattedDueDate,
+                        dueTime = formattedDueTime
+                    )
+                }
             }
             newTitle = ""
             newKind = "Trabalho"
@@ -402,6 +481,7 @@ fun DisciplineDetailBottomSheet(
             accentColor = accentColor,
             accessibleAccent = accessibleAccent,
             notesDraft = notesDraft,
+            hasUnsavedNotesChanges = notesDraft != lastPersistedNotes,
             savedConfirmation = savedConfirmation,
             historyExpanded = historyExpanded,
             slotsExpanded = slotsExpanded,
@@ -424,10 +504,11 @@ fun DisciplineDetailBottomSheet(
             newKind = newKind,
             newDateText = newDateText,
             newTimeText = newTimeText,
+            isImportingSyllabus = isImportingSyllabus,
             syllabusFeedbackMessage = syllabusFeedbackMessage,
             syllabusFeedbackTone = syllabusFeedbackTone,
             confirmDeleteCourse = confirmDeleteCourse,
-            onDismiss = if (asSidePane) onDismiss else animatedDismiss,
+            onDismiss = if (asSidePane) dismissWithNotesFlush else animatedDismiss,
             onOpenLocationInMap = onOpenLocationInMap,
             onOpenEditCourseDialog = {
                 editCourseName = effectiveSummary.name
@@ -515,8 +596,10 @@ fun DisciplineDetailBottomSheet(
             onToggleAssessmentsExpanded = { assessmentsExpanded = !assessmentsExpanded },
             onToggleAddAssessmentForm = { showAddForm = !showAddForm },
             onLaunchSyllabusPdf = {
-                syllabusFeedbackMessage = null
-                syllabusPdfLauncher.launch(arrayOf("application/pdf"))
+                if (!isImportingSyllabus) {
+                    syllabusFeedbackMessage = null
+                    syllabusPdfLauncher.launch(arrayOf("application/pdf"))
+                }
             },
             onDismissSyllabusFeedback = { syllabusFeedbackMessage = null },
             onNewTitleChange = { newTitle = it },
@@ -529,13 +612,13 @@ fun DisciplineDetailBottomSheet(
             onSelectAssessment = { selectedAssessmentForDetailId = it },
             onToggleNotesExpanded = { notesExpanded = !notesExpanded },
             onSaveNotesClick = {
-                onSaveNotes(notesDraft.trim())
-                savedConfirmation = true
+                val trimmed = notesDraft.trim()
+                notesDraft = trimmed
+                flushNotes(trimmed, showConfirmation = true)
             },
             onNotesChange = {
                 notesDraft = it
                 savedConfirmation = false
-                onSaveNotes(it)
             },
             onRequestDeleteCourse = { confirmDeleteCourse = true },
             onCancelDeleteCourse = { confirmDeleteCourse = false },
@@ -556,12 +639,14 @@ fun DisciplineDetailBottomSheet(
         }
     } else {
         ModalBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = dismissWithNotesFlush,
             sheetState = sheetState,
+            modifier = Modifier.statusBarsPadding(),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
         ) {
+            SyncDialogSystemBars()
             detailBody()
         }
     }
@@ -589,7 +674,9 @@ fun DisciplineDetailBottomSheet(
                 if (onToggleAssessmentCompleted != null) {
                     onToggleAssessmentCompleted(selectedAssessmentItem.id, completed)
                 } else {
-                    localRepo?.toggleAssessmentCompleted(selectedAssessmentItem.id, completed)
+                    runCatching {
+                        localRepo?.toggleAssessmentCompleted(selectedAssessmentItem.id, completed)
+                    }
                 }
             },
             onSaveEdit = { targetCourseId, title, kind, dueDate, dueTime, completed ->

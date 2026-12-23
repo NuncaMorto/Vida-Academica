@@ -21,7 +21,8 @@ class InMemoryCampusRepository(
     internal val onMutation: (() -> Unit)? = null,
     internal val onStatePersisted: (() -> Unit)? = null,
     internal val asyncPersistence: Boolean = false,
-    persistenceDispatcher: CoroutineDispatcher = Dispatchers.IO
+    persistenceDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    internal val configuredAdminPin: String = br.ufop.campus.BuildConfig.ADMIN_PIN
 ) : CampusCoreRepository {
 
     internal val courses = defaultCourseSeeds()
@@ -135,6 +136,7 @@ class InMemoryCampusRepository(
 
     // v1.9.8: Grade Dinâmica Interativa (matrixId -> códigos concluídos)
     internal val dynamicGridCompletedByMatrix: MutableMap<String, MutableSet<String>> = linkedMapOf()
+    internal val dynamicGridSyncedTranscriptSignatureByMatrix: MutableMap<String, String> = linkedMapOf()
 
     // v1.9.21: Indicador de presença nos cards da Agenda ("BADGE" | "CARD_BORDER") e versão de currículo por curso
     internal var attendanceIndicatorStyle: String = "BADGE"
@@ -211,6 +213,7 @@ class InMemoryCampusRepository(
         guidedTourCompleted = false
         lastSeenReleaseVersion = ""
         dynamicGridCompletedByMatrix.clear()
+        dynamicGridSyncedTranscriptSignatureByMatrix.clear()
         attendanceIndicatorStyle = "BADGE"
         selectedCurriculumVersionsByCourse.clear()
         notificationPreferences = NotificationPreferences()
@@ -313,27 +316,119 @@ class InMemoryCampusRepository(
         return LocalDate.now().year
     }
 
+    internal data class PreservedCheckInRecord(
+        val oldSlot: SlotSeed,
+        val isoDate: String,
+        val status: AttendanceStatus
+    )
+
+    internal data class PreservedCourseImportState(
+        val course: CourseSeed,
+        val notes: String,
+        val assessments: List<AssessmentItem>,
+        val checkIns: List<PreservedCheckInRecord>
+    )
+
     internal fun clearSemesterCoursesAndSlotsLocked(semester: String) {
-        val removedCourseIds = courses.values
-            .filter { it.semester == semester }
-            .map { it.courseId }
+        captureAndPruneSemesterCoursesLocked(semester = semester, retainedNormalizedCodes = emptySet())
+    }
+
+    /**
+     * Captura dados mutáveis do estudante (avaliações, anotações, faltas base, cancelamentos e check-ins)
+     * das disciplinas mantidas por código normalizado no semestre e remove os registros antigos do semestre
+     * para permitir reconciliação limpa de turmas/horários sem perda de dados.
+     */
+    internal fun captureAndPruneSemesterCoursesLocked(
+        semester: String,
+        retainedNormalizedCodes: Set<String>
+    ): Map<String, PreservedCourseImportState> {
+        val semesterCourses = courses.values.filter { it.semester == semester }
+        if (semesterCourses.isEmpty()) return emptyMap()
+
+        val preservedByCode = linkedMapOf<String, PreservedCourseImportState>()
+        val removedCourseIds = semesterCourses.map { it.courseId }.toSet()
+        val slotsByCourseId = slots
+            .filter { it.courseId in removedCourseIds }
+            .groupBy { it.courseId }
+
+        if (retainedNormalizedCodes.isNotEmpty()) {
+            for (existingCourse in semesterCourses) {
+                val normalizedCode = resolveCourseCode(existingCourse).trim().uppercase()
+                if (normalizedCode.isEmpty() || normalizedCode !in retainedNormalizedCodes) continue
+
+                val courseSlots = slotsByCourseId[existingCourse.courseId].orEmpty()
+                val slotById = courseSlots.associateBy { it.slotId }
+                val capturedCheckIns = mutableListOf<PreservedCheckInRecord>()
+                if (slotById.isNotEmpty()) {
+                    for ((key, status) in checkInStatusBySessionKey) {
+                        val separator = key.lastIndexOf('_')
+                        if (separator <= 0) continue
+                        val slotId = key.substring(0, separator)
+                        val oldSlot = slotById[slotId] ?: continue
+                        val isoDate = key.substring(separator + 1)
+                        capturedCheckIns.add(
+                            PreservedCheckInRecord(
+                                oldSlot = oldSlot,
+                                isoDate = isoDate,
+                                status = status
+                            )
+                        )
+                    }
+                }
+
+                val capturedNotes = notesByCourseId[existingCourse.courseId] ?: existingCourse.initialNotes
+                val capturedAssessments = assessmentsByCourseId[existingCourse.courseId]?.toList()
+                    ?: existingCourse.assessments
+
+                val prev = preservedByCode[normalizedCode]
+                if (prev == null) {
+                    preservedByCode[normalizedCode] = PreservedCourseImportState(
+                        course = existingCourse,
+                        notes = capturedNotes,
+                        assessments = capturedAssessments,
+                        checkIns = capturedCheckIns
+                    )
+                } else {
+                    val mergedAssessments = (prev.assessments + capturedAssessments).distinctBy { it.id }
+                    val mergedNotes = when {
+                        prev.notes.isNotBlank() && prev.notes != prev.course.initialNotes -> prev.notes
+                        capturedNotes.isNotBlank() && capturedNotes != existingCourse.initialNotes -> capturedNotes
+                        prev.notes.isNotBlank() -> prev.notes
+                        else -> capturedNotes
+                    }
+                    val mergedCourse = prev.course.copy(
+                        baseAbsences = prev.course.baseAbsences + existingCourse.baseAbsences,
+                        baseCancelledClasses = prev.course.baseCancelledClasses + existingCourse.baseCancelledClasses,
+                        professor = prev.course.professor.ifBlank { existingCourse.professor }
+                    )
+                    preservedByCode[normalizedCode] = PreservedCourseImportState(
+                        course = mergedCourse,
+                        notes = mergedNotes,
+                        assessments = mergedAssessments,
+                        checkIns = prev.checkIns + capturedCheckIns
+                    )
+                }
+            }
+        }
+
+        val removedSlotIds = slots
+            .filter { it.courseId in removedCourseIds }
+            .map { it.slotId }
             .toSet()
-        if (removedCourseIds.isNotEmpty()) {
-            val removedSlotIds = slots
-                .filter { it.courseId in removedCourseIds }
-                .map { it.slotId }
-                .toSet()
-            slots.removeAll { it.courseId in removedCourseIds }
+        slots.removeAll { it.courseId in removedCourseIds }
+        if (removedSlotIds.isNotEmpty()) {
             checkInStatusBySessionKey.keys.removeAll { key ->
                 removedSlotIds.any { slotId -> key.startsWith("${slotId}_") }
             }
-            removedCourseIds.forEach { oldId ->
-                courses.remove(oldId)
-                courseColorOverrides.remove(oldId)
-                notesByCourseId.remove(oldId)
-                assessmentsByCourseId.remove(oldId)
-            }
         }
+        removedCourseIds.forEach { oldId ->
+            courses.remove(oldId)
+            courseColorOverrides.remove(oldId)
+            notesByCourseId.remove(oldId)
+            assessmentsByCourseId.remove(oldId)
+        }
+
+        return preservedByCode
     }
 
     internal fun isExamAssessment(assessment: AssessmentItem): Boolean {

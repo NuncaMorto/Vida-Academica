@@ -246,7 +246,9 @@ class ProfilePerformanceOptimizationTest {
     @Test
     fun profileViewModel_preservesCacheOnUnrelatedMutationsAndUpdatesOnRelevantChanges() = runBlocking {
         UfopCurriculumCatalog.setCachedCoursesForTesting(catalogCourses)
-        val repo = InMemoryCampusRepository().apply { wipeAllUserDataForLogout() }
+        val repo = InMemoryCampusRepository(
+            configuredAdminPin = "TEST-ADMIN-PIN"
+        ).apply { wipeAllUserDataForLogout() }
         repo.saveStudentProfile(
             StudentProfile(
                 fullName = "Estudante Perfil",
@@ -322,7 +324,7 @@ class ProfilePerformanceOptimizationTest {
             assertEquals(1, viewModel.uiState.value.currentDisciplines.size)
 
             assertFalse(viewModel.uiState.value.isAdminUnlocked)
-            repo.unlockAdminMode("UFOP2026")
+            repo.unlockAdminMode("TEST-ADMIN-PIN")
             viewModel.setVisibleDestination(ProfileDestination.SETTINGS, useTwoPane = false)
             viewModel.refreshNow()
             assertTrue(viewModel.uiState.value.isAdminUnlocked)

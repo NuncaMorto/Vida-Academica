@@ -424,24 +424,54 @@ object SemesterPlannerEngine {
                 enrolledKeys.add("${dayKey}_${slot.startTime}")
             }
         }
-        return turmas.maxByOrNull { turma ->
+        val exactMatch = turmas.maxByOrNull { turma ->
             turma.slots.count { it.key in enrolledKeys }
+        }
+        if (exactMatch != null && exactMatch.slots.any { it.key in enrolledKeys }) {
+            return exactMatch
+        }
+        // Fallback por sobreposição temporal no mesmo dia (ex.: horário digitado manualmente como 10:00–11:40)
+        return turmas.maxByOrNull { turma ->
+            var overlapMinutes = 0
+            for (enrolled in enrolledSlots) {
+                val dayKey = dayKeyFromNumber(enrolled.dayOfWeek) ?: continue
+                val eStart = parseMinutes(enrolled.startTime) ?: continue
+                val eEnd = parseMinutes(enrolled.endTime) ?: continue
+                for (tSlot in turma.slots) {
+                    if (!tSlot.day.equals(dayKey, ignoreCase = true)) continue
+                    val tStart = parseMinutes(tSlot.time) ?: continue
+                    val tEnd = parseMinutes(tSlot.end) ?: continue
+                    val overlap = minOf(eEnd, tEnd) - maxOf(eStart, tStart)
+                    if (overlap > 0) overlapMinutes += overlap
+                }
+            }
+            overlapMinutes
         } ?: turmas.first()
     }
+
+    const val DEFAULT_MAX_BACKTRACK_NODES: Int = 50_000
 
     /**
      * Backtracking para gerar até [maxResults] (padrão 24) combinações sem conflito:
      * - Disciplinas `ENROLLED` permanecem travadas na turma atual.
      * - Disciplinas `PLANNED` permutam entre todas as turmas disponíveis da disciplina.
      * - Respeita `blockedSlots` pessoais.
+     * - Aplica ordenação MRV (disciplinas com menos turmas válidas primeiro) para falhar rápido,
+     *   teto de nós visitados ([maxNodesVisited]) contra explosão exponencial `O(T^N)` e
+     *   checagem cooperativa de cancelamento ([isCancelled]).
      */
     fun computeValidCombinations(
         scenario: PlannerScenario,
         offerings: List<PlannerOffering>,
-        maxResults: Int = 24
+        maxResults: Int = 24,
+        maxNodesVisited: Int = DEFAULT_MAX_BACKTRACK_NODES,
+        isCancelled: () -> Boolean = { false }
     ): List<List<PlannerCombinationAssignment>> {
-        if (scenario.items.isEmpty() || maxResults <= 0) return emptyList()
+        if (scenario.items.isEmpty() || maxResults <= 0 || maxNodesVisited <= 0 || isCancelled()) {
+            return emptyList()
+        }
         val byCode = offerings.associateBy { normalizeCode(it.code) }
+        val blocked = scenario.blockedSlots
 
         data class Option(
             val code: String,
@@ -451,7 +481,7 @@ object SemesterPlannerEngine {
 
         val optionsPerItem = scenario.items.map { item ->
             val offering = byCode[normalizeCode(item.code)] ?: return emptyList()
-            if (item.status == PlannerItemStatus.ENROLLED) {
+            val rawOptions = if (item.status == PlannerItemStatus.ENROLLED) {
                 val fixedTurma = findTurma(offering, item.turmaId) ?: return emptyList()
                 listOf(
                     Option(
@@ -469,24 +499,42 @@ object SemesterPlannerEngine {
                     )
                 }
             }
+            if (blocked.isEmpty()) {
+                rawOptions
+            } else {
+                rawOptions.filter { opt -> opt.slotKeys.none { it in blocked } }
+            }
         }
         if (optionsPerItem.any { it.isEmpty() }) return emptyList()
 
-        val blocked = scenario.blockedSlots
+        // Heurística MRV (Minimum Remaining Values): avalia primeiro disciplinas com menos opções
+        // válidas (incluindo matriculadas travadas) para podar conflitos cedo.
+        val searchOrder = optionsPerItem.indices.sortedWith(
+            compareBy<Int> { optionsPerItem[it].size }.thenBy { it }
+        )
+
         val results = ArrayList<List<PlannerCombinationAssignment>>()
         val usedSlots = HashSet<String>()
-        val chosen = ArrayList<PlannerCombinationAssignment>(optionsPerItem.size)
+        val chosenByOriginalIndex = arrayOfNulls<PlannerCombinationAssignment>(optionsPerItem.size)
+        var visitedNodes = 0
 
-        fun backtrack(idx: Int) {
-            if (results.size >= maxResults) return
-            if (idx == optionsPerItem.size) {
-                results.add(chosen.toList())
+        fun backtrack(depth: Int) {
+            if (results.size >= maxResults || visitedNodes >= maxNodesVisited || isCancelled()) return
+            visitedNodes += 1
+            if (depth == searchOrder.size) {
+                val orderedResult = ArrayList<PlannerCombinationAssignment>(chosenByOriginalIndex.size)
+                for (entry in chosenByOriginalIndex) {
+                    orderedResult.add(entry!!)
+                }
+                results.add(orderedResult)
                 return
             }
-            for (opt in optionsPerItem[idx]) {
+            val itemIndex = searchOrder[depth]
+            for (opt in optionsPerItem[itemIndex]) {
+                if (results.size >= maxResults || visitedNodes >= maxNodesVisited || isCancelled()) return
                 var ok = true
                 for (key in opt.slotKeys) {
-                    if (key in usedSlots || key in blocked) {
+                    if (key in usedSlots) {
                         ok = false
                         break
                     }
@@ -494,9 +542,10 @@ object SemesterPlannerEngine {
                 if (!ok) continue
 
                 opt.slotKeys.forEach(usedSlots::add)
-                chosen.add(PlannerCombinationAssignment(code = opt.code, turmaId = opt.turmaId))
-                backtrack(idx + 1)
-                chosen.removeAt(chosen.lastIndex)
+                chosenByOriginalIndex[itemIndex] =
+                    PlannerCombinationAssignment(code = opt.code, turmaId = opt.turmaId)
+                backtrack(depth + 1)
+                chosenByOriginalIndex[itemIndex] = null
                 opt.slotKeys.forEach(usedSlots::remove)
             }
         }

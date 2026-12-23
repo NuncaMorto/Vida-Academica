@@ -501,12 +501,13 @@ internal fun AssessmentRowCard(
             ) {
                 // Bloco de data à esquerda em pílula quadrada (ex: 20 NOV, 24 NOV, 27 NOV)
                 Surface(
-                    modifier = Modifier.size(width = 52.dp, height = 52.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 52.dp, minHeight = 52.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = baseBadgeColor.copy(alpha = 0.12f),
                     border = campusCardBorder(1.dp)
                 ) {
                     Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {

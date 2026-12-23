@@ -8,10 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -405,20 +408,23 @@ private fun TurnoDropdownPill(
     var expanded by remember { mutableStateOf(false) }
 
     Box(
-        modifier = modifier.heightIn(min = minTouch),
+        modifier = modifier
+            .heightIn(min = minTouch)
+            .minimumInteractiveComponentSize()
+            .clip(CampusRadius.ChipShape)
+            .clickable(role = Role.Button, onClick = { expanded = true })
+            .semantics {
+                contentDescription = "Filtrar turno da grade, atual ${selectedTurno.label}"
+            },
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            onClick = { expanded = true },
             shape = CampusRadius.ChipShape,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GRID_TOOLBAR_PILL_HEIGHT)
-                .semantics {
-                    contentDescription = "Filtrar turno da grade, atual ${selectedTurno.label}"
-                }
         ) {
             Row(
                 modifier = Modifier
@@ -487,6 +493,8 @@ private fun CombinationStepper(
         modifier = modifier.heightIn(min = minTouch),
         contentAlignment = Alignment.Center
     ) {
+        // Fundo visual compacto da pílula (40.dp) sem inflar altura visual,
+        // mantendo os alvos táteis das setas < e > >= 48.dp (ou 56.dp em alvos grandes).
         Surface(
             shape = CampusRadius.ChipShape,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -494,70 +502,72 @@ private fun CombinationStepper(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GRID_TOOLBAR_PILL_HEIGHT)
+        ) {}
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minTouch),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+                    .clip(CampusRadius.ChipShape)
+                    .clickable(
+                        enabled = combinationsCount > 0,
+                        role = Role.Button,
+                        onClick = onPrevious
+                    )
+                    .semantics { contentDescription = "Combinação anterior" },
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(40.dp)
-                        .clip(CampusRadius.ChipShape)
-                        .clickable(
-                            enabled = combinationsCount > 0,
-                            role = Role.Button,
-                            onClick = onPrevious
-                        )
-                        .semantics { contentDescription = "Combinação anterior" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (combinationsCount > 0) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        }
-                    )
-                }
-
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = Icons.Rounded.ChevronLeft,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (combinationsCount > 0) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
                 )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(40.dp)
-                        .clip(CampusRadius.ChipShape)
-                        .clickable(
-                            enabled = combinationsCount > 0,
-                            role = Role.Button,
-                            onClick = onNext
-                        )
-                        .semantics { contentDescription = "Próxima combinação" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (combinationsCount > 0) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+                    .clip(CampusRadius.ChipShape)
+                    .clickable(
+                        enabled = combinationsCount > 0,
+                        role = Role.Button,
+                        onClick = onNext
                     )
-                }
+                    .semantics { contentDescription = "Próxima combinação" },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (combinationsCount > 0) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
+                )
             }
         }
     }
@@ -592,45 +602,65 @@ private fun OccupiedGridCell(
                 contentDescription = "${segment.entry.item.code} turma ${segment.entry.turma.displayLabel}, $statusText, ${segment.startTime} às ${segment.endTime}"
             }
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 3.dp, vertical = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = segment.entry.item.code,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = if (isLandscapePane) 11.sp else 10.sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val secondLine = if (segment.spanRows > 1 && isLandscapePane && segment.entry.turma.shortBuilding.isNotBlank()) {
-                "${segment.entry.turma.displayLabel} · ${segment.entry.turma.shortBuilding}"
-            } else {
-                segment.entry.turma.displayLabel
-            }
-            Text(
-                text = secondLine,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (segment.spanRows > 1) {
+            val useStackedTimeRange = !isLandscapePane || maxWidth < 78.dp
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
                 Text(
-                    text = "${segment.startTime}–${segment.endTime}",
-                    style = MaterialTheme.typography.labelSmall.tabularNums().copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp
+                    text = segment.entry.item.code,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (isLandscapePane) 11.sp else 10.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                    maxLines = 1
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                val secondLine = if (segment.spanRows > 1 && isLandscapePane && segment.entry.turma.shortBuilding.isNotBlank()) {
+                    "${segment.entry.turma.displayLabel} · ${segment.entry.turma.shortBuilding}"
+                } else {
+                    segment.entry.turma.displayLabel
+                }
+                Text(
+                    text = secondLine,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (segment.spanRows > 1) {
+                    if (useStackedTimeRange) {
+                        Text(
+                            text = "${segment.startTime}–\n${segment.endTime}",
+                            style = MaterialTheme.typography.labelSmall.tabularNums().copy(
+                                fontSize = 8.5.sp,
+                                lineHeight = 9.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            softWrap = false
+                        )
+                    } else {
+                        Text(
+                            text = "${segment.startTime}–${segment.endTime}",
+                            style = MaterialTheme.typography.labelSmall.tabularNums().copy(
+                                fontSize = 8.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
     }

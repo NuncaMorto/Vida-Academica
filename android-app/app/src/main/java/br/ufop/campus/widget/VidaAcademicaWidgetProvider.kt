@@ -7,12 +7,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import br.ufop.campus.MainActivity
 import br.ufop.campus.R
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.Executors
 
 /**
  * AppWidgetProvider principal ("Vida Acadêmica" — responsivo 4×2 / 2×2).
@@ -35,11 +38,67 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_BOOT_COMPLETED
         )
 
+        private val widgetUpdateExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "ufop-widget-update").apply { isDaemon = true }
+        }
+
+        private data class PreloadedWidgetBatch(
+            val snapshot: WidgetCorridorSnapshot,
+            val palette: WidgetTonalPalette,
+            val agendaPendingIntent: PendingIntent,
+            val activitiesPendingIntent: PendingIntent
+        )
+
+        private fun isMainThread(): Boolean = runCatching {
+            Looper.myLooper() == Looper.getMainLooper()
+        }.getOrDefault(false)
+
         /**
          * Atualiza todos os widgets ativos (4×2 e 2×2) na tela inicial.
+         * Quando chamado na Main Thread, despacha automaticamente para executor em background.
          */
         @JvmStatic
         fun requestWidgetUpdate(context: Context) {
+            val appContext = context.applicationContext ?: context
+            if (isMainThread()) {
+                widgetUpdateExecutor.execute {
+                    runCatching { performWidgetUpdateBatch(appContext) }
+                }
+            } else {
+                performWidgetUpdateBatch(appContext)
+            }
+        }
+
+        /**
+         * Coordena a atualização em lote carregando/descriptografando o estado do disco
+         * no máximo uma única vez por lote (zero leituras se não houver widgets ativos).
+         */
+        internal fun executeWidgetBatchUpdate(
+            standardIds: IntArray,
+            compactIds: IntArray,
+            loadState: () -> Pair<WidgetCorridorSnapshot, JSONObject?>,
+            onUpdateWidget: (
+                appWidgetId: Int,
+                forceCompact: Boolean,
+                snapshot: WidgetCorridorSnapshot,
+                stateRoot: JSONObject?
+            ) -> Unit
+        ) {
+            if (standardIds.isEmpty() && compactIds.isEmpty()) return
+            val (snapshot, stateRoot) = loadState()
+            for (appWidgetId in standardIds) {
+                runCatching {
+                    onUpdateWidget(appWidgetId, false, snapshot, stateRoot)
+                }
+            }
+            for (appWidgetId in compactIds) {
+                runCatching {
+                    onUpdateWidget(appWidgetId, true, snapshot, stateRoot)
+                }
+            }
+        }
+
+        internal fun performWidgetUpdateBatch(context: Context) {
             val appContext = context.applicationContext ?: context
             val appWidgetManager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull() ?: return
 
@@ -48,51 +107,73 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
                     ComponentName(appContext, VidaAcademicaWidgetProvider::class.java)
                 )
             }.getOrDefault(intArrayOf())
-            for (appWidgetId in standardIds) {
-                runCatching {
-                    updateAppWidget(
-                        context = appContext,
-                        appWidgetManager = appWidgetManager,
-                        appWidgetId = appWidgetId,
-                        forceCompact = false
-                    )
-                }
-            }
 
             val compactIds = runCatching {
                 appWidgetManager.getAppWidgetIds(
                     ComponentName(appContext, VidaAcademicaCompactWidgetProvider::class.java)
                 )
             }.getOrDefault(intArrayOf())
-            for (appWidgetId in compactIds) {
-                runCatching {
-                    updateAppWidget(
+
+            if (standardIds.isEmpty() && compactIds.isEmpty()) return
+
+            var preloadedBatch: PreloadedWidgetBatch? = null
+            executeWidgetBatchUpdate(
+                standardIds = standardIds,
+                compactIds = compactIds,
+                loadState = {
+                    val loaded = WidgetScheduleLoader.loadCorridorSnapshot(
+                        context = appContext,
+                        today = LocalDate.now(),
+                        now = LocalTime.now()
+                    )
+                    preloadedBatch = buildPreloadedBatch(appContext, loaded.first, loaded.second)
+                    loaded
+                },
+                onUpdateWidget = { appWidgetId, forceCompact, snapshot, stateRoot ->
+                    val batch = preloadedBatch ?: buildPreloadedBatch(appContext, snapshot, stateRoot)
+                    updateAppWidgetWithBatch(
                         context = appContext,
                         appWidgetManager = appWidgetManager,
                         appWidgetId = appWidgetId,
-                        forceCompact = true
+                        forceCompact = forceCompact,
+                        batch = batch
+                    )
+                }
+            )
+        }
+
+        private fun updateWidgetIds(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetIds: IntArray,
+            forceCompact: Boolean
+        ) {
+            if (appWidgetIds.isEmpty()) return
+            val loaded = WidgetScheduleLoader.loadCorridorSnapshot(
+                context = context,
+                today = LocalDate.now(),
+                now = LocalTime.now()
+            )
+            val batch = buildPreloadedBatch(context, loaded.first, loaded.second)
+            for (appWidgetId in appWidgetIds) {
+                runCatching {
+                    updateAppWidgetWithBatch(
+                        context = context,
+                        appWidgetManager = appWidgetManager,
+                        appWidgetId = appWidgetId,
+                        forceCompact = forceCompact,
+                        batch = batch
                     )
                 }
             }
         }
 
-        private fun updateAppWidget(
+        private fun buildPreloadedBatch(
             context: Context,
-            appWidgetManager: AppWidgetManager,
-            appWidgetId: Int,
-            forceCompact: Boolean
-        ) {
-            val options = runCatching { appWidgetManager.getAppWidgetOptions(appWidgetId) }.getOrNull()
-            val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
-            val useCompact = forceCompact || (minWidthDp in 1 until COMPACT_WIDTH_THRESHOLD_DP)
-
-            val (snapshot, stateRoot) = WidgetScheduleLoader.loadCorridorSnapshot(
-                context = context,
-                today = LocalDate.now(),
-                now = LocalTime.now()
-            )
+            snapshot: WidgetCorridorSnapshot,
+            stateRoot: JSONObject?
+        ): PreloadedWidgetBatch {
             val palette = WidgetAccentThemeHelper.resolvePalette(context, stateRoot)
-
             val agendaPendingIntent = buildTabPendingIntent(
                 context = context,
                 targetTab = MainActivity.WIDGET_TARGET_AGENDA,
@@ -103,22 +184,40 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
                 targetTab = MainActivity.WIDGET_TARGET_ACTIVITIES,
                 requestCode = 1002
             )
+            return PreloadedWidgetBatch(
+                snapshot = snapshot,
+                palette = palette,
+                agendaPendingIntent = agendaPendingIntent,
+                activitiesPendingIntent = activitiesPendingIntent
+            )
+        }
+
+        private fun updateAppWidgetWithBatch(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            forceCompact: Boolean,
+            batch: PreloadedWidgetBatch
+        ) {
+            val options = runCatching { appWidgetManager.getAppWidgetOptions(appWidgetId) }.getOrNull()
+            val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val useCompact = forceCompact || (minWidthDp in 1 until COMPACT_WIDTH_THRESHOLD_DP)
 
             val views = if (useCompact) {
                 bindCompactWidgetViews(
                     context = context,
-                    snapshot = snapshot,
-                    palette = palette,
-                    agendaPendingIntent = agendaPendingIntent,
-                    activitiesPendingIntent = activitiesPendingIntent
+                    snapshot = batch.snapshot,
+                    palette = batch.palette,
+                    agendaPendingIntent = batch.agendaPendingIntent,
+                    activitiesPendingIntent = batch.activitiesPendingIntent
                 )
             } else {
                 bindStandardWidgetViews(
                     context = context,
-                    snapshot = snapshot,
-                    palette = palette,
-                    agendaPendingIntent = agendaPendingIntent,
-                    activitiesPendingIntent = activitiesPendingIntent
+                    snapshot = batch.snapshot,
+                    palette = batch.palette,
+                    agendaPendingIntent = batch.agendaPendingIntent,
+                    activitiesPendingIntent = batch.activitiesPendingIntent
                 )
             }
 
@@ -426,21 +525,34 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    private fun runAsyncInReceiver(block: () -> Unit) {
+        val pendingResult = runCatching { goAsync() }.getOrNull()
+        widgetUpdateExecutor.execute {
+            try {
+                block()
+            } catch (_: Throwable) {
+                // Evita crash no processo de background por falha transitória de I/O.
+            } finally {
+                pendingResult?.finish()
+            }
+        }
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
         val appContext = context.applicationContext ?: context
-        for (appWidgetId in appWidgetIds) {
-            runCatching {
-                updateAppWidget(
-                    context = appContext,
-                    appWidgetManager = appWidgetManager,
-                    appWidgetId = appWidgetId,
-                    forceCompact = forceCompactLayout
-                )
-            }
+        val idsCopy = appWidgetIds.copyOf()
+        val forceCompact = forceCompactLayout
+        runAsyncInReceiver {
+            updateWidgetIds(
+                context = appContext,
+                appWidgetManager = appWidgetManager,
+                appWidgetIds = idsCopy,
+                forceCompact = forceCompact
+            )
         }
         super.onUpdate(context, appWidgetManager, appWidgetIds)
     }
@@ -452,12 +564,13 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         val appContext = context.applicationContext ?: context
-        runCatching {
-            updateAppWidget(
+        val forceCompact = forceCompactLayout
+        runAsyncInReceiver {
+            updateWidgetIds(
                 context = appContext,
                 appWidgetManager = appWidgetManager,
-                appWidgetId = appWidgetId,
-                forceCompact = forceCompactLayout
+                appWidgetIds = intArrayOf(appWidgetId),
+                forceCompact = forceCompact
             )
         }
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
@@ -469,7 +582,10 @@ open class VidaAcademicaWidgetProvider : AppWidgetProvider() {
             return
         }
         if (intent.action in AUTO_REFRESH_ACTIONS) {
-            requestWidgetUpdate(context)
+            val appContext = context.applicationContext ?: context
+            runAsyncInReceiver {
+                performWidgetUpdateBatch(appContext)
+            }
             return
         }
         super.onReceive(context, intent)

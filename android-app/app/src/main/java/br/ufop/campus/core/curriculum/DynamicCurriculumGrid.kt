@@ -1,5 +1,9 @@
 package br.ufop.campus.core.curriculum
 
+import br.ufop.campus.core.ffi.AcademicCreReport
+import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.core.ffi.InMemoryCampusRepository
+import br.ufop.campus.core.ffi.TranscriptCourseEntry
 import br.ufop.campus.core.uniffi.CurriculumCourseNode
 import br.ufop.campus.core.uniffi.CurriculumCourseStatus
 import br.ufop.campus.core.uniffi.CurriculumGridSummary
@@ -88,6 +92,13 @@ enum class DynamicCourseStatus {
     LOCKED
 }
 
+data class DynamicCourseEvaluation(
+    val code: String,
+    val status: DynamicCourseStatus,
+    val missingPrerequisites: List<String> = emptyList(),
+    val missingHours: Int = 0
+)
+
 enum class DynamicGridToggleAction {
     MARKED_COMPLETED,
     UNMARKED_WITH_CASCADE,
@@ -124,6 +135,8 @@ data class DynamicGridSummary(
  * Catálogo das matrizes curriculares disponíveis para simulação na Grade Dinâmica.
  */
 object DynamicCurriculumCatalog {
+
+    val APPROVED_TRANSCRIPT_STATUSES: Set<String> = setOf("AP", "AE", "DE", "DJ", "DI")
 
     private val PREREQ_CODE_REGEX = Regex("""\b([A-Z]{2,5}\d{3,4}[A-Z]?)\b""")
     private val MIN_HOURS_REGEX = Regex("""\b(\d{1,5})\s*(?:h|hs|hora|horas)\b""", RegexOption.IGNORE_CASE)
@@ -700,12 +713,138 @@ object DynamicCurriculumCatalog {
         return emptySet()
     }
 
+    fun extractApprovedTranscriptCodes(entries: Collection<TranscriptCourseEntry>): Set<String> {
+        val approved = LinkedHashSet<String>()
+        for (entry in entries) {
+            val status = entry.status.trim().uppercase()
+            if (status in APPROVED_TRANSCRIPT_STATUSES) {
+                val code = entry.code.trim().uppercase()
+                if (code.isNotEmpty()) {
+                    approved.add(code)
+                }
+            }
+        }
+        return approved
+    }
+
+    fun extractApprovedTranscriptCodes(creReport: AcademicCreReport): Set<String> {
+        val approved = LinkedHashSet<String>()
+        for (semester in creReport.semesters) {
+            for (entry in semester.courses) {
+                val status = entry.status.trim().uppercase()
+                if (status in APPROVED_TRANSCRIPT_STATUSES) {
+                    val code = entry.code.trim().uppercase()
+                    if (code.isNotEmpty()) {
+                        approved.add(code)
+                    }
+                }
+            }
+        }
+        return approved
+    }
+
+    fun buildTranscriptSyncSignature(approvedCodes: Set<String>): String =
+        approvedCodes.asSequence().map { it.trim().uppercase() }.filter { it.isNotEmpty() }.sorted().joinToString(",")
+
+    fun computeTranscriptSyncCodesForMatrix(
+        matrix: DynamicCurriculumMatrix,
+        existingCompleted: Set<String>,
+        approvedTranscriptCodes: Set<String>
+    ): Set<String> {
+        if (approvedTranscriptCodes.isEmpty()) {
+            return DynamicGridEngine.sanitizeCompleted(matrix, existingCompleted)
+        }
+        val matrixCodes = matrix.courses.mapTo(HashSet()) { it.code.trim().uppercase() }
+        val matchingApproved = approvedTranscriptCodes
+            .asSequence()
+            .map { it.trim().uppercase() }
+            .filter { it in matrixCodes }
+            .toSet()
+        if (matchingApproved.isEmpty()) {
+            return DynamicGridEngine.sanitizeCompleted(matrix, existingCompleted)
+        }
+        val merged = LinkedHashSet<String>(existingCompleted.size + matchingApproved.size)
+        existingCompleted.forEach { merged.add(it.trim().uppercase()) }
+        merged.addAll(matchingApproved)
+        return DynamicGridEngine.sanitizeCompleted(matrix, merged)
+    }
+
+    fun markTranscriptSyncHandledForMatrix(
+        repository: CampusCoreRepository,
+        matrixId: String,
+        approvedTranscriptCodes: Set<String>
+    ) {
+        val cleanId = matrixId.trim()
+        if (cleanId.isEmpty()) return
+        val signature = buildTranscriptSyncSignature(approvedTranscriptCodes)
+        if (repository is InMemoryCampusRepository) {
+            synchronized(repository.lock) {
+                repository.dynamicGridSyncedTranscriptSignatureByMatrix[cleanId] = signature
+            }
+        }
+    }
+
+    /**
+     * Sincroniza automaticamente as disciplinas aprovadas do Histórico Escolar com a Grade Dinâmica
+     * quando o curso está mapeado e o usuário ainda não personalizou/limpou a matriz para o histórico atual.
+     */
+    fun syncTranscriptApprovedCodesIfNeeded(
+        repository: CampusCoreRepository,
+        resolution: DynamicMatrixResolution,
+        creReport: AcademicCreReport
+    ): Set<String> {
+        val matrix = resolution.matrix
+        val persisted = loadCompletedCodesWithLegacyFallback(matrix) { id ->
+            repository.getDynamicGridCompletedCodes(id)
+        }
+        if (!resolution.isCourseMatched) return persisted
+
+        val approvedCodes = extractApprovedTranscriptCodes(creReport)
+        if (approvedCodes.isEmpty()) return persisted
+
+        val signature = buildTranscriptSyncSignature(approvedCodes)
+        val alreadySyncedSignature = if (repository is InMemoryCampusRepository) {
+            synchronized(repository.lock) {
+                repository.dynamicGridSyncedTranscriptSignatureByMatrix[matrix.id]
+            }
+        } else {
+            null
+        }
+        if (alreadySyncedSignature == signature) {
+            return persisted
+        }
+
+        // Só aplica merge automático se a grade da matriz ainda não tiver marcações manuais
+        // (evita sobrescrever escolhas manuais do usuário), gravando a assinatura para que
+        // desmarcações ou "Limpar" posteriores sejam respeitados.
+        val computed = if (persisted.isEmpty()) {
+            computeTranscriptSyncCodesForMatrix(
+                matrix = matrix,
+                existingCompleted = persisted,
+                approvedTranscriptCodes = approvedCodes
+            )
+        } else {
+            persisted
+        }
+
+        if (computed != persisted && computed.isNotEmpty()) {
+            repository.saveDynamicGridCompletedCodes(
+                matrixId = matrix.id,
+                completedCodes = computed,
+                legacyIdsToClear = matrix.legacyIds
+            )
+        }
+        markTranscriptSyncHandledForMatrix(repository, matrix.id, approvedCodes)
+        return computed
+    }
+
     fun resolveMatrixForStudent(
         courseName: String,
         registrationNumber: String,
         earliestTranscriptSemester: String? = null,
         catalogCourses: List<UfopCourseCurriculum> = emptyList(),
-        campusHint: String? = null
+        campusHint: String? = null,
+        preferredCurriculumVersion: String? = null
     ): DynamicMatrixResolution {
         val cleanCourse = courseName.trim()
         val matchedCatalog = if (catalogCourses.isNotEmpty() && cleanCourse.isNotEmpty()) {
@@ -770,12 +909,30 @@ object DynamicCurriculumCatalog {
         } else {
             defaultMatrix
         }
+        val cleanPreferred = preferredCurriculumVersion?.trim()?.takeIf { it.isNotEmpty() }
+        val preferredMatrix = if (cleanPreferred != null && (match?.isCourseMatched == true)) {
+            val preferredNum = extractCurriculumNumber(cleanPreferred)
+            val preferredFormatted = formatCurriculumLabel(cleanPreferred)
+            candidateMatrices.firstOrNull { candidate ->
+                candidate.curriculumLabel.equals(cleanPreferred, ignoreCase = true) ||
+                    candidate.curriculumLabel.equals(preferredFormatted, ignoreCase = true) ||
+                    (preferredNum != null && extractCurriculumNumber(candidate.curriculumLabel) == preferredNum)
+            }
+        } else {
+            null
+        }
+        val finalMatrix = preferredMatrix ?: resolvedMatrix
+        val finalNote = if (preferredMatrix != null && preferredMatrix.id != resolvedMatrix.id) {
+            "Currículo ${preferredMatrix.curriculumLabel} selecionado na Matriz Curricular."
+        } else {
+            match?.note
+        }
         return DynamicMatrixResolution(
-            matrix = resolvedMatrix,
+            matrix = finalMatrix,
             studentEntryTerm = match?.studentEntryTerm?.toDomain(),
             isCourseMatched = match?.isCourseMatched ?: false,
-            isExactVersionMatch = match?.isExactVersionMatch ?: false,
-            note = match?.note
+            isExactVersionMatch = if (preferredMatrix != null) true else (match?.isExactVersionMatch ?: false),
+            note = finalNote
         )
     }
 
@@ -868,14 +1025,31 @@ object DynamicGridEngine {
             .sumOf { it.workloadHours }
     }
 
+    fun evaluateAll(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>
+    ): Map<String, DynamicCourseEvaluation> {
+        val states = curriculumEvaluateAllStatuses(matrix.toUniffi(), completedCodes.toList())
+        val indexed = LinkedHashMap<String, DynamicCourseEvaluation>(states.size)
+        for (state in states) {
+            val key = normalizeCode(state.code)
+            indexed[key] = DynamicCourseEvaluation(
+                code = state.code,
+                status = state.status.toDomain(),
+                missingPrerequisites = state.missingPrerequisites,
+                missingHours = state.missingHours.toInt()
+            )
+        }
+        return indexed
+    }
+
     fun missingPrerequisites(
         matrix: DynamicCurriculumMatrix,
         courseCode: String,
         completedCodes: Set<String>
     ): List<String> {
         val cleanCode = normalizeCode(courseCode)
-        val states = curriculumEvaluateAllStatuses(matrix.toUniffi(), completedCodes.toList())
-        return states.firstOrNull { normalizeCode(it.code) == cleanCode }?.missingPrerequisites ?: emptyList()
+        return evaluateAll(matrix, completedCodes)[cleanCode]?.missingPrerequisites ?: emptyList()
     }
 
     fun statusOf(

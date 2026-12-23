@@ -45,6 +45,7 @@ import br.ufop.campus.ui.theme.accessibleTextColor
 @Composable
 internal fun EnableAppLockDialog(
     biometricAvailable: Boolean,
+    isUpdating: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (password: String, allowBiometric: Boolean) -> Unit
 ) {
@@ -57,7 +58,7 @@ internal fun EnableAppLockDialog(
     var validationError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isUpdating) onDismiss() },
         title = {
             Text(
                 text = "Ativar bloqueio por senha",
@@ -82,6 +83,7 @@ internal fun EnableAppLockDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Nova senha (mín. 4 caracteres)") },
                     singleLine = true,
+                    enabled = !isUpdating,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(
@@ -106,6 +108,7 @@ internal fun EnableAppLockDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Confirmar senha") },
                     singleLine = true,
+                    enabled = !isUpdating,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     shape = RoundedCornerShape(16.dp)
                 )
@@ -136,6 +139,7 @@ internal fun EnableAppLockDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = allowBiometric,
+                            enabled = !isUpdating,
                             onCheckedChange = { allowBiometric = it },
                             modifier = Modifier.heightIn(min = minTouchTarget),
                             colors = campusSwitchColors()
@@ -155,6 +159,7 @@ internal fun EnableAppLockDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (isUpdating) return@Button
                     when {
                         password.trim().length < 4 -> {
                             validationError = "A senha deve ter pelo menos 4 caracteres."
@@ -167,15 +172,27 @@ internal fun EnableAppLockDialog(
                         }
                     }
                 },
+                enabled = !isUpdating,
                 modifier = Modifier.heightIn(min = minTouchTarget),
                 shape = RoundedCornerShape(22.dp)
             ) {
-                Text("Ativar")
+                if (isUpdating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ativando...")
+                } else {
+                    Text("Ativar")
+                }
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                enabled = !isUpdating,
                 modifier = Modifier.heightIn(min = minTouchTarget),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -188,8 +205,9 @@ internal fun EnableAppLockDialog(
 }
 @Composable
 internal fun DisableAppLockDialog(
+    isUpdating: Boolean = false,
     onDismiss: () -> Unit,
-    onVerifyAndDisable: (currentPassword: String) -> String?
+    onVerifyAndDisable: (currentPassword: String, onError: (String) -> Unit) -> Unit
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
@@ -198,7 +216,7 @@ internal fun DisableAppLockDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isUpdating) onDismiss() },
         title = {
             Text(
                 text = "Desativar bloqueio por senha",
@@ -222,10 +240,12 @@ internal fun DisableAppLockDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Senha atual") },
                     singleLine = true,
+                    enabled = !isUpdating,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(
                             onClick = { showPassword = !showPassword },
+                            enabled = !isUpdating,
                             modifier = Modifier.size(minTouchTarget)
                         ) {
                             Icon(
@@ -248,12 +268,17 @@ internal fun DisableAppLockDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    if (isUpdating) return@Button
                     if (currentPassword.isBlank()) {
                         errorText = "Informe sua senha atual."
                     } else {
-                        errorText = onVerifyAndDisable(currentPassword)
+                        errorText = null
+                        onVerifyAndDisable(currentPassword) { message ->
+                            errorText = message
+                        }
                     }
                 },
+                enabled = !isUpdating,
                 modifier = Modifier.heightIn(min = minTouchTarget),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StatusAbsentRed,
@@ -261,12 +286,23 @@ internal fun DisableAppLockDialog(
                 ),
                 shape = RoundedCornerShape(22.dp)
             ) {
-                Text("Desativar")
+                if (isUpdating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Verificando...")
+                } else {
+                    Text("Desativar")
+                }
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                enabled = !isUpdating,
                 modifier = Modifier.heightIn(min = minTouchTarget),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant

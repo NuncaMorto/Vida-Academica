@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,7 @@ internal fun DisciplineDetailBodyContent(
     accentColor: Color,
     accessibleAccent: Color,
     notesDraft: String,
+    hasUnsavedNotesChanges: Boolean,
     savedConfirmation: Boolean,
     historyExpanded: Boolean,
     slotsExpanded: Boolean,
@@ -63,6 +65,7 @@ internal fun DisciplineDetailBodyContent(
     newKind: String,
     newDateText: String,
     newTimeText: String,
+    isImportingSyllabus: Boolean,
     syllabusFeedbackMessage: String?,
     syllabusFeedbackTone: SyllabusFeedbackTone,
     confirmDeleteCourse: Boolean,
@@ -114,6 +117,7 @@ internal fun DisciplineDetailBodyContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, top = if (asSidePane) 18.dp else 6.dp)
             .navigationBarsPadding()
@@ -211,7 +215,6 @@ internal fun DisciplineDetailBodyContent(
         val slotsSummaryPill = "${scheduleSlots.size}"
         val completedAssessmentsCount = assessments.count { it.completed }
         val assessmentsSummaryPill = "$completedAssessmentsCount/${assessments.size}"
-        val hasUnsavedNotesChanges = notesDraft != detail.notes
         val notesSummaryPill = when {
             hasUnsavedNotesChanges -> "Editando"
             notesDraft.isBlank() -> "Sem notas"
@@ -288,6 +291,7 @@ internal fun DisciplineDetailBodyContent(
                 newKind = newKind,
                 newDateText = newDateText,
                 newTimeText = newTimeText,
+                isImportingSyllabus = isImportingSyllabus,
                 syllabusFeedbackMessage = syllabusFeedbackMessage,
                 syllabusFeedbackTone = syllabusFeedbackTone,
                 onToggleExpanded = onToggleAssessmentsExpanded,

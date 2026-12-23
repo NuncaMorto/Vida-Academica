@@ -470,7 +470,9 @@ class Slice1ContinuityAndMapTtlTest {
         val catalog: List<UfopCourseCurriculum> =
             UfopCurriculumCatalog.loadFromJsonString(assetFile!!.readText(Charsets.UTF_8))
 
-        val repo = InMemoryCampusRepository().apply { wipeAllUserDataForLogout() }
+        val repo = InMemoryCampusRepository(
+            configuredAdminPin = "TEST-ADMIN-PIN"
+        ).apply { wipeAllUserDataForLogout() }
         repo.saveStudentProfile(
             StudentProfile(
                 fullName = "Estudante Teste",
@@ -501,7 +503,7 @@ class Slice1ContinuityAndMapTtlTest {
             assertEquals("COM", vm.uiState.value.matchedCatalogCourse?.code)
 
             // Perfil abre Configurações e desbloqueia admin; Curso abre Métricas & CRE: nenhum sobrescreve o outro
-            repo.unlockAdminMode("UFOP2026")
+            repo.unlockAdminMode("TEST-ADMIN-PIN")
             vm.setVisibleDestination(ProfileDestination.SETTINGS, useTwoPane = false)
             vm.setCourseHubVisibleState(needsMetrics = true, needsAdmin = false)
             vm.refreshNow()

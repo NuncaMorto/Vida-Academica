@@ -244,6 +244,7 @@ internal struct DynamicGridContentView: View {
 
     var body: some View {
         let touchTarget = max(48, minTouch)
+        let evaluations = DynamicGridEngine.evaluateAll(matrix: matrix, completedCodes: completedSet)
         if isVerticalOrientation {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(1...max(1, matrix.totalPeriods), id: \.self) { period in
@@ -285,8 +286,7 @@ internal struct DynamicGridContentView: View {
                             ForEach(periodCourses) { course in
                                 DynamicGridCourseCard(
                                     course: course,
-                                    matrix: matrix,
-                                    completedSet: completedSet,
+                                    evaluation: evaluations[course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()],
                                     cardWidth: cardWidth,
                                     cardHeight: cardHeight,
                                     palette: palette,
@@ -338,8 +338,7 @@ internal struct DynamicGridContentView: View {
                             ForEach(periodCourses) { course in
                                 DynamicGridCourseCard(
                                     course: course,
-                                    matrix: matrix,
-                                    completedSet: completedSet,
+                                    evaluation: evaluations[course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()],
                                     cardWidth: cardWidth,
                                     cardHeight: cardHeight,
                                     palette: palette,
@@ -359,8 +358,7 @@ internal struct DynamicGridContentView: View {
 
 internal struct DynamicGridCourseCard: View {
     let course: DynamicCourseNode
-    let matrix: DynamicCurriculumMatrix
-    let completedSet: Set<String>
+    let evaluation: DynamicCourseEvaluation?
     let cardWidth: CGFloat
     let cardHeight: CGFloat
     let palette: DynamicGridSemanticPalette
@@ -370,8 +368,8 @@ internal struct DynamicGridCourseCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let status = DynamicGridEngine.status(for: course, matrix: matrix, completedCodes: completedSet)
-        let missing = DynamicGridEngine.missingPrerequisites(for: course, completedCodes: completedSet)
+        let status = evaluation?.status ?? .available
+        let missing = evaluation?.missingPrerequisites ?? []
 
         let stateColor: Color = {
             switch status {

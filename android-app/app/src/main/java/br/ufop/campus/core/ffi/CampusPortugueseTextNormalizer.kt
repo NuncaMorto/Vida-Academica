@@ -9,22 +9,147 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val NORMALIZE_CACHE_MAX_SIZE = 4096
 private val normalizedTextCache = ConcurrentHashMap<String, String>(512)
+private val WHITESPACE_SPLIT_REGEX = Regex("""\s+""")
+
+private val EXTRA_PRESERVED_ACRONYMS: Set<String> = setOf(
+    "AB", "CD", "EF", "QA", "TI", "BD", "SO", "UI", "UX", "IA", "AI", "ML", "DL",
+    "IC", "CG", "RC", "SD", "LP", "ES", "SI", "RH", "CI",
+    "TCC", "EAD", "POO", "PID", "CLP", "PLC", "CAD", "CAM", "CNC",
+    "API", "SQL", "HTTP", "HTTPS", "JSON", "HTML", "CSS", "XML", "PDF", "JWT",
+    "SSH", "TCP", "UDP", "DNS", "CLI", "SDK", "FFI", "JVM", "CPU", "GPU", "RAM", "ROM",
+    "LED", "IOT", "NLP", "LLM", "RU", "PET", "ENEM", "SISU", "ABNT", "NBR", "ISO",
+    "IEEE", "ACM", "DNA", "RNA", "ATP", "SUS", "OMS", "ONU", "OAB", "CREA",
+    "BCC", "UFOP", "ICEB", "ICEA", "ICHS", "ICSA", "NTI", "CGTI",
+    "PROGRAD", "PROPP", "PROEX", "PRACE",
+    "DECOM", "DECAT", "DEFIS", "DEMAT", "DEQUI", "DEPRO", "DECIV", "DEMEC",
+    "DEGEO", "DEMIN", "DEMET", "DEAMB", "DEELT", "DECEA", "DECSI", "DEENP"
+)
+
+private val PORTUGUESE_LOWERCASE_PARTICLES: Set<String> = setOf(
+    "A", "O", "E", "AS", "OS", "AO", "AOS", "DE", "DA", "DO", "DAS", "DOS",
+    "EM", "NA", "NO", "NAS", "NOS", "OU", "UM", "UMA", "SE", "COM", "POR",
+    "PARA", "PELA", "PELO", "SOB", "SEM"
+)
+
+private val TITLE_ABBREVIATION_PREFIXES: Set<String> = setOf(
+    "prof", "profa", "dr", "dra", "sr", "sra", "eng", "me", "msc", "phd"
+)
 
 internal fun stripDiacriticsLower(value: String): String =
     rustStripDiacriticsLower(value)
 
 /**
  * Normaliza textos acadêmicos da UFOP (Atestados, Históricos, nomes de cursos e disciplinas),
- * aplicando Title Case em português e restaurando acentuação, cedilhas e crases.
+ * aplicando Title Case em português e restaurando acentuação, cedilhas e crases, preservando
+ * siglas conhecidas (ex.: `AB`, `QA`, `TCC`, `II`, `BCC`, `DECOM`) e siglas curtas em caixa alta
+ * digitadas pelo estudante em textos com capitalização mista.
  */
 fun normalizeUfopPortugueseText(raw: String): String {
     if (raw.isBlank()) return ""
     normalizedTextCache[raw]?.let { return it }
-    val normalized = rustNormalizeUfopPortugueseText(raw)
+    val rustNormalized = rustNormalizeUfopPortugueseText(raw)
+    val normalized = restorePreservedAcronyms(raw = raw, normalized = rustNormalized)
     if (normalizedTextCache.size < NORMALIZE_CACHE_MAX_SIZE) {
         normalizedTextCache[raw] = normalized
     }
     return normalized
+}
+
+private fun hasMixedCaseProseContext(rawTokens: List<String>): Boolean {
+    return rawTokens.any { token ->
+        val core = extractAlnumCore(token) ?: return@any false
+        val hasLower = core.any { it.isLowerCase() }
+        if (!hasLower) return@any false
+        if (core.any { it.isDigit() }) return@any false
+        val asciiLower = rustStripDiacriticsLower(core)
+        val isAbbrev = token.contains('.') && asciiLower in TITLE_ABBREVIATION_PREFIXES
+        !isAbbrev && core.length >= 2
+    }
+}
+
+private fun extractAlnumCore(token: String): String? {
+    val first = token.indexOfFirst { it.isLetterOrDigit() }
+    if (first < 0) return null
+    val last = token.indexOfLast { it.isLetterOrDigit() }
+    return token.substring(first, last + 1)
+}
+
+private fun isAsciiUpperAcronymCore(core: String): Boolean =
+    core.length in 2..5 && core.all { it in 'A'..'Z' }
+
+private fun restoreAcronymsInSubTokens(
+    rawToken: String,
+    normalizedToken: String,
+    preserveUserShortUpper: Boolean
+): String {
+    if (rawToken == normalizedToken) return normalizedToken
+    val delimiterRegex = Regex("""[-/]""")
+    val rawParts = rawToken.split(delimiterRegex)
+    val normParts = normalizedToken.split(delimiterRegex)
+    if (rawParts.size != normParts.size) {
+        return restoreSingleTokenAcronym(rawToken, normalizedToken, preserveUserShortUpper)
+    }
+    if (rawParts.size == 1) {
+        return restoreSingleTokenAcronym(rawToken, normalizedToken, preserveUserShortUpper)
+    }
+    val delimiters = delimiterRegex.findAll(normalizedToken).map { it.value }.toList()
+    val sb = StringBuilder(normalizedToken.length)
+    for (i in normParts.indices) {
+        if (i > 0) sb.append(delimiters[i - 1])
+        sb.append(restoreSingleTokenAcronym(rawParts[i], normParts[i], preserveUserShortUpper))
+    }
+    return sb.toString()
+}
+
+private fun restoreSingleTokenAcronym(
+    rawToken: String,
+    normalizedToken: String,
+    preserveUserShortUpper: Boolean
+): String {
+    val normFirst = normalizedToken.indexOfFirst { it.isLetterOrDigit() }
+    if (normFirst < 0) return normalizedToken
+    val normLast = normalizedToken.indexOfLast { it.isLetterOrDigit() }
+    val normPrefix = normalizedToken.substring(0, normFirst)
+    val normCore = normalizedToken.substring(normFirst, normLast + 1)
+    val normSuffix = normalizedToken.substring(normLast + 1)
+
+    val normCoreUpper = normCore.uppercase()
+    if (normCoreUpper in EXTRA_PRESERVED_ACRONYMS && normCore != normCoreUpper) {
+        return "$normPrefix$normCoreUpper$normSuffix"
+    }
+
+    if (preserveUserShortUpper) {
+        val rawCore = extractAlnumCore(rawToken)
+        if (rawCore != null &&
+            isAsciiUpperAcronymCore(rawCore) &&
+            rawCore !in PORTUGUESE_LOWERCASE_PARTICLES &&
+            normCore.equals(rawCore, ignoreCase = true)
+        ) {
+            return "$normPrefix$rawCore$normSuffix"
+        }
+    }
+    return normalizedToken
+}
+
+private fun restorePreservedAcronyms(raw: String, normalized: String): String {
+    val rawTokens = raw.trim().split(WHITESPACE_SPLIT_REGEX).filter { it.isNotEmpty() }
+    val normTokens = normalized.trim().split(WHITESPACE_SPLIT_REGEX).filter { it.isNotEmpty() }
+    if (rawTokens.size != normTokens.size || normTokens.isEmpty()) {
+        return normalized
+    }
+    val preserveUserShortUpper = hasMixedCaseProseContext(rawTokens)
+    var changed = false
+    val result = ArrayList<String>(normTokens.size)
+    for (i in normTokens.indices) {
+        val updated = restoreAcronymsInSubTokens(
+            rawToken = rawTokens[i],
+            normalizedToken = normTokens[i],
+            preserveUserShortUpper = preserveUserShortUpper
+        )
+        if (updated != normTokens[i]) changed = true
+        result.add(updated)
+    }
+    return if (changed) result.joinToString(" ") else normalized
 }
 
 internal fun deriveCourseCodeFallback(
@@ -52,5 +177,8 @@ fun extractDepartmentAcronym(raw: String): String =
  * "Trabalho Circuitos Digitais") mantendo siglas (EDO, P1, P2, TP1, TCC, BCC721),
  * algarismos romanos (I..XII) e partículas em minúsculo (de, da, do, em).
  */
-fun formatAcademicAssessmentTitle(raw: String): String =
-    rustFormatAcademicAssessmentTitle(raw)
+fun formatAcademicAssessmentTitle(raw: String): String {
+    if (raw.isBlank()) return ""
+    val rustFormatted = rustFormatAcademicAssessmentTitle(raw)
+    return restorePreservedAcronyms(raw = raw, normalized = rustFormatted)
+}

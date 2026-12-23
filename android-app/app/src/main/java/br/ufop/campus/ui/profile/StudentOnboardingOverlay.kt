@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -101,6 +102,11 @@ fun StudentOnboardingOverlay(
     val initialProfile = remember { repository.getStudentProfile() }
 
     var currentStep by rememberSaveable { mutableStateOf(OnboardingStep.PROFILE_AND_ATTESTATION) }
+    val bodyScrollState = rememberScrollState()
+
+    LaunchedEffect(currentStep) {
+        bodyScrollState.scrollTo(0)
+    }
 
     var fullName by rememberSaveable { mutableStateOf(initialProfile.fullName) }
     var courseName by rememberSaveable {
@@ -224,8 +230,11 @@ fun StudentOnboardingOverlay(
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val savedPath = copyUriToProfileAvatarFile(context, uri)
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                copyUriToProfileAvatarFile(context, uri)
+            }
             if (savedPath != null) {
                 avatarPath = savedPath
                 avatarRevision += 1
@@ -481,7 +490,7 @@ fun StudentOnboardingOverlay(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(bodyScrollState),
                 contentAlignment = Alignment.TopCenter
             ) {
                 Column(

@@ -30,9 +30,32 @@ data class MapRect2D(
 object CampusMapMath {
     const val MIN_ZOOM_DP_PER_METER = 0.18f
     const val MAX_ZOOM_DP_PER_METER = 18.0f
+    private const val DEFAULT_ZOOM_DP_PER_METER = 1.2f
+
+    private fun safeDensityOrDefault(density: Float): Float =
+        if (density.isFinite()) density.coerceAtLeast(0.5f) else 1.0f
+
+    private fun sanitizeTransform(transform: MapViewportTransform): MapViewportTransform {
+        val safeOffsetX = if (transform.offsetX.isFinite()) transform.offsetX else 0f
+        val safeOffsetY = if (transform.offsetY.isFinite()) transform.offsetY else 0f
+        val safeZoom = clampZoom(transform.zoomDpPerMeter)
+        return if (
+            safeOffsetX == transform.offsetX &&
+            safeOffsetY == transform.offsetY &&
+            safeZoom == transform.zoomDpPerMeter
+        ) {
+            transform
+        } else {
+            MapViewportTransform(
+                offsetX = safeOffsetX,
+                offsetY = safeOffsetY,
+                zoomDpPerMeter = safeZoom
+            )
+        }
+    }
 
     fun clampZoom(zoomDpPerMeter: Float): Float {
-        if (!zoomDpPerMeter.isFinite()) return 1.2f
+        if (!zoomDpPerMeter.isFinite()) return DEFAULT_ZOOM_DP_PER_METER
         return zoomDpPerMeter.coerceIn(MIN_ZOOM_DP_PER_METER, MAX_ZOOM_DP_PER_METER)
     }
 
@@ -43,10 +66,13 @@ object CampusMapMath {
         transform: MapViewportTransform,
         density: Float
     ): MapPoint2D {
-        val scale = clampZoom(transform.zoomDpPerMeter) * density.coerceAtLeast(0.5f)
+        val safeTransform = sanitizeTransform(transform)
+        val safeX = if (mapX.isFinite()) mapX else 0f
+        val safeY = if (mapY.isFinite()) mapY else 0f
+        val scale = clampZoom(safeTransform.zoomDpPerMeter) * safeDensityOrDefault(density)
         return MapPoint2D(
-            x = mapX * scale + transform.offsetX,
-            y = mapY * scale + transform.offsetY
+            x = safeX * scale + safeTransform.offsetX,
+            y = safeY * scale + safeTransform.offsetY
         )
     }
 
@@ -57,10 +83,13 @@ object CampusMapMath {
         transform: MapViewportTransform,
         density: Float
     ): MapPoint2D {
-        val scale = clampZoom(transform.zoomDpPerMeter) * density.coerceAtLeast(0.5f)
+        val safeTransform = sanitizeTransform(transform)
+        val safeX = if (screenX.isFinite()) screenX else 0f
+        val safeY = if (screenY.isFinite()) screenY else 0f
+        val scale = clampZoom(safeTransform.zoomDpPerMeter) * safeDensityOrDefault(density)
         return MapPoint2D(
-            x = (screenX - transform.offsetX) / scale,
-            y = (screenY - transform.offsetY) / scale
+            x = (safeX - safeTransform.offsetX) / scale,
+            y = (safeY - safeTransform.offsetY) / scale
         )
     }
 
@@ -74,17 +103,36 @@ object CampusMapMath {
         centroidY: Float,
         density: Float
     ): MapViewportTransform {
+        val safeCurrent = sanitizeTransform(current)
+        if (!panDeltaX.isFinite() ||
+            !panDeltaY.isFinite() ||
+            !zoomFactor.isFinite() ||
+            zoomFactor <= 0f ||
+            !centroidX.isFinite() ||
+            !centroidY.isFinite() ||
+            !density.isFinite()
+        ) {
+            return safeCurrent
+        }
         val safeDensity = density.coerceAtLeast(0.5f)
-        val oldScale = clampZoom(current.zoomDpPerMeter) * safeDensity
-        val newZoom = clampZoom(current.zoomDpPerMeter * zoomFactor)
+        val oldScale = clampZoom(safeCurrent.zoomDpPerMeter) * safeDensity
+        val candidateZoom = safeCurrent.zoomDpPerMeter * zoomFactor
+        if (!candidateZoom.isFinite()) return safeCurrent
+        val newZoom = clampZoom(candidateZoom)
         val newScale = newZoom * safeDensity
 
-        val anchorMapX = (centroidX - current.offsetX) / oldScale
-        val anchorMapY = (centroidY - current.offsetY) / oldScale
+        val anchorMapX = (centroidX - safeCurrent.offsetX) / oldScale
+        val anchorMapY = (centroidY - safeCurrent.offsetY) / oldScale
+        val newOffsetX = centroidX - anchorMapX * newScale + panDeltaX
+        val newOffsetY = centroidY - anchorMapY * newScale + panDeltaY
+
+        if (!newOffsetX.isFinite() || !newOffsetY.isFinite() || !newZoom.isFinite()) {
+            return safeCurrent
+        }
 
         return MapViewportTransform(
-            offsetX = centroidX - anchorMapX * newScale + panDeltaX,
-            offsetY = centroidY - anchorMapY * newScale + panDeltaY,
+            offsetX = newOffsetX,
+            offsetY = newOffsetY,
             zoomDpPerMeter = newZoom
         )
     }
@@ -101,32 +149,69 @@ object CampusMapMath {
         startInsetDp: Float = 0f,
         endInsetDp: Float = 0f
     ): MapViewportTransform {
-        val safeDensity = density.coerceAtLeast(0.5f)
-        val safeW = max(1f, viewportWidthPx)
-        val safeH = max(1f, viewportHeightPx)
-        val padPx = paddingDp * safeDensity
-        val startPadPx = if (startInsetDp > 0f) max(padPx, startInsetDp * safeDensity + padPx * 0.5f) else padPx
-        val endPadPx = if (endInsetDp > 0f) max(padPx, endInsetDp * safeDensity + padPx * 0.5f) else padPx
-        val topPadPx = if (topInsetDp > 0f) max(padPx, topInsetDp * safeDensity + 12f * safeDensity) else padPx
-        val bottomPadPx = if (bottomInsetDp > 0f) max(padPx, bottomInsetDp * safeDensity + 12f * safeDensity) else padPx
+        val safeDensity = safeDensityOrDefault(density)
+        val safeW = if (viewportWidthPx.isFinite()) max(1f, viewportWidthPx) else 1f
+        val safeH = if (viewportHeightPx.isFinite()) max(1f, viewportHeightPx) else 1f
+        val safePaddingDp = if (paddingDp.isFinite()) max(0f, paddingDp) else 36f
+        val safeTopInset = if (topInsetDp.isFinite()) max(0f, topInsetDp) else 0f
+        val safeBottomInset = if (bottomInsetDp.isFinite()) max(0f, bottomInsetDp) else 0f
+        val safeStartInset = if (startInsetDp.isFinite()) max(0f, startInsetDp) else 0f
+        val safeEndInset = if (endInsetDp.isFinite()) max(0f, endInsetDp) else 0f
+
+        val padPx = safePaddingDp * safeDensity
+        val startPadPx = if (safeStartInset > 0f) max(padPx, safeStartInset * safeDensity + padPx * 0.5f) else padPx
+        val endPadPx = if (safeEndInset > 0f) max(padPx, safeEndInset * safeDensity + padPx * 0.5f) else padPx
+        val topPadPx = if (safeTopInset > 0f) max(padPx, safeTopInset * safeDensity + 12f * safeDensity) else padPx
+        val bottomPadPx = if (safeBottomInset > 0f) max(padPx, safeBottomInset * safeDensity + 12f * safeDensity) else padPx
 
         val availW = max(24f, safeW - startPadPx - endPadPx)
         val availH = max(24f, safeH - topPadPx - bottomPadPx)
+        val centerScreenX = startPadPx + availW * 0.5f
+        val centerScreenY = topPadPx + availH * 0.5f
 
-        val spanX = max(8f, bounds.maxX - bounds.minX)
-        val spanY = max(8f, bounds.maxY - bounds.minY)
+        if (!bounds.minX.isFinite() ||
+            !bounds.minY.isFinite() ||
+            !bounds.maxX.isFinite() ||
+            !bounds.maxY.isFinite()
+        ) {
+            val safeCenterX = if (centerScreenX.isFinite()) centerScreenX else 0f
+            val safeCenterY = if (centerScreenY.isFinite()) centerScreenY else 0f
+            return MapViewportTransform(
+                offsetX = safeCenterX,
+                offsetY = safeCenterY,
+                zoomDpPerMeter = DEFAULT_ZOOM_DP_PER_METER
+            )
+        }
+
+        val lowX = min(bounds.minX, bounds.maxX)
+        val highX = max(bounds.minX, bounds.maxX)
+        val lowY = min(bounds.minY, bounds.maxY)
+        val highY = max(bounds.minY, bounds.maxY)
+
+        val rawSpanX = highX - lowX
+        val rawSpanY = highY - lowY
+        val spanX = if (rawSpanX.isFinite()) max(8f, rawSpanX) else 8f
+        val spanY = if (rawSpanY.isFinite()) max(8f, rawSpanY) else 8f
         val targetScalePxPerMeter = min(availW / spanX, availH / spanY)
         val targetZoom = clampZoom(targetScalePxPerMeter / safeDensity)
         val finalScale = targetZoom * safeDensity
 
-        val centerMapX = (bounds.minX + bounds.maxX) * 0.5f
-        val centerMapY = (bounds.minY + bounds.maxY) * 0.5f
-        val centerScreenX = startPadPx + availW * 0.5f
-        val centerScreenY = topPadPx + availH * 0.5f
+        val centerMapX = lowX + (highX - lowX) * 0.5f
+        val centerMapY = lowY + (highY - lowY) * 0.5f
+        val offsetX = centerScreenX - centerMapX * finalScale
+        val offsetY = centerScreenY - centerMapY * finalScale
+
+        if (!offsetX.isFinite() || !offsetY.isFinite() || !targetZoom.isFinite()) {
+            return MapViewportTransform(
+                offsetX = 0f,
+                offsetY = 0f,
+                zoomDpPerMeter = DEFAULT_ZOOM_DP_PER_METER
+            )
+        }
 
         return MapViewportTransform(
-            offsetX = centerScreenX - centerMapX * finalScale,
-            offsetY = centerScreenY - centerMapY * finalScale,
+            offsetX = offsetX,
+            offsetY = offsetY,
             zoomDpPerMeter = targetZoom
         )
     }
@@ -140,8 +225,11 @@ object CampusMapMath {
         textWidthPx: Float,
         marginPx: Float = 8f
     ): Boolean {
+        if (!bboxMinX.isFinite() || !bboxMaxX.isFinite() || !textWidthPx.isFinite() || !marginPx.isFinite()) {
+            return false
+        }
         if (textWidthPx <= 0f) return false
-        val scale = clampZoom(zoomDpPerMeter) * density.coerceAtLeast(0.5f)
+        val scale = clampZoom(zoomDpPerMeter) * safeDensityOrDefault(density)
         val polyScreenWidthPx = (bboxMaxX - bboxMinX) * scale
         return polyScreenWidthPx >= (textWidthPx + marginPx)
     }
@@ -154,9 +242,9 @@ object CampusMapMath {
         density: Float,
         marginPx: Float = 48f
     ): MapRect2D {
-        val safeW = max(1f, viewportWidthPx)
-        val safeH = max(1f, viewportHeightPx)
-        val safeMargin = max(0f, marginPx)
+        val safeW = if (viewportWidthPx.isFinite()) max(1f, viewportWidthPx) else 1f
+        val safeH = if (viewportHeightPx.isFinite()) max(1f, viewportHeightPx) else 1f
+        val safeMargin = if (marginPx.isFinite()) max(0f, marginPx) else 48f
         val topLeft = screenToMap(-safeMargin, -safeMargin, transform, density)
         val bottomRight = screenToMap(safeW + safeMargin, safeH + safeMargin, transform, density)
         return MapRect2D(

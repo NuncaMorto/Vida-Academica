@@ -96,6 +96,36 @@ class CampusPortugueseTextNormalizerTest {
     }
 
     @Test
+    fun normalizeUfopPortugueseText_preservesShortAcronymsAndUserUppercaseTokens() {
+        assertEquals("Cálculo QA", normalizeUfopPortugueseText("Calculo QA"))
+        assertEquals("Cálculo QA", normalizeUfopPortugueseText("CALCULO QA"))
+        assertEquals(
+            "QUI022 - Química Geral Experimental AB",
+            normalizeUfopPortugueseText("QUI022 - Química Geral Experimental AB")
+        )
+        assertEquals(
+            "Química Geral Experimental AB",
+            normalizeUfopPortugueseText("QUIMICA GERAL EXPERIMENTAL AB")
+        )
+        assertEquals(
+            "Projeto de TCC II em IA no DECOM",
+            normalizeUfopPortugueseText("PROJETO DE TCC II EM IA NO DECOM")
+        )
+        assertEquals(
+            "Seminário de BCC e UX/UI",
+            normalizeUfopPortugueseText("Seminario de BCC e UX/UI")
+        )
+        assertEquals(
+            "Laboratório de FPGA e NLP",
+            normalizeUfopPortugueseText("Laboratorio de FPGA e NLP")
+        )
+        assertEquals(
+            "Prova de QA e AB",
+            formatAcademicAssessmentTitle("PROVA DE QA E AB")
+        )
+    }
+
+    @Test
     fun stripDiacriticsLower_andDeriveCourseCodeFallback_coverAllStrategies() {
         assertEquals("programacao avancada", stripDiacriticsLower("Programação Avançada"))
 

@@ -69,7 +69,7 @@ object DemoSeedBootstrap {
             departmentId = deptFor("decat"),
             name = "CAT411 - Introdução à Aquisição de Dados e Controle",
             professor = "Prof. Dr. Marcelo Tavares",
-            workloadHours = 60,
+            workloadHours = 30,
             colorOverrideHex = "#7C3AED"
         )
         val fis106 = repository.createCourse(
@@ -93,7 +93,7 @@ object DemoSeedBootstrap {
             departmentId = deptFor("dequi"),
             name = "QUI075 - Química Geral B",
             professor = "Profa. Dra. Camila Nogueira",
-            workloadHours = 60,
+            workloadHours = 30,
             colorOverrideHex = "#E11D48"
         )
         val qui022 = repository.createCourse(
@@ -105,23 +105,27 @@ object DemoSeedBootstrap {
             colorOverrideHex = "#059669"
         )
 
-        // Horários semanais distribuídos de segunda a sexta (ICEB e Escola de Minas)
-        val bccMon = repository.addScheduleSlot(bcc704.courseId, 1, "08:00", "09:40", "ICEB (III)", "Lab 02", "ICEB III · Lab 02")
-        repository.addScheduleSlot(bcc704.courseId, 3, "08:00", "09:40", "ICEB (III)", "Lab 02", "ICEB III · Lab 02")
+        // Horários semanais alinhados às ofertas oficiais 2026/2 (Planejador Semestral ↔ Grade Semanal)
+        // BCC704 (Turma 21T+P) · SEG/QUA 21:00–22:40
+        val bccMon = repository.addScheduleSlot(bcc704.courseId, 1, "21:00", "22:40", "Bloco de Salas de Aula", "Sala 204", "BSA · 204")
+        repository.addScheduleSlot(bcc704.courseId, 3, "21:00", "22:40", "Bloco de Salas de Aula", "Sala 204", "BSA · 204")
 
-        repository.addScheduleSlot(fis106.courseId, 1, "10:00", "11:40", "ICEB (I)", "Sala 104", "ICEB I · 104")
-        val fisWed = repository.addScheduleSlot(fis106.courseId, 3, "10:00", "11:40", "ICEB (I)", "Sala 104", "ICEB I · 104")
+        // FIS106 (Turma 90T) · SEG/QUA 10:10–12:00
+        repository.addScheduleSlot(fis106.courseId, 1, "10:10", "12:00", "ICEB (I)", "Sala 104", "ICEB I · 104")
+        val fisWed = repository.addScheduleSlot(fis106.courseId, 3, "10:10", "12:00", "ICEB (I)", "Sala 104", "ICEB I · 104")
 
-        val mtmTue = repository.addScheduleSlot(mtm123.courseId, 2, "08:00", "09:40", "ICEB (I)", "Sala 202", "ICEB I · 202")
-        repository.addScheduleSlot(mtm123.courseId, 4, "08:00", "09:40", "ICEB (I)", "Sala 202", "ICEB I · 202")
+        // MTM123 (Turma 4T) · TER/QUI 08:20–10:10
+        val mtmTue = repository.addScheduleSlot(mtm123.courseId, 2, "08:20", "10:10", "ICEB (I)", "Sala 202", "ICEB I · 202")
+        repository.addScheduleSlot(mtm123.courseId, 4, "08:20", "10:10", "ICEB (I)", "Sala 202", "ICEB I · 202")
 
-        repository.addScheduleSlot(cat411.courseId, 2, "10:00", "11:40", "Escola de Minas", "Lab Automação", "EM · Lab Auto")
-        repository.addScheduleSlot(cat411.courseId, 4, "10:00", "11:40", "Escola de Minas", "Lab Automação", "EM · Lab Auto")
+        // QUI075 (Turma 11T) · TER 10:10–12:00
+        repository.addScheduleSlot(qui075.courseId, 2, "10:10", "12:00", "ICEB (II)", "Sala 108", "ICEB II · 108")
 
-        repository.addScheduleSlot(qui075.courseId, 3, "13:30", "15:10", "ICEB (II)", "Sala 108", "ICEB II · 108")
-        repository.addScheduleSlot(qui075.courseId, 5, "13:30", "15:10", "ICEB (II)", "Sala 108", "ICEB II · 108")
+        // CAT411 (Turma 11T+P) · TER 19:00–20:40
+        repository.addScheduleSlot(cat411.courseId, 2, "19:00", "20:40", "Escola de Minas", "Lab Automação", "EM · Lab Auto")
 
-        repository.addScheduleSlot(qui022.courseId, 5, "15:20", "17:00", "ICEB (II)", "Lab Química 02", "ICEB II · Lab 02")
+        // QUI022 (Turma 5P) · SEX 08:20–10:10
+        repository.addScheduleSlot(qui022.courseId, 5, "08:20", "10:10", "ICEB (II)", "Lab Química 02", "ICEB II · Lab 02")
 
         // Registra algumas faltas realistas no passado para enriquecer o painel de frequência
         runCatching {
@@ -131,13 +135,13 @@ object DemoSeedBootstrap {
         }
 
         // Avaliações: entrega amanhã (ativa o Radar de Prazos na Home) + provas e trabalhos futuros/concluídos
-        val p1Mtm = repository.createAssessment(mtm123.courseId, "Prova 1 — Integrais Múltiplas", "Prova", today.minusDays(12).toString(), "08:00")
+        val p1Mtm = repository.createAssessment(mtm123.courseId, "Prova 1 — Integrais Múltiplas", "Prova", today.minusDays(12).toString(), "08:20")
         repository.toggleAssessmentCompleted(p1Mtm.id, true)
         val p1Bcc = repository.createAssessment(bcc704.courseId, "Trabalho Prático 1 — Listas e Filas", "Trabalho", today.minusDays(6).toString(), "23:59")
         repository.toggleAssessmentCompleted(p1Bcc.id, true)
 
         repository.createAssessment(cat411.courseId, "Relatório de Sensores e Sinais", "Trabalho", today.plusDays(1).toString(), "23:59")
-        repository.createAssessment(fis106.courseId, "Prova 2 — Dinâmica e Conservação", "Prova", today.plusDays(4).toString(), "10:00")
+        repository.createAssessment(fis106.courseId, "Prova 2 — Dinâmica e Conservação", "Prova", today.plusDays(4).toString(), "10:10")
         repository.createAssessment(bcc704.courseId, "Trabalho Prático 2 — Árvores Balanceadas", "Trabalho", today.plusDays(9).toString(), "23:59")
         repository.createAssessment(qui075.courseId, "Lista 3 — Equilíbrio Químico", "Atividade", today.plusDays(6).toString(), "18:00")
 
@@ -181,10 +185,10 @@ object DemoSeedBootstrap {
               "semester": "$DEMO_SEMESTER",
               "ownerName": "Marina Costa",
               "slots": [
-                {"courseCode":"BCC704","courseName":"Algoritmos e Estruturas de Dados","dayOfWeek":1,"startTime":"08:00","endTime":"09:40","location":"ICEB III · Lab 02","colorHex":"#1E6FD9"},
-                {"courseCode":"BCC704","courseName":"Algoritmos e Estruturas de Dados","dayOfWeek":3,"startTime":"08:00","endTime":"09:40","location":"ICEB III · Lab 02","colorHex":"#1E6FD9"},
-                {"courseCode":"MTM123","courseName":"Cálculo Diferencial e Integral II","dayOfWeek":2,"startTime":"08:00","endTime":"09:40","location":"ICEB I · 202","colorHex":"#D97706"},
-                {"courseCode":"MTM123","courseName":"Cálculo Diferencial e Integral II","dayOfWeek":4,"startTime":"08:00","endTime":"09:40","location":"ICEB I · 202","colorHex":"#D97706"},
+                {"courseCode":"BCC704","courseName":"Algoritmos e Estruturas de Dados","dayOfWeek":1,"startTime":"21:00","endTime":"22:40","location":"BSA · 204","colorHex":"#1E6FD9"},
+                {"courseCode":"BCC704","courseName":"Algoritmos e Estruturas de Dados","dayOfWeek":3,"startTime":"21:00","endTime":"22:40","location":"BSA · 204","colorHex":"#1E6FD9"},
+                {"courseCode":"MTM123","courseName":"Cálculo Diferencial e Integral II","dayOfWeek":2,"startTime":"08:20","endTime":"10:10","location":"ICEB I · 202","colorHex":"#D97706"},
+                {"courseCode":"MTM123","courseName":"Cálculo Diferencial e Integral II","dayOfWeek":4,"startTime":"08:20","endTime":"10:10","location":"ICEB I · 202","colorHex":"#D97706"},
                 {"courseCode":"FIS107","courseName":"Fundamentos de Termodinâmica","dayOfWeek":2,"startTime":"13:30","endTime":"15:10","location":"ICEB I · 108","colorHex":"#0D9488"}
               ]
             }

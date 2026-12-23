@@ -167,7 +167,10 @@ fun TimetableModalScreen(
         repository.listAvailableSemesters().ifEmpty { listOf("2026.2") }
     }
     val profileActiveSemester = studentProfile.activeSemester.ifBlank { availableSemesters.first() }
-    var selectedSemester by remember {
+    var lastSyncedProfileSemester by rememberSaveable {
+        mutableStateOf(profileActiveSemester)
+    }
+    var selectedSemester by rememberSaveable {
         mutableStateOf(profileActiveSemester)
     }
     val effectiveSemester = if (selectedSemester in availableSemesters) {
@@ -179,18 +182,18 @@ fun TimetableModalScreen(
     val friendSchedules = remember(mutationVersion) {
         repository.listFriendSchedules()
     }
-    var selectedFriendId by remember { mutableStateOf<String?>(initialFriendId) }
+    var selectedFriendId by rememberSaveable { mutableStateOf<String?>(initialFriendId) }
 
-    LaunchedEffect(profileActiveSemester) {
-        selectedSemester = profileActiveSemester
-    }
-
-    LaunchedEffect(isVisibleInForeground) {
-        if (isVisibleInForeground) {
-            selectedSemester = profileActiveSemester
-            if (initialFriendId == null) {
-                selectedFriendId = null
-            }
+    LaunchedEffect(profileActiveSemester, availableSemesters) {
+        val resolved = resolveTimetableSemesterAfterProfileUpdate(
+            currentSelectedSemester = selectedSemester,
+            previousProfileSemester = lastSyncedProfileSemester,
+            newProfileSemester = profileActiveSemester,
+            availableSemesters = availableSemesters
+        )
+        lastSyncedProfileSemester = profileActiveSemester
+        if (selectedSemester != resolved) {
+            selectedSemester = resolved
         }
     }
     val activeFriend: FriendScheduleInfo? = remember(selectedFriendId, friendSchedules) {
@@ -210,11 +213,14 @@ fun TimetableModalScreen(
         buildDisplayedTimetableRows(timetable.rows, displayDays, showFullDayGrid)
     }
 
-    var showImportFriendDialog by remember { mutableStateOf(false) }
-    var showShareDialog by remember { mutableStateOf(false) }
-    var activeQrSheetTab by remember { mutableStateOf<GradeQrTab?>(null) }
+    var showImportFriendDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    var activeQrSheetTab by rememberSaveable { mutableStateOf<GradeQrTab?>(null) }
     var pendingIncomingPreview by remember { mutableStateOf<IncomingGradePreview?>(null) }
-    var friendPendingRemoval by remember { mutableStateOf<FriendScheduleInfo?>(null) }
+    var friendPendingRemovalId by rememberSaveable { mutableStateOf<String?>(null) }
+    val friendPendingRemoval: FriendScheduleInfo? = remember(friendPendingRemovalId, friendSchedules) {
+        friendPendingRemovalId?.let { id -> friendSchedules.find { it.id == id } }
+    }
     var selectedCellDetail by remember { mutableStateOf<SelectedTimetableCellDetail?>(null) }
     var pendingExportJson by remember { mutableStateOf("") }
     var pendingSuggestedFilename by remember { mutableStateOf("grade_ufop.ufopgrade") }
@@ -325,7 +331,7 @@ fun TimetableModalScreen(
                     showFullDayGrid = showFullDayGrid,
                     onSelectMyGrade = { selectedFriendId = null },
                     onSelectFriend = { friendId -> selectedFriendId = friendId },
-                    onRequestRemoveFriend = { friend -> friendPendingRemoval = friend },
+                    onRequestRemoveFriend = { friend -> friendPendingRemovalId = friend.id },
                     onImportFile = {
                         openUfopGradeLauncher.launch(
                             arrayOf("*/*", "application/json", "application/octet-stream")
@@ -455,14 +461,14 @@ fun TimetableModalScreen(
                     RemoveFriendConfirmDialog(
                         friendToDelete = friendToDelete,
                         minTouchTarget = minTouchTarget,
-                        onDismiss = { friendPendingRemoval = null },
+                        onDismiss = { friendPendingRemovalId = null },
                         onConfirmRemove = {
                             if (selectedFriendId == friendToDelete.id) {
                                 selectedFriendId = null
                             }
                             repository.removeFriendSchedule(friendToDelete.id)
                             feedbackBannerMessage = "Grade de ${friendToDelete.friendName} removida."
-                            friendPendingRemoval = null
+                            friendPendingRemovalId = null
                         }
                     )
                 }

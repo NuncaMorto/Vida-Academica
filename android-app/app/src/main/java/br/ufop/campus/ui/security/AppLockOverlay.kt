@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.security.AppLockManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Tela cheia de bloqueio Material 3 exibida enquanto o aplicativo estiver travado por senha/biometria.
@@ -80,6 +83,7 @@ fun AppLockOverlay(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val activity = remember(context) { context.findActivity() }
 
     var status by remember { mutableStateOf(AppLockManager.getStatus(context)) }
@@ -88,6 +92,7 @@ fun AppLockOverlay(
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var lockoutRemainingMs by remember { mutableLongStateOf(status.lockoutRemainingMs) }
     var biometricAutoLaunched by rememberSaveable { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
 
     val isLockedOut = lockoutRemainingMs > 0L
     val lockoutSeconds = ((lockoutRemainingMs + 999L) / 1000L).coerceAtLeast(0L)
@@ -116,31 +121,38 @@ fun AppLockOverlay(
     }
 
     fun attemptPasswordUnlock() {
-        if (isLockedOut) return
+        if (isLockedOut || isVerifying) return
         if (password.isEmpty()) {
             errorMessage = "Digite sua senha para desbloquear."
             return
         }
-        when (val result = AppLockManager.verifyPassword(context, password)) {
-            is AppLockManager.VerifyLockResult.Success -> {
-                password = ""
-                errorMessage = null
-                lockoutRemainingMs = 0L
-                onUnlocked()
-            }
-            is AppLockManager.VerifyLockResult.Failed -> {
-                status = AppLockManager.getStatus(context)
-                password = ""
-                if (result.lockoutMs > 0L) {
-                    lockoutRemainingMs = result.lockoutMs
-                    val seconds = ((result.lockoutMs + 999L) / 1000L).coerceAtLeast(1L)
-                    errorMessage = "Muitas tentativas incorretas. Aguarde ${formatCooldown(seconds)} para tentar novamente."
-                } else {
-                    errorMessage = if (result.attemptsRemaining > 0) {
-                        val plural = if (result.attemptsRemaining == 1) "tentativa restante" else "tentativas restantes"
-                        "Senha incorreta. ${result.attemptsRemaining} $plural antes do bloqueio temporário."
+        val candidate = password
+        isVerifying = true
+        errorMessage = null
+        scope.launch {
+            val result = AppLockManager.verifyPasswordAsync(context, candidate)
+            isVerifying = false
+            when (result) {
+                is AppLockManager.VerifyLockResult.Success -> {
+                    password = ""
+                    errorMessage = null
+                    lockoutRemainingMs = 0L
+                    onUnlocked()
+                }
+                is AppLockManager.VerifyLockResult.Failed -> {
+                    status = AppLockManager.getStatus(context)
+                    password = ""
+                    if (result.lockoutMs > 0L) {
+                        lockoutRemainingMs = result.lockoutMs
+                        val seconds = ((result.lockoutMs + 999L) / 1000L).coerceAtLeast(1L)
+                        errorMessage = "Muitas tentativas incorretas. Aguarde ${formatCooldown(seconds)} para tentar novamente."
                     } else {
-                        "Senha incorreta. Tente novamente."
+                        errorMessage = if (result.attemptsRemaining > 0) {
+                            val plural = if (result.attemptsRemaining == 1) "tentativa restante" else "tentativas restantes"
+                            "Senha incorreta. ${result.attemptsRemaining} $plural antes do bloqueio temporário."
+                        } else {
+                            "Senha incorreta. Tente novamente."
+                        }
                     }
                 }
             }
@@ -243,7 +255,7 @@ fun AppLockOverlay(
                             label = { Text("Senha do aplicativo") },
                             placeholder = { Text("Digite sua senha") },
                             singleLine = true,
-                            enabled = !isLockedOut,
+                            enabled = !isLockedOut && !isVerifying,
                             isError = errorMessage != null,
                             visualTransformation = if (passwordVisible) {
                                 VisualTransformation.None
@@ -326,7 +338,7 @@ fun AppLockOverlay(
 
                         Button(
                             onClick = { attemptPasswordUnlock() },
-                            enabled = !isLockedOut && password.isNotEmpty(),
+                            enabled = !isLockedOut && !isVerifying && password.isNotEmpty(),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -339,20 +351,35 @@ fun AppLockOverlay(
                                     contentDescription = "Desbloquear aplicativo com senha"
                                 }
                         ) {
-                            Text(
-                                text = if (isLockedOut) {
-                                    "Aguarde ${formatCooldown(lockoutSeconds)}"
-                                } else {
-                                    "Desbloquear"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            if (isVerifying) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Verificando...",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            } else {
+                                Text(
+                                    text = if (isLockedOut) {
+                                        "Aguarde ${formatCooldown(lockoutSeconds)}"
+                                    } else {
+                                        "Desbloquear"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
 
                         if (canUseBiometric) {
                             OutlinedButton(
                                 onClick = { triggerBiometric() },
+                                enabled = !isVerifying,
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier

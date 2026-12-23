@@ -143,6 +143,8 @@ internal fun ProfileNotificationsSubView(
 
     val safeAmber = accessibleTextColor(StatusCancelledAmber, isDark, MaterialTheme.colorScheme.surface)
     val safeGreen = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surfaceContainerHigh)
+    val supportsNativeLiveUpdates = Build.VERSION.SDK_INT >= 36
+    val preferencesAlpha = if (hasSystemPermission) 1f else 0.58f
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -226,7 +228,10 @@ internal fun ProfileNotificationsSubView(
         }
 
         // Grupo 1 — Lembretes de aula
-        SettingsCategoryGroup(title = "Lembretes de aula") {
+        Box(modifier = Modifier.alpha(preferencesAlpha)) {
+        SettingsCategoryGroup(
+            title = if (hasSystemPermission) "Lembretes de aula" else "Lembretes de aula (pausados)"
+        ) {
             SettingsMenuRow(
                 icon = Icons.Outlined.Alarm,
                 iconTint = MaterialTheme.colorScheme.primary,
@@ -335,8 +340,16 @@ internal fun ProfileNotificationsSubView(
             SettingsMenuRow(
                 icon = Icons.Outlined.Timer,
                 iconTint = MaterialTheme.colorScheme.primary,
-                title = "Cartão ao vivo (Live Update)",
-                subtitle = "Contagem regressiva na tela de bloqueio",
+                title = if (supportsNativeLiveUpdates) {
+                    "Cartão ao vivo (Live Update)"
+                } else {
+                    "Cartão ao vivo da aula"
+                },
+                subtitle = if (supportsNativeLiveUpdates) {
+                    "Contagem regressiva em destaque na tela de bloqueio"
+                } else {
+                    "Notificação fixa com contagem regressiva (Live Update nativo requer Android 16+)"
+                },
                 onClick = { updatePrefs(prefs.copy(liveActivityEnabled = !prefs.liveActivityEnabled)) },
                 trailing = {
                     Switch(
@@ -352,9 +365,13 @@ internal fun ProfileNotificationsSubView(
                 }
             )
         }
+        }
 
         // Grupo 2 — Prazos e acompanhamento
-        SettingsCategoryGroup(title = "Prazos e acompanhamento") {
+        Box(modifier = Modifier.alpha(preferencesAlpha)) {
+        SettingsCategoryGroup(
+            title = if (hasSystemPermission) "Prazos e acompanhamento" else "Prazos e acompanhamento (pausados)"
+        ) {
             SettingsMenuRow(
                 icon = Icons.AutoMirrored.Outlined.EventNote,
                 iconTint = MaterialTheme.colorScheme.primary,
@@ -424,6 +441,7 @@ internal fun ProfileNotificationsSubView(
                     )
                 }
             )
+        }
         }
 
         // Card informativo offline (Surface 2, 20dp)

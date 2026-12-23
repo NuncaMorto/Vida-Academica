@@ -119,6 +119,7 @@ import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -313,7 +314,11 @@ fun SemesterPlannerScreen(
         key2 = allOfferings
     ) {
         value = withContext(Dispatchers.Default) {
-            SemesterPlannerEngine.computeValidCombinations(activeScenario, allOfferings)
+            SemesterPlannerEngine.computeValidCombinations(
+                scenario = activeScenario,
+                offerings = allOfferings,
+                isCancelled = { !coroutineContext.isActive }
+            )
         }
     }
     val currentCombinationIdx = remember(activeScenario, combinations) {
@@ -1277,7 +1282,7 @@ private fun PortraitSummaryHeader(
                         accentColor = plannerPlannedColor(isDark),
                         selected = highlightLegend == PlannerLegendHighlight.PLANNED,
                         onClick = { onToggleLegend(PlannerLegendHighlight.PLANNED) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1.0f)
                     )
                     LegendCounterPill(
                         label = "Matriculadas",
@@ -1285,7 +1290,7 @@ private fun PortraitSummaryHeader(
                         accentColor = plannerEnrolledColor(isDark),
                         selected = highlightLegend == PlannerLegendHighlight.ENROLLED,
                         onClick = { onToggleLegend(PlannerLegendHighlight.ENROLLED) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1.30f)
                     )
                     LegendCounterPill(
                         label = "Conflitos",
@@ -1293,7 +1298,7 @@ private fun PortraitSummaryHeader(
                         accentColor = plannerConflictColor(isDark),
                         selected = highlightLegend == PlannerLegendHighlight.CONFLICT,
                         onClick = { onToggleLegend(PlannerLegendHighlight.CONFLICT) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(0.95f)
                     )
                 }
 
@@ -1427,10 +1432,13 @@ private fun LegendCounterPill(
         ),
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .semantics { this.selected = selected }
+            .semantics {
+                this.selected = selected
+                contentDescription = "$label: $count"
+            }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -1440,14 +1448,24 @@ private fun LegendCounterPill(
                     .clip(CampusRadius.ChipShape)
                     .background(accentColor)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = "$label $count",
-                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

@@ -63,10 +63,22 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.35",
-            title = "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
+            version = "v1.9.36",
+            title = "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Grade Dinâmica instantânea e sincronizada: toques rápidos agora respondem sem engasgos e as disciplinas aprovadas no histórico escolar aparecem refletidas automaticamente.",
+                "Teclado, Modo Escuro e fonte ampliada (1.3×): botões Cancelar e Salvar sempre acessíveis acima do teclado em cartões inferiores, contraste corrigido na barra de status e na barra de navegação no Modo Escuro, e fim dos cortes no calendário mensal, no avatar e nos botões com texto grande.",
+                "Planejador, siglas e Mapa 2D: horários do Planejador de Semestre alinhados à Grade Semanal sem cortes, busca de combinações mais rápida, preservação de siglas (como QA e AB) e proteção extra nos gestos do Mapa 2D.",
+                "Proteção de dados e polimento: reimportar o Atestado de Matrícula preserva faltas, anotações e avaliações; alarmes de lembretes mais confiáveis; onboarding de Acessibilidade abrindo no topo e rótulos do TalkBack refinados."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.35",
+            title = "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Fim da piscada ao voltar por gestos no Android: corrigido o handoff do gesto preditivo em todas as sub-telas de Perfil (Configurações e suas seções, Feedback, Atualizações e FAQ) e Curso (Métricas & CRE, Calendário e PDFs).",
                 "Gesto preditivo contínuo nas telas full-screen: Grade Dinâmica, Planejador de Semestre e Matriz Curricular agora acompanham suavemente o arraste de voltar sem piscar ao fechar.",

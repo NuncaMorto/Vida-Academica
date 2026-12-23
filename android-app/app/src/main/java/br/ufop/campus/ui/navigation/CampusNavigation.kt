@@ -199,6 +199,7 @@ fun CampusNavigation(
     var tabBackStackNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var selectedStudiesSegment by rememberSaveable { mutableStateOf(StudiesSegment.SUBJECTS) }
     var showDynamicGridModal by rememberSaveable { mutableStateOf(false) }
+    var dynamicGridBackLabel by rememberSaveable { mutableStateOf("Voltar") }
     var showSemesterPlannerModal by rememberSaveable { mutableStateOf(false) }
     var showCurriculumMatrixModal by rememberSaveable { mutableStateOf(false) }
     var curriculumMatrixInitialQuery by rememberSaveable { mutableStateOf<String?>(null) }
@@ -219,12 +220,11 @@ fun CampusNavigation(
     var tourDismissTick by remember { mutableIntStateOf(0) }
 
     var mapController by remember { mutableStateOf<CampusMapController?>(null) }
-    var profileViewModel by remember(repository) { mutableStateOf<ProfileViewModel?>(null) }
+    val profileViewModel = remember(repository) { ProfileViewModel(repository = repository) }
 
-    DisposableEffect(repository) {
+    DisposableEffect(profileViewModel) {
         onDispose {
-            profileViewModel?.close()
-            profileViewModel = null
+            profileViewModel.close()
         }
     }
 
@@ -237,10 +237,6 @@ fun CampusNavigation(
 
     val ensureMapController: () -> CampusMapController = {
         mapController ?: CampusMapController().also { mapController = it }
-    }
-
-    val ensureProfileViewModel: () -> ProfileViewModel = {
-        profileViewModel ?: ProfileViewModel(repository = repository).also { profileViewModel = it }
     }
 
     val tabStateHolder = rememberSaveableStateHolder()
@@ -261,8 +257,7 @@ fun CampusNavigation(
         if (!onboardingCompleted) return@LaunchedEffect
         withFrameNanos { }
         kotlinx.coroutines.delay(900L)
-        val warmedVm = ensureProfileViewModel()
-        warmedVm.ensureCatalogLoaded(context)
+        profileViewModel.ensureCatalogLoaded(context)
     }
     val studentAvatarPath = themeAndPrefs.studentAvatarPath
     val studentFullName = themeAndPrefs.studentFullName
@@ -295,8 +290,6 @@ fun CampusNavigation(
         }
         if (tab == CampusTab.CAMPUS) {
             ensureMapController()
-        } else if (tab == CampusTab.COURSE || tab == CampusTab.PROFILE) {
-            ensureProfileViewModel()
         }
         selectedTab = tab
     }
@@ -396,10 +389,12 @@ fun CampusNavigation(
                         )
                     }
                     CampusTab.COURSE -> {
-                        val activeProfileVm = ensureProfileViewModel()
                         CourseHubScreen(
                             repository = repository,
-                            onOpenDynamicGrid = { showDynamicGridModal = true },
+                            onOpenDynamicGrid = {
+                                dynamicGridBackLabel = "Voltar para Curso"
+                                showDynamicGridModal = true
+                            },
                             onOpenSemesterPlanner = { showSemesterPlannerModal = true },
                             onOpenCurriculumMatrix = { courseQuery ->
                                 curriculumMatrixInitialQuery = courseQuery
@@ -407,14 +402,16 @@ fun CampusNavigation(
                                 showCurriculumMatrixModal = true
                             },
                             hasExternalModalOverlay = hasGlobalModalOverlay,
-                            viewModel = activeProfileVm
+                            viewModel = profileViewModel
                         )
                     }
                     CampusTab.PROFILE -> {
-                        val activeProfileVm = ensureProfileViewModel()
                         br.ufop.campus.ui.profile.ProfilePlaceholderScreen(
                             repository = repository,
-                            onOpenDynamicGrid = { showDynamicGridModal = true },
+                            onOpenDynamicGrid = {
+                                dynamicGridBackLabel = "Voltar para Perfil"
+                                showDynamicGridModal = true
+                            },
                             onReplayGuidedTour = {
                                 CampusRepositoryHolder.setGuidedTourCompleted(context, repository, false)
                                 selectedTab = CampusTab.TODAY
@@ -427,7 +424,7 @@ fun CampusNavigation(
                             onAppSecurityChanged = onAppSecurityChanged,
                             onExitApp = onExitApp,
                             hasExternalModalOverlay = hasGlobalModalOverlay,
-                            viewModel = activeProfileVm
+                            viewModel = profileViewModel
                         )
                     }
                     CampusTab.CAMPUS -> Unit
@@ -471,8 +468,6 @@ fun CampusNavigation(
     LaunchedEffect(selectedTab) {
         if (selectedTab == CampusTab.CAMPUS && mapController == null) {
             ensureMapController()
-        } else if ((selectedTab == CampusTab.COURSE || selectedTab == CampusTab.PROFILE) && profileViewModel == null) {
-            ensureProfileViewModel()
         }
         mapController?.onMapTabActiveChanged(
             isActive = selectedTab == CampusTab.CAMPUS,
@@ -713,6 +708,7 @@ fun CampusNavigation(
                 onboardingCompleted = onboardingCompleted,
                 shouldShowGuidedTour = shouldShowGuidedTour,
                 showDynamicGridModal = showDynamicGridModal,
+                dynamicGridBackLabel = dynamicGridBackLabel,
                 showSemesterPlannerModal = showSemesterPlannerModal,
                 showCurriculumMatrixModal = showCurriculumMatrixModal,
                 curriculumMatrixInitialQuery = curriculumMatrixInitialQuery,

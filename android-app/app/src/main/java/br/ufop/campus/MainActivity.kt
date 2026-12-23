@@ -5,12 +5,13 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
@@ -49,6 +50,7 @@ import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.storage.GradeExportStorage
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.core.update.AppUpdateManager
+import br.ufop.campus.ui.designsystem.applyCampusSystemBarAppearance
 import br.ufop.campus.ui.navigation.CampusNavigation
 import br.ufop.campus.ui.navigation.CampusTab
 import br.ufop.campus.ui.navigation.resolveWidgetTargetDestination
@@ -67,6 +69,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
 
     private var isAppLockedState by mutableStateOf(false)
+    private var lastAppliedSystemBarsDark: Boolean = false
     private var lastBackgroundElapsedMs: Long = 0L
     private var pendingIncomingGrade by mutableStateOf<IncomingGradePreview?>(null)
     private var incomingGradeError by mutableStateOf<String?>(null)
@@ -79,24 +82,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        @Suppress("DEPRECATION")
-        window.statusBarColor = AndroidColor.TRANSPARENT
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = AndroidColor.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            @Suppress("DEPRECATION")
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
-
         val initialSystemDark =
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !initialSystemDark
-            isAppearanceLightNavigationBars = !initialSystemDark
-        }
+        syncActivitySystemBars(initialSystemDark)
 
         syncWindowSecureFlag()
 
@@ -145,6 +133,10 @@ class MainActivity : ComponentActivity() {
 
             val repository = loadedRepository
             if (repository == null) {
+                DisposableEffect(systemDark) {
+                    syncActivitySystemBars(systemDark)
+                    onDispose {}
+                }
                 val loadingBg = if (systemDark) Color(0xFF0F1115) else Color(0xFFF6F7F9)
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -178,7 +170,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            var isDarkTheme by rememberSaveable {
+            var isDarkTheme by remember {
                 mutableStateOf(
                     CampusRepositoryHolder.loadSavedDarkTheme(
                         context = applicationContext,
@@ -259,13 +251,15 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             if (!view.isInEditMode) {
                 SideEffect {
-                    val insetsController = WindowCompat.getInsetsController(window, view)
-                    insetsController.isAppearanceLightStatusBars = !isDarkTheme
-                    insetsController.isAppearanceLightNavigationBars = !isDarkTheme
-                    @Suppress("DEPRECATION")
-                    window.statusBarColor = AndroidColor.TRANSPARENT
-                    @Suppress("DEPRECATION")
-                    window.navigationBarColor = AndroidColor.TRANSPARENT
+                    syncActivitySystemBars(isDarkTheme)
+                }
+                DisposableEffect(view, isDarkTheme, systemDark) {
+                    syncActivitySystemBars(isDarkTheme)
+                    val repost = Runnable { syncActivitySystemBars(isDarkTheme) }
+                    view.post(repost)
+                    onDispose {
+                        view.removeCallbacks(repost)
+                    }
                 }
             }
 
@@ -542,6 +536,44 @@ class MainActivity : ComponentActivity() {
                     }
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            syncActivitySystemBars(lastAppliedSystemBarsDark)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val repo = CampusRepositoryHolder.getIfCreated()
+        val systemDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val resolvedDark = if (repo != null) {
+            CampusRepositoryHolder.loadSavedDarkTheme(applicationContext, repo, systemDark)
+        } else {
+            systemDark
+        }
+        syncActivitySystemBars(resolvedDark)
+    }
+
+    private fun syncActivitySystemBars(isDark: Boolean) {
+        lastAppliedSystemBarsDark = isDark
+        val statusBarStyle = if (isDark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        val navigationBarStyle = if (isDark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        enableEdgeToEdge(
+            statusBarStyle = statusBarStyle,
+            navigationBarStyle = navigationBarStyle
+        )
+        applyCampusSystemBarAppearance(window, isDark)
     }
 
     private fun syncWindowSecureFlag() {

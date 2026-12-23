@@ -68,8 +68,13 @@
   - **Subagentes econômicos por padrão:** ao usar skills multiagente (`/egm:*`, revisões paralelas, pesquisas), passar `Model: "flash"` ou `"flash_lite"` para leitores/auditores, evitando herdar `Carbon` ou `Neon High` em vários subagentes.
   - **Auditoria rápida:** rodar `.\scripts\audit-quota.ps1` para inspecionar consumo por modelo, picos de contexto (>200k) e *cache misses* nos últimos dias.
 
-## 7. Recomendação de Chat, Modelo e Modo de Trabalho
-- **Sempre** incluir ao final de respostas (ao receber nova tarefa, planejar ou sugerir próximos passos) uma recomendação curta e objetiva indicando:
+## 7. Seleção Automática de Execução e Recomendação de Chat, Modelo e Modo
+- **Roteamento autônomo pela dificuldade (vale junto da recomendação abaixo):** ao receber uma tarefa, avaliar automaticamente a complexidade/escopo e **escolher e executar o melhor modo** sem exigir que o usuário troque manualmente de modelo ou nível de esforço (o usuário foca na tarefa, não em configuração):
+  - **Sozinho (execução direta):** tarefas pontuais, rápidas ou de escopo único.
+  - **Orquestrador (subagentes):** tarefas médias ou multietapa — delegar leitura/pesquisa/revisão com subagentes econômicos (`flash`/`flash_lite`) e reservar esforço maior apenas para decisões críticas.
+  - **Swarm / workers paralelos:** tarefas grandes divisíveis em frentes independentes (ex.: Android + iOS + Rust), usando `/swarm` (quando ativo/disponível) ou workers paralelos (ex.: Orca).
+  - **Fallback para Claude por cota:** se a cota/capacidade do Gemini acabar ou limitar a execução, encaminhar/continuar a tarefa no **Claude** (via worker/orquestração disponível ou handoff imediato com contexto pronto).
+- **Sempre** incluir ao final de respostas (ao receber nova tarefa, planejar ou sugerir próximos passos) uma recomendação curta e objetiva (como orientação opcional, sem bloquear o início nem exigir troca manual):
   1. **Chat:** continuar no **chat atual** (mesmo escopo/contexto reaproveitável; usar `/compact` antes de 150k–200k tokens) **ou** abrir um **novo chat** (mudança de assunto/módulo, nova slice ou chat antigo pausado).
   2. **Modelo:** perfil recomendado — **rápido/leve** (`Hydrogen` / `flash`: ajustes pontuais, docs, leitura em subagentes), **intermediário** (`Neon Medium` / `Orchestrator`: execução de slices, features e bugs comuns com melhor eficiência de cota) ou **avançado / raciocínio alto** (`Neon High` / `Carbon`: arquitetura, FFI/concorrência ou bugs difíceis em chats curtos <150k).
   3. **Modo / Comando:**

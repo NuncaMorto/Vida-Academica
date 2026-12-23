@@ -8,16 +8,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +75,7 @@ import br.ufop.campus.core.ffi.SyllabusImportReport
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
@@ -107,7 +117,7 @@ internal fun formatSyllabusImportBanner(courseName: String, report: SyllabusImpo
     return parts.joinToString(" ") to hasWarning
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun CreateAssessmentBottomSheet(
     repository: CampusCoreRepository,
@@ -129,11 +139,11 @@ internal fun CreateAssessmentBottomSheet(
         reduceMotion = a11y.reduceMotion,
         onDismiss = onDismiss
     )
-    var selectedCourseId by remember(initialCourseId) { mutableStateOf(initialCourseId) }
-    var title by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf("Trabalho") }
-    var dateIso by remember { mutableStateOf(defaultTodayIsoDate()) }
-    var time24h by remember { mutableStateOf("") }
+    var selectedCourseId by rememberSaveable(initialCourseId) { mutableStateOf(initialCourseId) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf("Trabalho") }
+    var dateIso by rememberSaveable { mutableStateOf(defaultTodayIsoDate()) }
+    var time24h by rememberSaveable { mutableStateOf("") }
     var isImportingSyllabus by remember { mutableStateOf(false) }
     var syllabusFeedbackMessage by remember { mutableStateOf<String?>(null) }
     var syllabusFeedbackIsError by remember { mutableStateOf(false) }
@@ -189,10 +199,12 @@ internal fun CreateAssessmentBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -274,58 +286,62 @@ internal fun CreateAssessmentBottomSheet(
                 fontWeight = FontWeight.SemiBold
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                disciplines.forEach { course ->
-                    val isSelected = course.courseId == selectedCourseId
-                    val courseColor = parseHexColor(course.colorHex)
-                    val accessibleCourseColor = accessibleTextColor(courseColor, isDark)
-                    Surface(
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = if (a11y.largeTouchTargets) minTouchTarget else 40.dp)
-                            .clip(RoundedCornerShape(CampusPillRadius))
-                            .clickable(role = Role.RadioButton) {
-                                selectedCourseId = course.courseId
-                                syllabusFeedbackMessage = null
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val maxChipWidth = if (disciplines.size == 1) maxWidth else (maxWidth * 0.88f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    disciplines.forEach { course ->
+                        val isSelected = course.courseId == selectedCourseId
+                        val courseColor = parseHexColor(course.colorHex)
+                        val accessibleCourseColor = accessibleTextColor(courseColor, isDark)
+                        Surface(
+                            modifier = Modifier
+                                .widthIn(max = maxChipWidth)
+                                .defaultMinSize(minHeight = if (a11y.largeTouchTargets) minTouchTarget else 40.dp)
+                                .clip(RoundedCornerShape(CampusPillRadius))
+                                .clickable(role = Role.RadioButton) {
+                                    selectedCourseId = course.courseId
+                                    syllabusFeedbackMessage = null
+                                },
+                            shape = RoundedCornerShape(CampusPillRadius),
+                            color = if (isSelected) {
+                                courseColor.copy(alpha = if (isDark) 0.24f else 0.16f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                        shape = RoundedCornerShape(CampusPillRadius),
-                        color = if (isSelected) {
-                            courseColor.copy(alpha = if (isDark) 0.24f else 0.16f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        border = if (isSelected || a11y.highContrastMode) {
-                            BorderStroke(
-                                width = if (a11y.highContrastMode) 1.5.dp else 1.dp,
-                                color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.outline
-                            )
-                        } else {
-                            null
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            border = if (isSelected || a11y.highContrastMode) {
+                                BorderStroke(
+                                    width = if (a11y.highContrastMode) 1.5.dp else 1.dp,
+                                    color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.outline
+                                )
+                            } else {
+                                null
+                            }
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(courseColor)
-                            )
-                            Text(
-                                text = course.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(courseColor)
+                                )
+                                Text(
+                                    text = course.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = if (disciplines.size == 1) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -341,9 +357,10 @@ internal fun CreateAssessmentBottomSheet(
                 shape = RoundedCornerShape(18.dp)
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf("Prova", "Trabalho", "Seminário").forEach { option ->
                     FilterChip(
@@ -392,13 +409,17 @@ internal fun CreateAssessmentBottomSheet(
                 }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+                    modifier = Modifier
+                        .heightIn(min = minTouchTarget)
+                        .wrapContentHeight(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -406,7 +427,6 @@ internal fun CreateAssessmentBottomSheet(
                 ) {
                     Text("Cancelar")
                 }
-                Spacer(modifier = Modifier.width(10.dp))
                 Button(
                     onClick = {
                         val cleanTitle = title.trim()
@@ -421,7 +441,10 @@ internal fun CreateAssessmentBottomSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+                    modifier = Modifier
+                        .heightIn(min = minTouchTarget)
+                        .wrapContentHeight(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(22.dp)
                 ) {
                     Icon(

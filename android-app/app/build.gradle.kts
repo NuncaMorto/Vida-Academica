@@ -25,6 +25,14 @@ val feedbackEndpoint = if (rawFeedbackRecipient.isNotEmpty()) {
 } else {
     ""
 }
+val rawAdminPin = (
+    localProperties.getProperty("admin.pin")
+        ?: System.getenv("CAMPUS_ADMIN_PIN")
+        ?: ""
+    ).trim()
+val configuredAdminPin = rawAdminPin
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 val releaseStoreFilePath = (
     localProperties.getProperty("release.storeFile")
@@ -65,10 +73,11 @@ android {
         applicationId = "io.github.nuncamorto.vidaacademica"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "1.9.35"
+        versionCode = 53
+        versionName = "1.9.36"
 
         buildConfigField("String", "FEEDBACK_ENDPOINT", "\"$feedbackEndpoint\"")
+        buildConfigField("String", "ADMIN_PIN", "\"$configuredAdminPin\"")
         buildConfigField("boolean", "IS_DEMO_BUILD", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

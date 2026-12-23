@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.35"
+    public static let currentVersionString = "1.9.36"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.35",
-            title: "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
+            version: "v1.9.36",
+            title: "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Desempenho na Grade Dinâmica e no Planejador de Semestre: avaliação em lote das disciplinas para resposta mais fluida e busca de combinações sem conflito com ordenação inteligente e limite de busca.",
+                "Preservação de siglas e proteção no Mapa 2D: normalizador de textos preservando siglas acadêmicas (como QA e AB), validação numérica na câmera e nos gestos do Mapa 2D e pluralização corrigida na Matriz Curricular.",
+                "Sincronização de versão v1.9.36 (build 53) com a bateria de correções de estabilidade, teclado, Modo Escuro e acessibilidade (fonte 1.3×) no Android."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.35",
+            title: "Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Sincronização de versão v1.9.35 (build 52) acompanhando a correção Android da piscada no gesto preditivo de voltar em Perfil e Curso.",
                 "Adição de gesto preditivo contínuo na Grade Dinâmica, Planejador de Semestre e Matriz Curricular, além de polimento nas transições de saída do Mapa."

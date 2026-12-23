@@ -59,7 +59,8 @@ import br.ufop.campus.ui.theme.tabularNums
 
 @Composable
 internal fun DynamicGridPortraitTopBar(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    backContentDescription: String = "Voltar"
 ) {
     Row(
         modifier = Modifier
@@ -72,10 +73,10 @@ internal fun DynamicGridPortraitTopBar(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .clickable(onClickLabel = "Voltar para Perfil", onClick = onBack)
+                .clickable(onClickLabel = backContentDescription, onClick = onBack)
                 .semantics {
                     role = Role.Button
-                    contentDescription = "Voltar para Perfil"
+                    contentDescription = backContentDescription
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -122,6 +123,7 @@ internal fun DynamicGridLandscapeToolbar(
     reduceMotion: Boolean,
     autoMatchNote: String?,
     isAutoCourseMatched: Boolean,
+    backContentDescription: String = "Voltar",
     onBack: () -> Unit,
     onToggleCollapsed: () -> Unit,
     onOpenMatrixPicker: () -> Unit,
@@ -160,10 +162,10 @@ internal fun DynamicGridLandscapeToolbar(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
-                        .clickable(onClickLabel = "Voltar para Perfil", onClick = onBack)
+                        .clickable(onClickLabel = backContentDescription, onClick = onBack)
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Voltar para Perfil"
+                            contentDescription = backContentDescription
                         },
                     contentAlignment = Alignment.Center
                 ) {

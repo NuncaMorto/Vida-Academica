@@ -380,6 +380,12 @@ internal fun MatrixAccordionGroup(
     }
 }
 
+internal fun formatWeeklyHoursPtBr(weeklyTheory: Int, weeklyPractice: Int): String {
+    val theoryLabel = if (weeklyTheory == 1) "teórica" else "teóricas"
+    val practiceLabel = if (weeklyPractice == 1) "prática" else "práticas"
+    return "$weeklyTheory $theoryLabel · $weeklyPractice $practiceLabel/sem."
+}
+
 @Composable
 internal fun MatrixSubjectRow(
     evaluated: EvaluatedSubject,
@@ -497,7 +503,7 @@ internal fun MatrixSubjectRow(
                 overflow = TextOverflow.Ellipsis
             )
 
-            val weeklyHoursText = "${subject.weeklyTheory} teóricas · ${subject.weeklyPractice} práticas/sem."
+            val weeklyHoursText = formatWeeklyHoursPtBr(subject.weeklyTheory, subject.weeklyPractice)
             if (isConsultationMode) {
                 val consultInfo = buildString {
                     append(subject.type)

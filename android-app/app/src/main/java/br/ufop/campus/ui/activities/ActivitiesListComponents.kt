@@ -505,12 +505,13 @@ internal fun ConsolidatedAssessmentCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    modifier = Modifier.size(width = 54.dp, height = 54.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 54.dp, minHeight = 54.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = rawBadgeColor.copy(alpha = 0.14f),
                     border = campusCardBorder(1.dp)
                 ) {
                     Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {

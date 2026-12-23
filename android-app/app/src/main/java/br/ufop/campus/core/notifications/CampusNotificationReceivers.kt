@@ -70,10 +70,17 @@ class CampusNotificationAlarmReceiver : BroadcastReceiver() {
                 val kind = runCatching { CampusNotificationPlanner.LiveCardEventKind.valueOf(kindRaw) }
                     .getOrDefault(CampusNotificationPlanner.LiveCardEventKind.UPDATE)
 
-                if (!prefs.liveActivityEnabled || kind == CampusNotificationPlanner.LiveCardEventKind.END) {
+                if (!prefs.liveActivityEnabled) {
                     CampusNotificationScheduler.cancelLiveCard(appContext)
                     runCatching { VidaAcademicaWidgetProvider.requestWidgetUpdate(appContext) }
                     return
+                }
+
+                val endedSlotId = if (kind == CampusNotificationPlanner.LiveCardEventKind.END) {
+                    intent.getStringExtra(CampusNotificationScheduler.EXTRA_SLOT_ID)
+                        ?.takeIf { it.isNotBlank() }
+                } else {
+                    null
                 }
 
                 val now = LocalDateTime.now()
@@ -85,10 +92,18 @@ class CampusNotificationAlarmReceiver : BroadcastReceiver() {
                 val activeLive = CampusNotificationPlanner.resolveCurrentLiveCard(
                     input = input,
                     now = now,
-                    prefs = prefs
+                    prefs = prefs,
+                    excludeSlotId = endedSlotId
                 )
                 if (activeLive != null) {
                     CampusNotificationScheduler.postOrUpdateLiveCard(appContext, activeLive)
+                    CampusNotificationScheduler.scheduleNextLiveCardTick(
+                        context = appContext,
+                        input = input,
+                        now = now,
+                        prefs = prefs,
+                        excludeSlotId = endedSlotId
+                    )
                 } else {
                     CampusNotificationScheduler.cancelLiveCard(appContext)
                 }

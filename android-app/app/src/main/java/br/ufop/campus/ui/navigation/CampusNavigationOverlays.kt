@@ -48,6 +48,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     onboardingCompleted: Boolean,
     shouldShowGuidedTour: Boolean,
     showDynamicGridModal: Boolean,
+    dynamicGridBackLabel: String = "Voltar",
     showSemesterPlannerModal: Boolean,
     showCurriculumMatrixModal: Boolean,
     curriculumMatrixInitialQuery: String?,
@@ -88,6 +89,7 @@ internal fun BoxScope.CampusNavigationOverlays(
         br.ufop.campus.ui.curriculum.DynamicCurriculumGridScreen(
             repository = repository,
             onDismiss = onDismissDynamicGridModal,
+            backContentDescription = dynamicGridBackLabel,
             enableBackHandler = false
         )
     }

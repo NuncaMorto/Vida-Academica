@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -353,20 +355,21 @@ internal fun ImportFriendGradeDialog(
     onImported: (FriendScheduleInfo) -> Unit
 ) {
     val context = LocalContext.current
-    var friendNameInput by remember { mutableStateOf("") }
-    var friendJsonInput by remember { mutableStateOf("") }
-    var importFriendError by remember { mutableStateOf<String?>(null) }
+    var friendNameInput by rememberSaveable { mutableStateOf("") }
+    var friendJsonInput by rememberSaveable { mutableStateOf("") }
+    var importFriendError by rememberSaveable { mutableStateOf<String?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        SyncDialogSystemBars()
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 620.dp)
-                .heightIn(max = 520.dp)
-                .imePadding(),
+                .imePadding()
+                .heightIn(max = 520.dp),
             shape = RoundedCornerShape(CampusCardRadius),
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,

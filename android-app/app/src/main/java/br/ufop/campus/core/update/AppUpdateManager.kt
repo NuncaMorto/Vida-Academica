@@ -101,6 +101,8 @@ object AppUpdateManager {
     private var activeCheckJob: Job? = null
     private var activeDownloadJob: Job? = null
     private var foregroundActivityRef: WeakReference<Activity>? = null
+    @Volatile
+    private var pendingConfirmIntent: Intent? = null
 
     private val _state = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
@@ -222,6 +224,7 @@ object AppUpdateManager {
         if (activeDownloadJob?.isActive == true) return
 
         activeDownloadJob = scope.launch {
+            pendingConfirmIntent = null
             val cacheDir = updatesCacheDir(appContext)
             purgeDirectoryFiles(cacheDir)
             prefs(appContext).edit()
@@ -364,7 +367,25 @@ object AppUpdateManager {
     fun onAppResumed(context: Context) {
         val appContext = context.applicationContext
         val current = _state.value
-        val launchContext = if (context is Activity) context else aliveForegroundActivity() ?: context
+        val foregroundActivity = (context as? Activity)
+            ?.takeIf { !it.isFinishing && !it.isDestroyed }
+            ?: aliveForegroundActivity()
+        val launchContext = foregroundActivity ?: context
+
+        val deferredConfirm = pendingConfirmIntent
+        if (deferredConfirm != null && foregroundActivity != null) {
+            pendingConfirmIntent = null
+            val launched = runCatching {
+                foregroundActivity.startActivity(Intent(deferredConfirm))
+            }.isSuccess
+            if (launched) {
+                if (current is AppUpdateUiState.ReadyToInstall) {
+                    _state.value = current.copy(installerOpened = true)
+                }
+                _isDialogOpen.value = true
+                return
+            }
+        }
 
         when (current) {
             is AppUpdateUiState.NeedsInstallPermission -> {
@@ -535,6 +556,7 @@ object AppUpdateManager {
     }
 
     fun retryFromError(context: Context) {
+        pendingConfirmIntent = null
         prefs(context).edit().remove(KEY_LAST_INSTALL_ERROR).apply()
         val current = _state.value
         if (current is AppUpdateUiState.Error && current.info != null) {
@@ -591,6 +613,7 @@ object AppUpdateManager {
     }
 
     internal fun onPackageReplacedCleanup(context: Context) {
+        pendingConfirmIntent = null
         prefs(context).edit()
             .remove(KEY_LAST_INSTALL_ERROR)
             .remove(KEY_PENDING_APK_PATH)
@@ -646,6 +669,36 @@ object AppUpdateManager {
         }
     }
 
+    internal fun deferPendingUserActionForBackground(
+        currentInfo: AppUpdateReleaseInfo?,
+        pendingApkPath: String?,
+        confirmIntent: Intent?
+    ) {
+        pendingConfirmIntent = confirmIntent
+        if (currentInfo != null) {
+            _state.value = AppUpdateUiState.ReadyToInstall(
+                info = currentInfo,
+                apkFilePath = pendingApkPath.orEmpty(),
+                installerOpened = false
+            )
+            _isDialogOpen.value = true
+        }
+    }
+
+    internal fun hasDeferredConfirmIntentForTest(): Boolean = pendingConfirmIntent != null
+
+    internal fun consumeDeferredConfirmIntentForTest(): Intent? {
+        val intent = pendingConfirmIntent
+        pendingConfirmIntent = null
+        return intent
+    }
+
+    internal fun setStateForTest(state: AppUpdateUiState, dialogOpen: Boolean = false) {
+        pendingConfirmIntent = null
+        _state.value = state
+        _isDialogOpen.value = dialogOpen
+    }
+
     internal fun onInstallStatusFromReceiver(
         context: Context,
         status: Int,
@@ -657,28 +710,32 @@ object AppUpdateManager {
 
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                if (confirmIntent != null) {
-                    val liveActivity = aliveForegroundActivity()
-                    val startedFromActivity = if (liveActivity != null) {
-                        val copy = Intent(confirmIntent)
-                        runCatching { liveActivity.startActivity(copy) }.isSuccess
+                val liveActivity = aliveForegroundActivity()
+                if (confirmIntent != null && liveActivity != null) {
+                    val copy = Intent(confirmIntent)
+                    val startedFromActivity = runCatching { liveActivity.startActivity(copy) }.isSuccess
+                    if (startedFromActivity) {
+                        pendingConfirmIntent = null
                     } else {
-                        false
+                        fallbackInstallPendingApk(appContext, currentInfo)
                     }
-                    if (!startedFromActivity) {
-                        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        runCatching {
-                            appContext.startActivity(confirmIntent)
-                        }.onFailure {
-                            fallbackInstallPendingApk(appContext, currentInfo)
-                        }
-                    }
+                } else if (liveActivity == null) {
+                    // Em background (API 29–35), startActivity() sofre bloqueio silencioso por BAL:
+                    // preservamos o confirmIntent e movemos o estado para ReadyToInstall para
+                    // disparar assim que o usuário retornar ao app em onActivityResumed().
+                    val pendingApk = resolvePendingApkFile(appContext)
+                    deferPendingUserActionForBackground(
+                        currentInfo = currentInfo,
+                        pendingApkPath = pendingApk?.absolutePath,
+                        confirmIntent = confirmIntent?.let { Intent(it) }
+                    )
                 } else {
                     fallbackInstallPendingApk(appContext, currentInfo)
                 }
             }
 
             PackageInstaller.STATUS_SUCCESS -> {
+                pendingConfirmIntent = null
                 onPackageReplacedCleanup(appContext)
                 prefs(appContext).edit().putBoolean(KEY_PENDING_RELAUNCH, false).apply()
                 _state.value = AppUpdateUiState.Idle
@@ -687,6 +744,7 @@ object AppUpdateManager {
             }
 
             else -> {
+                pendingConfirmIntent = null
                 val errorMessage = mapInstallFailureMessage(status, statusMessage)
                 if (errorMessage == null) {
                     // Usuário cancelou (STATUS_FAILURE_ABORTED): manter APK verificado disponível para nova tentativa.

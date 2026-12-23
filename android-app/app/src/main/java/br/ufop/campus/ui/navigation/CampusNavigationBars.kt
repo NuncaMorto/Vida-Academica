@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -136,15 +137,16 @@ internal fun FloatingVerticalCampusNavigationIsland(
         label = "VerticalNavPillScale"
     )
 
+    val islandWidthDp = (74f * density.fontScale.coerceIn(1f, 1.35f)).dp
     Surface(
-        modifier = modifier.width(74.dp),
+        modifier = modifier.width(islandWidthDp),
         shape = RoundedCornerShape(999.dp),
         color = capsuleBg,
         shadowElevation = if (isDark) 14.dp else 8.dp,
         tonalElevation = 0.dp,
         border = capsuleBorder
     ) {
-        val itemHeightDp = 54.dp
+        val itemHeightDp = (54f * density.fontScale.coerceIn(1f, 1.4f)).dp
         val gapDp = 4.dp
         val itemHeightPx = with(density) { itemHeightDp.toPx() }
         val gapPx = with(density) { gapDp.toPx() }
@@ -228,6 +230,7 @@ internal fun FloatingVerticalCampusNavigationIsland(
                         onTabPositioned = onTabPositioned,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = itemHeightDp)
                             .height(itemHeightDp)
                     )
                 }
@@ -306,10 +309,12 @@ internal fun FloatingCampusNavigationBar(
         label = "FloatingNavPillScale"
     )
 
+    val effectiveBarHeight = (64f * density.fontScale.coerceIn(1f, 1.4f)).dp
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .heightIn(min = 64.dp)
+            .height(effectiveBarHeight),
         shape = RoundedCornerShape(999.dp),
         color = capsuleBg,
         shadowElevation = if (isDark) 14.dp else 8.dp,
@@ -475,27 +480,32 @@ private fun PrimaryNavTabItem(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            if (tab == CampusTab.PROFILE) {
-                ProfileTabAvatarIcon(
-                    avatarBitmap = avatarBitmap,
-                    studentName = studentName,
-                    isSelected = isSelected,
-                    highContrast = highContrast,
-                    contentColor = itemColor
-                )
-            } else {
-                Icon(
-                    imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                    contentDescription = tab.label,
-                    tint = itemColor,
-                    modifier = Modifier
-                        .size(21.dp)
-                        .graphicsLayer {
-                            val s = iconScaleState.value
-                            scaleX = s
-                            scaleY = s
-                        }
-                )
+            Box(
+                modifier = Modifier.height(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (tab == CampusTab.PROFILE) {
+                    ProfileTabAvatarIcon(
+                        avatarBitmap = avatarBitmap,
+                        studentName = studentName,
+                        isSelected = isSelected,
+                        highContrast = highContrast,
+                        contentColor = itemColor
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                        contentDescription = tab.label,
+                        tint = itemColor,
+                        modifier = Modifier
+                            .size(21.dp)
+                            .graphicsLayer {
+                                val s = iconScaleState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(2.dp))

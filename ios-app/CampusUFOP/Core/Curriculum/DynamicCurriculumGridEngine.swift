@@ -375,6 +375,25 @@ public struct DynamicGridPeriodCompletionResult: Equatable, Sendable {
 
 // MARK: - Dynamic Grid Engine (Delegação UniFFI -> CampusCoreFFI)
 
+public struct DynamicCourseEvaluation: Hashable, Sendable {
+    public let code: String
+    public let status: DynamicCourseStatus
+    public let missingPrerequisites: [String]
+    public let missingHours: Int
+
+    public init(
+        code: String,
+        status: DynamicCourseStatus,
+        missingPrerequisites: [String] = [],
+        missingHours: Int = 0
+    ) {
+        self.code = code
+        self.status = status
+        self.missingPrerequisites = missingPrerequisites
+        self.missingHours = missingHours
+    }
+}
+
 public enum DynamicGridEngine {
     private static func normalizedSet(_ codes: Set<String>) -> Set<String> {
         Set(
@@ -419,6 +438,52 @@ public enum DynamicGridEngine {
         let missingPrereqs = missingPrerequisites(for: course, completedCodes: sanitized)
         let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
         return (missingPrereqs.isEmpty && currentHours >= course.minHoursRequired) ? .available : .locked
+        #endif
+    }
+
+    public static func evaluateAll(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>
+    ) -> [String: DynamicCourseEvaluation] {
+        #if canImport(CampusCoreFFI)
+        let states = CampusCoreFFI.curriculumEvaluateAllStatuses(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes)
+        )
+        var indexed: [String: DynamicCourseEvaluation] = [:]
+        indexed.reserveCapacity(states.count)
+        for state in states {
+            let key = state.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            indexed[key] = DynamicCourseEvaluation(
+                code: state.code,
+                status: state.status.toSwiftModel(),
+                missingPrerequisites: state.missingPrerequisites,
+                missingHours: Int(state.missingHours)
+            )
+        }
+        return indexed
+        #else
+        let sanitized = sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
+        let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
+        var indexed: [String: DynamicCourseEvaluation] = [:]
+        indexed.reserveCapacity(matrix.courses.count)
+        for course in matrix.courses {
+            let key = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if sanitized.contains(course.code) {
+                indexed[key] = DynamicCourseEvaluation(code: course.code, status: .completed)
+            } else {
+                let missing = missingPrerequisites(for: course, completedCodes: sanitized)
+                let missingHours = max(0, course.minHoursRequired - currentHours)
+                let status: DynamicCourseStatus = (missing.isEmpty && missingHours == 0) ? .available : .locked
+                indexed[key] = DynamicCourseEvaluation(
+                    code: course.code,
+                    status: status,
+                    missingPrerequisites: missing,
+                    missingHours: missingHours
+                )
+            }
+        }
+        return indexed
         #endif
     }
 

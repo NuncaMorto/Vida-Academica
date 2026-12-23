@@ -192,32 +192,12 @@ internal fun InMemoryCampusRepository.getClassCheckInImpl(
 ): ClassCheckInDetail = synchronized(lock) {
     val normalizedDate = parseIsoDateOrToday(isoDate).toString()
     val slot = slots.find { it.slotId == slotId }
-        ?: slots.firstOrNull()
-    val course = slot?.let { courses[it.courseId] } ?: courses.values.firstOrNull()
-    if (course == null) {
-        val campus = activeCampusLocked()
-        val fallbackDept = resolveDepartmentOption("decom")
-        return@synchronized ClassCheckInDetail(
-            slotId = slotId,
-            courseId = "",
-            departmentId = fallbackDept.id,
-            departmentName = fallbackDept.name,
-            courseName = "Nenhuma disciplina cadastrada",
-            formattedDate = formatPortugueseDate(normalizedDate),
-            startTime = "08:00",
-            endTime = "09:40",
-            weatherTempC = campus.weatherTempC,
-            weatherCondition = campus.weatherCondition,
-            buildingAndRoom = "Campus UFOP",
-            professor = "",
-            selectedColorHex = fallbackDept.colorHex,
-            availableColors = departmentSwatches,
-            status = AttendanceStatus.ATTENDING
-        )
-    }
-    val resolvedSlotId = slot?.slotId ?: slotId
+        ?: throw IllegalArgumentException("Horário não encontrado: $slotId")
+    val course = courses[slot.courseId]
+        ?: throw IllegalArgumentException("Disciplina não encontrada: ${slot.courseId}")
+    val resolvedSlotId = slot.slotId
     val exam = findExamForCourseOnDateLocked(course.courseId, normalizedDate)
-    val sameDayCourseSlots = if (exam != null && slot != null) {
+    val sameDayCourseSlots = if (exam != null) {
         slots.filter { it.courseId == course.courseId && it.dayOfWeek == slot.dayOfWeek }
             .sortedBy { it.startTime }
     } else {
@@ -234,9 +214,9 @@ internal fun InMemoryCampusRepository.getClassCheckInImpl(
             ?: AttendanceStatus.ATTENDING
     }
     val slotLocation = when {
-        slot != null && slot.building.isNotBlank() && slot.room.isNotBlank() -> "${slot.building} · ${slot.room}"
-        slot != null && slot.building.isNotBlank() -> slot.building
-        slot != null && slot.room.isNotBlank() -> slot.room
+        slot.building.isNotBlank() && slot.room.isNotBlank() -> "${slot.building} · ${slot.room}"
+        slot.building.isNotBlank() -> slot.building
+        slot.room.isNotBlank() -> slot.room
         else -> course.buildingAndRoom
     }
 
@@ -249,8 +229,8 @@ internal fun InMemoryCampusRepository.getClassCheckInImpl(
         departmentName = dept.name,
         courseName = course.name,
         formattedDate = formatPortugueseDate(normalizedDate),
-        startTime = sameDayCourseSlots.minOfOrNull { it.startTime } ?: slot?.startTime ?: "08:00",
-        endTime = sameDayCourseSlots.maxOfOrNull { it.endTime } ?: slot?.endTime ?: "09:40",
+        startTime = sameDayCourseSlots.minOfOrNull { it.startTime } ?: slot.startTime,
+        endTime = sameDayCourseSlots.maxOfOrNull { it.endTime } ?: slot.endTime,
         weatherTempC = campusWeather.weatherTempC,
         weatherCondition = campusWeather.weatherCondition,
         buildingAndRoom = slotLocation,
@@ -292,7 +272,6 @@ internal fun InMemoryCampusRepository.saveClassCheckInImpl(
 
     val updatedSummary = buildDisciplineSummaryLocked(course)
     persistStateLocked()
-    _mutationVersion.value += 1L
     updatedSummary
 }
 
@@ -410,7 +389,6 @@ internal fun InMemoryCampusRepository.createCommitmentImpl(
     )
     commitments.add(newSeed)
     persistStateLocked()
-    _mutationVersion.value += 1L
 
     toCommitmentTimelineItem(newSeed)
 }
@@ -446,7 +424,6 @@ internal fun InMemoryCampusRepository.updateCommitmentImpl(
     )
     commitments[idx] = updated
     persistStateLocked()
-    _mutationVersion.value += 1L
     toCommitmentTimelineItem(updated)
 }
 
@@ -470,7 +447,6 @@ internal fun InMemoryCampusRepository.deleteCommitmentImpl(commitmentId: String)
         val removed = commitments.removeAll { it.id == commitmentId }
         if (removed) {
             persistStateLocked()
-            _mutationVersion.value += 1L
         }
     }
 }

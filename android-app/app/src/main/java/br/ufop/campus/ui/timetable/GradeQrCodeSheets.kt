@@ -33,7 +33,11 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -228,13 +232,16 @@ internal fun GradeQrCodeSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
     ) {
+        SyncDialogSystemBars()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
@@ -277,6 +284,7 @@ internal fun GradeQrCodeSheet(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 2,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -289,48 +297,59 @@ internal fun GradeQrCodeSheet(
                 onSelectTab = { selectedTab -> activeTab = selectedTab }
             )
 
-            when (activeTab) {
-                GradeQrTab.MY_QR -> {
-                    MyGradeQrTabContent(
-                        displayName = displayName,
-                        qrState = qrState,
-                        copiedInline = copiedInline,
-                        minTouchTarget = minTouchTarget,
-                        onCopyPayload = { payload ->
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            clipboard?.setPrimaryClip(
-                                ClipData.newPlainText("Código QR da Grade UFOP", payload)
-                            )
-                            copiedInline = true
-                            onCopiedFeedback("Código QR copiado para a área de transferência!")
-                        }
-                    )
-                }
-
-                GradeQrTab.SCAN_QR -> {
-                    GradeQrScannerTabContent(
-                        cameraPermissionGranted = cameraPermissionGranted,
-                        cameraInitError = cameraInitError,
-                        invalidQrWarning = invalidQrWarning,
-                        minTouchTarget = minTouchTarget,
-                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                        onOpenSettings = {
-                            runCatching {
-                                val settingsIntent = Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null)
+            // Mantém altura mínima consistente entre as duas abas para evitar salto vertical
+            // na barra de abas ao alternar "Meu QR Code" ↔ "Ler QR Code".
+            val qrTabBodyMinHeight = if (minTouchTarget > 48.dp) 392.dp else 376.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = qrTabBodyMinHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+            ) {
+                when (activeTab) {
+                    GradeQrTab.MY_QR -> {
+                        MyGradeQrTabContent(
+                            displayName = displayName,
+                            qrState = qrState,
+                            copiedInline = copiedInline,
+                            minTouchTarget = minTouchTarget,
+                            onCopyPayload = { payload ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText("Código QR da Grade UFOP", payload)
                                 )
-                                context.startActivity(settingsIntent)
+                                copiedInline = true
+                                onCopiedFeedback("Código QR copiado para a área de transferência!")
                             }
-                        },
-                        onQrScanned = onQrScanned,
-                        onInvalidQrFound = {
-                            invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
-                        },
-                        onCameraInitError = { errorMessage ->
-                            cameraInitError = errorMessage
-                        }
-                    )
+                        )
+                    }
+
+                    GradeQrTab.SCAN_QR -> {
+                        GradeQrScannerTabContent(
+                            cameraPermissionGranted = cameraPermissionGranted,
+                            cameraInitError = cameraInitError,
+                            invalidQrWarning = invalidQrWarning,
+                            minTouchTarget = minTouchTarget,
+                            onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                            onOpenSettings = {
+                                runCatching {
+                                    val settingsIntent = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    )
+                                    context.startActivity(settingsIntent)
+                                }
+                            },
+                            onQrScanned = onQrScanned,
+                            onInvalidQrFound = {
+                                invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
+                            },
+                            onCameraInitError = { errorMessage ->
+                                cameraInitError = errorMessage
+                            }
+                        )
+                    }
                 }
             }
 
@@ -432,7 +451,7 @@ private fun MyGradeQrTabContent(
     when (qrState) {
         is QrGenerationState.Loading -> {
             Surface(
-                modifier = Modifier.size(240.dp),
+                modifier = Modifier.size(252.dp),
                 shape = RoundedCornerShape(CampusCardRadius),
                 color = Color.White,
                 border = campusCardBorder(),
@@ -457,8 +476,8 @@ private fun MyGradeQrTabContent(
                     contentDescription = "QR Code da grade de $displayName",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .padding(18.dp)
-                        .sizeIn(maxWidth = 240.dp, maxHeight = 240.dp)
+                        .padding(16.dp)
+                        .sizeIn(maxWidth = 220.dp, maxHeight = 220.dp)
                         .fillMaxWidth()
                         .aspectRatio(1f)
                 )
@@ -612,6 +631,15 @@ private fun GradeQrScannerTabContent(
             onCameraInitError = onCameraInitError
         )
 
+        if (cameraInitError == null && invalidQrWarning == null) {
+            Text(
+                text = "Centralize o QR Code do colega dentro da moldura para importar automaticamente",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
         if (cameraInitError != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -676,6 +704,7 @@ private fun GradeQrCameraPreview(
     DisposableEffect(lifecycleOwner, previewView) {
         val analysisExecutor = Executors.newSingleThreadExecutor()
         val qrReader = QRCodeReader()
+        val frameBuffers = QrFrameScratchBuffers()
         val decodeHints = mapOf(
             DecodeHintType.TRY_HARDER to true,
             DecodeHintType.CHARACTER_SET to "UTF-8"
@@ -683,17 +712,19 @@ private fun GradeQrCameraPreview(
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var boundProvider: ProcessCameraProvider? = null
+        var boundPreview: Preview? = null
+        var boundImageAnalysis: ImageAnalysis? = null
         var isDisposed = false
+        var lastInvalidQrNanos = 0L
 
         cameraProviderFuture.addListener(
             {
                 if (isDisposed) {
-                    runCatching { cameraProviderFuture.get().unbindAll() }
+                    // Composição já descartada: não derrubar bindings ativos de outra aba/reabertura.
                     return@addListener
                 }
                 runCatching {
                     val cameraProvider = cameraProviderFuture.get()
-                    boundProvider = cameraProvider
                     val preview = Preview.Builder().build().also {
                         it.surfaceProvider = previewView.surfaceProvider
                     }
@@ -706,6 +737,7 @@ private fun GradeQrCameraPreview(
                                     imageProxy = imageProxy,
                                     qrReader = qrReader,
                                     decodeHints = decodeHints,
+                                    frameBuffers = frameBuffers,
                                     hasHandledResult = hasHandledResult,
                                     onValidQrFound = { rawText ->
                                         mainExecutor.execute {
@@ -715,16 +747,22 @@ private fun GradeQrCameraPreview(
                                         }
                                     },
                                     onInvalidQrFound = {
-                                        mainExecutor.execute {
-                                            if (!isDisposed) {
-                                                onInvalidQrFound()
+                                        val nowNanos = System.nanoTime()
+                                        if (nowNanos - lastInvalidQrNanos >= INVALID_QR_THROTTLE_NANOS) {
+                                            lastInvalidQrNanos = nowNanos
+                                            mainExecutor.execute {
+                                                if (!isDisposed) {
+                                                    onInvalidQrFound()
+                                                }
                                             }
                                         }
                                     }
                                 )
                             }
                         }
-                    cameraProvider.unbindAll()
+                    boundProvider = cameraProvider
+                    boundPreview = preview
+                    boundImageAnalysis = imageAnalysis
                     cameraProvider.bindToLifecycle(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
@@ -745,14 +783,26 @@ private fun GradeQrCameraPreview(
 
         onDispose {
             isDisposed = true
-            runCatching { boundProvider?.unbindAll() }
+            val provider = boundProvider
+            val preview = boundPreview
+            val imageAnalysis = boundImageAnalysis
+            boundProvider = null
+            boundPreview = null
+            boundImageAnalysis = null
+            runCatching { imageAnalysis?.clearAnalyzer() }
+            if (provider != null) {
+                val useCases = listOfNotNull(preview, imageAnalysis).toTypedArray()
+                if (useCases.isNotEmpty()) {
+                    runCatching { provider.unbind(*useCases) }
+                }
+            }
             analysisExecutor.shutdown()
         }
     }
 
     Box(
         modifier = Modifier
-            .widthIn(max = 340.dp)
+            .sizeIn(maxWidth = 276.dp, maxHeight = 276.dp)
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(RoundedCornerShape(22.dp))
@@ -780,10 +830,32 @@ private fun GradeQrCameraPreview(
     }
 }
 
+private const val INVALID_QR_THROTTLE_NANOS: Long = 1_500_000_000L
+
+private class QrFrameScratchBuffers {
+    private var yBytes: ByteArray = ByteArray(0)
+    private var rowData: ByteArray = ByteArray(0)
+
+    fun ensureYBytes(size: Int): ByteArray {
+        if (yBytes.size < size) {
+            yBytes = ByteArray(size)
+        }
+        return yBytes
+    }
+
+    fun ensureRowData(size: Int): ByteArray {
+        if (rowData.size < size) {
+            rowData = ByteArray(size)
+        }
+        return rowData
+    }
+}
+
 private fun analyzeQrFrame(
     imageProxy: ImageProxy,
     qrReader: QRCodeReader,
     decodeHints: Map<DecodeHintType, Any>,
+    frameBuffers: QrFrameScratchBuffers,
     hasHandledResult: AtomicBoolean,
     onValidQrFound: (String) -> Unit,
     onInvalidQrFound: () -> Unit
@@ -802,12 +874,13 @@ private fun analyzeQrFrame(
         yBuffer.rewind()
         val rowStride = yPlane.rowStride
         val pixelStride = yPlane.pixelStride
-        val yBytes = ByteArray(width * height)
+        val expectedLength = width * height
+        val yBytes = frameBuffers.ensureYBytes(expectedLength)
 
         if (pixelStride == 1 && rowStride == width) {
-            yBuffer.get(yBytes, 0, minOf(yBytes.size, yBuffer.remaining()))
+            yBuffer.get(yBytes, 0, minOf(expectedLength, yBuffer.remaining()))
         } else {
-            val rowData = ByteArray(rowStride)
+            val rowData = frameBuffers.ensureRowData(rowStride)
             for (row in 0 until height) {
                 val remaining = yBuffer.remaining()
                 if (remaining <= 0) break

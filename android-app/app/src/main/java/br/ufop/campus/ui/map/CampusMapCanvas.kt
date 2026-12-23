@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -151,16 +152,13 @@ fun CampusMapCanvas(
 
     LaunchedEffect(batch, viewportSize) {
         if (!hasInitialFit && batch != null && viewportSize.width > 0 && viewportSize.height > 0) {
+            val coreBounds = computeCampusCoreBounds(batch)
             transform = CampusMapMath.computeCameraTarget(
-                bounds = MapRect2D(
-                    minX = batch.bounds.minX,
-                    minY = batch.bounds.minY,
-                    maxX = batch.bounds.maxX,
-                    maxY = batch.bounds.maxY
-                ),
+                bounds = coreBounds,
                 viewportWidthPx = viewportSize.width.toFloat(),
                 viewportHeightPx = viewportSize.height.toFloat(),
                 density = density,
+                paddingDp = 18f,
                 topInsetDp = topHudInsetDp.value,
                 bottomInsetDp = bottomHudInsetDp.value,
                 startInsetDp = startHudInsetDp.value
@@ -173,16 +171,23 @@ fun CampusMapCanvas(
         val focus = canvasState.pendingFocus ?: return@LaunchedEffect
         if (viewportSize.width <= 0 || viewportSize.height <= 0) return@LaunchedEffect
 
-        val target = CampusMapMath.computeCameraTarget(
-            bounds = MapRect2D(
+        val isWholeCampusFocus = focus.featureId == focus.campusId
+        val targetBounds = if (isWholeCampusFocus && batch != null && batch.campusId == focus.campusId) {
+            computeCampusCoreBounds(batch)
+        } else {
+            MapRect2D(
                 minX = focus.bounds.minX,
                 minY = focus.bounds.minY,
                 maxX = focus.bounds.maxX,
                 maxY = focus.bounds.maxY
-            ),
+            )
+        }
+        val target = CampusMapMath.computeCameraTarget(
+            bounds = targetBounds,
             viewportWidthPx = viewportSize.width.toFloat(),
             viewportHeightPx = viewportSize.height.toFloat(),
             density = density,
+            paddingDp = if (isWholeCampusFocus) 18f else 36f,
             topInsetDp = topHudInsetDp.value,
             bottomInsetDp = bottomHudInsetDp.value,
             startInsetDp = startHudInsetDp.value
@@ -463,7 +468,8 @@ fun CampusMapCanvas(
                     pxPerMeter = pxPerMeter,
                     density = density,
                     selectedId = selectedId,
-                    activePoiFilter = activePoiFilter
+                    activePoiFilter = activePoiFilter,
+                    labelHaloColor = palette.background.copy(alpha = if (isDark) 0.76f else 0.84f)
                 )
             }
         }
@@ -674,10 +680,11 @@ private fun DrawScope.drawCachedLabels(
     pxPerMeter: Float,
     density: Float,
     selectedId: String?,
-    activePoiFilter: PoiType?
+    activePoiFilter: PoiType?,
+    labelHaloColor: Color
 ) {
     collisionBuffer.reset()
-    val marginPx = 8f * density
+    val marginPx = (if (zoomDpPerM < 0.75f) 11f else 8f) * density
 
     if (selectedId != null) {
         labelCache.specsById[selectedId]?.let { selectedSpec ->
@@ -690,7 +697,8 @@ private fun DrawScope.drawCachedLabels(
                 zoomDpPerM = zoomDpPerM,
                 pxPerMeter = pxPerMeter,
                 density = density,
-                paddingPx = marginPx
+                paddingPx = marginPx,
+                labelHaloColor = labelHaloColor
             )
         }
     }
@@ -712,7 +720,8 @@ private fun DrawScope.drawCachedLabels(
             zoomDpPerM = zoomDpPerM,
             pxPerMeter = pxPerMeter,
             density = density,
-            paddingPx = marginPx
+            paddingPx = marginPx,
+            labelHaloColor = labelHaloColor
         )
     }
 }
@@ -726,7 +735,8 @@ private fun DrawScope.tryDrawCachedLabel(
     zoomDpPerM: Float,
     pxPerMeter: Float,
     density: Float,
-    paddingPx: Float
+    paddingPx: Float,
+    labelHaloColor: Color
 ) {
     if (zoomDpPerM < spec.minZoom) return
     if (!CampusMapMath.pointInRect(spec.labelX, spec.labelY, visibleRect)) return
@@ -759,6 +769,18 @@ private fun DrawScope.tryDrawCachedLabel(
     if (right < 0f || left > size.width || bottom < 0f || top > size.height) return
     if (!collisionBuffer.tryPlace(left, top, right, bottom, paddingPx = paddingPx)) return
 
+    if (spec.layer != MapLayer.ROOM) {
+        val padH = 3f * density
+        val padV = 1.2f * density
+        val corner = 4f * density
+        drawRoundRect(
+            color = labelHaloColor,
+            topLeft = Offset(x = left - padH, y = top - padV),
+            size = Size(width = primaryW + padH * 2f, height = primaryH + padV * 2f),
+            cornerRadius = CornerRadius(corner, corner)
+        )
+    }
+
     drawText(
         textLayoutResult = measured.primaryLayout,
         topLeft = Offset(x = left, y = top)
@@ -789,6 +811,15 @@ private fun DrawScope.tryDrawCachedLabel(
                 ignoreLastPlaced = true
             )
         ) {
+            val padH = 2.5f * density
+            val padV = 1f * density
+            val corner = 3.5f * density
+            drawRoundRect(
+                color = labelHaloColor,
+                topLeft = Offset(x = secLeft - padH, y = secTop - padV),
+                size = Size(width = secW + padH * 2f, height = secH + padV * 2f),
+                cornerRadius = CornerRadius(corner, corner)
+            )
             drawText(
                 textLayoutResult = secLayout,
                 topLeft = Offset(x = secLeft, y = secTop)

@@ -10,6 +10,18 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.36 — Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade
+
+- **Android (`1.9.36` · Beta) & iOS (`1.9.36`):**
+  - **Estabilidade de dados, persistência e notificações:** removidos fallbacks silenciosos em IDs ausentes, protegida a reimportação do Atestado de Matrícula (preservando faltas, anotações e avaliações), encadeados os lembretes do Cartão ao Vivo para evitar estouro do limite de alarmes do Android e movido o processamento de widgets e atualizações para segundo plano.
+  - **Desempenho e fluidez na Grade Dinâmica e Planejador (Android & iOS):** avaliação em lote das disciplinas e processamento fora da tela principal eliminam os engasgos nos toques rápidos da **Grade Dinâmica**; busca de combinações do **Planejador de Semestre** otimizada com ordenação inteligente e limite de busca; leitura de PDFs, fotos de perfil, biometria e senha executadas sem travar a interface.
+  - **Teclado, Modo Escuro e Acessibilidade (fonte 1.3×):** corrigidos os formulários em cartões inferiores no Android 10 para manter **Cancelar** e **Salvar** acessíveis acima do teclado; corrigido o contraste da barra de status e dos botões de navegação no **Modo Escuro** (Android 10 e Android 14+); corrigidos cortes visuais com fonte ampliada (`1.3×`) no calendário mensal, no avatar do perfil e em botões de ação.
+  - **Alinhamento de dados, Mapa 2D e polimento UX:** **Grade Dinâmica** sincronizada com o histórico de disciplinas aprovadas, horários do **Planejador de Semestre** alinhados à **Grade Semanal** sem cortes de texto, preservação de siglas acadêmicas (como `QA` e `AB`), proteção numérica na câmera do **Mapa 2D** (Android & iOS), abertura no topo da etapa de **Acessibilidade** no onboarding e revisão de rótulos de leitor de tela e pluralização.
+
+<!-- versionCode: 53 -->
+
+---
+
 ## v1.9.35 — Gesto de Voltar Sem Piscadas & Predictive Back nos Overlays
 
 - **Android (`1.9.35` · Beta) & iOS (`1.9.35`):**

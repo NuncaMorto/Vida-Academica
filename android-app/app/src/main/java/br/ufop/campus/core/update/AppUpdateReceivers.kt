@@ -54,15 +54,29 @@ class AppPackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
 
-        val appContext = context.applicationContext
-        val shouldRelaunch = AppUpdateManager.consumePendingAutoRelaunch(appContext)
-        AppUpdateManager.onPackageReplacedCleanup(appContext)
-        AppUpdateManager.purgeCachedApks(appContext)
-        runCatching { CampusNotificationScheduler.rescheduleAll(appContext) }
-        runCatching { VidaAcademicaWidgetProvider.requestWidgetUpdate(appContext) }
-        if (shouldRelaunch) {
-            launchMainActivityCleanly(appContext)
-        }
+        val appContext = context.applicationContext ?: context
+        val pendingResult = runCatching { goAsync() }.getOrNull()
+        Thread(
+            {
+                try {
+                    val shouldRelaunch = runCatching {
+                        AppUpdateManager.consumePendingAutoRelaunch(appContext)
+                    }.getOrDefault(false)
+                    runCatching { AppUpdateManager.onPackageReplacedCleanup(appContext) }
+                    runCatching { AppUpdateManager.purgeCachedApks(appContext) }
+                    runCatching { CampusNotificationScheduler.rescheduleAll(appContext) }
+                    runCatching { VidaAcademicaWidgetProvider.requestWidgetUpdate(appContext) }
+                    if (shouldRelaunch) {
+                        launchMainActivityCleanly(appContext)
+                    }
+                } catch (_: Throwable) {
+                    // Evita crash em background após atualização por falha transitória de I/O.
+                } finally {
+                    pendingResult?.finish()
+                }
+            },
+            "ufop-pkg-replaced"
+        ).start()
     }
 }
 

@@ -408,9 +408,26 @@ public struct CampusMapViewportTransform: Equatable, Sendable {
 public enum CampusMapTransformMath {
     public static let minZoomPtPerMeter: CGFloat = 0.18
     public static let maxZoomPtPerMeter: CGFloat = 18.0
+    private static let defaultZoomPtPerMeter: CGFloat = 1.2
+
+    private static func sanitizeTransform(_ transform: CampusMapViewportTransform) -> CampusMapViewportTransform {
+        let safeOffsetX = transform.offsetX.isFinite ? transform.offsetX : 0
+        let safeOffsetY = transform.offsetY.isFinite ? transform.offsetY : 0
+        let safeZoom = clampZoom(transform.zoomPtPerMeter)
+        if safeOffsetX == transform.offsetX &&
+            safeOffsetY == transform.offsetY &&
+            safeZoom == transform.zoomPtPerMeter {
+            return transform
+        }
+        return CampusMapViewportTransform(
+            offsetX: safeOffsetX,
+            offsetY: safeOffsetY,
+            zoomPtPerMeter: safeZoom
+        )
+    }
 
     public static func clampZoom(_ zoom: CGFloat) -> CGFloat {
-        guard zoom.isFinite else { return 1.2 }
+        guard zoom.isFinite else { return defaultZoomPtPerMeter }
         return min(max(zoom, minZoomPtPerMeter), maxZoomPtPerMeter)
     }
 
@@ -419,10 +436,13 @@ public enum CampusMapTransformMath {
         mapY: CGFloat,
         transform: CampusMapViewportTransform
     ) -> CGPoint {
-        let scale = clampZoom(transform.zoomPtPerMeter)
+        let safeTransform = sanitizeTransform(transform)
+        let safeX = mapX.isFinite ? mapX : 0
+        let safeY = mapY.isFinite ? mapY : 0
+        let scale = clampZoom(safeTransform.zoomPtPerMeter)
         return CGPoint(
-            x: mapX * scale + transform.offsetX,
-            y: mapY * scale + transform.offsetY
+            x: safeX * scale + safeTransform.offsetX,
+            y: safeY * scale + safeTransform.offsetY
         )
     }
 
@@ -430,10 +450,13 @@ public enum CampusMapTransformMath {
         screenPoint: CGPoint,
         transform: CampusMapViewportTransform
     ) -> (x: Float, y: Float) {
-        let scale = clampZoom(transform.zoomPtPerMeter)
+        let safeTransform = sanitizeTransform(transform)
+        let safeX = screenPoint.x.isFinite ? screenPoint.x : 0
+        let safeY = screenPoint.y.isFinite ? screenPoint.y : 0
+        let scale = clampZoom(safeTransform.zoomPtPerMeter)
         return (
-            Float((screenPoint.x - transform.offsetX) / scale),
-            Float((screenPoint.y - transform.offsetY) / scale)
+            Float((safeX - safeTransform.offsetX) / scale),
+            Float((safeY - safeTransform.offsetY) / scale)
         )
     }
 
@@ -443,14 +466,30 @@ public enum CampusMapTransformMath {
         zoomFactor: CGFloat,
         centroid: CGPoint
     ) -> CampusMapViewportTransform {
-        let oldScale = clampZoom(current.zoomPtPerMeter)
-        let newZoom = clampZoom(current.zoomPtPerMeter * zoomFactor)
-        let anchorMapX = (centroid.x - current.offsetX) / oldScale
-        let anchorMapY = (centroid.y - current.offsetY) / oldScale
+        let safeCurrent = sanitizeTransform(current)
+        guard panDelta.width.isFinite,
+              panDelta.height.isFinite,
+              zoomFactor.isFinite,
+              zoomFactor > 0,
+              centroid.x.isFinite,
+              centroid.y.isFinite else {
+            return safeCurrent
+        }
+        let oldScale = clampZoom(safeCurrent.zoomPtPerMeter)
+        let candidateZoom = safeCurrent.zoomPtPerMeter * zoomFactor
+        guard candidateZoom.isFinite else { return safeCurrent }
+        let newZoom = clampZoom(candidateZoom)
+        let anchorMapX = (centroid.x - safeCurrent.offsetX) / oldScale
+        let anchorMapY = (centroid.y - safeCurrent.offsetY) / oldScale
+        let newOffsetX = centroid.x - anchorMapX * newZoom + panDelta.width
+        let newOffsetY = centroid.y - anchorMapY * newZoom + panDelta.height
+        guard newOffsetX.isFinite, newOffsetY.isFinite, newZoom.isFinite else {
+            return safeCurrent
+        }
 
         return CampusMapViewportTransform(
-            offsetX: centroid.x - anchorMapX * newZoom + panDelta.width,
-            offsetY: centroid.y - anchorMapY * newZoom + panDelta.height,
+            offsetX: newOffsetX,
+            offsetY: newOffsetY,
             zoomPtPerMeter: newZoom
         )
     }
@@ -464,28 +503,58 @@ public enum CampusMapTransformMath {
         leadingInsetPt: CGFloat = 0,
         trailingInsetPt: CGFloat = 0
     ) -> CampusMapViewportTransform {
-        let safeW = max(1, viewportSize.width)
-        let safeH = max(1, viewportSize.height)
-        let startPad = leadingInsetPt > 0 ? max(paddingPt, leadingInsetPt + paddingPt * 0.5) : paddingPt
-        let endPad = trailingInsetPt > 0 ? max(paddingPt, trailingInsetPt + paddingPt * 0.5) : paddingPt
-        let topPad = topInsetPt > 0 ? max(paddingPt, topInsetPt + 12) : paddingPt
-        let bottomPad = bottomInsetPt > 0 ? max(paddingPt, bottomInsetPt + 12) : paddingPt
+        let safeW = viewportSize.width.isFinite ? max(1, viewportSize.width) : 1
+        let safeH = viewportSize.height.isFinite ? max(1, viewportSize.height) : 1
+        let safePadding = paddingPt.isFinite ? max(0, paddingPt) : 36
+        let safeTopInset = topInsetPt.isFinite ? max(0, topInsetPt) : 0
+        let safeBottomInset = bottomInsetPt.isFinite ? max(0, bottomInsetPt) : 0
+        let safeLeadingInset = leadingInsetPt.isFinite ? max(0, leadingInsetPt) : 0
+        let safeTrailingInset = trailingInsetPt.isFinite ? max(0, trailingInsetPt) : 0
+
+        let startPad = safeLeadingInset > 0 ? max(safePadding, safeLeadingInset + safePadding * 0.5) : safePadding
+        let endPad = safeTrailingInset > 0 ? max(safePadding, safeTrailingInset + safePadding * 0.5) : safePadding
+        let topPad = safeTopInset > 0 ? max(safePadding, safeTopInset + 12) : safePadding
+        let bottomPad = safeBottomInset > 0 ? max(safePadding, safeBottomInset + 12) : safePadding
 
         let availW = max(24, safeW - startPad - endPad)
         let availH = max(24, safeH - topPad - bottomPad)
-
-        let spanX = max(8, CGFloat(bounds.maxX - bounds.minX))
-        let spanY = max(8, CGFloat(bounds.maxY - bounds.minY))
-        let targetZoom = clampZoom(min(availW / spanX, availH / spanY))
-
-        let centerMapX = CGFloat(bounds.minX + bounds.maxX) * 0.5
-        let centerMapY = CGFloat(bounds.minY + bounds.maxY) * 0.5
         let centerScreenX = startPad + availW * 0.5
         let centerScreenY = topPad + availH * 0.5
 
+        guard bounds.minX.isFinite, bounds.minY.isFinite, bounds.maxX.isFinite, bounds.maxY.isFinite else {
+            return CampusMapViewportTransform(
+                offsetX: centerScreenX.isFinite ? centerScreenX : 0,
+                offsetY: centerScreenY.isFinite ? centerScreenY : 0,
+                zoomPtPerMeter: defaultZoomPtPerMeter
+            )
+        }
+
+        let lowX = CGFloat(min(bounds.minX, bounds.maxX))
+        let highX = CGFloat(max(bounds.minX, bounds.maxX))
+        let lowY = CGFloat(min(bounds.minY, bounds.maxY))
+        let highY = CGFloat(max(bounds.minY, bounds.maxY))
+        let rawSpanX = highX - lowX
+        let rawSpanY = highY - lowY
+        let spanX = rawSpanX.isFinite ? max(8, rawSpanX) : 8
+        let spanY = rawSpanY.isFinite ? max(8, rawSpanY) : 8
+        let targetZoom = clampZoom(min(availW / spanX, availH / spanY))
+
+        let centerMapX = lowX + (highX - lowX) * 0.5
+        let centerMapY = lowY + (highY - lowY) * 0.5
+        let offsetX = centerScreenX - centerMapX * targetZoom
+        let offsetY = centerScreenY - centerMapY * targetZoom
+
+        guard offsetX.isFinite, offsetY.isFinite, targetZoom.isFinite else {
+            return CampusMapViewportTransform(
+                offsetX: 0,
+                offsetY: 0,
+                zoomPtPerMeter: defaultZoomPtPerMeter
+            )
+        }
+
         return CampusMapViewportTransform(
-            offsetX: centerScreenX - centerMapX * targetZoom,
-            offsetY: centerScreenY - centerMapY * targetZoom,
+            offsetX: offsetX,
+            offsetY: offsetY,
             zoomPtPerMeter: targetZoom
         )
     }
@@ -497,7 +566,9 @@ public enum CampusMapTransformMath {
         textWidthPt: CGFloat,
         marginPt: CGFloat = 8
     ) -> Bool {
-        guard textWidthPt > 0 else { return false }
+        guard bboxMinX.isFinite, bboxMaxX.isFinite, textWidthPt.isFinite, marginPt.isFinite, textWidthPt > 0 else {
+            return false
+        }
         let polyScreenWidth = CGFloat(bboxMaxX - bboxMinX) * clampZoom(zoomPtPerMeter)
         return polyScreenWidth >= (textWidthPt + marginPt)
     }
@@ -507,9 +578,9 @@ public enum CampusMapTransformMath {
         transform: CampusMapViewportTransform,
         marginPt: CGFloat = 48
     ) -> CampusMapRect2D {
-        let safeW = max(1, viewportSize.width)
-        let safeH = max(1, viewportSize.height)
-        let safeMargin = max(0, marginPt)
+        let safeW = viewportSize.width.isFinite ? max(1, viewportSize.width) : 1
+        let safeH = viewportSize.height.isFinite ? max(1, viewportSize.height) : 1
+        let safeMargin = marginPt.isFinite ? max(0, marginPt) : 48
         let topLeft = screenToMap(
             screenPoint: CGPoint(x: -safeMargin, y: -safeMargin),
             transform: transform

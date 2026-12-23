@@ -58,6 +58,13 @@ import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 
+internal fun formatLegacyReferencesCountPtBr(count: Int): String =
+    if (count == 1) {
+        "1 referência oficial para consulta"
+    } else {
+        "$count referências oficiais para consulta"
+    }
+
 private fun formatReferenceValidity(ref: UfopLegacyReference): String? {
     val fromLabel = ref.effectiveFromYear?.let { year ->
         "$year/${ref.effectiveFromSemester ?: 1}"
@@ -134,7 +141,7 @@ internal fun CurriculumLegacyReferencesCard(
                         modifier = Modifier.semantics { heading() }
                     )
                     val subtitle = if (references.isNotEmpty()) {
-                        "${references.size} referência(s) oficial(is) para consulta"
+                        formatLegacyReferencesCountPtBr(references.size)
                     } else {
                         "Links oficiais do curso na UFOP"
                     }

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -74,16 +75,30 @@ internal fun TimetableWeeklyGrid(
     horizontalGridScrollState: ScrollState,
     onCellClick: (cell: TimetableCell, dayOfWeek: Int, startTime: String, endTime: String) -> Unit
 ) {
+    val fontScale = LocalDensity.current.fontScale
     val rowSpacing = if (isReducedMode) 4.dp else 8.dp
     val colSpacing = if (isReducedMode) 5.dp else 8.dp
     val gridPadding = if (isReducedMode) 8.dp else 12.dp
-    val headerRowHeight = if (isReducedMode) REDUCED_HEADER_ROW_HEIGHT else HEADER_ROW_HEIGHT
-    val cellRowHeight = if (isReducedMode) {
+    val headerRowHeight = scaledTimetableMetric(
+        base = if (isReducedMode) REDUCED_HEADER_ROW_HEIGHT else HEADER_ROW_HEIGHT,
+        fontScale = fontScale
+    )
+    val baseCellRowHeight = if (isReducedMode) {
         if (largeTouchTargets) 56.dp else REDUCED_CELL_ROW_HEIGHT
     } else {
         if (largeTouchTargets) 84.dp else CELL_ROW_HEIGHT
     }
-    val timeColWidth = if (isReducedMode) REDUCED_TIME_COLUMN_WIDTH else TIME_COLUMN_WIDTH
+    val cellRowHeight = scaledTimetableMetric(base = baseCellRowHeight, fontScale = fontScale)
+    val timeColWidth = scaledTimetableMetric(
+        base = if (isReducedMode) REDUCED_TIME_COLUMN_WIDTH else TIME_COLUMN_WIDTH,
+        fontScale = fontScale,
+        maxScale = 1.45f
+    )
+    val portraitDayColWidth = scaledTimetableMetric(
+        base = if (isReducedMode) 82.dp else 112.dp,
+        fontScale = fontScale,
+        maxScale = 1.4f
+    )
 
     // Matriz da Grade: em Paisagem distribui SEG..SÁB em weight(1f); em Retrato permite rolagem horizontal confortável
     Surface(
@@ -188,7 +203,7 @@ internal fun TimetableWeeklyGrid(
                     val dayColumnModifier = if (isLandscape) {
                         Modifier.weight(1f)
                     } else {
-                        Modifier.width(if (isReducedMode) 82.dp else 112.dp)
+                        Modifier.width(portraitDayColWidth)
                     }
                     val fullDayName = fullDayNamePt(dayNumber)
                     Column(

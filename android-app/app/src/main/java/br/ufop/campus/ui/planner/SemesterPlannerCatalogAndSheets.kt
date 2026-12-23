@@ -365,9 +365,11 @@ private fun PlannerSearchPillBar(
                     onClick = onClearSlotFilter,
                     shape = CampusRadius.ChipShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Remover filtro de horário livre ${SemesterPlannerEngine.dayLabel(slotFilter.day)} às ${slotFilter.time}"
-                    }
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .semantics {
+                            contentDescription = "Remover filtro de horário livre ${SemesterPlannerEngine.dayLabel(slotFilter.day)} às ${slotFilter.time}"
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -423,7 +425,8 @@ private fun PlannerSearchPillBar(
             if (searchQuery.isNotBlank()) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
                         .clip(CampusRadius.ChipShape)
                         .clickable(
                             role = Role.Button,

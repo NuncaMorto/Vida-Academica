@@ -5,7 +5,9 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.Locale
 
@@ -19,7 +21,35 @@ import java.util.Locale
  */
 object SecurePdfProcessor {
 
+    const val MAX_PDF_INPUT_BYTES: Int = 25 * 1024 * 1024
     private const val MAX_SECURE_WIPE_BYTES = 2L * 1024L * 1024L
+
+    fun readPdfStreamBounded(
+        inputStream: InputStream,
+        maxBytes: Int = MAX_PDF_INPUT_BYTES
+    ): ByteArray {
+        require(maxBytes > 0) { "Limite de leitura de PDF inválido." }
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var totalRead = 0
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read < 0) break
+            totalRead += read
+            if (totalRead > maxBytes) {
+                val maxMb = (maxBytes / (1024 * 1024)).coerceAtLeast(1)
+                throw IllegalArgumentException(
+                    "O arquivo PDF excede o limite máximo suportado (${maxMb} MB)."
+                )
+            }
+            output.write(buffer, 0, read)
+        }
+        val bytes = output.toByteArray()
+        if (bytes.isEmpty()) {
+            throw IllegalArgumentException("O arquivo PDF selecionado está vazio.")
+        }
+        return bytes
+    }
 
     @Volatile
     private var appContext: Context? = null

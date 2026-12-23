@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import br.ufop.campus.core.ffi.AssessmentItem
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
+import br.ufop.campus.ui.theme.accessibleTextColor
 
 @Composable
 internal fun DisciplineAssessmentsAccordion(
@@ -59,6 +61,7 @@ internal fun DisciplineAssessmentsAccordion(
     newKind: String,
     newDateText: String,
     newTimeText: String,
+    isImportingSyllabus: Boolean,
     syllabusFeedbackMessage: String?,
     syllabusFeedbackTone: SyllabusFeedbackTone,
     onToggleExpanded: () -> Unit,
@@ -126,6 +129,7 @@ internal fun DisciplineAssessmentsAccordion(
 
         OutlinedButton(
             onClick = onLaunchSyllabusPdf,
+            enabled = !isImportingSyllabus,
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = secondaryControlHeight),
@@ -136,14 +140,26 @@ internal fun DisciplineAssessmentsAccordion(
                 contentColor = accessibleAccent
             )
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Description,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
+            if (isImportingSyllabus) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = accessibleAccent
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Importar Plano de Ensino (PDF)",
+                text = if (isImportingSyllabus) {
+                    "Importando Plano de Ensino..."
+                } else {
+                    "Importar Plano de Ensino (PDF)"
+                },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -156,6 +172,7 @@ internal fun DisciplineAssessmentsAccordion(
                 SyllabusFeedbackTone.WARNING -> StatusCancelledAmber
                 SyllabusFeedbackTone.SUCCESS -> StatusAttendingGreen
             }
+            val bannerTextColor = accessibleTextColor(bannerColor, isDark)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,14 +192,14 @@ internal fun DisciplineAssessmentsAccordion(
                         text = feedback,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = bannerColor,
+                        color = bannerTextColor,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "✕",
                         style = MaterialTheme.typography.labelMedium,
-                        color = bannerColor
+                        color = bannerTextColor
                     )
                 }
             }

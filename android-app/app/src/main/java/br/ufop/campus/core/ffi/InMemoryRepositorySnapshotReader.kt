@@ -325,7 +325,8 @@ private fun restoreAssessmentsFromJson(
                 val id = obj.optNonNullString("id").trim()
                 val courseId = obj.optNonNullString("courseId").trim()
                 if (id.isEmpty() || courseId.isEmpty()) return@runCatching
-                val dueDate = obj.optNonNullString("dueDate", "2026-11-28").ifBlank { "2026-11-28" }
+                val fallbackDueDate = "${java.time.LocalDate.now().year}-11-28"
+                val dueDate = obj.optNonNullString("dueDate", fallbackDueDate).ifBlank { fallbackDueDate }
                 val (_, parsedDay, parsedMonth) = parseDueDateParts(dueDate)
                 val item = AssessmentItem(
                     id = id,
@@ -491,7 +492,10 @@ private fun restoreCalendarEventsFromJson(root: JSONObject): LinkedHashMap<Strin
                         val evDate = evObj.optNonNullString("eventDate").trim()
                         val evTitle = evObj.optNonNullString("title").trim()
                         if (evId.isEmpty() || evDate.isEmpty() || evTitle.isEmpty()) return@runCatching
-                        val (_, parsedDay, parsedMonth) = parseDueDateParts(evDate)
+                        val (_, parsedDay, parsedMonth) = parseDueDateParts(
+                            dueDateInput = evDate,
+                            defaultYear = resolveYearFromSemesterLabel(semKey)
+                        )
                         list.add(
                             AcademicCalendarEvent(
                                 id = evId,
