@@ -87,6 +87,7 @@ import java.util.Locale
 internal enum class ProfileDestination(val title: String) {
     METRICS_CRE("Métricas & CRE"),
     SETTINGS("Configurações"),
+    SURVEYS("Pesquisas da Comunidade"),
     FEEDBACK("Feedback & Suporte"),
     UPDATES("Atualizações"),
     FAQ("FAQ & Sobre")

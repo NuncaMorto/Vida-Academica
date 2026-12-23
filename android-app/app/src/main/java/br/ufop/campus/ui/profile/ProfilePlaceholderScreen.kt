@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
+import br.ufop.campus.core.surveys.CommunitySurveyController
+import br.ufop.campus.ui.surveys.ProfileSurveysSubView
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -107,6 +109,7 @@ fun ProfilePlaceholderScreen(
     val creReport = uiState.creReport
     val exportFolderConfig = uiState.exportFolderConfig
     val dynamicGridResolution = uiState.dynamicGridResolution
+    val surveyUiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
     val activeDynamicMatrix = dynamicGridResolution.matrix
     val dynamicGridSummary = uiState.dynamicGridSummary
     val dynamicGridSubtitle = remember(dynamicGridResolution, dynamicGridSummary, studentProfile.courseName) {
@@ -158,6 +161,14 @@ fun ProfilePlaceholderScreen(
         repository.refreshWeatherIfNeeded(force = false)
     }
 
+    LaunchedEffect(studentProfile.registrationNumber, studentProfile.campusName) {
+        CommunitySurveyController.refreshIfNeeded(
+            context = context,
+            profile = studentProfile,
+            force = false
+        )
+    }
+
     val launchers = rememberProfileDocumentLaunchers(
         context = context,
         repository = repository,
@@ -183,6 +194,7 @@ fun ProfilePlaceholderScreen(
             avatarBitmap = avatarBitmap,
             useTwoPaneLayout = adaptive.useTwoPaneLayout,
             activeDestination = activeDestination,
+            pendingSurveysCount = surveyUiState.activeUnansweredSurveys.size,
             onEditProfile = { showEditProfileSheet = true },
             onSelectDestination = { activeDestination = it },
             onRequestLogout = {
@@ -214,6 +226,13 @@ fun ProfilePlaceholderScreen(
             ProfileDestination.FEEDBACK -> {
                 FeedbackSupportCard(
                     campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
+                )
+            }
+
+            ProfileDestination.SURVEYS -> {
+                ProfileSurveysSubView(
+                    studentProfile = studentProfile,
+                    onEditProfileForRa = { showEditProfileSheet = true }
                 )
             }
 

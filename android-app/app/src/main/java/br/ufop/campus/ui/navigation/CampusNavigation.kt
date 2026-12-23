@@ -380,6 +380,9 @@ fun CampusNavigation(
                             },
                             onOpenTimetable = {
                                 handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.TIMETABLE)
+                            },
+                            onOpenProfileForRa = {
+                                handleSelectTabWithSegment(CampusTab.PROFILE, null)
                             }
                         )
                     }

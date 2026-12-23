@@ -226,6 +226,13 @@ internal fun ProfileAdaptiveScaffold(
                             onBack = { onSelectDestination(null) }
                         )
                     }
+                    dest == ProfileDestination.SURVEYS -> {
+                        SettingsSubViewHeader(
+                            title = ProfileDestination.SURVEYS.title,
+                            backLabel = "Voltar para Perfil",
+                            onBack = { onSelectDestination(null) }
+                        )
+                    }
                     dest == ProfileDestination.UPDATES -> {
                         SettingsSubViewHeader(
                             title = ProfileDestination.UPDATES.title,

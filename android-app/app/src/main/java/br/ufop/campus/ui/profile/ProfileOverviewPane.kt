@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -39,6 +40,7 @@ internal fun ProfileOverviewPane(
     avatarBitmap: ImageBitmap?,
     useTwoPaneLayout: Boolean,
     activeDestination: ProfileDestination?,
+    pendingSurveysCount: Int = 0,
     onEditProfile: () -> Unit,
     onSelectDestination: (ProfileDestination) -> Unit,
     onRequestLogout: () -> Unit
@@ -63,6 +65,16 @@ internal fun ProfileOverviewPane(
             icon = Icons.Outlined.Settings,
             title = "Configurações",
             subtitle = "Aparência, notificações, segurança, acessibilidade, campus e backup"
+        ),
+        ProfileCanonicalEntry(
+            destination = ProfileDestination.SURVEYS,
+            icon = Icons.Outlined.HowToVote,
+            title = "Pesquisas da Comunidade",
+            subtitle = if (pendingSurveysCount > 0) {
+                "$pendingSurveysCount pesquisa(s) aberta(s) aguardando sua opinião (voto anônimo por RA)"
+            } else {
+                "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
+            }
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.FEEDBACK,

@@ -34,6 +34,19 @@ val configuredAdminPin = rawAdminPin
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
+val rawSurveysEndpoint = (
+    localProperties.getProperty("surveys.endpoint")
+        ?: System.getenv("SURVEYS_ENDPOINT")
+        ?: ""
+    ).trim().trimEnd('/')
+val surveysEndpoint = if (rawSurveysEndpoint.startsWith("https://", ignoreCase = true)) {
+    rawSurveysEndpoint
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+} else {
+    ""
+}
+
 val releaseStoreFilePath = (
     localProperties.getProperty("release.storeFile")
         ?: System.getenv("ANDROID_KEYSTORE_PATH")
@@ -78,6 +91,7 @@ android {
 
         buildConfigField("String", "FEEDBACK_ENDPOINT", "\"$feedbackEndpoint\"")
         buildConfigField("String", "ADMIN_PIN", "\"$configuredAdminPin\"")
+        buildConfigField("String", "SURVEYS_ENDPOINT", "\"$surveysEndpoint\"")
         buildConfigField("boolean", "IS_DEMO_BUILD", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
