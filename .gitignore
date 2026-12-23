@@ -56,3 +56,12 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Cloudflare Workers (Surveys API)
+.wrangler/
+cloudflare-surveys-worker/node_modules/
+cloudflare-surveys-worker/.cloudflare/
+cloudflare-surveys-worker/.wrangler/
+cloudflare-surveys-worker/.cf/
+cloudflare-surveys-worker/.dev.vars
+cloudflare-surveys-worker/dist/

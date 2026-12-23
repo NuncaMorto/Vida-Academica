@@ -1,0 +1,56 @@
+{
+	"id": "prioridades-app-2026-2",
+	"title": "Prioridades para o Vida Acadêmica (2026.2)",
+	"description": "Ajude a escolher quais melhorias devemos priorizar nas próximas atualizações do app. Seu RA é usado apenas de forma anônima para garantir 1 voto por estudante.",
+	"status": "active",
+	"target_campus": null,
+	"show_results_after_vote": true,
+	"starts_at": "2026-08-01T00:00:00Z",
+	"ends_at": "2026-12-31T23:59:59Z",
+	"questions": [
+		{
+			"id": "q_next_feature",
+			"kind": "single_choice",
+			"prompt": "Qual melhoria teria maior impacto no seu dia a dia na UFOP?",
+			"required": true,
+			"options": [
+				{ "id": "ru_menu", "label": "Cardápio e fila estimada do RU" },
+				{ "id": "bus_alerts", "label": "Alertas de horário de ônibus do campus" },
+				{ "id": "notes_sync", "label": "Anotações rápidas por aula e prova" },
+				{ "id": "study_groups", "label": "Compartilhamento de grade com turma" }
+			]
+		},
+		{
+			"id": "q_most_used",
+			"kind": "multiple_choice",
+			"prompt": "Quais recursos você mais usa hoje no aplicativo?",
+			"required": true,
+			"options": [
+				{ "id": "agenda", "label": "Agenda / Hoje" },
+				{ "id": "timetable", "label": "Grade semanal" },
+				{ "id": "dynamic_grid", "label": "Grade dinâmica e pré-requisitos" },
+				{ "id": "map", "label": "Mapa 2D offline do campus" },
+				{ "id": "planner", "label": "Planejador de semestre" }
+			]
+		},
+		{
+			"id": "q_satisfaction",
+			"kind": "rating",
+			"prompt": "De 1 a 5, qual sua satisfação geral com o Vida Acadêmica?",
+			"required": true,
+			"rating": {
+				"min": 1,
+				"max": 5,
+				"min_label": "Precisa melhorar",
+				"max_label": "Excelente"
+			}
+		},
+		{
+			"id": "q_suggestion",
+			"kind": "open_text",
+			"prompt": "Tem alguma sugestão específica para o seu curso ou campus? (opcional)",
+			"required": false,
+			"max_length": 400
+		}
+	]
+}
