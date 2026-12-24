@@ -38,23 +38,18 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.agenda.AcademicTermPhase
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.TimelineItemKind
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
-import br.ufop.campus.core.surveys.CommunitySurveyController
 import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusSpacing
-import br.ufop.campus.ui.surveys.SurveyHomeBannerCard
-import br.ufop.campus.ui.surveys.SurveyParticipationSheet
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -68,27 +63,9 @@ fun AgendaScreen(
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
     onOpenUrgentDeadlines: () -> Unit = {},
     onOpenTimetable: () -> Unit = {},
-    onOpenProfileForRa: () -> Unit = {},
     viewModel: AgendaViewModel = viewModel(factory = AgendaViewModel.provideFactory(repository))
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val surveyUiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
-    val studentProfile = remember(repository, uiState.activeCampus) {
-        repository.getStudentProfile()
-    }
-    var activeSurveySheetId by rememberSaveable { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(studentProfile.registrationNumber, studentProfile.campusName) {
-        if (!BuildConfig.IS_DEMO_BUILD) {
-            CommunitySurveyController.refreshIfNeeded(
-                context = context,
-                profile = studentProfile,
-                force = false
-            )
-        }
-    }
-    val homeBannerSurvey = if (!BuildConfig.IS_DEMO_BUILD) surveyUiState.homeBannerSurvey else null
     val themeController = LocalCampusThemeController.current
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
@@ -304,19 +281,6 @@ fun AgendaScreen(
                                     isDark = themeController.isDark,
                                     largeTouchTargets = a11y.largeTouchTargets,
                                     onClick = onOpenUrgentDeadlines
-                                )
-                            }
-                        }
-                        if (homeBannerSurvey != null) {
-                            item(key = "pane_left_community_survey_${homeBannerSurvey.id}") {
-                                SurveyHomeBannerCard(
-                                    survey = homeBannerSurvey,
-                                    pendingCount = surveyUiState.activeUnansweredSurveys.size,
-                                    largeTouchTargets = a11y.largeTouchTargets,
-                                    onRespond = { activeSurveySheetId = homeBannerSurvey.id },
-                                    onDismiss = {
-                                        CommunitySurveyController.dismissHomeBanner(context, homeBannerSurvey.id)
-                                    }
                                 )
                             }
                         }
@@ -569,21 +533,6 @@ fun AgendaScreen(
                     }
                 }
 
-                // 3a.2 Cartão discreto de Pesquisa da Comunidade (quando houver pesquisa aberta não respondida)
-                if (homeBannerSurvey != null) {
-                    item(key = "agenda_community_survey_${homeBannerSurvey.id}") {
-                        SurveyHomeBannerCard(
-                            survey = homeBannerSurvey,
-                            pendingCount = surveyUiState.activeUnansweredSurveys.size,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onRespond = { activeSurveySheetId = homeBannerSurvey.id },
-                            onDismiss = {
-                                CommunitySurveyController.dismissHomeBanner(context, homeBannerSurvey.id)
-                            }
-                        )
-                    }
-                }
-
                 // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia letivo
                 if (!hideNextClassHero) {
                     uiState.nextClassPreview
@@ -769,18 +718,6 @@ fun AgendaScreen(
                         location = location
                     )
                 }
-            )
-        }
-
-        val activeSurvey = activeSurveySheetId?.let { id ->
-            surveyUiState.surveys.firstOrNull { it.id == id }
-        }
-        if (activeSurvey != null) {
-            SurveyParticipationSheet(
-                survey = activeSurvey,
-                studentProfile = repository.getStudentProfile(),
-                onDismiss = { activeSurveySheetId = null },
-                onRequestCompleteRa = onOpenProfileForRa
             )
         }
     }

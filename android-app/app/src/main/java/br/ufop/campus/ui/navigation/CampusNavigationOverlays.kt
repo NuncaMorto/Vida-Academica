@@ -34,12 +34,15 @@ import br.ufop.campus.core.diagnostics.CrashReportRecord
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.IncomingGradePreview
+import br.ufop.campus.core.surveys.CommunitySurvey
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.designsystem.CampusPredictiveOverlayHost
 import br.ufop.campus.ui.profile.CrashReportDialog
 import br.ufop.campus.ui.profile.ReleaseNotesDialog
 import br.ufop.campus.ui.studies.StudiesSegment
+import br.ufop.campus.ui.surveys.SurveyParticipationSheet
+import br.ufop.campus.ui.surveys.SurveyTopNotificationPopup
 import br.ufop.campus.ui.update.AppUpdateDialog
 import br.ufop.campus.ui.update.InAppUpdateBanner
 
@@ -62,6 +65,9 @@ internal fun BoxScope.CampusNavigationOverlays(
     isUpdateDialogOpen: Boolean,
     pendingIncomingGrade: IncomingGradePreview?,
     activeIncomingError: String?,
+    topSurveyPopup: CommunitySurvey?,
+    pendingSurveysCount: Int,
+    activeSurveySheet: CommunitySurvey?,
     largeTouchTargets: Boolean,
     reduceMotion: Boolean,
     tabBounds: Map<CampusTab, Rect>,
@@ -76,14 +82,19 @@ internal fun BoxScope.CampusNavigationOverlays(
     onDismissReleaseNotes: () -> Unit,
     onConfirmIncomingGrade: (IncomingGradePreview) -> Unit,
     onConsumeIncomingGrade: () -> Unit,
-    onDismissIncomingError: () -> Unit
+    onDismissIncomingError: () -> Unit,
+    onOpenSurveyPopup: (CommunitySurvey) -> Unit,
+    onDismissSurveyPopup: (CommunitySurvey) -> Unit,
+    onDismissSurveySheet: () -> Unit,
+    onRequestCompleteRaForSurvey: () -> Unit
 ) {
     val hasHigherPriorityOverlay = !onboardingCompleted ||
         shouldShowGuidedTour ||
         pendingCrashReport != null ||
         showReleaseNotesDialog ||
         isUpdateDialogOpen ||
-        pendingIncomingGrade != null
+        pendingIncomingGrade != null ||
+        activeSurveySheet != null
 
     CampusPredictiveOverlayHost(
         visible = showDynamicGridModal,
@@ -196,6 +207,44 @@ internal fun BoxScope.CampusNavigationOverlays(
             minTouchTarget = incomingTouchTarget,
             onConfirmImport = { onConfirmIncomingGrade(pendingIncomingGrade) },
             onDismiss = onConsumeIncomingGrade
+        )
+    }
+
+    val isUpdateTopBannerVisible = when (appUpdateState) {
+        is AppUpdateUiState.Available -> !appUpdateState.bannerDismissed
+        is AppUpdateUiState.Downloading,
+        is AppUpdateUiState.ReadyToInstall -> true
+        else -> false
+    }
+    val canShowSurveyTopPopup = onboardingCompleted &&
+        !shouldShowGuidedTour &&
+        !hasHigherPriorityOverlay &&
+        !isUpdateTopBannerVisible &&
+        activeIncomingError == null &&
+        !showDynamicGridModal &&
+        !showSemesterPlannerModal &&
+        !showCurriculumMatrixModal
+
+    SurveyTopNotificationPopup(
+        survey = topSurveyPopup,
+        pendingCount = pendingSurveysCount,
+        visible = canShowSurveyTopPopup,
+        largeTouchTargets = largeTouchTargets,
+        reduceMotion = reduceMotion,
+        onRespond = onOpenSurveyPopup,
+        onDismiss = onDismissSurveyPopup,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
+
+    if (activeSurveySheet != null) {
+        SurveyParticipationSheet(
+            survey = activeSurveySheet,
+            studentProfile = repository.getStudentProfile(),
+            onDismiss = onDismissSurveySheet,
+            onRequestCompleteRa = onRequestCompleteRaForSurvey
         )
     }
 

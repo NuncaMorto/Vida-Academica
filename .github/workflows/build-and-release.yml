@@ -251,6 +251,7 @@ jobs:
       - name: Run Android unit tests & assemble APK
         env:
           FEEDBACK_RECIPIENT: ${{ secrets.FEEDBACK_RECIPIENT }}
+          SURVEYS_ENDPOINT: ${{ secrets.SURVEYS_ENDPOINT }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

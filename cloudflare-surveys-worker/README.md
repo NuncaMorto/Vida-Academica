@@ -47,23 +47,19 @@ Pop-Location
    cf auth login
    cf auth whoami
    ```
-2. Crie o banco D1 e aplique a migração inicial:
+2. Crie o banco D1 e aplique a migração inicial usando o UUID retornado:
    ```powershell
-   cf d1 create vida-academica-surveys
    Push-Location cloudflare-surveys-worker
-   cf d1 migrations apply vida-academica-surveys
+   cf d1 create --name vida-academica-surveys
+   # Copie o campo "uuid" retornado pelo comando acima:
+   cf d1 migrations apply <UUID_DO_BANCO_D1>
    Pop-Location
    ```
-3. Configure os dois segredos do Worker (nunca commite valores no git!):
-   ```powershell
-   # Gere dois segredos aleatórios de 32+ bytes (ex.: via PowerShell/Node crypto)
-   npx wrangler secret put RA_HMAC_SECRET --name vida-academica-surveys
-   npx wrangler secret put ADMIN_API_TOKEN --name vida-academica-surveys
-   ```
-4. Faça o deploy do Worker:
+3. Gere os dois segredos aleatórios em `.dev.vars` (ignorado pelo Git) e publique o Worker:
    ```powershell
    Push-Location cloudflare-surveys-worker
-   cf deploy
+   node -e "const c=require('node:crypto'),fs=require('node:fs'); fs.writeFileSync('.dev.vars', 'RA_HMAC_SECRET='+c.randomBytes(32).toString('hex')+'\nADMIN_API_TOKEN='+c.randomBytes(32).toString('hex')+'\n', 'utf8');"
+   cf deploy --secrets-file .dev.vars
    Pop-Location
    ```
 

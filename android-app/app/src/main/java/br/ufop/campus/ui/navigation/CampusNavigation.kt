@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.core.diagnostics.CrashReportRecord
 import br.ufop.campus.core.ffi.CampusCoreRepository
@@ -73,6 +74,7 @@ import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.core.map.CampusMapController
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.resolveMapCampusIdFromProfile
+import br.ufop.campus.core.surveys.CommunitySurveyController
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.agenda.AgendaScreen
 import br.ufop.campus.ui.course.CourseHubScreen
@@ -380,9 +382,6 @@ fun CampusNavigation(
                             },
                             onOpenTimetable = {
                                 handleSelectTabWithSegment(CampusTab.STUDIES, StudiesSegment.TIMETABLE)
-                            },
-                            onOpenProfileForRa = {
-                                handleSelectTabWithSegment(CampusTab.PROFILE, null)
                             }
                         )
                     }
@@ -564,6 +563,29 @@ fun CampusNavigation(
                 showReleaseNotesDialog = true
             }
         }
+    }
+
+    val surveyUiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
+    var activeSurveySheetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val profileUiStateForSurveys by profileViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(
+        onboardingCompleted,
+        profileUiStateForSurveys.studentProfile.registrationNumber,
+        profileUiStateForSurveys.studentProfile.campusName
+    ) {
+        if (onboardingCompleted && !BuildConfig.IS_DEMO_BUILD) {
+            CommunitySurveyController.refreshIfNeeded(
+                context = context,
+                profile = profileUiStateForSurveys.studentProfile,
+                force = false
+            )
+        }
+    }
+
+    val topSurveyPopup = if (!BuildConfig.IS_DEMO_BUILD) surveyUiState.homeBannerSurvey else null
+    val activeSurveySheet = activeSurveySheetId?.let { id ->
+        surveyUiState.surveys.firstOrNull { it.id == id }
     }
 
     CompositionLocalProvider(
@@ -760,6 +782,9 @@ fun CampusNavigation(
                 isUpdateDialogOpen = isUpdateDialogOpen,
                 pendingIncomingGrade = pendingIncomingGrade,
                 activeIncomingError = incomingGradeError ?: incomingImportErrorBanner,
+                topSurveyPopup = topSurveyPopup,
+                pendingSurveysCount = surveyUiState.activeUnansweredSurveys.size,
+                activeSurveySheet = activeSurveySheet,
                 largeTouchTargets = a11y.largeTouchTargets,
                 reduceMotion = a11y.reduceMotion,
                 tabBounds = tabBounds,
@@ -796,6 +821,19 @@ fun CampusNavigation(
                 onDismissIncomingError = {
                     incomingImportErrorBanner = null
                     onDismissIncomingGradeError()
+                },
+                onOpenSurveyPopup = { survey ->
+                    activeSurveySheetId = survey.id
+                },
+                onDismissSurveyPopup = { survey ->
+                    CommunitySurveyController.dismissHomeBanner(context, survey.id)
+                },
+                onDismissSurveySheet = {
+                    activeSurveySheetId = null
+                },
+                onRequestCompleteRaForSurvey = {
+                    activeSurveySheetId = null
+                    handleSelectTabWithSegment(CampusTab.PROFILE, null)
                 }
             )
         }

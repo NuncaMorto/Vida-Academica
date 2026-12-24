@@ -325,6 +325,7 @@ jobs:
       - name: Run unit tests, compile debug Kotlin & generate advisory Lint report
         env:
           FEEDBACK_RECIPIENT: ""
+          SURVEYS_ENDPOINT: ""
         run: |
           set -euo pipefail
           chmod +x android-app/gradlew
