@@ -1,20 +1,31 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicProfileSummary
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
@@ -29,7 +40,8 @@ private data class ProfileCanonicalEntry(
     val destination: ProfileDestination,
     val icon: ImageVector,
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    val badgeText: String? = null
 )
 
 @Composable
@@ -41,6 +53,7 @@ internal fun ProfileOverviewPane(
     useTwoPaneLayout: Boolean,
     activeDestination: ProfileDestination?,
     pendingSurveysCount: Int = 0,
+    availableUpdateTag: String? = null,
     onEditProfile: () -> Unit,
     onSelectDestination: (ProfileDestination) -> Unit,
     onRequestLogout: () -> Unit
@@ -74,7 +87,8 @@ internal fun ProfileOverviewPane(
                 "$pendingSurveysCount pesquisa(s) aberta(s) aguardando sua opinião (voto anônimo por RA)"
             } else {
                 "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
-            }
+            },
+            badgeText = if (pendingSurveysCount > 0) "$pendingSurveysCount aberta(s)" else null
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.FEEDBACK,
@@ -86,7 +100,12 @@ internal fun ProfileOverviewPane(
             destination = ProfileDestination.UPDATES,
             icon = Icons.Outlined.SystemUpdate,
             title = "Atualizações",
-            subtitle = "Checar novas versões no GitHub e histórico de patches (v${CampusRepositoryHolder.CURRENT_APP_VERSION})"
+            subtitle = if (!availableUpdateTag.isNullOrBlank()) {
+                "Nova versão $availableUpdateTag disponível! Toque para baixar e instalar."
+            } else {
+                "Checar novas versões no GitHub e histórico de patches (v${CampusRepositoryHolder.CURRENT_APP_VERSION})"
+            },
+            badgeText = availableUpdateTag?.takeIf { it.isNotBlank() }?.let { "Nova · $it" }
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.FAQ,
@@ -97,12 +116,46 @@ internal fun ProfileOverviewPane(
     )
 
     CampusGroupedList(items = canonicalEntries) { _, entry ->
+        val isRowSelected = useTwoPaneLayout && rightDestination == entry.destination
         SettingsMenuRow(
             icon = entry.icon,
             iconTint = MaterialTheme.colorScheme.primary,
             title = entry.title,
             subtitle = entry.subtitle,
-            isSelected = useTwoPaneLayout && rightDestination == entry.destination,
+            isSelected = isRowSelected,
+            trailing = if (!entry.badgeText.isNullOrBlank()) {
+                {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                text = entry.badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Abrir",
+                            tint = if (isRowSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             onClick = { onSelectDestination(entry.destination) }
         )
     }

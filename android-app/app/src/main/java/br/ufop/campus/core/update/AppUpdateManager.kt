@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -30,6 +31,35 @@ import java.security.MessageDigest
 import java.util.Locale
 
 sealed interface AppUpdateUiState {
+    val hasActionableUpdate: Boolean
+        get() = this is Available ||
+            this is Downloading ||
+            this is Verifying ||
+            this is NeedsInstallPermission ||
+            this is ReadyToInstall ||
+            this is Installing
+
+    val availableTagName: String?
+        get() = when (this) {
+            is Available -> info.tagName
+            is Downloading -> info.tagName
+            is Verifying -> info.tagName
+            is NeedsInstallPermission -> info.tagName
+            is ReadyToInstall -> info.tagName
+            is Installing -> info.tagName
+            else -> null
+        }
+
+    val isTopPopupVisible: Boolean
+        get() = when (this) {
+            is Available -> !bannerDismissed
+            is Downloading -> minimized
+            is Verifying -> minimized
+            is NeedsInstallPermission -> true
+            is ReadyToInstall -> true
+            else -> false
+        }
+
     data object Idle : AppUpdateUiState
     data object Checking : AppUpdateUiState
     data class UpToDate(val checkedAtEpochMs: Long, val isManualCheck: Boolean) : AppUpdateUiState
@@ -84,13 +114,14 @@ object AppUpdateManager {
     private const val PREFS_NAME = "campus_app_updater_prefs"
     private const val KEY_LAST_CHECK_MS = "last_check_epoch_ms"
     private const val KEY_DISMISSED_TAG = "dismissed_tag"
+    private const val KEY_CACHED_RELEASE_JSON = "cached_available_release_json"
     private const val KEY_BETA_CHANNEL = "include_beta_channel"
     private const val KEY_PENDING_RELAUNCH = "pending_auto_relaunch"
     private const val KEY_PENDING_APK_PATH = "pending_install_apk_path"
     private const val KEY_PENDING_TARGET_VERSION_CODE = "pending_install_target_version_code"
     private const val KEY_LAST_INSTALL_ERROR = "last_install_error_message"
 
-    private const val AUTO_CHECK_INTERVAL_MS = 2L * 60L * 60L * 1000L // 2 horas
+    internal const val AUTO_CHECK_INTERVAL_MS = 30L * 60L * 1000L // 30 minutos
     private const val PENDING_APK_MAX_AGE_MS = 24L * 60L * 60L * 1000L // 24 horas
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -164,7 +195,10 @@ object AppUpdateManager {
 
         val now = System.currentTimeMillis()
         val lastCheck = prefs(appContext).getLong(KEY_LAST_CHECK_MS, 0L)
-        if (!force && (now - lastCheck) < AUTO_CHECK_INTERVAL_MS && currentState is AppUpdateUiState.Idle) {
+        if (!shouldAutoCheck(nowMs = now, lastCheckMs = lastCheck, force = force)) {
+            if (currentState is AppUpdateUiState.Idle) {
+                restoreCachedReleaseIfStillNewer(appContext)
+            }
             return
         }
 
@@ -189,8 +223,13 @@ object AppUpdateManager {
                 prefs(appContext).edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()).apply()
 
                 if (available != null) {
+                    saveCachedRelease(appContext, available)
                     val dismissedTag = prefs(appContext).getString(KEY_DISMISSED_TAG, null)
-                    val bannerDismissed = !force && dismissedTag == available.tagName
+                    val bannerDismissed = isBannerDismissedForTag(
+                        dismissedTag = dismissedTag,
+                        candidateTag = available.tagName,
+                        force = force
+                    )
                     _state.value = AppUpdateUiState.Available(
                         info = available,
                         bannerDismissed = bannerDismissed
@@ -199,6 +238,7 @@ object AppUpdateManager {
                         _isDialogOpen.value = true
                     }
                 } else {
+                    clearCachedReleaseAndDismissal(appContext)
                     _state.value = AppUpdateUiState.UpToDate(
                         checkedAtEpochMs = System.currentTimeMillis(),
                         isManualCheck = force
@@ -211,7 +251,9 @@ object AppUpdateManager {
                         info = null
                     )
                 } else {
-                    if (_state.value is AppUpdateUiState.Checking) {
+                    if (_state.value is AppUpdateUiState.Idle) {
+                        restoreCachedReleaseIfStillNewer(appContext)
+                    } else if (_state.value is AppUpdateUiState.Checking) {
                         _state.value = AppUpdateUiState.Idle
                     }
                 }
@@ -356,6 +398,8 @@ object AppUpdateManager {
         }
 
         onAppResumed(activity)
+        // Checa automaticamente ao reabrir/retomar o app (respeitando janela de 30 min e restaurando cache)
+        checkForUpdates(appContext, force = false)
     }
 
     fun onActivityPaused(activity: Activity) {
@@ -1043,6 +1087,98 @@ object AppUpdateManager {
         is AppUpdateUiState.Installing -> state.info
         is AppUpdateUiState.Error -> state.info
         else -> null
+    }
+
+    internal fun shouldAutoCheck(
+        nowMs: Long,
+        lastCheckMs: Long,
+        force: Boolean
+    ): Boolean {
+        if (force) return true
+        if (lastCheckMs <= 0L) return true
+        return (nowMs - lastCheckMs) >= AUTO_CHECK_INTERVAL_MS
+    }
+
+    internal fun isBannerDismissedForTag(
+        dismissedTag: String?,
+        candidateTag: String,
+        force: Boolean
+    ): Boolean = !force && !dismissedTag.isNullOrBlank() && dismissedTag == candidateTag
+
+    private fun saveCachedRelease(appContext: Context, info: AppUpdateReleaseInfo) {
+        runCatching {
+            val obj = JSONObject()
+                .put("tag_name", info.tagName)
+                .put("version_name", info.versionName)
+                .put("title", info.title)
+                .put("release_notes", info.releaseNotes)
+                .put("is_prerelease", info.isPrerelease)
+                .put("published_at", info.publishedAt)
+                .put("html_url", info.htmlUrl)
+                .put("apk_name", info.apkName)
+                .put("apk_download_url", info.apkDownloadUrl)
+                .put("apk_size_bytes", info.apkSizeBytes)
+            info.versionCode?.let { obj.put("version_code", it) }
+            info.expectedSha256?.let { obj.put("expected_sha256", it) }
+            info.checksumAssetUrl?.let { obj.put("checksum_asset_url", it) }
+            prefs(appContext).edit().putString(KEY_CACHED_RELEASE_JSON, obj.toString()).apply()
+        }
+    }
+
+    private fun clearCachedReleaseAndDismissal(appContext: Context) {
+        prefs(appContext).edit()
+            .remove(KEY_CACHED_RELEASE_JSON)
+            .remove(KEY_DISMISSED_TAG)
+            .apply()
+    }
+
+    private fun restoreCachedReleaseIfStillNewer(appContext: Context) {
+        val raw = prefs(appContext).getString(KEY_CACHED_RELEASE_JSON, null) ?: return
+        val cached = runCatching {
+            val obj = JSONObject(raw)
+            val downloadUrl = obj.optString("apk_download_url", "").trim()
+            if (!GitHubReleaseParser.isTrustedGitHubUrl(downloadUrl)) return@runCatching null
+            val tagName = obj.optString("tag_name", "").trim()
+            val apkName = obj.optString("apk_name", "").trim()
+            if (tagName.isEmpty() || apkName.isEmpty()) return@runCatching null
+            AppUpdateReleaseInfo(
+                tagName = tagName,
+                versionName = obj.optString("version_name", GitHubReleaseParser.normalizeVersionName(tagName)),
+                versionCode = if (obj.has("version_code") && !obj.isNull("version_code")) obj.optInt("version_code") else null,
+                title = obj.optString("title", "Vida Acadêmica $tagName"),
+                releaseNotes = obj.optString("release_notes", ""),
+                isPrerelease = obj.optBoolean("is_prerelease", false),
+                publishedAt = obj.optString("published_at", ""),
+                htmlUrl = obj.optString("html_url", ""),
+                apkName = apkName,
+                apkDownloadUrl = downloadUrl,
+                apkSizeBytes = obj.optLong("apk_size_bytes", 0L).coerceAtLeast(0L),
+                expectedSha256 = obj.optString("expected_sha256", "").takeIf { it.isNotBlank() && !obj.isNull("expected_sha256") },
+                checksumAssetUrl = obj.optString("checksum_asset_url", "").takeIf { it.isNotBlank() && !obj.isNull("checksum_asset_url") }
+            )
+        }.getOrNull() ?: return
+
+        val includeBeta = isBetaChannelEnabled(appContext)
+        val stillNewer = GitHubReleaseParser.isNewerRelease(
+            candidateVersionName = cached.versionName,
+            candidateVersionCode = cached.versionCode,
+            currentVersionName = BuildConfig.VERSION_NAME,
+            currentVersionCode = BuildConfig.VERSION_CODE
+        )
+        if (stillNewer && (includeBeta || !cached.isPrerelease)) {
+            val dismissedTag = prefs(appContext).getString(KEY_DISMISSED_TAG, null)
+            val bannerDismissed = isBannerDismissedForTag(
+                dismissedTag = dismissedTag,
+                candidateTag = cached.tagName,
+                force = false
+            )
+            _state.value = AppUpdateUiState.Available(
+                info = cached,
+                bannerDismissed = bannerDismissed
+            )
+        } else {
+            clearCachedReleaseAndDismissal(appContext)
+        }
     }
 
     private fun friendlyNetworkError(err: Throwable): String {

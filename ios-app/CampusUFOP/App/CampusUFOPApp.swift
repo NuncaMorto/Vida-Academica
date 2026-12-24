@@ -35,9 +35,36 @@ private struct CampusRootCoordinatorView: View {
     @State private var isReleaseNotesPresented: Bool = false
     @State private var pendingIncomingGrade: IncomingGradePreview?
     @State private var incomingGradeError: String?
+    @State private var surveyController = CommunitySurveyController.shared
+    @State private var updateManager = AppUpdateManager.shared
+    @State private var activeSurveySheetId: String? = nil
 
     private var canPresentIncomingGrade: Bool {
         (!lockManager.isLockEnabled || lockManager.isUnlocked) && store.studentProfile.onboardingCompleted
+    }
+
+    private var activeSurveySheetBinding: Binding<CommunitySurvey?> {
+        Binding(
+            get: {
+                guard let id = activeSurveySheetId else { return nil }
+                return surveyController.surveys.first { $0.id == id }
+            },
+            set: { next in
+                if next == nil {
+                    activeSurveySheetId = nil
+                }
+            }
+        )
+    }
+
+    private var hasBlockingModalOverlay: Bool {
+        !canPresentIncomingGrade ||
+            !store.guidedTourCompleted ||
+            isReleaseNotesPresented ||
+            updateManager.isDetailsSheetPresented ||
+            pendingIncomingGrade != nil ||
+            incomingGradeError != nil ||
+            activeSurveySheetId != nil
     }
 
     private var incomingGradeSheetBinding: Binding<IncomingGradePreview?> {
@@ -104,6 +131,42 @@ private struct CampusRootCoordinatorView: View {
                 PrivacyBlurOverlayView()
             }
         }
+        .overlay(alignment: .top) {
+            VStack(spacing: 8) {
+                AppUpdateTopNotificationPopupView(
+                    state: updateManager.state,
+                    visible: !hasBlockingModalOverlay,
+                    accentColor: appearance.accentColor,
+                    highContrast: appearance.accessibility.highContrastMode,
+                    reduceMotion: appearance.accessibility.reduceMotion,
+                    minTouch: appearance.accessibility.minTouchHeight,
+                    onOpenDetails: {
+                        updateManager.openUpdateDetails()
+                    },
+                    onDismiss: {
+                        updateManager.dismissBannerForCurrentRelease()
+                    }
+                )
+
+                SurveyTopNotificationPopupView(
+                    survey: surveyController.homeBannerSurvey,
+                    pendingCount: surveyController.activeUnansweredSurveys.count,
+                    visible: !hasBlockingModalOverlay && !updateManager.state.isTopBannerVisible,
+                    accentColor: appearance.accentColor,
+                    highContrast: appearance.accessibility.highContrastMode,
+                    reduceMotion: appearance.accessibility.reduceMotion,
+                    minTouch: appearance.accessibility.minTouchHeight,
+                    onRespond: { survey in
+                        activeSurveySheetId = survey.id
+                    },
+                    onDismiss: { survey in
+                        surveyController.dismissHomeBanner(surveyId: survey.id)
+                    }
+                )
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+        }
         .tint(accent)
         .modifier(AccessibilityRootModifier(accessibility: appearance.accessibility))
         .onAppear {
@@ -120,17 +183,69 @@ private struct CampusRootCoordinatorView: View {
             }.value
             _ = store.applyRoomAllocationCatalog()
             store.syncSharedWidgetSnapshot()
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            await updateManager.checkForUpdates(force: false)
+        }
+        .task(id: "\(store.studentProfile.onboardingCompleted)_\(store.studentProfile.registrationNumber)_\(store.studentProfile.campusName)") {
+            guard store.studentProfile.onboardingCompleted else { return }
+            await surveyController.refreshIfNeeded(profile: store.studentProfile, force: false)
         }
         .onOpenURL { url in
             handleIncomingUrl(url)
         }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .background {
+            if newPhase == .active {
+                Task {
+                    await updateManager.checkForUpdates(force: false)
+                    if store.studentProfile.onboardingCompleted {
+                        await surveyController.refreshIfNeeded(profile: store.studentProfile, force: false)
+                    }
+                }
+            } else if newPhase == .background {
                 store.persistEncryptedState()
                 store.flush()
                 appearance.reloadWidgetTimelines()
                 lockManager.lockNowIfEnabled()
             }
+        }
+        .sheet(isPresented: $updateManager.isDetailsSheetPresented) {
+            AppUpdateDetailsSheetView(
+                state: updateManager.state,
+                accentColor: appearance.accentColor,
+                highContrast: appearance.accessibility.highContrastMode,
+                minTouch: appearance.accessibility.minTouchHeight,
+                onDismiss: {
+                    updateManager.closeUpdateDetails()
+                },
+                onDismissForRelease: {
+                    updateManager.dismissBannerForCurrentRelease()
+                },
+                onRetryCheck: {
+                    Task {
+                        await updateManager.checkForUpdates(force: true)
+                    }
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationCornerRadius(28)
+        }
+        .sheet(item: activeSurveySheetBinding) { activeSurvey in
+            SurveyParticipationSheetView(
+                survey: activeSurvey,
+                studentProfile: store.studentProfile,
+                accentColor: appearance.accentColor,
+                highContrast: appearance.accessibility.highContrastMode,
+                minTouch: appearance.accessibility.minTouchHeight,
+                onDismiss: {
+                    activeSurveySheetId = nil
+                },
+                onRequestCompleteRa: {
+                    activeSurveySheetId = nil
+                    selectedTab = .profile
+                }
+            )
+            .presentationDetents([.large])
+            .presentationCornerRadius(28)
         }
         .sheet(isPresented: $isReleaseNotesPresented, onDismiss: {
             store.lastSeenReleaseVersion = CampusReleaseNotesData.currentVersionString

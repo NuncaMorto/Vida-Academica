@@ -402,6 +402,7 @@ jobs:
           VERSION_OVERRIDE: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER_OVERRIDE: ${{ needs.prepare.outputs.version_code }}
           DERIVED_DATA_PATH: target/ios-ipa-build/DerivedData
+          SURVEYS_ENDPOINT: ${{ secrets.SURVEYS_ENDPOINT }}
         run: |
           set -euo pipefail
           chmod +x scripts/build-ios-ipa.sh

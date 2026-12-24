@@ -263,4 +263,59 @@ class CampusAppUpdaterTest {
         )
         assertTrue(GitHubReleaseParser.compareSemver("1.9.10", "1.9.9") > 0)
     }
+
+    @Test
+    fun `autoCheck throttle, tag dismissal and persistent badge state work reliably`() {
+        val baseMs = 1_795_400_000_000L
+        assertTrue(AppUpdateManager.shouldAutoCheck(nowMs = baseMs, lastCheckMs = 0L, force = false))
+        assertFalse(
+            AppUpdateManager.shouldAutoCheck(
+                nowMs = baseMs + (15L * 60L * 1000L),
+                lastCheckMs = baseMs,
+                force = false
+            )
+        )
+        assertTrue(
+            AppUpdateManager.shouldAutoCheck(
+                nowMs = baseMs + AppUpdateManager.AUTO_CHECK_INTERVAL_MS,
+                lastCheckMs = baseMs,
+                force = false
+            )
+        )
+        assertTrue(
+            AppUpdateManager.shouldAutoCheck(
+                nowMs = baseMs + 1000L,
+                lastCheckMs = baseMs,
+                force = true
+            )
+        )
+
+        assertTrue(AppUpdateManager.isBannerDismissedForTag("v1.9.37", "v1.9.37", force = false))
+        assertFalse(AppUpdateManager.isBannerDismissedForTag("v1.9.36", "v1.9.37", force = false))
+        assertFalse(AppUpdateManager.isBannerDismissedForTag("v1.9.37", "v1.9.37", force = true))
+
+        val info = br.ufop.campus.core.update.AppUpdateReleaseInfo(
+            tagName = "v1.9.37",
+            versionName = "1.9.37",
+            versionCode = 54,
+            title = "Vida Acadêmica v1.9.37",
+            releaseNotes = "Novidades",
+            isPrerelease = true,
+            publishedAt = "2026-12-24T00:00:00Z",
+            htmlUrl = "https://github.com/NuncaMorto/Vida-Academica/releases/tag/v1.9.37",
+            apkName = "Vida-Academica-v1.9.37-debug.apk",
+            apkDownloadUrl = "https://github.com/NuncaMorto/Vida-Academica/releases/download/v1.9.37/Vida-Academica-v1.9.37-debug.apk",
+            apkSizeBytes = 25_000_000L,
+            expectedSha256 = null,
+            checksumAssetUrl = null
+        )
+        val dismissedState = br.ufop.campus.core.update.AppUpdateUiState.Available(info = info, bannerDismissed = true)
+        assertTrue(dismissedState.hasActionableUpdate)
+        assertEquals("v1.9.37", dismissedState.availableTagName)
+        assertFalse(dismissedState.isTopPopupVisible)
+
+        val activeState = br.ufop.campus.core.update.AppUpdateUiState.Available(info = info, bannerDismissed = false)
+        assertTrue(activeState.hasActionableUpdate)
+        assertTrue(activeState.isTopPopupVisible)
+    }
 }

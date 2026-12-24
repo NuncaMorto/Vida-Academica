@@ -662,6 +662,8 @@ fun CampusNavigation(
                         studentName = studentFullName,
                         avatarRefreshKey = avatarRefreshKey,
                         trackTabBounds = shouldShowGuidedTour,
+                        hasProfileUpdateBadge = appUpdateState.hasActionableUpdate,
+                        hasProfileSurveysBadge = !BuildConfig.IS_DEMO_BUILD && surveyUiState.activeUnansweredSurveys.isNotEmpty(),
                         onSelectTab = handleSelectTab,
                         onTabPositioned = { tab, rect ->
                             if (shouldShowGuidedTour && tabBounds[tab] != rect) {
@@ -751,6 +753,8 @@ fun CampusNavigation(
                     studentName = studentFullName,
                     avatarRefreshKey = avatarRefreshKey,
                     trackTabBounds = shouldShowGuidedTour,
+                    hasProfileUpdateBadge = appUpdateState.hasActionableUpdate,
+                    hasProfileSurveysBadge = !BuildConfig.IS_DEMO_BUILD && surveyUiState.activeUnansweredSurveys.isNotEmpty(),
                     onSelectTab = handleSelectTab,
                     onTabPositioned = { tab, rect ->
                         if (shouldShowGuidedTour && tabBounds[tab] != rect) {

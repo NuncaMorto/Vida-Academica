@@ -181,17 +181,22 @@ internal fun BoxScope.CampusNavigationOverlays(
         )
     }
 
-    if (onboardingCompleted && !shouldShowGuidedTour) {
-        InAppUpdateBanner(
-            state = appUpdateState,
-            onOpenDetails = { AppUpdateManager.openUpdateDialog() },
-            onDismissBanner = { AppUpdateManager.dismissBannerForCurrentRelease(context) },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        )
-    }
+    val canShowUpdateTopPopup = onboardingCompleted &&
+        !shouldShowGuidedTour &&
+        !hasHigherPriorityOverlay &&
+        activeIncomingError == null
+
+    InAppUpdateBanner(
+        state = appUpdateState,
+        onOpenDetails = { AppUpdateManager.openUpdateDialog() },
+        onDismissBanner = { AppUpdateManager.dismissBannerForCurrentRelease(context) },
+        visible = canShowUpdateTopPopup,
+        reduceMotion = reduceMotion,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
 
     if (isUpdateDialogOpen) {
         AppUpdateDialog(
@@ -210,12 +215,7 @@ internal fun BoxScope.CampusNavigationOverlays(
         )
     }
 
-    val isUpdateTopBannerVisible = when (appUpdateState) {
-        is AppUpdateUiState.Available -> !appUpdateState.bannerDismissed
-        is AppUpdateUiState.Downloading,
-        is AppUpdateUiState.ReadyToInstall -> true
-        else -> false
-    }
+    val isUpdateTopBannerVisible = canShowUpdateTopPopup && appUpdateState.isTopPopupVisible
     val canShowSurveyTopPopup = onboardingCompleted &&
         !shouldShowGuidedTour &&
         !hasHigherPriorityOverlay &&

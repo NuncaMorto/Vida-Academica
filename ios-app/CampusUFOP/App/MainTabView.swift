@@ -121,6 +121,8 @@ public struct MainTabView: View {
     @State private var tabSession = TabSessionState()
     @State private var mapBridge: CampusMapBridge?
     @State private var notificationScheduler = CampusNotificationScheduler.shared
+    @State private var updateManager = AppUpdateManager.shared
+    @State private var surveyController = CommunitySurveyController.shared
 
     public init() {
         self._externalSelectedTab = .constant(.today)
@@ -185,6 +187,8 @@ public struct MainTabView: View {
                         reduceMotion: reduceMotion,
                         minTouch: minTouch,
                         axis: .vertical,
+                        hasProfileUpdateBadge: updateManager.hasActionableUpdate,
+                        hasProfileSurveysBadge: !surveyController.activeUnansweredSurveys.isEmpty,
                         onBeforeSelectMap: {
                             _ = ensureMapBridge()
                         }
@@ -232,6 +236,8 @@ public struct MainTabView: View {
                         highContrast: hc,
                         reduceMotion: reduceMotion,
                         minTouch: minTouch,
+                        hasProfileUpdateBadge: updateManager.hasActionableUpdate,
+                        hasProfileSurveysBadge: !surveyController.activeUnansweredSurveys.isEmpty,
                         onBeforeSelectMap: {
                             _ = ensureMapBridge()
                         }

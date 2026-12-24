@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.36",
-            title = "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
+            version = "v1.9.37",
+            title = "Pesquisas da Comunidade, Aviso de Atualização Aprimorado & Diagnóstico de Erros",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Pesquisas da Comunidade (voto anônimo por RA): participe de consultas da comunidade UFOP pelo pop-up flutuante no topo ou em Perfil → Pesquisas da Comunidade. Seu RA é convertido localmente em código anônimo apenas para garantir 1 voto por estudante.",
+                "Aviso de nova atualização mais visível e confiável: novo pop-up heads-up no topo com comparação de versões e gesto para dispensar sem repetir alertas da mesma versão, badge persistente na aba Perfil/Atualizações e checagem automática confiável ao reabrir o app.",
+                "Diagnóstico opt-in de falhas na reabertura: captura local sanitizada de crashes/erros sem expor seus dados acadêmicos, permitindo enviar relatório voluntário de suporte quando algo falhar."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.36",
+            title = "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Grade Dinâmica instantânea e sincronizada: toques rápidos agora respondem sem engasgos e as disciplinas aprovadas no histórico escolar aparecem refletidas automaticamente.",
                 "Teclado, Modo Escuro e fonte ampliada (1.3×): botões Cancelar e Salvar sempre acessíveis acima do teclado em cartões inferiores, contraste corrigido na barra de status e na barra de navegação no Modo Escuro, e fim dos cortes no calendário mensal, no avatar e nos botões com texto grande.",

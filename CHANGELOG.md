@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.37 — Pesquisas da Comunidade (Android & iOS), Aviso de Atualização Aprimorado & Diagnóstico de Erros
+
+- **Android (`1.9.37` · Beta) & iOS (`1.9.37`):**
+  - **Pesquisas da Comunidade (Android & iOS):** novas enquetes e consultas anônimas da comunidade UFOP com 1 voto único por estudante (hash SHA-256 local do RA no aparelho — sua matrícula e nome nunca saem do celular), pop-up flutuante estilo notificação *heads-up* descendo do topo da tela com gesto de arrastar para cima e seção dedicada em **Perfil → Pesquisas da Comunidade**.
+  - **Notificação de nova atualização muito mais visível e confiável (Android & iOS):** pop-up *heads-up* no topo com destaque de versão (`vAtual → vNova`) e gesto para dispensar sem incomodar novamente na mesma versão, badge persistente na aba **Perfil** e na linha **Atualizações** (inclusive após dispensar o pop-up), checagem automática confiável ao reabrir o app com cache local e suporte completo à detecção de novas versões do GitHub Releases também no iOS.
+  - **Relatório sanitizado de falhas na reabertura (Android):** captura local opcional de erros inesperados sem dados acadêmicos ou pessoais, oferecendo envio voluntário ao reabrir o aplicativo para agilizar correções no Beta.
+
+<!-- versionCode: 54 -->
+
+---
+
 ## v1.9.36 — Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade
 
 - **Android (`1.9.36` · Beta) & iOS (`1.9.36`):**

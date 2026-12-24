@@ -85,12 +85,18 @@ internal fun ProfileUpdatesSubView(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        val hasActionableUpdate = appUpdateState.hasActionableUpdate
+        val badgeTag = appUpdateState.availableTagName
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(CampusCardRadius),
             color = MaterialTheme.colorScheme.surface,
-            border = campusCardBorder(),
-            shadowElevation = campusCardElevation(1.dp)
+            border = if (hasActionableUpdate) {
+                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+            } else {
+                campusCardBorder()
+            },
+            shadowElevation = campusCardElevation(if (hasActionableUpdate) 3.dp else 1.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -104,7 +110,7 @@ internal fun ProfileUpdatesSubView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Atualizações do Aplicativo",
+                        text = if (hasActionableUpdate) "Atualização Disponível" else "Atualizações do Aplicativo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -112,13 +118,21 @@ internal fun ProfileUpdatesSubView(
                     )
                     Surface(
                         shape = RoundedCornerShape(CampusPillRadius),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = if (hasActionableUpdate) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
                     ) {
                         Text(
-                            text = "v${CampusRepositoryHolder.CURRENT_APP_VERSION}",
+                            text = if (badgeTag != null) "Nova · $badgeTag" else "v${CampusRepositoryHolder.CURRENT_APP_VERSION}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (hasActionableUpdate) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }

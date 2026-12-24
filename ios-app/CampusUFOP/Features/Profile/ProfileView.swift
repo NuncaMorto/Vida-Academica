@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
     case settings = "Ajustes e Aparência"
+    case surveys = "Pesquisas da Comunidade"
     case feedback = "Feedback e Suporte"
     case updates = "Atualizações"
     case faq = "FAQ e Sobre"
@@ -14,8 +15,9 @@ public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Se
     public var subtitle: String {
         switch self {
         case .settings: return "Tema, notificações, acessibilidade, segurança, campus e backup"
+        case .surveys: return "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
         case .feedback: return "Enviar sugestão, relatar problema ou abrir issue no GitHub"
-        case .updates: return "Versão atual e histórico de melhorias"
+        case .updates: return "Verificar novas versões no GitHub e histórico de melhorias"
         case .faq: return "Dúvidas frequentes, privacidade e projeto aberto"
         }
     }
@@ -23,8 +25,9 @@ public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Se
     public var systemImage: String {
         switch self {
         case .settings: return "slider.horizontal.3"
+        case .surveys: return "checkmark.bubble"
         case .feedback: return "bubble.left.and.exclamationmark.bubble.right"
-        case .updates: return "sparkles"
+        case .updates: return "arrow.down.app"
         case .faq: return "questionmark.circle"
         }
     }
@@ -87,6 +90,8 @@ public struct ProfileView: View {
 
     // Edição de Perfil
     @State private var isEditProfilePresented: Bool = false
+    @State private var surveyController = CommunitySurveyController.shared
+    @State private var updateManager = AppUpdateManager.shared
 
     // Segurança & Backup (.ufopbackup)
     @State private var newPinPassword: String = ""
@@ -475,7 +480,7 @@ public struct ProfileView: View {
                             Text(destination.rawValue)
                                 .font(CampusTypography.titleMedium(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            Text(destination.subtitle)
+                            Text(resolvedSubtitle(for: destination))
                                 .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .lineLimit(2)
@@ -483,6 +488,15 @@ public struct ProfileView: View {
                         }
 
                         Spacer(minLength: CampusSpacing.xs)
+
+                        if let badgeText = resolvedBadgeText(for: destination) {
+                            Text(badgeText)
+                                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                                .foregroundStyle(onPrimaryAccent)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Capsule(style: .continuous).fill(primaryAccent))
+                        }
 
                         Image(systemName: "chevron.right")
                             .font(CampusTheme.iconFont(size: 12, weight: .bold))
@@ -497,9 +511,42 @@ public struct ProfileView: View {
                 .minimumTouchTarget(minTouch)
                 .campusHoverLift()
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(destination.rawValue), \(destination.subtitle)")
+                .accessibilityLabel("\(destination.rawValue), \(resolvedSubtitle(for: destination))")
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
+        }
+    }
+
+    private func resolvedSubtitle(for destination: ProfileDestination) -> String {
+        switch destination {
+        case .surveys:
+            let pendingCount = surveyController.activeUnansweredSurveys.count
+            if pendingCount > 0 {
+                return "\(pendingCount) pesquisa(s) aberta(s) aguardando sua opinião (voto anônimo por RA)"
+            }
+            return destination.subtitle
+        case .updates:
+            if let tag = updateManager.availableTagName {
+                return "Nova versão \(tag) disponível! Toque para baixar e ver novidades."
+            }
+            return destination.subtitle
+        default:
+            return destination.subtitle
+        }
+    }
+
+    private func resolvedBadgeText(for destination: ProfileDestination) -> String? {
+        switch destination {
+        case .surveys:
+            let pendingCount = surveyController.activeUnansweredSurveys.count
+            return pendingCount > 0 ? "\(pendingCount) aberta(s)" : nil
+        case .updates:
+            if let tag = updateManager.availableTagName {
+                return "Nova · \(tag)"
+            }
+            return nil
+        default:
+            return nil
         }
     }
 
@@ -570,6 +617,18 @@ public struct ProfileView: View {
         switch destination {
         case .settings:
             settingsMenuList
+        case .surveys:
+            ProfileSurveysSectionView(
+                studentProfile: store.studentProfile,
+                accentColor: appearance.accentColor,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: hc,
+                minTouch: minTouch,
+                onEditProfileForRa: {
+                    isEditProfilePresented = true
+                }
+            )
         case .feedback:
             ProfileFeedbackSectionView(
                 campusLabel: "\(summary.activeCampus.city) · \(summary.activeCampus.name) · Semestre \(store.selectedSemesterFilter)",
@@ -580,6 +639,7 @@ public struct ProfileView: View {
             )
         case .updates:
             ProfileUpdatesSectionView(
+                accentColor: appearance.accentColor,
                 primaryAccent: primaryAccent,
                 onPrimaryAccent: onPrimaryAccent,
                 highContrast: hc,

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import kotlin.math.roundToInt
@@ -77,6 +81,8 @@ internal fun FloatingVerticalCampusNavigationIsland(
     studentName: String,
     avatarRefreshKey: Any,
     trackTabBounds: Boolean,
+    hasProfileUpdateBadge: Boolean = false,
+    hasProfileSurveysBadge: Boolean = false,
     onSelectTab: (CampusTab) -> Unit,
     onTabPositioned: (CampusTab, Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -225,6 +231,8 @@ internal fun FloatingVerticalCampusNavigationIsland(
                         avatarBitmap = avatarBitmap,
                         studentName = studentName,
                         trackTabBounds = trackTabBounds,
+                        hasProfileUpdateBadge = hasProfileUpdateBadge,
+                        hasProfileSurveysBadge = hasProfileSurveysBadge,
                         labelPrefix = "VerticalIsland",
                         onSelectTab = onSelectTab,
                         onTabPositioned = onTabPositioned,
@@ -248,6 +256,8 @@ internal fun FloatingCampusNavigationBar(
     studentName: String,
     avatarRefreshKey: Any,
     trackTabBounds: Boolean,
+    hasProfileUpdateBadge: Boolean = false,
+    hasProfileSurveysBadge: Boolean = false,
     onSelectTab: (CampusTab) -> Unit,
     onTabPositioned: (CampusTab, Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -408,6 +418,8 @@ internal fun FloatingCampusNavigationBar(
                             avatarBitmap = avatarBitmap,
                             studentName = studentName,
                             trackTabBounds = trackTabBounds,
+                            hasProfileUpdateBadge = hasProfileUpdateBadge,
+                            hasProfileSurveysBadge = hasProfileSurveysBadge,
                             labelPrefix = "FloatingNav",
                             onSelectTab = onSelectTab,
                             onTabPositioned = onTabPositioned,
@@ -433,6 +445,8 @@ private fun PrimaryNavTabItem(
     avatarBitmap: ImageBitmap?,
     studentName: String,
     trackTabBounds: Boolean,
+    hasProfileUpdateBadge: Boolean = false,
+    hasProfileSurveysBadge: Boolean = false,
     labelPrefix: String,
     onSelectTab: (CampusTab) -> Unit,
     onTabPositioned: (CampusTab, Rect) -> Unit,
@@ -467,7 +481,11 @@ private fun PrimaryNavTabItem(
             .clip(RoundedCornerShape(999.dp))
             .semantics {
                 selected = isSemanticallySelected
-                contentDescription = "Aba ${tab.label}"
+                contentDescription = when {
+                    tab == CampusTab.PROFILE && hasProfileUpdateBadge -> "Aba ${tab.label}, nova atualização disponível"
+                    tab == CampusTab.PROFILE && hasProfileSurveysBadge -> "Aba ${tab.label}, pesquisa da comunidade pendente"
+                    else -> "Aba ${tab.label}"
+                }
             }
             .clickable(
                 role = Role.Tab,
@@ -485,13 +503,35 @@ private fun PrimaryNavTabItem(
                 contentAlignment = Alignment.Center
             ) {
                 if (tab == CampusTab.PROFILE) {
-                    ProfileTabAvatarIcon(
-                        avatarBitmap = avatarBitmap,
-                        studentName = studentName,
-                        isSelected = isSelected,
-                        highContrast = highContrast,
-                        contentColor = itemColor
-                    )
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        ProfileTabAvatarIcon(
+                            avatarBitmap = avatarBitmap,
+                            studentName = studentName,
+                            isSelected = isSelected,
+                            highContrast = highContrast,
+                            contentColor = itemColor
+                        )
+                        if (hasProfileUpdateBadge || hasProfileSurveysBadge) {
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = 3.dp, y = (-2).dp)
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (hasProfileUpdateBadge) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            StatusAttendingGreen
+                                        }
+                                    )
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = CircleShape
+                                    )
+                            )
+                        }
+                    }
                 } else {
                     Icon(
                         imageVector = if (isSelected) tab.selectedIcon else tab.icon,

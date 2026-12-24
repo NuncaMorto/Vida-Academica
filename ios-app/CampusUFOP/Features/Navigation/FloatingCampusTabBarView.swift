@@ -14,6 +14,8 @@ public struct FloatingCampusTabBarView: View {
     public let reduceMotion: Bool
     public let minTouch: CGFloat
     public let axis: Axis
+    public let hasProfileUpdateBadge: Bool
+    public let hasProfileSurveysBadge: Bool
     public let onBeforeSelectMap: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -37,6 +39,8 @@ public struct FloatingCampusTabBarView: View {
         reduceMotion: Bool = false,
         minTouch: CGFloat = 48,
         axis: Axis = .horizontal,
+        hasProfileUpdateBadge: Bool = false,
+        hasProfileSurveysBadge: Bool = false,
         onBeforeSelectMap: (() -> Void)? = nil
     ) {
         self._selectedTab = selectedTab
@@ -47,6 +51,8 @@ public struct FloatingCampusTabBarView: View {
         self.reduceMotion = reduceMotion
         self.minTouch = minTouch
         self.axis = axis
+        self.hasProfileUpdateBadge = hasProfileUpdateBadge
+        self.hasProfileSurveysBadge = hasProfileSurveysBadge
         self.onBeforeSelectMap = onBeforeSelectMap
     }
 
@@ -296,37 +302,68 @@ public struct FloatingCampusTabBarView: View {
         }
         .buttonStyle(.plain)
         .campusHoverLift()
-        .accessibilityLabel(tab.title)
+        .accessibilityLabel(accessibilityLabel(for: tab))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private func accessibilityLabel(for tab: CampusTab) -> String {
+        guard tab == .profile else { return tab.title }
+        if hasProfileUpdateBadge {
+            return "\(tab.title), nova atualização disponível"
+        }
+        if hasProfileSurveysBadge {
+            return "\(tab.title), pesquisa da comunidade pendente"
+        }
+        return tab.title
     }
 
     @ViewBuilder
     private func profileAvatarBadge(isSelected: Bool) -> some View {
         let initials = Self.extractInitials(from: studentName)
         let fg = foregroundColor(isSelected: isSelected)
-        if initials.isEmpty {
-            Image(systemName: isSelected ? "person.crop.circle.fill" : "person.crop.circle")
-                .font(CampusTheme.iconFont(size: 18, weight: isSelected ? .semibold : .medium))
-        } else {
-            ZStack {
-                Circle()
-                    .fill(
-                        isSelected
-                            ? activeAccentColor.primary(for: colorScheme).opacity(0.18)
-                            : activeAccentColor.surface2(for: colorScheme)
-                    )
-                Circle()
-                    .strokeBorder(
-                        isSelected
-                            ? fg
-                            : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast).opacity(0.45),
-                        lineWidth: isSelected ? 1.8 : 1.0
-                    )
-                Text(initials)
-                    .font(CampusTheme.font(size: 9.5, weight: .bold))
-                    .foregroundStyle(fg)
+        let showBadgeDot = hasProfileUpdateBadge || hasProfileSurveysBadge
+        let dotColor = hasProfileUpdateBadge ? accent : CampusSemanticColors.success(for: colorScheme)
+
+        ZStack(alignment: .topTrailing) {
+            if initials.isEmpty {
+                Image(systemName: isSelected ? "person.crop.circle.fill" : "person.crop.circle")
+                    .font(CampusTheme.iconFont(size: 18, weight: isSelected ? .semibold : .medium))
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(
+                            isSelected
+                                ? activeAccentColor.primary(for: colorScheme).opacity(0.18)
+                                : activeAccentColor.surface2(for: colorScheme)
+                        )
+                    Circle()
+                        .strokeBorder(
+                            isSelected
+                                ? fg
+                                : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast).opacity(0.45),
+                            lineWidth: isSelected ? 1.8 : 1.0
+                        )
+                    Text(initials)
+                        .font(CampusTheme.font(size: 9.5, weight: .bold))
+                        .foregroundStyle(fg)
+                }
+                .frame(width: 22, height: 22)
             }
-            .frame(width: 22, height: 22)
+
+            if showBadgeDot {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 8, height: 8)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                activeAccentColor.surface1(for: colorScheme),
+                                lineWidth: 1.5
+                            )
+                    )
+                    .offset(x: 3, y: -2)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

@@ -191,20 +191,51 @@ internal struct ProfileCalendarSectionView: View {
 // MARK: - 4. Atualizações & Histórico de Patches
 
 internal struct ProfileUpdatesSectionView: View {
+    let accentColor: CampusAccentColor
     let primaryAccent: Color
     let onPrimaryAccent: Color
     let highContrast: Bool
     let minTouch: CGFloat
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var updateManager = AppUpdateManager.shared
+
+    private var statusText: String {
+        switch updateManager.state {
+        case .checking:
+            return "Consultando o GitHub Releases para verificar novas versões..."
+        case .available(let info, _):
+            return "Nova versão \(info.tagName) disponível! Toque abaixo para baixar e ver as novidades."
+        case .upToDate:
+            return "Você já está na versão mais recente disponível (v\(CampusReleaseNotesData.currentVersionString))."
+        case .error(let message):
+            return message
+        case .idle:
+            return "Versão instalada: v\(CampusReleaseNotesData.currentVersionString) (build \(AppUpdateManager.bundleVersionCode()))."
+        }
+    }
+
+    private var actionLabel: String {
+        switch updateManager.state {
+        case .checking:
+            return "Verificando atualizações..."
+        case .available(let info, _):
+            return "Atualizar para \(info.tagName)"
+        case .upToDate:
+            return "Verificar novamente (v\(CampusReleaseNotesData.currentVersionString))"
+        default:
+            return "Verificar atualizações (GitHub)"
+        }
+    }
 
     var body: some View {
         let greenCheckTint = CampusSemanticColors.success(for: colorScheme)
+        let hasUpdate = updateManager.hasActionableUpdate
 
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Versão Atual")
+                    Text(hasUpdate ? "Atualização Disponível" : "Versão Atual")
                         .font(CampusTheme.font(size: 16, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     Text("Vida Acadêmica v\(CampusReleaseNotesData.currentVersionString)")
@@ -214,16 +245,52 @@ internal struct ProfileUpdatesSectionView: View {
 
                 Spacer()
 
-                Text("v\(CampusReleaseNotesData.currentVersionString)")
+                Text(updateManager.availableTagName.map { "Nova · \($0)" } ?? "v\(CampusReleaseNotesData.currentVersionString)")
                     .font(CampusTheme.tabularFont(size: 12, weight: .bold))
                     .foregroundStyle(onPrimaryAccent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Capsule(style: .continuous).fill(primaryAccent))
             }
+
+            Text(statusText)
+                .font(CampusTheme.font(size: 12.5))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                if hasUpdate {
+                    updateManager.openUpdateDetails()
+                } else {
+                    Task {
+                        await updateManager.checkForUpdates(force: true)
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if case .checking = updateManager.state {
+                        ProgressView()
+                            .tint(onPrimaryAccent)
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: hasUpdate ? "arrow.down.circle.fill" : "arrow.clockwise")
+                            .font(CampusTheme.iconFont(size: 15, weight: .bold))
+                    }
+                    Text(actionLabel)
+                        .font(CampusTheme.font(size: 14, weight: .bold))
+                }
+                .foregroundStyle(onPrimaryAccent)
+                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(primaryAccent)
+                )
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
         }
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: nil, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: 24, tint: hasUpdate ? primaryAccent : nil, highContrast: highContrast)
 
         Text("HISTÓRICO DE PATCHES")
             .font(CampusTheme.font(size: 11, weight: .bold))

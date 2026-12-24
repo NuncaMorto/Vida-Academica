@@ -36,6 +36,7 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
 import br.ufop.campus.core.surveys.CommunitySurveyController
+import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.ui.surveys.ProfileSurveysSubView
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
@@ -110,6 +111,7 @@ fun ProfilePlaceholderScreen(
     val exportFolderConfig = uiState.exportFolderConfig
     val dynamicGridResolution = uiState.dynamicGridResolution
     val surveyUiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
+    val appUpdateState by AppUpdateManager.state.collectAsStateWithLifecycle()
     val activeDynamicMatrix = dynamicGridResolution.matrix
     val dynamicGridSummary = uiState.dynamicGridSummary
     val dynamicGridSubtitle = remember(dynamicGridResolution, dynamicGridSummary, studentProfile.courseName) {
@@ -195,6 +197,7 @@ fun ProfilePlaceholderScreen(
             useTwoPaneLayout = adaptive.useTwoPaneLayout,
             activeDestination = activeDestination,
             pendingSurveysCount = surveyUiState.activeUnansweredSurveys.size,
+            availableUpdateTag = appUpdateState.availableTagName,
             onEditProfile = { showEditProfileSheet = true },
             onSelectDestination = { activeDestination = it },
             onRequestLogout = {

@@ -10,14 +10,25 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.36"
+    public static let currentVersionString = "1.9.37"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.36",
-            title: "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
+            version: "v1.9.37",
+            title: "Pesquisas da Comunidade & Aviso de Atualização Aprimorado",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Pesquisas da Comunidade com voto anônimo por RA: novo pop-up heads-up flutuante no topo da tela e seção dedicada em Perfil → Pesquisas da Comunidade, usando o mesmo algoritmo SHA-256 local do Android para garantir 1 voto por estudante sem enviar sua matrícula.",
+                "Notificação de atualização no iOS via GitHub Releases: checagem automática ao abrir ou retomar o app, pop-up heads-up no topo com gesto para dispensar, badge persistente na aba Perfil e em Atualizações e botão direto para baixar o .ipa ou abrir a release.",
+                "Sincronização de versão v1.9.37 (build 54) com paridade completa de Pesquisas da Comunidade e notificações de atualização entre Android e iOS."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.36",
+            title: "Estabilidade Geral, Desempenho na Grade Dinâmica, Modo Escuro & Acessibilidade",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Desempenho na Grade Dinâmica e no Planejador de Semestre: avaliação em lote das disciplinas para resposta mais fluida e busca de combinações sem conflito com ordenação inteligente e limite de busca.",
                 "Preservação de siglas e proteção no Mapa 2D: normalizador de textos preservando siglas acadêmicas (como QA e AB), validação numérica na câmera e nos gestos do Mapa 2D e pluralização corrigida na Matriz Curricular.",
