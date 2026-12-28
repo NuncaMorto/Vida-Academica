@@ -206,7 +206,7 @@ internal fun WeekDayPillsRow(
             val containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                Color.Transparent
+                MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.72f)
             }
             val contentColor = if (isSelected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -219,12 +219,13 @@ internal fun WeekDayPillsRow(
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
             val fullDayName = fullWeekdayNameFromShort(day.dayShort)
+            val daySquareShape = RoundedCornerShape(14.dp)
 
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = if (largeTouchTargets) 64.dp else 56.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(daySquareShape)
                     .semantics(mergeDescendants = true) {
                         selected = isSelected
                         role = Role.Tab
@@ -233,9 +234,13 @@ internal fun WeekDayPillsRow(
                             if (isSelected) ", selecionado" else ""
                     }
                     .clickable { onSelectDay(day.isoDate) },
-                shape = RoundedCornerShape(20.dp),
+                shape = daySquareShape,
                 color = containerColor,
-                border = campusCardBorder(if (isSelected) 1.5.dp else 1.dp)
+                border = if (isSelected) {
+                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.35f))
+                } else {
+                    campusCardBorder(1.dp)
+                }
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),

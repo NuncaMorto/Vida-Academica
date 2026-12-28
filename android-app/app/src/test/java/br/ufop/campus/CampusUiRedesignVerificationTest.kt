@@ -25,7 +25,7 @@ class CampusUiRedesignVerificationTest {
     @Test
     fun allNineTonalPalettes_meetWcagAaInLightAndDarkAndPreserveEnumContract() {
         assertEquals(
-            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE"),
+            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE", "ONYX", "PAPER"),
             CampusAccentColor.entries.map { it.storageKey }
         )
 

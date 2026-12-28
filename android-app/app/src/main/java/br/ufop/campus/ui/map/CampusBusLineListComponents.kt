@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.map
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,11 +26,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,11 +46,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,8 +68,11 @@ import br.ufop.campus.ui.designsystem.CampusLimits
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
+import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
@@ -80,11 +87,12 @@ internal fun BusLinesListView(
     searchQuery: String,
     categoryFilter: BusCategoryFilter,
     favoriteIds: Set<String>,
-    todayType: BusDayType,
+    selectedDayType: BusDayType,
     nowMinutes: Int,
     isDark: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onCategorySelect: (BusCategoryFilter) -> Unit,
+    onDayTypeSelect: (BusDayType) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onSelectLine: (BusLine, String?) -> Unit,
     onRefresh: () -> Unit,
@@ -94,61 +102,97 @@ internal fun BusLinesListView(
     val updatedLabel = remember(catalog.generatedAt) {
         UfopBusScheduleCatalog.formatUpdatedTimestampPtBr(catalog.generatedAt)
     }
+    val starAmber = if (isDark) DarkStatusCancelledAmber else Color(0xFFB37400)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = CampusSpacing.Xl),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Header V2 limpo (Figma 25:268): voltar circular + título/subtítulo + pílula Atualizar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = "Fechar horários de ônibus", onClick = onDismiss),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = campusCardBorder()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "OURO PRETO E MARIANA",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Text(
                     text = "Horários de ônibus",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = updatedLabel,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            BusCompactPill(
-                label = if (isRefreshing) "Atualizando" else "Atualizar",
-                icon = if (isRefreshing) null else Icons.Outlined.Refresh,
-                isSelected = false,
-                isDark = isDark,
+            Surface(
+                onClick = onRefresh,
                 enabled = !isRefreshing,
-                leadingContent = if (isRefreshing) {
-                    {
+                modifier = Modifier.minimumInteractiveComponentSize(),
+                shape = CampusRadius.ChipShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (isRefreshing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp
+                            strokeWidth = 2.dp,
+                            color = campusAccentTextColor()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = null,
+                            tint = campusAccentTextColor(),
+                            modifier = Modifier.size(15.dp)
                         )
                     }
-                } else null,
-                onClick = onRefresh
-            )
-
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Fechar horários de ônibus"
-                )
+                    Text(
+                        text = if (isRefreshing) "Atualizando" else "Atualizar",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = campusAccentTextColor(),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 
@@ -166,7 +210,7 @@ internal fun BusLinesListView(
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.InputShape,
                 color = container
             ) {
                 Text(
@@ -179,12 +223,13 @@ internal fun BusLinesListView(
             }
         }
 
+        // Busca square redondo 14.dp em superfície branca (Figma 25:268)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = CampusLimits.MinTouchTarget),
-            shape = CampusRadius.CardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = CampusRadius.InputShape,
+            color = MaterialTheme.colorScheme.surface,
             border = campusCardBorder()
         ) {
             Row(
@@ -244,6 +289,7 @@ internal fun BusLinesListView(
             }
         }
 
+        // Chips de filtro com destaque de borda vinho + estrela âmbar em Favoritas (Figma 25:268)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -252,12 +298,100 @@ internal fun BusLinesListView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             BusCategoryFilter.entries.forEach { filter ->
-                BusCompactPill(
-                    label = filter.label,
-                    isSelected = categoryFilter == filter,
-                    isDark = isDark,
-                    onClick = { onCategorySelect(filter) }
+                val isSelected = categoryFilter == filter
+                Surface(
+                    onClick = { onCategorySelect(filter) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .semantics { selected = isSelected },
+                    shape = CampusRadius.ChipShape,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (filter == BusCategoryFilter.FAVORITES) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = starAmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = filter.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) campusAccentTextColor() else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        // Controle segmentado de tipo de dia direto na lista (Figma 25:268: Dias úteis | Sábados | Domingos)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CampusRadius.InputShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val dayTabs = listOf(
+                    BusDayType.WEEKDAY to "Dias úteis",
+                    BusDayType.SATURDAY to "Sábados",
+                    BusDayType.SUNDAY to "Domingos"
                 )
+                dayTabs.forEach { (dayType, label) ->
+                    val isSelected = selectedDayType == dayType
+                    Surface(
+                        onClick = { onDayTypeSelect(dayType) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 38.dp)
+                            .semantics { selected = isSelected },
+                        shape = RoundedCornerShape(11.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        shadowElevation = if (isSelected && !isDark) 1.dp else 0.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -327,7 +461,7 @@ internal fun BusLinesListView(
                     BusLineListCard(
                         line = line,
                         isFavorite = line.id in favoriteIds,
-                        todayType = todayType,
+                        todayType = selectedDayType,
                         nowMinutes = nowMinutes,
                         isDark = isDark,
                         onToggleFavorite = { onToggleFavorite(line.id) },
@@ -356,144 +490,154 @@ private fun BusLineListCard(
             nowMinutes = nowMinutes
         )
     }
+    val surfaceColor = MaterialTheme.colorScheme.surface
     val campusColor = accessibleTextColor(
         baseColor = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
         isDarkSurface = isDark,
-        surfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+        surfaceColor = surfaceColor
     )
+    val amberBase = if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+    val amberText = accessibleTextColor(amberBase, isDark, surfaceColor)
+    val starAmber = if (isDark) DarkStatusCancelledAmber else Color(0xFFB37400)
     val categoryLabel = if (line.category == "intermunicipal") "Intermunicipal" else "Urbano OP"
+    val shortOperator = remember(line.operatorName) {
+        line.operatorName.removePrefix("Consórcio ").trim()
+    }
+    val cardShape = RoundedCornerShape(18.dp)
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = CampusLimits.MinTouchTarget)
-            .clip(CampusRadius.CardShape)
+            .clip(cardShape)
             .clickable(role = Role.Button, onClick = { onClick(preview?.first?.id) }),
-        shape = CampusRadius.CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = cardShape,
+        color = surfaceColor,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, top = CampusSpacing.Md, bottom = CampusSpacing.Md, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+                .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            // Linha 1: badge código + nome completo sem corte + estrela favorita (Figma 25:268)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = CampusRadius.ChipShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
                     Text(
                         text = line.code,
-                        style = MaterialTheme.typography.titleMedium.tabularNums(),
+                        style = MaterialTheme.typography.labelLarge.tabularNums(),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = campusAccentTextColor(),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Text(
+                    text = line.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = if (isFavorite) {
+                            "Remover linha ${line.code} das favoritas"
+                        } else {
+                            "Adicionar linha ${line.code} às favoritas"
+                        },
+                        tint = if (isFavorite) starAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            // Linha 2: metadados (operadora · Atende Campus) + pílula semântica à direita (Figma 25:268)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = line.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
                     if (line.campusHighlight) {
-                        Surface(
-                            shape = CircleShape,
-                            color = campusColor.copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = "Campus",
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = campusColor,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(campusColor)
+                        )
                     }
-                }
-
-                Text(
-                    text = "${line.operatorName} · $categoryLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                val previewText = when {
-                    preview == null -> "Sem operação prevista para ${todayType.label.lowercase()}"
-                    preview.second.isTomorrow ->
-                        "Amanhã às ${preview.second.adjustedTime} · ${preview.first.label}"
-                    else -> {
-                        val countdown = formatCountdownPtBr(preview.second.minutesUntil)
-                        "Próx: ${preview.second.adjustedTime} ($countdown) · ${preview.first.label}"
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = if (preview != null && !preview.second.isTomorrow) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(14.dp)
-                    )
                     Text(
-                        text = previewText,
-                        style = MaterialTheme.typography.labelMedium.tabularNums(),
-                        color = if (preview != null && !preview.second.isTomorrow) {
-                            MaterialTheme.colorScheme.primary
+                        text = if (line.campusHighlight) {
+                            "$shortOperator · Atende Campus"
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            "$shortOperator · $categoryLabel"
                         },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
 
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (isFavorite) {
-                        "Remover linha ${line.code} das favoritas"
-                    } else {
-                        "Adicionar linha ${line.code} às favoritas"
-                    },
-                    tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+                Spacer(modifier = Modifier.width(8.dp))
+
+                val (pillBg, pillFg, pillText) = when {
+                    preview == null -> Triple(
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Sem operação hoje"
+                    )
+                    preview.second.isTomorrow -> Triple(
+                        amberBase.copy(alpha = if (isDark) 0.22f else 0.14f),
+                        amberText,
+                        "Amanhã ${preview.second.adjustedTime}"
+                    )
+                    else -> Triple(
+                        StatusAttendingGreen.copy(alpha = if (isDark) 0.22f else 0.14f),
+                        campusColor,
+                        "Próx. ${preview.second.adjustedTime}"
+                    )
+                }
+
+                Surface(
+                    shape = CampusRadius.ChipShape,
+                    color = pillBg
+                ) {
+                    Text(
+                        text = pillText,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        fontWeight = FontWeight.Bold,
+                        color = pillFg,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }

@@ -74,6 +74,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     onDismissDynamicGridModal: () -> Unit,
     onDismissSemesterPlannerModal: () -> Unit,
     onDismissCurriculumMatrixModal: () -> Unit,
+    onOpenDynamicGridFromMatrix: (() -> Unit)? = null,
     onSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit,
     onFinishGuidedTour: () -> Unit,
     onOnboardingCompleted: () -> Unit,
@@ -140,7 +141,8 @@ internal fun BoxScope.CampusNavigationOverlays(
             initialCourseQuery = curriculumMatrixInitialQuery,
             allowCourseSelection = curriculumMatrixAllowSelection,
             onDismiss = onDismissCurriculumMatrixModal,
-            enableBackHandler = false
+            enableBackHandler = false,
+            onOpenDynamicGrid = onOpenDynamicGridFromMatrix
         )
     }
 

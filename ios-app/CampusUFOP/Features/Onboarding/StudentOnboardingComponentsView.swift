@@ -248,7 +248,7 @@ internal struct CampusAccentPalettePreviewGrid: View {
                             .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
                             .foregroundStyle(selected.ink(for: colorScheme))
                             .lineLimit(1)
-                        Text("Em andamento · Frequência 92%")
+                        Text("Em andamento · 92% freq.")
                             .font(CampusTheme.tabularFont(size: 11, weight: .medium, boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .lineLimit(1)

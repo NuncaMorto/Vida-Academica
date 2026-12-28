@@ -77,6 +77,7 @@ fun ProfilePlaceholderScreen(
     onAppSecurityChanged: () -> Unit = {},
     onExitApp: () -> Unit = {},
     hasExternalModalOverlay: Boolean = false,
+    onSubViewActiveChanged: (Boolean) -> Unit = {},
     viewModel: ProfileViewModel? = null
 ) {
     val context = LocalContext.current
@@ -134,6 +135,7 @@ fun ProfilePlaceholderScreen(
 
     LaunchedEffect(activeViewModel, activeDestination, adaptive.useTwoPaneLayout) {
         activeViewModel.setVisibleDestination(activeDestination, adaptive.useTwoPaneLayout)
+        onSubViewActiveChanged(!adaptive.useTwoPaneLayout && activeDestination != null)
     }
 
     LaunchedEffect(activeDestination) {
@@ -228,7 +230,8 @@ fun ProfilePlaceholderScreen(
 
             ProfileDestination.FEEDBACK -> {
                 FeedbackSupportCard(
-                    campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester"
+                    campusLabel = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.name} · Semestre $activeSemester",
+                    onOpenFaq = { activeDestination = ProfileDestination.FAQ }
                 )
             }
 

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -95,6 +96,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import br.ufop.campus.core.ffi.UfopGradeCodec
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import com.google.zxing.BarcodeFormat
@@ -128,6 +130,7 @@ private sealed interface QrGenerationState {
 internal fun GradeQrCodeSheet(
     studentName: String,
     semester: String,
+    coursesCount: Int = 0,
     bundleJson: String,
     minTouchTarget: Dp,
     initialTab: GradeQrTab = GradeQrTab.MY_QR,
@@ -233,6 +236,7 @@ internal fun GradeQrCodeSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.statusBarsPadding(),
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
@@ -249,46 +253,40 @@ internal fun GradeQrCodeSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = if (activeTab == GradeQrTab.MY_QR) {
-                        Icons.Outlined.QrCode2
+                Text(
+                    text = if (activeTab == GradeQrTab.MY_QR) {
+                        "QR Code da Grade"
                     } else {
-                        Icons.Outlined.QrCodeScanner
+                        "Ler QR Code de colega"
                     },
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() }
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (activeTab == GradeQrTab.MY_QR) {
-                            "QR Code da minha grade"
+                Text(
+                    text = if (activeTab == GradeQrTab.MY_QR) {
+                        val semFormatted = semester.replace('.', '/')
+                        if (coursesCount > 0) {
+                            "$semFormatted · $coursesCount disciplinas selecionadas"
                         } else {
-                            "Ler QR Code de colega"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = if (activeTab == GradeQrTab.MY_QR) {
-                            "$displayName · Semestre $semester"
-                        } else {
-                            "Aponte para o QR Code de um colega (Android ou iOS)"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                            "$displayName · Semestre $semFormatted"
+                        }
+                    } else {
+                        "Aponte para o QR Code de um colega (Android ou iOS)"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             GradeQrTabSelector(
@@ -353,12 +351,33 @@ internal fun GradeQrCodeSheet(
                 }
             }
 
+            val isDarkTheme = LocalCampusThemeController.current.isDark
             OutlinedButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (isDarkTheme) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (isDarkTheme) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isDarkTheme) {
+                        MaterialTheme.colorScheme.outline
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                )
             ) {
                 Text(
                     text = "Fechar",
@@ -465,7 +484,7 @@ private fun MyGradeQrTabContent(
 
         is QrGenerationState.Ready -> {
             Surface(
-                shape = RoundedCornerShape(CampusCardRadius),
+                shape = RoundedCornerShape(20.dp),
                 color = Color.White,
                 border = campusCardBorder(),
                 tonalElevation = 0.dp,
@@ -476,7 +495,7 @@ private fun MyGradeQrTabContent(
                     contentDescription = "QR Code da grade de $displayName",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .padding(16.dp)
+                        .padding(18.dp)
                         .sizeIn(maxWidth = 220.dp, maxHeight = 220.dp)
                         .fillMaxWidth()
                         .aspectRatio(1f)
@@ -512,7 +531,7 @@ private fun MyGradeQrTabContent(
     }
 
     Text(
-        text = "100% offline · compatível com Android e iOS (sem foto para leitura rápida)",
+        text = "Escaneie em outro dispositivo pelo menu\nEstudos → Importar grade.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center

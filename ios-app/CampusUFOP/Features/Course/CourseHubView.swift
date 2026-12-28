@@ -68,6 +68,7 @@ public struct CourseHubView: View {
 
     @State private var selectedCalendarSemester: String = "2026.2"
     @State private var selectedCalendarCategory: String = "Todos"
+    @AppStorage("cre_privacy_hidden") private var isCrePrivacyHidden: Bool = false
 
     @State private var cachedCreReport: AcademicCreReport = AcademicCreReport(
         overallCre: 0,
@@ -274,14 +275,19 @@ public struct CourseHubView: View {
             ? "\(cachedCreReport.completedHours)/\(cachedCreReport.totalRequiredHours)h"
             : "\(cachedGridSummary.completedHours)/\(cachedGridSummary.totalGridHours)h"
 
+        let creDisplay = isCrePrivacyHidden ? "••••" : creValue
+        let creCaption = isCrePrivacyHidden
+            ? "CRE oculto · Toque para exibir"
+            : "\(cachedCreReport.totalApproved) aprovadas"
+
         return HStack(spacing: CampusSpacing.md) {
             CampusMetricTile(
-                value: creValue,
+                value: creDisplay,
                 label: "CRE Geral",
-                caption: "\(cachedCreReport.totalApproved) aprovadas",
+                caption: creCaption,
                 accent: primaryAccent,
-                systemImage: "chart.line.uptrend.xyaxis",
-                onClick: { isMatrixPresented = true }
+                systemImage: isCrePrivacyHidden ? "eye.slash" : "eye",
+                onClick: { isCrePrivacyHidden.toggle() }
             )
 
             CampusMetricTile(

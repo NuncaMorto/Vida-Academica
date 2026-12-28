@@ -52,6 +52,8 @@ internal fun CampusBusScheduleSheet(
     }
     var searchQuery by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf(BusCategoryFilter.ALL) }
+    val todayType = remember { UfopBusScheduleCatalog.resolveDefaultDayType() }
+    var selectedDayType by remember { mutableStateOf(todayType) }
     var selectedLineId by remember { mutableStateOf<String?>(null) }
     var selectedInitialDirectionId by remember { mutableStateOf<String?>(null) }
     var nowMinutes by remember { mutableIntStateOf(UfopBusScheduleCatalog.currentMinutesOfDay()) }
@@ -75,8 +77,6 @@ internal fun CampusBusScheduleSheet(
         selectedLineId?.let { id -> catalog.lines.firstOrNull { it.id == id } }
     }
 
-    val todayType = remember { UfopBusScheduleCatalog.resolveDefaultDayType() }
-
     val filteredLines = remember(catalog.lines, searchQuery, categoryFilter, favoriteIds) {
         UfopBusScheduleCatalog.filterLines(
             lines = catalog.lines,
@@ -90,8 +90,8 @@ internal fun CampusBusScheduleSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.statusBarsPadding(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         SyncDialogSystemBars()
@@ -111,11 +111,12 @@ internal fun CampusBusScheduleSheet(
                     searchQuery = searchQuery,
                     categoryFilter = categoryFilter,
                     favoriteIds = favoriteIds,
-                    todayType = todayType,
+                    selectedDayType = selectedDayType,
                     nowMinutes = nowMinutes,
                     isDark = isDark,
                     onSearchQueryChange = { searchQuery = it },
                     onCategorySelect = { categoryFilter = it },
+                    onDayTypeSelect = { selectedDayType = it },
                     onToggleFavorite = { lineId ->
                         favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, lineId)
                     },
@@ -152,7 +153,7 @@ internal fun CampusBusScheduleSheet(
                 BusLineDetailView(
                     line = selectedLine,
                     isFavorite = selectedLine.id in favoriteIds,
-                    initialDayType = todayType,
+                    initialDayType = selectedDayType,
                     initialDirectionId = selectedInitialDirectionId,
                     nowMinutes = nowMinutes,
                     isDark = isDark,

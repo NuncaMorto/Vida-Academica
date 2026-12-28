@@ -23,9 +23,11 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -74,84 +76,102 @@ internal fun CurriculumMatrixTopBar(
     allowCourseSelection: Boolean = false,
     minTouchTarget: Dp,
     onDismiss: () -> Unit,
-    onOpenCoursePicker: () -> Unit
+    onOpenCoursePicker: () -> Unit,
+    onOpenDynamicGrid: (() -> Unit)? = null
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-                .clip(CircleShape)
-                .clickable(onClickLabel = "Voltar", onClick = onDismiss),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = campusCardBorder()
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = "Voltar", onClick = onDismiss),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = campusCardBorder()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Matriz Curricular",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+
+            if (allowCourseSelection) {
+                OutlinedButton(
+                    onClick = onOpenCoursePicker,
+                    enabled = catalogCourseCount > 0,
+                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+                    shape = CampusRadius.ChipShape,
+                    contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = CampusSpacing.Sm)
+                ) {
+                    Text(
+                        text = "${catalogCourseCount.takeIf { it > 0 } ?: 54} cursos",
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(CampusSpacing.Xs))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Voltar",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Selecionar curso",
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
 
-        Column(modifier = Modifier.weight(1f)) {
-            val formattedHeaderVersion = selectedCourse?.let {
-                formatCurriculumVersionLabel(
-                    it.curriculumVersion,
-                    it.effectiveFromYear,
-                    it.effectiveFromSemester
-                )
-            } ?: "2026/2"
-            Text(
-                text = "MATRIZ CURRICULAR · $formattedHeaderVersion",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = campusAccentTextColor()
-            )
-            Text(
-                text = selectedCourse?.let { "${it.code} · ${normalizeCurriculumDisplayName(it.name)}" } ?: "Carregando matrizes...",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-
-        if (allowCourseSelection) {
-            OutlinedButton(
-                onClick = onOpenCoursePicker,
-                enabled = catalogCourseCount > 0,
-                modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+        if (onOpenDynamicGrid != null) {
+            FilledTonalButton(
+                onClick = onOpenDynamicGrid,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = minTouchTarget),
                 shape = CampusRadius.ChipShape,
                 contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = CampusSpacing.Sm)
             ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountTree,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
                 Text(
-                    text = "${catalogCourseCount.takeIf { it > 0 } ?: 54} cursos",
-                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    text = "Abrir Fluxograma em Paisagem (Grade Dinâmica)",
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    softWrap = false
-                )
-                Spacer(modifier = Modifier.width(CampusSpacing.Xs))
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Selecionar curso",
-                    modifier = Modifier.size(18.dp)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

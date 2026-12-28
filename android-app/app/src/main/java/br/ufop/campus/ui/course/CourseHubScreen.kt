@@ -1,7 +1,9 @@
 package br.ufop.campus.ui.course
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -17,22 +19,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.EventNote
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AccountTree
-import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,12 +57,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
 import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.ui.curriculum.CurriculumMatrixModal
@@ -66,6 +81,7 @@ import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusPredictiveSubViewHost
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusSquircleIconTile
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.profile.AcademicCalendarSubView
@@ -86,12 +102,13 @@ import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
 internal enum class CourseSubView(val title: String) {
     CRE_METRICS("Métricas & CRE"),
     CALENDAR("Calendário Acadêmico"),
-    DOCUMENTS_PDF("Importar Documentos (PDF)")
+    DOCUMENTS_PDF("Importar Documentos")
 }
 
 internal data class CourseHubRouteState(
@@ -121,6 +138,7 @@ fun CourseHubScreen(
     onOpenSemesterPlanner: (() -> Unit)? = null,
     onOpenCurriculumMatrix: ((initialCourseQuery: String) -> Unit)? = null,
     hasExternalModalOverlay: Boolean = false,
+    onSubViewActiveChanged: (Boolean) -> Unit = {},
     viewModel: ProfileViewModel? = null
 ) {
     val context = LocalContext.current
@@ -171,7 +189,13 @@ fun CourseHubScreen(
             needsMetrics = adaptive.useTwoPaneLayout || activeSubView == CourseSubView.CRE_METRICS,
             needsAdmin = activeSubView == CourseSubView.CALENDAR
         )
+        onSubViewActiveChanged(!adaptive.useTwoPaneLayout && activeSubView != null)
     }
+
+    LaunchedEffect(context) {
+        CampusRepositoryHolder.loadCrePrivacyHidden(context)
+    }
+    val isCreHidden by CampusRepositoryHolder.crePrivacyHidden.collectAsStateWithLifecycle()
 
     val launchers = rememberProfileDocumentLaunchers(
         context = context,
@@ -182,35 +206,6 @@ fun CourseHubScreen(
     )
 
     val matchedCourse = uiState.matchedCatalogCourse
-
-    val matrixSubtitle = remember(matchedCourse, studentProfile.courseName) {
-        when {
-            matchedCourse != null && matchedCourse.subjects.isNotEmpty() -> {
-                val versionSuffix = matchedCourse.curriculumVersion.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                "${matchedCourse.code}$versionSuffix · ${matchedCourse.subjects.size} componentes · ${formatCurriculumHours(matchedCourse.chTotal)}h total"
-            }
-            matchedCourse != null -> {
-                "${matchedCourse.code} · ${matchedCourse.name} · ${formatCurriculumHours(matchedCourse.chTotal)}h total"
-            }
-            studentProfile.courseName.isNotBlank() -> {
-                "${normalizeUfopPortugueseText(studentProfile.courseName)} · 54 cursos UFOP"
-            }
-            else -> "Consultar catálogo com 54 cursos UFOP"
-        }
-    }
-
-    val dynamicGridSubtitle = remember(dynamicGridResolution, dynamicGridSummary, studentProfile.courseName) {
-        val completedStr = formatCurriculumHours(dynamicGridSummary.completedHours)
-        val gridTotalStr = formatCurriculumHours(dynamicGridSummary.totalGridHours)
-        when {
-            dynamicGridResolution.isCourseMatched ->
-                "${activeDynamicMatrix.courseName} · ${activeDynamicMatrix.curriculumLabel} · $completedStr/${gridTotalStr}h em disciplinas (${dynamicGridSummary.completionPercent}%)"
-            studentProfile.courseName.isNotBlank() ->
-                "Detalhamento pendente para ${studentProfile.courseName.trim()} · Toque para explorar"
-            else ->
-                "${activeDynamicMatrix.courseName} · $completedStr/${gridTotalStr}h em disciplinas (${dynamicGridSummary.completionPercent}%)"
-        }
-    }
 
     val creAllInProgressNoGrades = remember(creReport) {
         creReport.overallCre == 0.0 &&
@@ -252,12 +247,19 @@ fun CourseHubScreen(
         (resolvedCompletedHours.toFloat() / resolvedTotalCourseHours.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     }
 
-    val courseHeaderSubtitle = remember(studentProfile.courseName, activeSemester) {
+    val resolvedGridHours = remember(
+        dynamicGridSummary.totalGridHours,
+        resolvedTotalCourseHours
+    ) {
+        dynamicGridSummary.totalGridHours.takeIf { it > 0 } ?: resolvedTotalCourseHours
+    }
+    val displaySemester = remember(activeSemester) { activeSemester.replace('.', '/') }
+    val courseHeaderSubtitle = remember(studentProfile.courseName, displaySemester) {
         val cleanCourse = studentProfile.courseName.trim()
         if (cleanCourse.isNotBlank()) {
-            "${normalizeUfopPortugueseText(cleanCourse)} · Semestre $activeSemester"
+            "${normalizeUfopPortugueseText(cleanCourse)} · Período $displaySemester"
         } else {
-            "Jornada Acadêmica · Semestre $activeSemester"
+            "Jornada Acadêmica · Período $displaySemester"
         }
     }
 
@@ -292,59 +294,63 @@ fun CourseHubScreen(
 
     val canonicalEntries = listOf(
         CourseCanonicalEntry(
-            id = "course_semester_planner",
-            icon = Icons.AutoMirrored.Outlined.EventNote,
-            title = "Planejador de Semestre",
-            subtitle = "Monte horários de ${activeSemester.replace('.', '/')} sem conflitos e aplique em Estudos",
-            isSelected = false,
-            onClick = openPlannerAction
-        ),
-        CourseCanonicalEntry(
-            id = "course_dynamic_grid",
-            icon = Icons.Outlined.AccountTree,
-            title = "Grade Dinâmica",
-            subtitle = dynamicGridSubtitle,
-            isSelected = false,
-            onClick = onOpenDynamicGrid
+            id = "course_metrics_cre",
+            icon = Icons.AutoMirrored.Outlined.ShowChart,
+            title = "Métricas & CRE",
+            subtitle = "Evolução semestral, médias e aprovações",
+            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.CRE_METRICS,
+            onClick = { activeSubView = CourseSubView.CRE_METRICS }
         ),
         CourseCanonicalEntry(
             id = "course_curriculum_matrix",
-            icon = Icons.AutoMirrored.Outlined.MenuBook,
+            icon = Icons.Outlined.GridView,
             title = "Matriz Curricular",
-            subtitle = matrixSubtitle,
+            subtitle = "Obrigatórias, optativas e carga por período",
             isSelected = false,
             onClick = openCurriculumMatrixAction
         ),
         CourseCanonicalEntry(
-            id = "course_documents_pdf",
-            icon = Icons.Outlined.PictureAsPdf,
-            title = "Importar Documentos (PDF)",
-            subtitle = "Histórico Escolar e Atestado de Matrícula · leitura local em memória",
-            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.DOCUMENTS_PDF,
-            onClick = { activeSubView = CourseSubView.DOCUMENTS_PDF }
+            id = "course_dynamic_grid",
+            icon = Icons.Outlined.Hub,
+            title = "Grade Dinâmica",
+            subtitle = "Mapa visual de pré-requisitos em paisagem",
+            isSelected = false,
+            onClick = onOpenDynamicGrid
         ),
+        CourseCanonicalEntry(
+            id = "course_semester_planner",
+            icon = Icons.Outlined.Calculate,
+            title = "Simulador de Formatura",
+            subtitle = "Projete semestres restantes e carga ideal",
+            isSelected = false,
+            onClick = openPlannerAction
+        )
+    )
+
+    val secondaryCourseEntries = listOf(
         CourseCanonicalEntry(
             id = "course_academic_calendar",
             icon = Icons.Outlined.CalendarMonth,
             title = "Calendário Acadêmico",
-            subtitle = "2026.2, 2027.1 e 2027.2 · ${profileSummary.calendarEvents.size} marcos ativos",
+            subtitle = "Datas letivas e marcos · ${profileSummary.calendarEvents.size} eventos",
             isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.CALENDAR,
             onClick = { activeSubView = CourseSubView.CALENDAR }
         ),
         CourseCanonicalEntry(
-            id = "course_metrics_cre",
-            icon = Icons.Outlined.Analytics,
-            title = "Métricas & CRE",
-            subtitle = "Histórico por semestre, simulador de notas e frequência",
-            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.CRE_METRICS,
-            onClick = { activeSubView = CourseSubView.CRE_METRICS }
+            id = "course_documents_pdf",
+            icon = Icons.Outlined.Description,
+            title = "Importar Documentos (PDF)",
+            subtitle = "Atestado de matrícula, histórico escolar e plano de ensino",
+            isSelected = adaptive.useTwoPaneLayout && rightSubView == CourseSubView.DOCUMENTS_PDF,
+            onClick = { activeSubView = CourseSubView.DOCUMENTS_PDF }
         )
     )
 
     val renderOverviewPane: @Composable () -> Unit = {
         CampusPageHeader(
             title = "Curso",
-            subtitle = courseHeaderSubtitle
+            subtitle = courseHeaderSubtitle,
+            trailingAction = null
         )
 
         if (pendingCalendarUpdate != null) {
@@ -371,40 +377,125 @@ fun CourseHubScreen(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        // Card Hero Unificado: CRE (com olhinho de privacidade) + Integralização + Resumo de Progresso
+        CampusSurfaceCard(
+            onClick = { activeSubView = CourseSubView.CRE_METRICS }
         ) {
-            CampusMetricTile(
-                value = creDisplayValue,
-                label = "CRE Geral",
-                caption = "${creReport.totalApproved} aprovadas",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                onClick = { activeSubView = CourseSubView.CRE_METRICS }
-            )
-            CampusMetricTile(
-                value = "$integralPercent%",
-                label = "Integralizado",
-                caption = integralHoursLabel,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                onClick = onOpenDynamicGrid
-            )
-        }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "CRE ATUAL",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isCreHidden) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        repeat(4) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = creDisplayValue,
+                                    style = MaterialTheme.typography.headlineLarge.tabularNums(),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
 
-        CampusSurfaceCard {
-            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
-                Text(
-                    text = "Resumo de Progresso",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        onClickLabel = if (isCreHidden) "Exibir CRE" else "Ocultar CRE"
+                                    ) {
+                                        CampusRepositoryHolder.setCrePrivacyHidden(context, !isCreHidden)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(34.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = campusCardBorder(1.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isCreHidden) {
+                                                Icons.Outlined.VisibilityOff
+                                            } else {
+                                                Icons.Outlined.Visibility
+                                            },
+                                            contentDescription = if (isCreHidden) "Exibir CRE" else "Ocultar CRE",
+                                            tint = if (isCreHidden) {
+                                                if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = CampusRadius.ChipShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "$integralPercent% integralizado",
+                                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isCreHidden) {
+                                "CRE oculto · Toque para exibir"
+                            } else {
+                                "${creReport.totalApproved} aprovadas · ${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas"
+                            },
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
+                            color = if (isCreHidden) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
+                            }
+                        )
+                    }
+                }
 
                 LinearProgressIndicator(
                     progress = { completionRatio },
@@ -412,21 +503,69 @@ fun CourseHubScreen(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(CampusRadius.ChipShape),
-                    color = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface),
+                    color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     gapSize = 0.dp,
                     drawStopIndicator = {}
                 )
 
-                Text(
-                    text = "$integralHoursLabel do curso · ${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas no semestre $activeSemester",
-                    style = MaterialTheme.typography.bodySmall.tabularNums(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val disciplineHoursText = if (resolvedTotalCourseHours > resolvedGridHours) {
+                        "${formatCurriculumHours(resolvedCompletedHours)}h concluídas de ${formatCurriculumHours(resolvedGridHours)}h em disciplinas"
+                    } else {
+                        "${formatCurriculumHours(resolvedCompletedHours)}h concluídas de ${formatCurriculumHours(resolvedTotalCourseHours)}h"
+                    }
+                    Text(
+                        text = disciplineHoursText,
+                        style = MaterialTheme.typography.bodyMedium.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val complementHours = (resolvedTotalCourseHours - resolvedGridHours).coerceAtLeast(0)
+                    val workloadFootnote = if (complementHours > 0) {
+                        "Total do curso: ${formatCurriculumHours(resolvedTotalCourseHours)}h (inclui ${formatCurriculumHours(complementHours)}h compl./TCC) · 60h relógio (72h/a)"
+                    } else {
+                        "Semestre $displaySemester · 60h relógio equivalem a 72h/a"
+                    }
+                    Text(
+                        text = workloadFootnote,
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
+        Text(
+            text = "EXPLORAR CURSO",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
         CampusGroupedList(items = canonicalEntries) { _, entry ->
+            SettingsMenuRow(
+                icon = entry.icon,
+                iconTint = MaterialTheme.colorScheme.primary,
+                title = entry.title,
+                subtitle = entry.subtitle,
+                isSelected = entry.isSelected,
+                onClick = entry.onClick
+            )
+        }
+
+        Text(
+            text = "DOCUMENTOS E CALENDÁRIO",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        CampusGroupedList(items = secondaryCourseEntries) { _, entry ->
             SettingsMenuRow(
                 icon = entry.icon,
                 iconTint = MaterialTheme.colorScheme.primary,
@@ -492,129 +631,179 @@ fun CourseHubScreen(
                 )
             }
             CourseSubView.DOCUMENTS_PDF -> {
-                CampusSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
-                        Text(
-                            text = "Documentos Oficiais da UFOP",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                var selectedDocKind by rememberSaveable { mutableStateOf("ENROLLMENT") }
+                var syllabusHelperHint by remember { mutableStateOf<String?>(null) }
+                val safeOfflineGreen = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
+                val isBusyImporting = launchers.isImportingPdf || launchers.isImportingTranscript
+                val ctaHeight = maxOf(52.dp, minTouchTarget)
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CampusRadius.ControlShape,
+                    color = StatusAttendingGreen.copy(alpha = if (isDark) 0.16f else 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Shield,
+                            contentDescription = null,
+                            tint = safeOfflineGreen,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Text(
-                            text = "Importe o Histórico Escolar para atualizar CRE, horas concluídas e Grade Dinâmica, ou o Atestado de Matrícula para preencher sua grade semanal do semestre $activeSemester.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Button(
-                            onClick = launchers.launchTranscriptPdfPicker,
-                            enabled = !launchers.isImportingTranscript,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = minTouchTarget),
-                            shape = CampusRadius.ChipShape
-                        ) {
-                            if (launchers.isImportingTranscript) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                                Text(
-                                    text = "Processando Histórico...",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.PictureAsPdf,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                                Text(
-                                    text = "Importar Histórico Escolar (PDF)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = launchers.launchEnrollmentPdfPicker,
-                            enabled = !launchers.isImportingPdf,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = minTouchTarget),
-                            shape = CampusRadius.ChipShape
-                        ) {
-                            if (launchers.isImportingPdf) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                                Text(
-                                    text = "Processando Atestado...",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.PictureAsPdf,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                                Text(
-                                    text = "Importar Atestado de Matrícula (PDF)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-
-                        launchers.transcriptFeedbackMessage?.let { msg ->
-                            StatusFeedbackBanner(
-                                message = msg,
-                                isError = launchers.transcriptFeedbackIsError
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Processamento 100% offline",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = safeOfflineGreen
                             )
-                        }
-
-                        launchers.pdfFeedbackMessage?.let { msg ->
-                            StatusFeedbackBanner(
-                                message = msg,
-                                isError = launchers.pdfFeedbackIsError
+                            Text(
+                                text = "Seus PDFs da Minha UFOP são lidos localmente no aparelho e nunca saem do dispositivo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
 
-                CampusSurfaceCard(useSurface2 = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                Text(
+                    text = "DOCUMENTOS COMPATÍVEIS",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+
+                CampusGroupedList(
+                    items = listOf(
+                        Triple(
+                            "ENROLLMENT",
+                            "Atestado de Matrícula" to "Recomendado",
+                            "Preenche grade semanal, salas e professores do semestre"
+                        ),
+                        Triple(
+                            "TRANSCRIPT",
+                            "Histórico Escolar" to "Completo",
+                            "Calcula CRE, integralização e libera Grade Dinâmica"
+                        ),
+                        Triple(
+                            "SYLLABUS",
+                            "Plano de Ensino" to "Opcional",
+                            "Extrai provas, trabalhos e datas para Atividades"
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)) {
-                            Text(
-                                text = "Privacidade garantida",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Os documentos PDF são lidos exclusivamente em memória no seu dispositivo e descartados logo após a extração. Nenhum arquivo é enviado para servidores externos.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    )
+                ) { _, (kind, titleBadge, subtitle) ->
+                    val isSelected = selectedDocKind == kind
+                    DocumentAcceptedRow(
+                        title = titleBadge.first,
+                        badge = titleBadge.second,
+                        subtitle = subtitle,
+                        accentBadge = kind == "ENROLLMENT",
+                        selected = isSelected,
+                        onClick = {
+                            selectedDocKind = kind
+                            syllabusHelperHint = if (kind == "SYLLABUS") {
+                                "Para importar um Plano de Ensino, abra a disciplina em Estudos → Matérias e toque em Prazos e avaliações."
+                            } else {
+                                null
+                            }
                         }
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.72f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Como baixar na Minha UFOP?",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Acesse Minha UFOP → Documentos → salve o PDF original (não use print da tela) e selecione abaixo.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                syllabusHelperHint?.let { msg ->
+                    StatusFeedbackBanner(message = msg, isError = false)
+                }
+
+                launchers.transcriptFeedbackMessage?.let { msg ->
+                    StatusFeedbackBanner(
+                        message = msg,
+                        isError = launchers.transcriptFeedbackIsError
+                    )
+                }
+
+                launchers.pdfFeedbackMessage?.let { msg ->
+                    StatusFeedbackBanner(
+                        message = msg,
+                        isError = launchers.pdfFeedbackIsError
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        when (selectedDocKind) {
+                            "TRANSCRIPT" -> launchers.launchTranscriptPdfPicker()
+                            "ENROLLMENT" -> launchers.launchEnrollmentPdfPicker()
+                            else -> {
+                                syllabusHelperHint =
+                                    "Selecione Atestado de Matrícula ou Histórico Escolar acima, ou abra uma matéria em Estudos para importar o Plano de Ensino."
+                            }
+                        }
+                    },
+                    enabled = !isBusyImporting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ctaHeight),
+                    shape = CampusRadius.ControlShape
+                ) {
+                    if (isBusyImporting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = "Processando arquivo PDF...",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.FileUpload,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                        Text(
+                            text = when (selectedDocKind) {
+                                "TRANSCRIPT" -> "Selecionar Histórico Escolar (PDF)"
+                                "ENROLLMENT" -> "Selecionar arquivo PDF"
+                                else -> "Selecionar arquivo PDF"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -693,6 +882,24 @@ fun CourseHubScreen(
                     SettingsSubViewHeader(
                         title = layerSubView.title,
                         backLabel = "Voltar para Curso",
+                        trailingContent = if (layerSubView == CourseSubView.CRE_METRICS) {
+                            {
+                                Surface(
+                                    shape = CampusRadius.ChipShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = displaySemester,
+                                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
                         onBack = { activeSubView = null }
                     )
                 }
@@ -716,7 +923,9 @@ fun CourseHubScreen(
                             top = if (layerSubView == null) 20.dp else 14.dp
                         )
                         .navigationBarsPadding()
-                        .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                        .padding(
+                            bottom = if (layerSubView == null) adaptive.bottomContentPaddingDp.dp else 24.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (layerSubView == null) {
@@ -756,7 +965,11 @@ fun CourseHubScreen(
                 repository = repository,
                 initialCourseQuery = studentProfile.courseName,
                 allowCourseSelection = true,
-                onDismiss = { showCurriculumMatrixModal = false }
+                onDismiss = { showCurriculumMatrixModal = false },
+                onOpenDynamicGrid = {
+                    showCurriculumMatrixModal = false
+                    onOpenDynamicGrid()
+                }
             )
         }
     }
@@ -775,5 +988,87 @@ fun CourseHubScreen(
                 editingTranscriptEntry = null
             }
         )
+    }
+}
+
+@Composable
+private fun DocumentAcceptedRow(
+    title: String,
+    badge: String,
+    subtitle: String,
+    accentBadge: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CampusSquircleIconTile(
+            icon = Icons.Outlined.Description,
+            size = 40.dp,
+            iconSize = 20.dp,
+            selected = selected
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Surface(
+                    shape = CampusRadius.ChipShape,
+                    color = if (accentBadge) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (accentBadge) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Selecionado",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }

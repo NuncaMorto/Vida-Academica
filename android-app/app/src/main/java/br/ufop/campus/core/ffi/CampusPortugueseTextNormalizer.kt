@@ -177,6 +177,44 @@ fun extractDepartmentAcronym(raw: String): String =
  * "Trabalho Circuitos Digitais") mantendo siglas (EDO, P1, P2, TP1, TCC, BCC721),
  * algarismos romanos (I..XII) e partículas em minúsculo (de, da, do, em).
  */
+private val LEADING_UFOP_CODE_REGEX = Regex("""^([A-Z]{2,4}\d{2,4}[A-Z]?)\s*[-–—·:|]\s*(.+)$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Remove prefixo redundante de código de disciplina do título (ex.: `"BCC704 - Algoritmos"` -> `"Algoritmos"`)
+ * quando o código já está sendo exibido em badge/pílula dedicada.
+ */
+fun stripLeadingCourseCodePrefix(courseName: String, courseCode: String = ""): String {
+    val trimmed = courseName.trim()
+    if (trimmed.isEmpty()) return trimmed
+    val cleanCode = courseCode.trim()
+    if (cleanCode.isNotEmpty()) {
+        val exactPattern = Regex(
+            """^${Regex.escape(cleanCode)}\s*[-–—·:|]\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        )
+        exactPattern.matchEntire(trimmed)?.let { match ->
+            val rest = match.groupValues[1].trim()
+            if (rest.isNotEmpty()) return rest
+        }
+    }
+    LEADING_UFOP_CODE_REGEX.matchEntire(trimmed)?.let { match ->
+        val detectedCode = match.groupValues[1].trim()
+        val rest = match.groupValues[2].trim()
+        if (rest.isNotEmpty() && (cleanCode.isEmpty() || detectedCode.equals(cleanCode, ignoreCase = true))) {
+            return rest
+        }
+    }
+    return trimmed
+}
+
+/**
+ * Extrai o código UFOP inicial de um título no formato `"BCC704 - Nome"` caso não tenha sido informado separado.
+ */
+fun extractLeadingCourseCode(courseName: String): String {
+    val trimmed = courseName.trim()
+    return LEADING_UFOP_CODE_REGEX.matchEntire(trimmed)?.groupValues?.getOrNull(1)?.trim()?.uppercase().orEmpty()
+}
+
 fun formatAcademicAssessmentTitle(raw: String): String {
     if (raw.isBlank()) return ""
     val rustFormatted = rustFormatAcademicAssessmentTitle(raw)

@@ -33,9 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
@@ -295,5 +297,44 @@ fun CampusAccordionChevronCapsule(
                 .size(20.dp)
                 .graphicsLayer { rotationZ = chevronRotation }
         )
+    }
+}
+
+/**
+ * Container de ícone em estilo "square redondo" (squircle `12.dp`) padronizado
+ * para linhas agrupadas (Curso, Feedback, Importar PDF, Compartilhar Grade).
+ */
+@Composable
+fun CampusSquircleIconTile(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
+    selected: Boolean = false,
+    containerColor: Color = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    },
+    contentColor: Color = if (selected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        campusAccentTextColor()
+    }
+) {
+    Surface(
+        modifier = modifier.size(size),
+        shape = CampusRadius.IconTileShape,
+        color = containerColor,
+        contentColor = contentColor
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }

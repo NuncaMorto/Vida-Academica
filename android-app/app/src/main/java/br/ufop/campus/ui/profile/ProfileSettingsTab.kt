@@ -170,6 +170,7 @@ private fun ProfilePersonalizationSubView(
         }
     }
 }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileSettingsTab(
@@ -321,7 +322,7 @@ internal fun ProfileSettingsTab(
                     icon = Icons.Outlined.Storage,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Backup e Armazenamento",
-                    subtitle = exportFolderLabel,
+                    subtitle = formatFriendlyExportFolderLabel(exportFolderLabel),
                     onClick = { onSelectSection(SettingsSection.STORAGE_SHARE) }
                 )
                 HorizontalDivider(
@@ -368,17 +369,10 @@ internal fun ProfileSettingsTab(
                 }
 
                 SettingsSection.ACCESSIBILITY -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        AccessibilitySettingsPanel(
-                            settings = accessibilityController.settings,
-                            onUpdateSettings = accessibilityController.updateSettings
-                        )
-                    }
+                    AccessibilitySettingsPanel(
+                        settings = accessibilityController.settings,
+                        onUpdateSettings = accessibilityController.updateSettings
+                    )
                 }
 
                 SettingsSection.CAMPUS_WEATHER -> {
@@ -707,6 +701,7 @@ internal fun ProfileSettingsTab(
         }
     }
 }
+
 @Composable
 internal fun BackupAndStorageSubView(
     repository: CampusCoreRepository,
@@ -801,7 +796,7 @@ private fun ExportFolderSettingBlock(
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
-    val accessibleBlue = accessibleTextColor(DepartmentMathBlue, isDark, MaterialTheme.colorScheme.surface)
+    val accessibleBlue = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, MaterialTheme.colorScheme.surface)
     var configVersion by remember { mutableIntStateOf(0) }
     val exportFolderConfig = remember(configVersion) { repository.getExportFolderConfig() }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -831,7 +826,7 @@ private fun ExportFolderSettingBlock(
         }
     }
 
-    val folderLabel = exportFolderConfig.displayLabel.orEmpty().ifBlank { "Documentos/VidaAcademica/Grades" }
+    val folderLabel = formatFriendlyExportFolderLabel(exportFolderConfig.displayLabel)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -898,7 +893,7 @@ private fun ExportFolderSettingBlock(
                             repository.setExportFolderConfig(null, null)
                             configVersion += 1
                             statusIsError = false
-                            statusMessage = "Pasta padrão restaurada: Documentos/VidaAcademica/Grades"
+                            statusMessage = "Pasta padrão restaurada: Pasta Documentos"
                         },
                         modifier = Modifier.heightIn(min = minTouchTarget),
                         shape = RoundedCornerShape(22.dp)
@@ -922,4 +917,12 @@ private fun ExportFolderSettingBlock(
             }
         }
     }
+}
+
+internal fun formatFriendlyExportFolderLabel(rawLabel: String?): String {
+    val clean = rawLabel.orEmpty().trim()
+    if (clean.isEmpty() || clean.equals("Documentos/VidaAcademica/Grades", ignoreCase = true)) {
+        return "Pasta Documentos · Grades e backups locais"
+    }
+    return clean
 }

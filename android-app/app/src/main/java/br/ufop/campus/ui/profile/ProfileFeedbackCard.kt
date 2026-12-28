@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,21 +24,26 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,19 +61,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
+import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSquircleIconTile
 import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
-import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
@@ -80,18 +88,21 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FeedbackSupportCard(
-    campusLabel: String
+    campusLabel: String,
+    onOpenFaq: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
-    val accessibleBlue = accessibleTextColor(DepartmentMathBlue, isDark, MaterialTheme.colorScheme.surface)
-    val categories = listOf("Bug / Erro", "Sugestão", "Visual", "Outro")
+    val ctaHeight = maxOf(52.dp, minTouchTarget)
+    val accessibleAccent = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, MaterialTheme.colorScheme.surface)
 
-    var selectedCategory by rememberSaveable { mutableStateOf(categories.first()) }
+    var selectedCategory by rememberSaveable { mutableStateOf("Bug / Erro") }
     var senderName by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
+    var includeAppVersion by rememberSaveable { mutableStateOf(true) }
+    var showOptionalAttachments by rememberSaveable { mutableStateOf(false) }
     val screenshots = remember { mutableStateListOf<Uri>() }
     var isSendingFeedback by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -127,362 +138,453 @@ internal fun FeedbackSupportCard(
         }
     }
 
-    Surface(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surface,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.SupportAgent,
-                    contentDescription = null,
-                    tint = accessibleBlue,
-                    modifier = Modifier.size(20.dp)
+        Text(
+            text = "Encontrou algum erro ou quer sugerir uma melhoria? Escolha um canal ou envie sua mensagem abaixo.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        // Card 1: Canais agrupados com squircles 12.dp (Figma 9:9)
+        CampusGroupedList(itemCount = 3) { index ->
+            when (index) {
+                0 -> FeedbackChannelRow(
+                    icon = Icons.Outlined.BugReport,
+                    title = "Reportar um problema",
+                    subtitle = "Erros de sincronização, notas ou horários",
+                    selected = selectedCategory == "Bug / Erro",
+                    isActionLink = false,
+                    onClick = { selectedCategory = "Bug / Erro" }
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Feedback & Suporte",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
+                1 -> FeedbackChannelRow(
+                    icon = Icons.Outlined.Lightbulb,
+                    title = "Sugerir uma melhoria",
+                    subtitle = "Novas funções ou ajustes na rotina acadêmica",
+                    selected = selectedCategory == "Sugestão",
+                    isActionLink = false,
+                    onClick = { selectedCategory = "Sugestão" }
+                )
+                else -> FeedbackChannelRow(
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    title = "Perguntas frequentes",
+                    subtitle = "Dúvidas sobre Minha UFOP, offline e avisos",
+                    selected = false,
+                    isActionLink = true,
+                    onClick = { onOpenFaq?.invoke() }
+                )
+            }
+        }
+
+        // Card 2: Sua mensagem + switch versão + anexos opcionais colapsáveis (Figma 9:9)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CampusRadius.CardShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder(),
+            shadowElevation = campusCardElevation(1.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Sua mensagem",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = {
+                        Text("Descreva o que aconteceu e em qual tela você estava...")
+                    },
+                    minLines = 4,
+                    maxLines = 8,
+                    shape = CampusRadius.InputShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.background,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                     )
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouchTarget),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "Relate um problema ou sugira melhorias. O envio é feito direto pelo app, sem abrir e-mail.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Anexar versão do app (${BuildConfig.VERSION_NAME})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = includeAppVersion,
+                        onCheckedChange = { includeAppVersion = it },
+                        enabled = !isSendingFeedback,
+                        colors = campusSwitchColors()
                     )
                 }
-            }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                categories.chunked(2).forEach { rowCategories ->
-                    Row(
+                // Anexos opcionais discretos e colapsáveis (prints, nome, log técnico)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                val attachmentsSummary = buildList {
+                    if (screenshots.isNotEmpty()) add("${screenshots.size} print(s)")
+                    if (includeDiagnosticLog) add("log técnico")
+                    if (senderName.isNotBlank()) add("nome")
+                }.joinToString(" · ")
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showOptionalAttachments = !showOptionalAttachments }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (attachmentsSummary.isNotBlank()) {
+                            "Anexos opcionais ($attachmentsSummary)"
+                        } else {
+                            "Anexar prints, nome ou diagnóstico"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (showOptionalAttachments) {
+                            Icons.Outlined.ExpandLess
+                        } else {
+                            Icons.Outlined.ExpandMore
+                        },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                CampusAnimatedVisibility(visible = showOptionalAttachments) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        rowCategories.forEach { category ->
-                            val isSelected = selectedCategory == category
-                            Surface(
-                                onClick = { selectedCategory = category },
+                        OutlinedTextField(
+                            value = senderName,
+                            onValueChange = { senderName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Seu nome (opcional)") },
+                            singleLine = true,
+                            shape = CampusRadius.InputShape
+                        )
+
+                        OutlinedButton(
+                            onClick = { screenshotPickerLauncher.launch("image/*") },
+                            enabled = !isSendingFeedback && screenshots.size < FEEDBACK_MAX_SCREENSHOTS,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouchTarget),
+                            shape = CampusRadius.InputShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = accessibleAccent
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AddPhotoAlternate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Anexar prints (até 3)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        if (screenshots.isNotEmpty()) {
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = minTouchTarget)
-                                    .semantics { selected = isSelected },
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                screenshots.toList().forEach { uri ->
+                                    FeedbackScreenshotThumbnail(
+                                        uri = uri,
+                                        enabled = !isSendingFeedback,
+                                        onRemove = { screenshots.remove(uri) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (recentDiagnosticPreview != null) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = CampusRadius.InputShape,
+                                color = MaterialTheme.colorScheme.background,
                                 border = campusCardBorder()
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        text = category,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = minTouchTarget),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Anexar log técnico recente",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (recentDiagnosticCount > 0) {
+                                                    "$recentDiagnosticCount erro(s) recente(s), sem dados pessoais."
+                                                } else {
+                                                    "Apenas modelo, versão e eventos genéricos."
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = includeDiagnosticLog,
+                                            onCheckedChange = { includeDiagnosticLog = it },
+                                            enabled = !isSendingFeedback,
+                                            colors = campusSwitchColors()
+                                        )
+                                    }
+
+                                    if (includeDiagnosticLog) {
+                                        Surface(
+                                            onClick = { showDiagnosticPreview = !showDiagnosticPreview },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = if (showDiagnosticPreview) "Ocultar prévia" else "Ver o que será anexado",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = accessibleAccent
+                                                )
+                                                Icon(
+                                                    imageVector = if (showDiagnosticPreview) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                                    contentDescription = null,
+                                                    tint = accessibleAccent,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        if (showDiagnosticPreview) {
+                                            Text(
+                                                text = recentDiagnosticPreview.orEmpty(),
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFamily = FontFamily.Monospace
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 14,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
 
-            OutlinedTextField(
-                value = senderName,
-                onValueChange = { senderName = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Seu nome (opcional)") },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+        if (statusMessage != null) {
+            StatusFeedbackBanner(
+                message = statusMessage!!,
+                isError = statusIsError,
+                onDismiss = { statusMessage = null }
             )
+        }
 
-            OutlinedTextField(
-                value = message,
-                onValueChange = { message = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Mensagem") },
-                placeholder = { Text("Descreva o que aconteceu ou sua ideia...") },
-                minLines = 4,
-                maxLines = 8,
-                shape = RoundedCornerShape(18.dp)
-            )
+        // CTA principal largura total square redondo 16.dp (Figma 9:9)
+        Button(
+            onClick = {
+                isSendingFeedback = true
+                statusMessage = null
+                val picked = screenshots.toList()
+                val attachLog = includeDiagnosticLog && recentDiagnosticPreview != null
+                val effectiveCampusLabel = if (includeAppVersion) {
+                    campusLabel
+                } else {
+                    "$campusLabel · versão omitida pelo usuário"
+                }
+                scope.launch {
+                    val result = sendFeedback(
+                        context = context,
+                        category = selectedCategory,
+                        message = message,
+                        senderName = senderName,
+                        campusLabel = effectiveCampusLabel,
+                        screenshotUris = picked,
+                        includeRecentDiagnosticLog = attachLog
+                    )
+                    isSendingFeedback = false
+                    statusIsError = result.isError
+                    statusMessage = result.statusMessage
+                    if (result.sentImmediately || result.queuedOffline) {
+                        message = ""
+                        screenshots.clear()
+                        includeDiagnosticLog = false
+                        showDiagnosticPreview = false
+                    }
+                    pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
+                }
+            },
+            enabled = !isSendingFeedback && message.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ctaHeight),
+            shape = CampusRadius.ControlShape
+        ) {
+            if (isSendingFeedback) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Enviando...",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Text(
+                    text = "Enviar feedback",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
 
+        if (pendingFeedbackCount > 0) {
             OutlinedButton(
-                onClick = { screenshotPickerLauncher.launch("image/*") },
-                enabled = !isSendingFeedback && screenshots.size < FEEDBACK_MAX_SCREENSHOTS,
+                onClick = {
+                    isSendingFeedback = true
+                    statusMessage = null
+                    scope.launch {
+                        val result = retryPendingFeedback(context)
+                        isSendingFeedback = false
+                        statusIsError = false
+                        statusMessage = result.statusMessage
+                        pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
+                    }
+                },
+                enabled = !isSendingFeedback,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.AddPhotoAlternate,
+                    imageVector = Icons.Outlined.Refresh,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Anexar prints (até 3)",
+                    text = "Reenviar pendentes ($pendingFeedbackCount)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
                 )
             }
-
-            if (screenshots.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    screenshots.toList().forEach { uri ->
-                        FeedbackScreenshotThumbnail(
-                            uri = uri,
-                            enabled = !isSendingFeedback,
-                            onRemove = { screenshots.remove(uri) }
-                        )
-                    }
-                }
-            }
-
-            if (recentDiagnosticPreview != null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = campusCardBorder()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = minTouchTarget),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.BugReport,
-                                contentDescription = null,
-                                tint = accessibleBlue,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Anexar log técnico recente",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (recentDiagnosticCount > 0) {
-                                        "$recentDiagnosticCount erro(s) técnico(s) recente(s) sem dados pessoais."
-                                    } else {
-                                        "Inclui apenas versão, aparelho e ações genéricas (sem dados pessoais)."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = includeDiagnosticLog,
-                                onCheckedChange = { includeDiagnosticLog = it },
-                                enabled = !isSendingFeedback
-                            )
-                        }
-
-                        if (includeDiagnosticLog) {
-                            Surface(
-                                onClick = { showDiagnosticPreview = !showDiagnosticPreview },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = if (showDiagnosticPreview) {
-                                            "Ocultar prévia do log"
-                                        } else {
-                                            "Ver o que será anexado"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Icon(
-                                        imageVector = if (showDiagnosticPreview) {
-                                            Icons.Outlined.ExpandLess
-                                        } else {
-                                            Icons.Outlined.ExpandMore
-                                        },
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            if (showDiagnosticPreview) {
-                                Text(
-                                    text = recentDiagnosticPreview.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 18,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Button(
-                onClick = {
-                    isSendingFeedback = true
-                    statusMessage = null
-                    val picked = screenshots.toList()
-                    val attachLog = includeDiagnosticLog && recentDiagnosticPreview != null
-                    scope.launch {
-                        val result = sendFeedback(
-                            context = context,
-                            category = selectedCategory,
-                            message = message,
-                            senderName = senderName,
-                            campusLabel = campusLabel,
-                            screenshotUris = picked,
-                            includeRecentDiagnosticLog = attachLog
-                        )
-                        isSendingFeedback = false
-                        statusIsError = result.isError
-                        statusMessage = result.statusMessage
-                        if (result.sentImmediately || result.queuedOffline) {
-                            message = ""
-                            screenshots.clear()
-                            includeDiagnosticLog = false
-                            showDiagnosticPreview = false
-                        }
-                        pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
-                    }
-                },
-                enabled = !isSendingFeedback && message.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                if (isSendingFeedback) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Enviando...",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.Send,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Enviar feedback",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            if (pendingFeedbackCount > 0) {
-                OutlinedButton(
-                    onClick = {
-                        isSendingFeedback = true
-                        statusMessage = null
-                        scope.launch {
-                            val result = retryPendingFeedback(context)
-                            isSendingFeedback = false
-                            statusIsError = false
-                            statusMessage = result.statusMessage
-                            pendingFeedbackCount = withContext(Dispatchers.IO) { getPendingFeedbackCount(context) }
-                        }
-                    },
-                    enabled = !isSendingFeedback,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Reenviar pendentes ($pendingFeedbackCount)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            if (statusMessage != null) {
-                StatusFeedbackBanner(
-                    message = statusMessage!!,
-                    isError = statusIsError,
-                    onDismiss = { statusMessage = null }
-                )
-            }
         }
+    }
+}
+
+@Composable
+private fun FeedbackChannelRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    isActionLink: Boolean,
+    onClick: () -> Unit
+) {
+    val minTouchTarget = campusMinTouchTarget()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minTouchTarget)
+            .clickable(onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CampusSquircleIconTile(
+            icon = icon,
+            size = 40.dp,
+            iconSize = 20.dp,
+            selected = selected
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = if (selected && !isActionLink) Icons.Rounded.Check else Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = if (selected && !isActionLink) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 @Composable

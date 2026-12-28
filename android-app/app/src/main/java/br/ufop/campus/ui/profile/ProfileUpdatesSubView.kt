@@ -47,6 +47,7 @@ internal fun ProfileUpdatesSubView(
     val minTouchTarget = campusMinTouchTarget()
     val greenCheckTint = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
     val appUpdateState by br.ufop.campus.core.update.AppUpdateManager.state.collectAsState()
+    val cleanVersionLabel = CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")
     val statusText = when (val st = appUpdateState) {
         is br.ufop.campus.core.update.AppUpdateUiState.Checking ->
             "Consultando o GitHub Releases para verificar novas versões..."
@@ -63,11 +64,11 @@ internal fun ProfileUpdatesSubView(
         is br.ufop.campus.core.update.AppUpdateUiState.Installing ->
             "Instalando ${st.info.tagName}..."
         is br.ufop.campus.core.update.AppUpdateUiState.UpToDate ->
-            "Você já está na versão mais recente (v${CampusRepositoryHolder.CURRENT_APP_VERSION})."
+            "Você já está usando a versão mais recente publicada no GitHub."
         is br.ufop.campus.core.update.AppUpdateUiState.Error ->
             st.message
         else ->
-            "Versão instalada: v${CampusRepositoryHolder.CURRENT_APP_VERSION} (build ${BuildConfig.VERSION_CODE})."
+            "Você está com a versão mais recente verificada neste aparelho."
     }
     val actionLabel = when (val st = appUpdateState) {
         is br.ufop.campus.core.update.AppUpdateUiState.Checking -> "Verificando atualizações..."
@@ -77,8 +78,8 @@ internal fun ProfileUpdatesSubView(
         is br.ufop.campus.core.update.AppUpdateUiState.NeedsInstallPermission -> "Autorizar instalação de ${st.info.tagName}"
         is br.ufop.campus.core.update.AppUpdateUiState.ReadyToInstall -> "Instalar ${st.info.tagName}"
         is br.ufop.campus.core.update.AppUpdateUiState.Installing -> "Instalando..."
-        is br.ufop.campus.core.update.AppUpdateUiState.UpToDate -> "Verificar novamente (v${CampusRepositoryHolder.CURRENT_APP_VERSION})"
-        else -> "Verificar atualizações (GitHub)"
+        is br.ufop.campus.core.update.AppUpdateUiState.UpToDate -> "Verificar atualizações"
+        else -> "Verificar atualizações"
     }
 
     Column(
@@ -125,7 +126,7 @@ internal fun ProfileUpdatesSubView(
                         }
                     ) {
                         Text(
-                            text = if (badgeTag != null) "Nova · $badgeTag" else "v${CampusRepositoryHolder.CURRENT_APP_VERSION}",
+                            text = if (badgeTag != null) "Nova · $badgeTag" else "v$cleanVersionLabel",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (hasActionableUpdate) {

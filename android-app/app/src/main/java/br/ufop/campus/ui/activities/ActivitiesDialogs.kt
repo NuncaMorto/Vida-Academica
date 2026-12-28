@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.ffi.SyllabusImportReport
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
@@ -333,8 +334,12 @@ internal fun CreateAssessmentBottomSheet(
                                         .clip(CircleShape)
                                         .background(courseColor)
                                 )
+                                val cleanChipName = remember(course.name, course.code) {
+                                    val stripped = stripLeadingCourseCodePrefix(course.name, course.code)
+                                    if (course.code.isNotBlank()) "${course.code} · $stripped" else stripped
+                                }
                                 Text(
-                                    text = course.name,
+                                    text = cleanChipName,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.onSurface,
@@ -409,23 +414,28 @@ internal fun CreateAssessmentBottomSheet(
                 }
             }
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .heightIn(min = minTouchTarget)
-                        .wrapContentHeight(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(22.dp),
+                        .weight(1f)
+                        .defaultMinSize(minHeight = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Text("Cancelar")
+                    Text(
+                        text = "Cancelar",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Button(
                     onClick = {
@@ -442,10 +452,10 @@ internal fun CreateAssessmentBottomSheet(
                     },
                     enabled = title.isNotBlank(),
                     modifier = Modifier
-                        .heightIn(min = minTouchTarget)
-                        .wrapContentHeight(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(22.dp)
+                        .weight(1f)
+                        .defaultMinSize(minHeight = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -453,7 +463,12 @@ internal fun CreateAssessmentBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Salvar avaliação")
+                    Text(
+                        text = "Salvar avaliação",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -512,7 +527,12 @@ private fun SyllabusPdfImportCard(
                     onClick = onPickPdfClick,
                     enabled = !isImportingSyllabus,
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(CampusPillRadius),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.45f else 0.25f)
+                    ),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer

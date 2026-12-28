@@ -50,6 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
+import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 
 private data class FontScaleStep(
     val scale: Float,
@@ -93,7 +96,7 @@ fun AccessibilitySettingsPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // --- 1. Card Destaque: Perfil Rápido TalkBack ---
@@ -112,15 +115,12 @@ fun AccessibilitySettingsPanel(
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 }
             ),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(
-                width = if (settings.highContrastMode) 2.dp else 1.dp,
-                color = if (isTalkBackProfileActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                }
-            )
+            shape = RoundedCornerShape(CampusCardRadius),
+            border = if (isTalkBackProfileActive) {
+                BorderStroke(if (settings.highContrastMode) 2.dp else 1.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                campusCardBorder()
+            }
         ) {
             Row(
                 modifier = Modifier
@@ -219,11 +219,9 @@ fun AccessibilitySettingsPanel(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
             ),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(
-                width = if (settings.highContrastMode) 2.dp else 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+            shape = RoundedCornerShape(CampusCardRadius),
+            elevation = CardDefaults.cardElevation(defaultElevation = campusCardElevation(1.dp)),
+            border = campusCardBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -254,17 +252,12 @@ fun AccessibilitySettingsPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Prévia ao vivo do texto
+                // Prévia ao vivo do texto (degrau tonal limpo, sem borda dupla)
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = campusCardBorder(1.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -379,11 +372,9 @@ fun AccessibilitySettingsPanel(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
             ),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(
-                width = if (settings.highContrastMode) 2.dp else 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+            shape = RoundedCornerShape(CampusCardRadius),
+            elevation = CardDefaults.cardElevation(defaultElevation = campusCardElevation(1.dp)),
+            border = campusCardBorder()
         ) {
             Column(
                 modifier = Modifier

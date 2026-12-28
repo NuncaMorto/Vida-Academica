@@ -229,8 +229,9 @@ internal fun LazyListScope.matrixAccordionSectionItems(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val totalClockHours = (totalCha * 50) / 60
                         Text(
-                            text = "${subjects.size} componentes · ${formatHoursPtBr(totalCha)}h",
+                            text = "${subjects.size} componentes · ${formatHoursPtBr(totalClockHours)}h relógio (${formatHoursPtBr(totalCha)}h/a)",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -343,8 +344,9 @@ internal fun MatrixAccordionGroup(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val totalClockHours = (totalCha * 50) / 60
                         Text(
-                            text = "${subjects.size} componentes · ${formatHoursPtBr(totalCha)}h",
+                            text = "${subjects.size} componentes · ${formatHoursPtBr(totalClockHours)}h relógio (${formatHoursPtBr(totalCha)}h/a)",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -471,8 +473,9 @@ internal fun MatrixSubjectRow(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
+                    val clockHours = (subject.cha * 50) / 60
                     Text(
-                        text = "${subject.departmentCode} · ${subject.cha}h",
+                        text = "${subject.departmentCode} · ${clockHours}h (${subject.cha}h/a)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

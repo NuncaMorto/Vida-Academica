@@ -13,6 +13,7 @@ import br.ufop.campus.core.ffi.FriendScheduleInfo
 import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.ffi.TimetableCell
 import br.ufop.campus.core.ffi.TimetableRow
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
 import br.ufop.campus.core.map.isEadMapLocation
 import java.io.File
@@ -83,6 +84,27 @@ internal val FULL_WEEK_DAYS = listOf(
     6 to "SÁB"
 )
 
+internal val FIVE_WEEK_DAYS = FULL_WEEK_DAYS.take(5)
+
+internal fun resolveDisplayedWeekDays(
+    rawRows: List<TimetableRow>,
+    showFullDayGrid: Boolean
+): List<Pair<Int, String>> {
+    val hasSaturday = rawRows.any { row -> row.cellsByDay[6] != null }
+    return if (hasSaturday || showFullDayGrid) FULL_WEEK_DAYS else FIVE_WEEK_DAYS
+}
+
+internal sealed interface TimetableGridBand {
+    data class SlotRow(val row: TimetableRow) : TimetableGridBand
+    data class CollapsedEmptyGap(
+        val id: String,
+        val startTime: String,
+        val endTime: String,
+        val label: String,
+        val hiddenRowCount: Int
+    ) : TimetableGridBand
+}
+
 internal fun fullDayNamePt(dayOfWeek: Int): String = when (dayOfWeek) {
     1 -> "Segunda-feira"
     2 -> "Terça-feira"
@@ -104,8 +126,23 @@ internal data class SelectedTimetableCellDetail(
     val professor: String,
     val rawLocationForMap: String = fullLocation,
     val section: String = "",
-    val isEad: Boolean = false
-)
+    val isEad: Boolean = false,
+    val currentAbsences: Int? = null,
+    val maxAbsences: Int? = null,
+    val scheduleDaysSummary: String = ""
+) {
+    val selectionKey: String
+        get() = "${dayOfWeek}_${startTime}_${cell.slotId.ifBlank { cell.courseId }}"
+}
+
+internal fun formatTimetableCompactCellLocation(raw: String): String {
+    val short = formatTimetableShortLocation(raw)
+    if (short == "EAD" || short == "UFOP") return short
+    return short
+        .replace(Regex("""(?i)\bSala\s+"""), "")
+        .replace(Regex("""\s*·\s*"""), " · ")
+        .trim()
+}
 
 internal fun isEadLocation(raw: String): Boolean = isEadMapLocation(raw)
 
@@ -415,6 +452,62 @@ internal fun buildDisplayedTimetableRows(
     }
 }
 
+internal fun buildTimetableGridBands(
+    displayRows: List<TimetableRow>,
+    collapseEmptyGaps: Boolean
+): List<TimetableGridBand> {
+    if (!collapseEmptyGaps || displayRows.isEmpty()) {
+        return displayRows.map { TimetableGridBand.SlotRow(it) }
+    }
+    val bands = mutableListOf<TimetableGridBand>()
+    var i = 0
+    while (i < displayRows.size) {
+        val row = displayRows[i]
+        val isEmpty = row.cellsByDay.values.all { it == null }
+        if (!isEmpty) {
+            bands.add(TimetableGridBand.SlotRow(row))
+            i++
+            continue
+        }
+        var j = i
+        while (j < displayRows.size && displayRows[j].cellsByDay.values.all { it == null }) {
+            j++
+        }
+        val runLength = j - i
+        val hasBefore = bands.any { it is TimetableGridBand.SlotRow }
+        val hasAfter = j < displayRows.size
+        if (runLength >= 2 && hasBefore && hasAfter) {
+            val prevRow = (bands.lastOrNull() as? TimetableGridBand.SlotRow)?.row
+            val firstEmpty = displayRows[i]
+            val lastEmpty = displayRows[j - 1]
+            val prevEndMin = prevRow?.let { parseMinutes(it.endTime) } ?: parseMinutes(firstEmpty.startTime)
+            val gapStartLabel = if (prevEndMin in (11 * 60)..(12 * 60 + 30)) "12:00" else firstEmpty.startTime
+            val gapStartMin = parseMinutes(firstEmpty.startTime)
+            val gapEndMin = parseMinutes(lastEmpty.endTime)
+            val gapLabel = if (gapStartMin >= 11 * 60 && gapEndMin <= 19 * 60 + 10) {
+                "Sem aulas à tarde"
+            } else {
+                "Sem aulas neste período"
+            }
+            bands.add(
+                TimetableGridBand.CollapsedEmptyGap(
+                    id = "gap_${firstEmpty.startTime}_${lastEmpty.endTime}",
+                    startTime = gapStartLabel,
+                    endTime = lastEmpty.endTime,
+                    label = gapLabel,
+                    hiddenRowCount = runLength
+                )
+            )
+        } else {
+            for (k in i until j) {
+                bands.add(TimetableGridBand.SlotRow(displayRows[k]))
+            }
+        }
+        i = j
+    }
+    return bands
+}
+
 internal fun resolveSelectedTimetableCellDetail(
     repository: CampusCoreRepository,
     activeFriend: FriendScheduleInfo?,
@@ -429,13 +522,12 @@ internal fun resolveSelectedTimetableCellDetail(
     } else {
         null
     }
-    val slot = if (activeFriend == null && cell.courseId.isNotBlank()) {
-        runCatching {
-            repository.listCourseSlots(cell.courseId).find { it.slotId == cell.slotId }
-        }.getOrNull()
+    val allCourseSlots = if (activeFriend == null && cell.courseId.isNotBlank()) {
+        runCatching { repository.listCourseSlots(cell.courseId) }.getOrDefault(emptyList())
     } else {
-        null
+        emptyList()
     }
+    val slot = allCourseSlots.find { it.slotId == cell.slotId }
     val combinedSlotLocation = listOfNotNull(
         slot?.building?.trim()?.takeIf { it.isNotEmpty() },
         slot?.room?.trim()?.takeIf { it.isNotEmpty() }
@@ -456,18 +548,46 @@ internal fun resolveSelectedTimetableCellDetail(
         ?.takeIf { it.isNotEmpty() && !it.equals("Docente UFOP", ignoreCase = true) }
         .orEmpty()
     val resolvedCode = cell.code.ifBlank { detail?.code.orEmpty() }
+    val cleanCourseName = stripLeadingCourseCodePrefix(cell.courseName, resolvedCode)
     val resolvedSection = extractCourseSectionFromNotes(detail?.notes.orEmpty())
+    val resolvedStart = slot?.startTime?.ifBlank { startTime } ?: startTime
+    val resolvedEnd = slot?.endTime?.ifBlank { endTime } ?: endTime
+
+    val sameTimeDays = allCourseSlots
+        .filter { it.startTime == resolvedStart }
+        .map { it.dayOfWeek }
+        .distinct()
+        .sorted()
+    val shortDayName: (Int) -> String = { dow ->
+        when (dow) {
+            1 -> "Seg"
+            2 -> "Ter"
+            3 -> "Qua"
+            4 -> "Qui"
+            5 -> "Sex"
+            6 -> "Sáb"
+            else -> "Dom"
+        }
+    }
+    val daysJoined = when {
+        sameTimeDays.size == 2 -> "${shortDayName(sameTimeDays[0])} e ${shortDayName(sameTimeDays[1])}"
+        sameTimeDays.size > 2 -> sameTimeDays.joinToString(", ") { shortDayName(it) }
+        else -> shortDayName(dayOfWeek)
+    }
 
     return SelectedTimetableCellDetail(
-        cell = cell.copy(code = resolvedCode),
+        cell = cell.copy(code = resolvedCode, courseName = cleanCourseName),
         dayOfWeek = dayOfWeek,
         dayFullName = dayName,
-        startTime = slot?.startTime?.ifBlank { startTime } ?: startTime,
-        endTime = slot?.endTime?.ifBlank { endTime } ?: endTime,
+        startTime = resolvedStart,
+        endTime = resolvedEnd,
         fullLocation = resolvedLocation,
         professor = resolvedProfessor,
         rawLocationForMap = rawLocationCandidate.ifBlank { resolvedLocation },
         section = resolvedSection,
-        isEad = isEad
+        isEad = isEad,
+        currentAbsences = detail?.summary?.currentAbsences,
+        maxAbsences = detail?.summary?.maxAbsences,
+        scheduleDaysSummary = "$daysJoined · $resolvedStart–$resolvedEnd"
     )
 }

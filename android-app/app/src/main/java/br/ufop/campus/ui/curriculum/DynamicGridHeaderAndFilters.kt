@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,6 +116,7 @@ internal fun DynamicGridPortraitTopBar(
 internal fun DynamicGridLandscapeToolbar(
     matrix: DynamicCurriculumMatrix,
     summary: DynamicGridSummary,
+    activeSemester: String = "2026.2",
     isHorizontal: Boolean,
     isCollapsed: Boolean,
     controlHeight: Dp,
@@ -141,6 +143,7 @@ internal fun DynamicGridLandscapeToolbar(
     } else {
         0f
     }
+    val semesterDisplay = activeSemester.replace('.', '/')
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -150,7 +153,7 @@ internal fun DynamicGridLandscapeToolbar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = if (isCollapsed) 4.dp else 6.dp),
             verticalArrangement = Arrangement.spacedBy(if (isCollapsed) 0.dp else 6.dp)
         ) {
             Row(
@@ -170,7 +173,7 @@ internal fun DynamicGridLandscapeToolbar(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        modifier = Modifier.size(controlHeight),
+                        modifier = Modifier.size(34.dp),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -180,24 +183,84 @@ internal fun DynamicGridLandscapeToolbar(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
                 }
 
-                // Barra horizontal compacta: Voltar + no máximo 3 ações visíveis (seletor, recolher, menu overflow)
-                Box(modifier = Modifier.weight(1f)) {
-                    MatrixSelectorDropdownChip(
-                        height = controlHeight,
-                        compactLabel = "${matrix.courseName} · ${matrix.curriculumLabel} · ${summary.completionPercent}%",
-                        onClick = onOpenMatrixPicker
+                // Título limpo clicável para trocar matriz + pílula de semestre (Figma 9:203)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenMatrixPicker)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Grade Dinâmica · ${matrix.courseName}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = semesterDisplay,
+                            style = MaterialTheme.typography.labelSmall.tabularNums(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                // Chip discreto 60h relógio (72h/a) + legenda inline enxuta (Figma 9:203)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Text(
+                        text = "60h relógio (72h/a)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CompactLegendDot(
+                        color = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
+                        label = "Concluída"
+                    )
+                    CompactLegendDot(
+                        color = MaterialTheme.colorScheme.primary,
+                        label = "Cursando"
+                    )
+                    CompactLegendDot(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "Disponível"
                     )
                 }
 
                 CollapseArrowIconButton(
                     isCollapsed = isCollapsed,
-                    size = controlHeight,
+                    size = 34.dp,
                     onClick = onToggleCollapsed
                 )
 
@@ -221,7 +284,7 @@ internal fun DynamicGridLandscapeToolbar(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "${summary.completedHours}/${summary.totalGridHours}h (${summary.completionPercent}%) · ${summary.completedCount}/${summary.totalCount} · Compl./TCC ${matrix.requiredActivitiesHours}h · Curso ${matrix.totalCourseHours}h",
+                            text = "${summary.completedHours}/${summary.totalGridHours}h (${summary.completionPercent}%) · ${summary.completedCount}/${summary.totalCount} · Compl./TCC ${matrix.requiredActivitiesHours}h · Curso ${matrix.totalCourseHours}h · 60h relógio (72h/a)",
                             style = MaterialTheme.typography.labelMedium.tabularNums(),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -278,6 +341,31 @@ internal fun DynamicGridLandscapeToolbar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactLegendDot(
+    color: androidx.compose.ui.graphics.Color,
+    label: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

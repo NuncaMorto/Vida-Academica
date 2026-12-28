@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,6 +104,24 @@ fun StudiesScreen(
     val activeSemester = remember(mutationVersion) {
         repository.getStudentProfile().activeSemester.ifBlank { "2026.2" }
     }
+    val subjectsCount = remember(mutationVersion, activeSemester, selectedSegment) {
+        if (selectedSegment == StudiesSegment.SUBJECTS) {
+            runCatching { repository.listDisciplines(semester = activeSemester, departmentId = null).size }.getOrDefault(0)
+        } else {
+            0
+        }
+    }
+    val timetableDaysCount = remember(mutationVersion, activeSemester, selectedSegment) {
+        if (selectedSegment == StudiesSegment.TIMETABLE) {
+            runCatching {
+                val hasSaturday = repository.getWeeklyTimetable(semester = activeSemester)
+                    .rows.any { row -> row.cellsByDay[6] != null }
+                if (hasSaturday) 6 else 5
+            }.getOrDefault(5)
+        } else {
+            5
+        }
+    }
     val pendingAssessmentsCount = remember(mutationVersion, activeSemester, selectedSegment) {
         if (selectedSegment == StudiesSegment.ACTIVITIES) {
             runCatching {
@@ -114,15 +135,20 @@ fun StudiesScreen(
 
     var addCourseNonce by rememberSaveable { mutableIntStateOf(0) }
     var addDeadlineNonce by rememberSaveable { mutableIntStateOf(0) }
+    var shareTimetableNonce by rememberSaveable { mutableIntStateOf(0) }
 
     val headerSubtitle = when (selectedSegment) {
-        StudiesSegment.SUBJECTS -> "Semestre $activeSemester · Matérias"
+        StudiesSegment.SUBJECTS -> when (subjectsCount) {
+            0 -> "Semestre $activeSemester · Matérias"
+            1 -> "Semestre $activeSemester · 1 matéria"
+            else -> "Semestre $activeSemester · $subjectsCount matérias"
+        }
         StudiesSegment.ACTIVITIES -> if (pendingAssessmentsCount == 1) {
             "Semestre $activeSemester · 1 prazo pendente"
         } else {
             "Semestre $activeSemester · $pendingAssessmentsCount prazos pendentes"
         }
-        StudiesSegment.TIMETABLE -> "Semestre $activeSemester · Grade semanal"
+        StudiesSegment.TIMETABLE -> "Semestre $activeSemester · Grade semanal ($timetableDaysCount dias)"
     }
 
     Column(
@@ -145,10 +171,10 @@ fun StudiesScreen(
                 .padding(
                     start = CampusSpacing.Xl,
                     end = CampusSpacing.Xl,
-                    top = if (a11y.largeTouchTargets) 18.dp else 14.dp,
+                    top = if (a11y.largeTouchTargets) 14.dp else 10.dp,
                     bottom = CampusSpacing.Xs
                 ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+            verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) CampusSpacing.Md else CampusSpacing.Sm)
         ) {
             CampusPageHeader(
                 title = "Estudos",
@@ -172,7 +198,16 @@ fun StudiesScreen(
                             )
                         }
                     }
-                    StudiesSegment.TIMETABLE -> null
+                    StudiesSegment.TIMETABLE -> {
+                        {
+                            StudiesHeaderActionButton(
+                                icon = Icons.Outlined.IosShare,
+                                contentDescription = "Compartilhar grade",
+                                minTouchTarget = minTouchTarget,
+                                onClick = { shareTimetableNonce += 1 }
+                            )
+                        }
+                    }
                 }
             )
 
@@ -222,7 +257,8 @@ fun StudiesScreen(
                             activeSegment == StudiesSegment.TIMETABLE,
                         onOpenLocationInMap = onOpenLocationInMap,
                         initialFriendId = pendingTimetableFriendId,
-                        onInitialFriendConsumed = onConsumeTimetableFriend
+                        onInitialFriendConsumed = onConsumeTimetableFriend,
+                        shareTriggerNonce = shareTimetableNonce
                     )
                 }
             }
@@ -232,6 +268,21 @@ fun StudiesScreen(
 
 @Composable
 private fun StudiesAddActionButton(
+    contentDescription: String,
+    minTouchTarget: Dp,
+    onClick: () -> Unit
+) {
+    StudiesHeaderActionButton(
+        icon = Icons.Rounded.Add,
+        contentDescription = contentDescription,
+        minTouchTarget = minTouchTarget,
+        onClick = onClick
+    )
+}
+
+@Composable
+private fun StudiesHeaderActionButton(
+    icon: ImageVector,
     contentDescription: String,
     minTouchTarget: Dp,
     onClick: () -> Unit
@@ -255,9 +306,9 @@ private fun StudiesAddActionButton(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Add,
+                imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
     }
@@ -321,7 +372,7 @@ private fun StudiesSegmentedSelector(
         label = "StudiesSegmentPillScale"
     )
 
-    val pillHeight = minTouchTarget.coerceAtLeast(48.dp)
+    val pillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -332,7 +383,7 @@ private fun StudiesSegmentedSelector(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(CampusSpacing.Xs)
+                .padding(3.dp)
         ) {
             val gapDp = CampusSpacing.Xs
             val gapPx = with(density) { gapDp.toPx() }
@@ -422,7 +473,7 @@ private fun StudiesSegmentedSelector(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .heightIn(min = pillHeight)
+                                .minimumInteractiveComponentSize()
                                 .clip(CampusRadius.ChipShape)
                                 .semantics {
                                     selected = isSemanticallySelected

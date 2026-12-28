@@ -13,6 +13,9 @@ import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import br.ufop.campus.widget.VidaAcademicaWidgetProvider
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Holder singleton thread-safe para o [CampusCoreRepository] e preferências síncronas de tema/cor,
@@ -52,6 +55,37 @@ object CampusRepositoryHolder {
     const val KEY_NOTIF_DEADLINE_REMINDER = "notif_deadline_reminder_enabled"
     const val KEY_NOTIF_ABSENCE_ALERT = "notif_absence_alert_enabled"
     const val KEY_NOTIF_MORNING_SUMMARY = "notif_morning_summary_enabled"
+    const val KEY_CRE_PRIVACY_HIDDEN = "cre_privacy_hidden"
+
+    private val _crePrivacyHidden = MutableStateFlow(false)
+    val crePrivacyHidden: StateFlow<Boolean> = _crePrivacyHidden.asStateFlow()
+
+    @Volatile
+    private var crePrivacyLoaded = false
+
+    fun loadCrePrivacyHidden(context: Context): Boolean {
+        if (!crePrivacyLoaded) {
+            val prefs = runCatching {
+                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            }.getOrNull()
+            val saved = runCatching { prefs?.getBoolean(KEY_CRE_PRIVACY_HIDDEN, false) }.getOrNull() ?: false
+            _crePrivacyHidden.value = saved
+            crePrivacyLoaded = true
+        }
+        return _crePrivacyHidden.value
+    }
+
+    fun setCrePrivacyHidden(context: Context, hidden: Boolean) {
+        _crePrivacyHidden.value = hidden
+        crePrivacyLoaded = true
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_CRE_PRIVACY_HIDDEN, hidden)
+                .apply()
+        }
+    }
 
     @Volatile
     private var instance: CampusCoreRepository? = null
@@ -968,9 +1002,12 @@ object CampusRepositoryHolder {
                 ?.remove(KEY_NOTIF_DEADLINE_REMINDER)
                 ?.remove(KEY_NOTIF_ABSENCE_ALERT)
                 ?.remove(KEY_NOTIF_MORNING_SUMMARY)
+                ?.remove(KEY_CRE_PRIVACY_HIDDEN)
                 ?.clear()
                 ?.apply()
         }
+        _crePrivacyHidden.value = false
+        crePrivacyLoaded = false
     }
 
     fun clearAllLocalPreferences(context: Context) {

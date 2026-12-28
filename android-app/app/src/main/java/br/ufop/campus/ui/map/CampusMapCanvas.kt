@@ -152,13 +152,16 @@ fun CampusMapCanvas(
 
     LaunchedEffect(batch, viewportSize) {
         if (!hasInitialFit && batch != null && viewportSize.width > 0 && viewportSize.height > 0) {
-            val coreBounds = computeCampusCoreBounds(batch)
+            val initialBounds = computeCampusInitialBounds(batch)
+            val isMorro = batch.campusId.equals("OP_MC", ignoreCase = true) ||
+                batch.campusId.equals("op_cruzeiro", ignoreCase = true) ||
+                batch.campusId.contains("cruzeiro", ignoreCase = true)
             transform = CampusMapMath.computeCameraTarget(
-                bounds = coreBounds,
+                bounds = initialBounds,
                 viewportWidthPx = viewportSize.width.toFloat(),
                 viewportHeightPx = viewportSize.height.toFloat(),
                 density = density,
-                paddingDp = 18f,
+                paddingDp = if (isMorro) 8f else 18f,
                 topInsetDp = topHudInsetDp.value,
                 bottomInsetDp = bottomHudInsetDp.value,
                 startInsetDp = startHudInsetDp.value
@@ -685,6 +688,8 @@ private fun DrawScope.drawCachedLabels(
 ) {
     collisionBuffer.reset()
     val marginPx = (if (zoomDpPerM < 0.75f) 11f else 8f) * density
+    // Evita rótulos duplicados de prédios/zonas (ex.: "EEF" em bloco + zona adjacente)
+    val drawnNonRoomTexts = HashMap<String, MutableList<Pair<Float, Float>>>()
 
     if (selectedId != null) {
         labelCache.specsById[selectedId]?.let { selectedSpec ->
@@ -692,6 +697,7 @@ private fun DrawScope.drawCachedLabels(
                 spec = selectedSpec,
                 labelCache = labelCache,
                 collisionBuffer = collisionBuffer,
+                drawnNonRoomTexts = drawnNonRoomTexts,
                 visibleRect = visibleRect,
                 transform = transform,
                 zoomDpPerM = zoomDpPerM,
@@ -715,6 +721,7 @@ private fun DrawScope.drawCachedLabels(
             spec = spec,
             labelCache = labelCache,
             collisionBuffer = collisionBuffer,
+            drawnNonRoomTexts = drawnNonRoomTexts,
             visibleRect = visibleRect,
             transform = transform,
             zoomDpPerM = zoomDpPerM,
@@ -730,6 +737,7 @@ private fun DrawScope.tryDrawCachedLabel(
     spec: CachedLabelSpec,
     labelCache: CampusMapLabelCache,
     collisionBuffer: LabelCollisionBuffer,
+    drawnNonRoomTexts: MutableMap<String, MutableList<Pair<Float, Float>>>,
     visibleRect: MapRect2D,
     transform: MapViewportTransform,
     zoomDpPerM: Float,
@@ -757,11 +765,34 @@ private fun DrawScope.tryDrawCachedLabel(
 
     val screenX = spec.labelX * pxPerMeter + transform.offsetX
     val screenY = spec.labelY * pxPerMeter + transform.offsetY
+
+    // Deduplica rótulos idênticos de prédios/zonas (ex.: "EEF") próximos no mesmo enquadramento
+    val dedupKey = if (spec.layer != MapLayer.ROOM) spec.primaryText.trim().uppercase() else null
+    if (dedupKey != null) {
+        val existing = drawnNonRoomTexts[dedupKey]
+        val minDedupDistPx = 150f * density
+        if (existing != null && existing.any { (ex, ey) ->
+                val dx = screenX - ex
+                val dy = screenY - ey
+                (dx * dx + dy * dy) < (minDedupDistPx * minDedupDistPx)
+            }
+        ) {
+            return
+        }
+    }
+
+    // Na planta ampliada (>= 2.0 dp/m), eleva rótulos de prédios/alas (ex.: "ICEB — Ala Sul")
+    // acima do polígono para nunca cobrir os números das salas (como a sala 10).
+    val elevateAbovePolygon = spec.layer == MapLayer.BUILDING && (
+        zoomDpPerM >= 2.0f ||
+            (zoomDpPerM >= 1.35f && spec.primaryText.contains("Ala", ignoreCase = true))
+        )
+    val polygonTopScreenY = spec.bboxMinY * pxPerMeter + transform.offsetY
     val left = screenX - primaryW * 0.5f
-    val top = if (spec.layer == MapLayer.POI) {
-        screenY + (POI_BADGE_BASE_RADIUS_DP + 3f) * density
-    } else {
-        screenY - primaryH * 0.5f
+    val top = when {
+        spec.layer == MapLayer.POI -> screenY + (POI_BADGE_BASE_RADIUS_DP + 3f) * density
+        elevateAbovePolygon -> polygonTopScreenY - primaryH - 9f * density
+        else -> screenY - primaryH * 0.5f
     }
     val right = left + primaryW
     val bottom = top + primaryH
@@ -769,10 +800,16 @@ private fun DrawScope.tryDrawCachedLabel(
     if (right < 0f || left > size.width || bottom < 0f || top > size.height) return
     if (!collisionBuffer.tryPlace(left, top, right, bottom, paddingPx = paddingPx)) return
 
+    if (dedupKey != null) {
+        drawnNonRoomTexts.getOrPut(dedupKey) { ArrayList(2) }.add(screenX to screenY)
+    }
+
     if (spec.layer != MapLayer.ROOM) {
-        val padH = 3f * density
-        val padV = 1.2f * density
-        val corner = 4f * density
+        // Margem horizontal extra em rótulos curtos (ex.: "CS") para respiro visual limpo
+        val isShortAcronym = spec.primaryText.trim().length <= 3
+        val padH = (if (elevateAbovePolygon) 8f else if (isShortAcronym) 6f else 4f) * density
+        val padV = (if (elevateAbovePolygon) 3f else 1.8f) * density
+        val corner = (if (elevateAbovePolygon) 10f else 5f) * density
         drawRoundRect(
             color = labelHaloColor,
             topLeft = Offset(x = left - padH, y = top - padV),
@@ -786,6 +823,7 @@ private fun DrawScope.tryDrawCachedLabel(
         topLeft = Offset(x = left, y = top)
     )
 
+    if (elevateAbovePolygon) return
     val secLayout = measured.secondaryLayout ?: return
     val secW = secLayout.size.width.toFloat()
     val secH = secLayout.size.height.toFloat()

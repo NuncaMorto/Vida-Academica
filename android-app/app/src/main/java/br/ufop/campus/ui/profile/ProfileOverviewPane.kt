@@ -35,13 +35,16 @@ import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.tabularNums
 
 private data class ProfileCanonicalEntry(
     val destination: ProfileDestination,
     val icon: ImageVector,
     val title: String,
     val subtitle: String,
-    val badgeText: String? = null
+    val badgeText: String? = null,
+    val badgeIsNeutral: Boolean = false
 )
 
 @Composable
@@ -84,9 +87,9 @@ internal fun ProfileOverviewPane(
             icon = Icons.Outlined.HowToVote,
             title = "Pesquisas da Comunidade",
             subtitle = if (pendingSurveysCount > 0) {
-                "$pendingSurveysCount pesquisa(s) aberta(s) aguardando sua opinião (voto anônimo por RA)"
+                "Voto anônimo por RA · participe agora"
             } else {
-                "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
+                "Enquetes anônimas da comunidade UFOP"
             },
             badgeText = if (pendingSurveysCount > 0) "$pendingSurveysCount aberta(s)" else null
         ),
@@ -103,15 +106,17 @@ internal fun ProfileOverviewPane(
             subtitle = if (!availableUpdateTag.isNullOrBlank()) {
                 "Nova versão $availableUpdateTag disponível! Toque para baixar e instalar."
             } else {
-                "Checar novas versões no GitHub e histórico de patches (v${CampusRepositoryHolder.CURRENT_APP_VERSION})"
+                "Checar novas versões e histórico de melhorias"
             },
             badgeText = availableUpdateTag?.takeIf { it.isNotBlank() }?.let { "Nova · $it" }
+                ?: "v${CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")}",
+            badgeIsNeutral = availableUpdateTag.isNullOrBlank()
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.FAQ,
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
-            title = "FAQ & Sobre",
-            subtitle = "Dúvidas frequentes, funcionamento offline e projeto aberto"
+            title = "Ajuda & FAQ",
+            subtitle = "Documentação offline, dúvidas frequentes e projeto aberto"
         )
     )
 
@@ -131,13 +136,24 @@ internal fun ProfileOverviewPane(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (entry.badgeIsNeutral) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            border = if (entry.badgeIsNeutral) campusCardBorder(1.dp) else null
                         ) {
                             Text(
                                 text = entry.badgeText,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.tabularNums(),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = if (entry.badgeIsNeutral) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimary
+                                },
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }

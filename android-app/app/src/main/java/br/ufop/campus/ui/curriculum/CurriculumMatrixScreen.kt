@@ -156,6 +156,7 @@ private val REGEX_EXPRESSAO_UPPER = Regex("\\bEXPRESSAO\\b")
 private val REGEX_GRAFICA_TITLE = Regex("\\bGrafica\\b")
 private val REGEX_GRAFICA_LOWER = Regex("\\bgrafica\\b")
 private val REGEX_GRAFICA_UPPER = Regex("\\bGRAFICA\\b")
+private val REGEX_INTRO_CRASE_ENGENHARIA = Regex("\\b(Introdu[cç][aã]o)\\s+[aA]\\s+(Engenharia\\b)")
 private val REGEX_CURRICULO_WORD = Regex("\\bcurr[ií]culo\\b", RegexOption.IGNORE_CASE)
 private val REGEX_VERSAO_WORD = Regex("\\bvers[aã]o\\b", RegexOption.IGNORE_CASE)
 
@@ -170,6 +171,7 @@ internal fun normalizeCurriculumDisplayName(raw: String): String {
         .replace(REGEX_GRAFICA_TITLE, "Gráfica")
         .replace(REGEX_GRAFICA_LOWER, "gráfica")
         .replace(REGEX_GRAFICA_UPPER, "GRÁFICA")
+        .replace(REGEX_INTRO_CRASE_ENGENHARIA, "$1 à $2")
 }
 
 internal fun formatCurriculumVersionLabel(
@@ -194,7 +196,8 @@ fun CurriculumMatrixModal(
     initialCourseQuery: String? = null,
     allowCourseSelection: Boolean = false,
     onDismiss: () -> Unit,
-    enableBackHandler: Boolean = true
+    enableBackHandler: Boolean = true,
+    onOpenDynamicGrid: (() -> Unit)? = null
 ) {
     BackHandler(enabled = enableBackHandler, onBack = onDismiss)
 
@@ -494,7 +497,8 @@ fun CurriculumMatrixModal(
                     allowCourseSelection = allowCourseSelection,
                     minTouchTarget = minTouchTarget,
                     onDismiss = onDismiss,
-                    onOpenCoursePicker = { showCoursePickerDialog = true }
+                    onOpenCoursePicker = { showCoursePickerDialog = true },
+                    onOpenDynamicGrid = onOpenDynamicGrid
                 )
 
                 if (catalogCourses.isEmpty()) {

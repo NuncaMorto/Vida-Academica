@@ -122,7 +122,7 @@ fun DisciplinesScreen(
                         a11y.largeTouchTargets -> 18.dp
                         else -> 14.dp
                     },
-                    bottom = adaptive.bottomContentPaddingDp.dp
+                    bottom = (adaptive.bottomContentPaddingDp + 44).dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) 12.dp else 10.dp)
             ) {
@@ -244,23 +244,19 @@ fun DisciplinesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp),
+                            .padding(top = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = if (totalCancelled > 0) {
-                                "Aulas canceladas ($totalCancelled) não somam faltas. As marcações salvas na Agenda atualizam estes relatórios."
+                                "Aulas canceladas ($totalCancelled) não somam faltas. Marcações na Agenda atualizam estes números."
                             } else {
-                                "Aulas canceladas não somam faltas. As marcações salvas na Agenda atualizam estes relatórios."
+                                "Aulas canceladas não somam faltas. Marcações na Agenda atualizam estes números."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = "Cores padronizadas por departamento · status de faltas em semáforo acessível.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                        )
+                        Spacer(modifier = Modifier.height(16.dp))
                         Spacer(modifier = Modifier.navigationBarsPadding())
                     }
                 }

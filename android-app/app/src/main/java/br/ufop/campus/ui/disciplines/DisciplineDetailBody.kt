@@ -121,7 +121,7 @@ internal fun DisciplineDetailBodyContent(
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, top = if (asSidePane) 18.dp else 6.dp)
             .navigationBarsPadding()
-            .padding(bottom = 28.dp)
+            .padding(bottom = 44.dp)
     ) {
         DisciplineDetailHeaderSection(
             detail = detail,
@@ -178,6 +178,7 @@ internal fun DisciplineDetailBodyContent(
         DisciplineDetailAbsenceCard(
             currentAbsences = summary.currentAbsences,
             maxAbsences = summary.maxAbsences,
+            workloadHours = summary.workloadHours,
             isDark = isDark,
             accessibleAccent = accessibleAccent,
             largeTouchTargets = largeTouchTargets,
@@ -361,5 +362,7 @@ internal fun DisciplineDetailBodyContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.ffi.extractDepartmentAcronym
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
 import br.ufop.campus.core.map.isEadMapLocation
@@ -113,8 +114,7 @@ internal fun DisciplineDetailHeaderSection(
                 if (courseCode.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = accentColor.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f))
+                        color = accentColor.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = courseCode,
@@ -127,24 +127,26 @@ internal fun DisciplineDetailHeaderSection(
                         )
                     }
                 }
+                Text(
+                    text = "· ${summary.workloadHours}h · ${detail.semester}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            val cleanHeaderTitle = remember(summary.name, courseCode) {
+                if (courseCode.isNotBlank()) stripLeadingCourseCodePrefix(summary.name, courseCode) else summary.name
+            }
             Text(
-                text = summary.name,
-                style = MaterialTheme.typography.headlineMedium,
+                text = cleanHeaderTitle,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() }
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "${summary.workloadHours} h · ${detail.semester}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -191,7 +193,7 @@ internal fun DisciplineDetailInfoCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)
     ) {
@@ -276,7 +278,7 @@ internal fun DisciplineDetailInfoCard(
                 label = "Prédio / Sala",
                 value = locationDisplay,
                 accentColor = accessibleAccent,
-                trailingHint = if (canOpenLocationInMap) "Ver no mapa" else null,
+                trailingHint = if (canOpenLocationInMap) "Mapa" else null,
                 minTouchTarget = minTouchTarget,
                 onClick = if (canOpenLocationInMap) {
                     {
@@ -308,7 +310,7 @@ internal fun DisciplineDetailInfoCard(
             DisciplineInfoDetailRow(
                 icon = Icons.Outlined.School,
                 label = "Carga horária e limite",
-                value = "${summary.workloadHours}h no semestre (${totalClasses} aulas de 50 min) · Limite de ${summary.maxAbsences} faltas (25%)",
+                value = "${summary.workloadHours}h (${totalClasses} aulas de 50 min) · Limite ${summary.maxAbsences} faltas (25%)",
                 accentColor = accessibleAccent
             )
         }
@@ -319,6 +321,7 @@ internal fun DisciplineDetailInfoCard(
 internal fun DisciplineDetailAbsenceCard(
     currentAbsences: Int,
     maxAbsences: Int,
+    workloadHours: Int,
     isDark: Boolean,
     accessibleAccent: Color,
     largeTouchTargets: Boolean,
@@ -326,6 +329,17 @@ internal fun DisciplineDetailAbsenceCard(
     onOpenEditAbsences: () -> Unit,
     onUpdateAbsences: (Int) -> Unit
 ) {
+    val totalClasses = ((workloadHours * 60) / 50).coerceAtLeast(1)
+    val frequencyPercent = (((totalClasses - currentAbsences).coerceAtLeast(0).toDouble() / totalClasses.toDouble()) * 100.0)
+        .coerceIn(0.0, 100.0)
+    val frequencyLabel = String.format(java.util.Locale("pt", "BR"), "%.1f%% freq.", frequencyPercent)
+    val remainingAbsences = maxAbsences - currentAbsences
+    val remainingLabel = when {
+        remainingAbsences > 1 -> "restam $remainingAbsences"
+        remainingAbsences == 1 -> "resta 1"
+        remainingAbsences == 0 -> "no limite"
+        else -> "excedido"
+    }
     val absenceRatio = (currentAbsences.toFloat() /
         maxAbsences.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val riskLevel = semanticAbsenceRiskLevel(currentAbsences, maxAbsences)
@@ -340,7 +354,7 @@ internal fun DisciplineDetailAbsenceCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation()
     ) {
@@ -354,72 +368,52 @@ internal fun DisciplineDetailAbsenceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = minTouchTarget)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onOpenEditAbsences)
-                            .padding(vertical = 4.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = buildAnnotatedString {
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 30.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (riskLevel > 0) indicatorColor else MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    append("$currentAbsences")
-                                }
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    append(" / $maxAbsences")
-                                }
-                            },
-                            style = MaterialTheme.typography.headlineMedium.tabularNums(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = "Editar faltas manualmente",
-                            tint = accessibleAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = minTouchTarget)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenEditAbsences)
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(
+                                SpanStyle(
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (riskLevel > 0) indicatorColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                append("$currentAbsences")
+                            }
+                            withStyle(
+                                SpanStyle(
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                append(" / $maxAbsences faltas")
+                            }
+                        },
+                        style = MaterialTheme.typography.headlineMedium.tabularNums(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Surface(
-                        shape = RoundedCornerShape(CampusPillRadius),
-                        color = indicatorColor.copy(alpha = 0.14f),
-                        border = campusCardBorder(1.dp)
+                        modifier = Modifier.size(28.dp),
+                        shape = CircleShape,
+                        color = accessibleAccent.copy(alpha = 0.12f)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = riskIcon,
-                                contentDescription = null,
-                                tint = indicatorColor,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = riskLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = indicatorColor,
-                                maxLines = 1,
-                                softWrap = false
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Editar faltas manualmente",
+                                tint = accessibleAccent,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -439,16 +433,15 @@ internal fun DisciplineDetailAbsenceCard(
                         Surface(
                             modifier = Modifier.size(if (largeTouchTargets) 46.dp else 40.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(
                                 alpha = if (currentAbsences > 0) 1f else 0.5f
-                            ),
-                            border = campusCardBorder(1.dp)
+                            )
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
                                     contentDescription = "Diminuir falta",
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(
                                         alpha = if (currentAbsences > 0) 1f else 0.38f
                                     ),
                                     modifier = Modifier.size(18.dp)
@@ -464,8 +457,7 @@ internal fun DisciplineDetailAbsenceCard(
                         Surface(
                             modifier = Modifier.size(if (largeTouchTargets) 46.dp else 40.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = campusCardBorder(1.dp)
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -478,6 +470,50 @@ internal fun DisciplineDetailAbsenceCard(
                         }
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(CampusPillRadius),
+                    color = indicatorColor.copy(alpha = 0.14f),
+                    border = campusCardBorder(1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = riskIcon,
+                            contentDescription = null,
+                            tint = indicatorColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = riskLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = indicatorColor,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                Text(
+                    text = "$frequencyLabel · $remainingLabel",
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -506,11 +542,22 @@ internal fun DisciplineDetailAbsenceCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = "Use − / + ou toque em Editar para informar o total de faltas diretamente.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = accessibleAccent.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = "Use − / + ou toque no lápis ao lado do número para ajustar.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

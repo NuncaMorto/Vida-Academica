@@ -5,41 +5,55 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,8 +74,11 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.FriendScheduleInfo
 import br.ufop.campus.core.ffi.UfopGradeCodec
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSquircleIconTile
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.StatusAttendingGreen
@@ -70,275 +88,408 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShareGradeDialog(
     repository: CampusCoreRepository,
     effectiveSemester: String,
+    courseTitle: String = "",
+    coursesCount: Int = 0,
+    weeklySlotsCount: Int = 0,
+    friendSchedules: List<FriendScheduleInfo> = emptyList(),
+    activeFriendId: String? = null,
     pendingExportJson: String,
     pendingSuggestedFilename: String,
     minTouchTarget: Dp,
     coroutineScope: CoroutineScope,
     onDismiss: () -> Unit,
     onFeedback: (String) -> Unit,
-    onOpenMyQrCode: () -> Unit = {}
+    onOpenMyQrCode: () -> Unit = {},
+    onOpenQrScanner: () -> Unit = {},
+    onImportFile: () -> Unit = {},
+    onOpenImportTextDialog: () -> Unit = {},
+    onSelectFriend: (String?) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isExportingGrade by remember { mutableStateOf(false) }
+    val formattedSemester = effectiveSemester.replace('.', '/')
+    val resolvedCourse = courseTitle.ifBlank { "UFOP" }
+    val resolvedCoursesLabel = when (coursesCount) {
+        0 -> "Suas disciplinas"
+        1 -> "1 disciplina"
+        else -> "$coursesCount disciplinas"
+    }
+    val resolvedSlotsLabel = when (weeklySlotsCount) {
+        0 -> "Grade semanal"
+        1 -> "1 aula semanal"
+        else -> "$weeklySlotsCount aulas semanais"
+    }
+    val ctaHeight = maxOf(52.dp, minTouchTarget)
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!isExportingGrade) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
+        scrimColor = Color.Black.copy(alpha = 0.56f),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = CampusRadius.SheetTopShape
     ) {
-        Surface(
+        SyncDialogSystemBars()
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 620.dp),
-            shape = RoundedCornerShape(CampusCardRadius),
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 0.dp,
-            shadowElevation = campusCardElevation(4.dp),
-            border = campusCardBorder()
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Compartilhar minha grade (.ufopgrade)",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Inclui seu nome, curso, foto em miniatura e horários do semestre $effectiveSemester ($pendingSuggestedFilename)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Compartilhar minha grade",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (coursesCount > 0) {
+                        "Envie suas $coursesCount disciplinas de $formattedSemester para abrir em outro aparelho ou dividir com colegas."
+                    } else {
+                        "Envie suas disciplinas e horários de $formattedSemester para abrir em outro aparelho ou dividir com colegas."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            // Card resumo V2 (square redondo 16.dp + squircle 12.dp para ícone)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CampusRadius.ControlShape,
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            if (isExportingGrade) return@Button
-                            coroutineScope.launch {
-                                isExportingGrade = true
-                                val payload = pendingExportJson.ifBlank {
-                                    repository.exportMyGradeBundleJson(effectiveSemester)
-                                }
-                                val saveResult = runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        GradeExportStorage.saveGradeBundle(
-                                            context = context,
-                                            repository = repository,
-                                            filename = pendingSuggestedFilename,
-                                            jsonPayload = payload
-                                        )
-                                    }
-                                }
-                                isExportingGrade = false
-                                onDismiss()
-                                saveResult.onSuccess { saved ->
-                                    onFeedback("Arquivo salvo em ${saved.displayPath}")
-                                }.onFailure { err ->
-                                    onFeedback(
-                                        err.message
-                                            ?: "Erro ao salvar arquivo .ufopgrade na pasta padrão."
+                    CampusSquircleIconTile(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        size = 36.dp,
+                        iconSize = 18.dp
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Grade $formattedSemester · $resolvedCourse",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$resolvedCoursesLabel · $resolvedSlotsLabel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (isExportingGrade) return@Button
+                        coroutineScope.launch {
+                            isExportingGrade = true
+                            val payload = pendingExportJson.ifBlank {
+                                repository.exportMyGradeBundleJson(effectiveSemester)
+                            }
+                            val shareUriResult = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    GradeExportStorage.createShareableFileUri(
+                                        context = context,
+                                        filename = pendingSuggestedFilename,
+                                        jsonPayload = payload
                                     )
                                 }
                             }
-                        },
-                        enabled = !isExportingGrade,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        if (isExportingGrade) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Folder,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Salvar na pasta padrão",
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilledTonalButton(
-                            onClick = {
-                                if (isExportingGrade) return@FilledTonalButton
-                                coroutineScope.launch {
-                                    isExportingGrade = true
-                                    val payload = pendingExportJson.ifBlank {
-                                        repository.exportMyGradeBundleJson(effectiveSemester)
-                                    }
-                                    val shareUriResult = runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            GradeExportStorage.createShareableFileUri(
-                                                context = context,
-                                                filename = pendingSuggestedFilename,
-                                                jsonPayload = payload
-                                            )
-                                        }
-                                    }
-                                    isExportingGrade = false
-                                    shareUriResult.onSuccess { shareUri ->
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "application/octet-stream"
-                                            putExtra(Intent.EXTRA_SUBJECT, pendingSuggestedFilename)
-                                            putExtra(Intent.EXTRA_STREAM, shareUri)
-                                            clipData = ClipData.newRawUri(pendingSuggestedFilename, shareUri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        val chooser = Intent.createChooser(
-                                            sendIntent,
-                                            "Enviar $pendingSuggestedFilename"
-                                        ).apply {
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        runCatching {
-                                            context.startActivity(chooser)
-                                        }.onSuccess {
-                                            onDismiss()
-                                            onFeedback("Arquivo $pendingSuggestedFilename pronto para envio!")
-                                        }.onFailure { err ->
-                                            onDismiss()
-                                            onFeedback(
-                                                err.message
-                                                    ?: "Não foi possível abrir o compartilhamento do arquivo."
-                                            )
-                                        }
-                                    }.onFailure { err ->
-                                        onDismiss()
-                                        onFeedback(
-                                            err.message
-                                                ?: "Erro ao preparar arquivo .ufopgrade para envio."
-                                        )
-                                    }
+                            isExportingGrade = false
+                            shareUriResult.onSuccess { shareUri ->
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/octet-stream"
+                                    putExtra(Intent.EXTRA_SUBJECT, pendingSuggestedFilename)
+                                    putExtra(Intent.EXTRA_STREAM, shareUri)
+                                    clipData = ClipData.newRawUri(pendingSuggestedFilename, shareUri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                            },
-                            enabled = !isExportingGrade,
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = minTouchTarget),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Enviar arquivo",
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val payload = pendingExportJson.ifBlank {
-                                    repository.exportMyGradeBundleJson(effectiveSemester)
+                                val chooser = Intent.createChooser(
+                                    sendIntent,
+                                    "Enviar arquivo da grade"
+                                ).apply {
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(
-                                    ClipData.newPlainText("Grade Acadêmica (.ufopgrade)", payload)
-                                )
+                                runCatching {
+                                    context.startActivity(chooser)
+                                }.onSuccess {
+                                    onDismiss()
+                                    onFeedback("Arquivo da grade pronto para envio!")
+                                }.onFailure { err ->
+                                    onDismiss()
+                                    onFeedback(
+                                        err.message
+                                            ?: "Não foi possível abrir o compartilhamento do arquivo."
+                                    )
+                                }
+                            }.onFailure { err ->
                                 onDismiss()
-                                onFeedback("Código .ufopgrade copiado para a área de transferência!")
-                            },
-                            enabled = !isExportingGrade,
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = minTouchTarget),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Copiar JSON",
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                onFeedback(
+                                    err.message
+                                        ?: "Erro ao preparar o arquivo da grade para envio."
+                                )
+                            }
                         }
-                    }
-
-                    FilledTonalButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenMyQrCode()
-                        },
-                        enabled = !isExportingGrade,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
+                    },
+                    enabled = !isExportingGrade,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = ctaHeight),
+                    shape = CampusRadius.ControlShape
+                ) {
+                    if (isExportingGrade) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
                         Icon(
-                            imageVector = Icons.Outlined.QrCode2,
+                            imageVector = Icons.Outlined.IosShare,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Enviar arquivo da grade",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenMyQrCode()
+                    },
+                    enabled = !isExportingGrade,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = ctaHeight),
+                    shape = CampusRadius.ControlShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = campusAccentTextColor()
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCode2,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Mostrar QR Code",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                TextButton(
+                    onClick = {
+                        val payload = pendingExportJson.ifBlank {
+                            repository.exportMyGradeBundleJson(effectiveSemester)
+                        }
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText("Código de backup da grade", payload)
+                        )
+                        onDismiss()
+                        onFeedback("Código de backup copiado para a área de transferência!")
+                    },
+                    enabled = !isExportingGrade,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = minTouchTarget),
+                    shape = CampusRadius.ControlShape,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Copiar código de backup",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Acesso discreto a importação / grades de colegas (sem poluir a barra da Grade)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "IMPORTAR OU COMPARAR GRADE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenQrScanner()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = minTouchTarget),
+                        shape = CampusRadius.InputShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "QR Code",
+                            text = "Ler QR",
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onImportFile()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = minTouchTarget),
+                        shape = CampusRadius.InputShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Folder,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Arquivo",
+                            maxLines = 1,
+                            softWrap = false,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenImportTextDialog()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = minTouchTarget),
+                        shape = CampusRadius.InputShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Código",
+                            maxLines = 1,
+                            softWrap = false,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !isExportingGrade,
-                        modifier = Modifier.defaultMinSize(minHeight = minTouchTarget)
-                    ) {
-                        Text(
-                            text = "Fechar",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                if (friendSchedules.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        friendSchedules.forEach { friend ->
+                            val isSelectedFriend = activeFriendId == friend.id
+                            Surface(
+                                onClick = {
+                                    onSelectFriend(if (isSelectedFriend) null else friend.id)
+                                    onDismiss()
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 44.dp),
+                                shape = CampusRadius.InputShape,
+                                color = if (isSelectedFriend) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.background
+                                },
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = friend.friendName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = if (isSelectedFriend) "Em exibição" else "Abrir",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = campusAccentTextColor()
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

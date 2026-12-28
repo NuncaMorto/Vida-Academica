@@ -77,12 +77,29 @@ internal fun DisciplineAssessmentsAccordion(
     onToggleAssessmentCompleted: (AssessmentItem) -> Unit,
     onSelectAssessment: (String) -> Unit
 ) {
+    val assessmentsPreview = assessments.firstOrNull { !it.completed }?.let { next ->
+        val shortDate = formatCompactDayMonth(next.dueDate, "${next.dayNumber}/${next.monthShort}")
+        val cleanTitle = next.title.trim()
+        val headTitle = if (cleanTitle.length > 22) {
+            cleanTitle.substringBefore(" — ").substringBefore(" - ").trim()
+        } else {
+            cleanTitle
+        }
+        val compactTitle = if (headTitle.length > 22) "${headTitle.take(21).trimEnd()}…" else headTitle
+        "Próx: $compactTitle · $shortDate"
+    } ?: if (assessments.isEmpty()) {
+        "Nenhuma avaliação cadastrada"
+    } else {
+        "$completedCount de ${assessments.size} concluídas"
+    }
+
     DisciplineAccordionCard(
         title = "Prazos e avaliações",
         summaryPillText = assessmentsSummaryPill,
         accentColor = accentColor,
         accessibleAccent = accessibleAccent,
         expanded = expanded,
+        previewSubtitle = assessmentsPreview,
         reduceMotion = reduceMotion,
         minTouchTarget = minTouchTarget,
         grouped = true,
@@ -271,12 +288,18 @@ internal fun DisciplineNotesAccordion(
     onSaveClick: () -> Unit,
     onNotesChange: (String) -> Unit
 ) {
+    val notesPreview = notesDraft.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() }
+        ?: "Links, bibliografia e lembretes"
+
     DisciplineAccordionCard(
         title = "Anotações",
         summaryPillText = notesSummaryPill,
         accentColor = accentColor,
         accessibleAccent = accessibleAccent,
         expanded = expanded,
+        previewSubtitle = notesPreview,
         reduceMotion = reduceMotion,
         minTouchTarget = minTouchTarget,
         grouped = true,

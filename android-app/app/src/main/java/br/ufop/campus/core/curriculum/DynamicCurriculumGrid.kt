@@ -249,7 +249,7 @@ object DynamicCurriculumCatalog {
     val engControleAutomacao2026_1: DynamicCurriculumMatrix = DynamicCurriculumMatrix(
         id = "eng_controle_automacao_2026_1",
         courseName = "Eng. de Controle e Automação",
-        curriculumLabel = "2026/1 · Currículo 3",
+        curriculumLabel = "2026/2 · Currículo 3",
         totalPeriods = 10,
         requiredActivitiesHours = 510,
         totalCourseHours = 3390,

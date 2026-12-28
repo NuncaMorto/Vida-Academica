@@ -38,6 +38,17 @@ import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.campusCardBorder
 
+private val ISO_DATE_DAY_MONTH_REGEX = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
+
+internal fun formatCompactDayMonth(isoDate: String, fallback: String): String {
+    val match = ISO_DATE_DAY_MONTH_REGEX.find(isoDate.trim())
+    return if (match != null) {
+        "${match.groupValues[3]}/${match.groupValues[2]}"
+    } else {
+        fallback
+    }
+}
+
 @Composable
 internal fun DisciplineAbsenceHistoryAccordion(
     absenceHistory: List<AbsenceHistoryEntry>,
@@ -50,12 +61,19 @@ internal fun DisciplineAbsenceHistoryAccordion(
     minTouchTarget: Dp,
     onToggle: () -> Unit
 ) {
+    val historyPreview = absenceHistory.firstOrNull()?.let { latest ->
+        val aulasLabel = if (latest.classWeight == 1) "1 aula" else "${latest.classWeight} aulas"
+        val shortDate = formatCompactDayMonth(latest.sessionDate, latest.formattedDate)
+        "Última: $shortDate ($aulasLabel)"
+    } ?: "Nenhuma falta registrada"
+
     DisciplineAccordionCard(
         title = "Histórico de faltas",
         summaryPillText = historySummaryText,
         accentColor = accentColor,
         accessibleAccent = accessibleAccent,
         expanded = expanded,
+        previewSubtitle = historyPreview,
         reduceMotion = reduceMotion,
         minTouchTarget = minTouchTarget,
         grouped = true,
@@ -126,12 +144,22 @@ internal fun DisciplineScheduleSlotsAccordion(
     onSaveEditSlot: (CourseScheduleSlotItem) -> Unit,
     onDeleteSlot: (String) -> Unit
 ) {
+    val slotsPreview = if (scheduleSlots.isEmpty()) {
+        "Nenhum horário semanal cadastrado"
+    } else {
+        val sorted = scheduleSlots.sortedWith(compareBy({ it.dayOfWeek }, { it.startTime }))
+        val times = sorted.take(2).joinToString(" · ") { "${it.dayLabel.take(3)} ${it.startTime}" }
+        val room = sorted.first().room.trim().ifBlank { sorted.first().shortLocation.trim() }
+        if (room.isNotBlank()) "$times · $room" else times
+    }
+
     DisciplineAccordionCard(
         title = "Horários semanais",
         summaryPillText = slotsSummaryPill,
         accentColor = accentColor,
         accessibleAccent = accessibleAccent,
         expanded = expanded,
+        previewSubtitle = slotsPreview,
         reduceMotion = reduceMotion,
         minTouchTarget = minTouchTarget,
         grouped = true,

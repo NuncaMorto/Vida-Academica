@@ -115,7 +115,7 @@ class DynamicCurriculumGridTest {
         val matrix = DynamicCurriculumCatalog.engControleAutomacao2026_1
         assertEquals("eng_controle_automacao_2026_1", matrix.id)
         assertEquals("Eng. de Controle e Automação", matrix.courseName)
-        assertEquals("2026/1 · Currículo 3", matrix.curriculumLabel)
+        assertEquals("2026/2 · Currículo 3", matrix.curriculumLabel)
         assertEquals(10, matrix.totalPeriods)
         assertEquals(510, matrix.requiredActivitiesHours)
         assertEquals(3390, matrix.totalCourseHours)

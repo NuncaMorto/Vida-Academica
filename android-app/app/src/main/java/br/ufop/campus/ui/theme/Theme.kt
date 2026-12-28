@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val CampusCardRadius = 24.dp
-val CampusGroupedRadius = 26.dp
-val CampusSheetRadius = 30.dp
+val CampusCardRadius = 20.dp
+val CampusGroupedRadius = 22.dp
+val CampusSheetRadius = 28.dp
 val CampusPillRadius = 999.dp
 
 enum class CampusAccentColor(
@@ -33,7 +33,9 @@ enum class CampusAccentColor(
     CYAN("CYAN", "Mineral", "#126E7B"),
     BROWN("BROWN", "Cacau", "#734A34"),
     PINK("PINK", "Rubi", "#A62660"),
-    BLUE("BLUE", "Cobalto", "#2557B8");
+    BLUE("BLUE", "Cobalto", "#2557B8"),
+    ONYX("ONYX", "Ônix", "#18181B"),
+    PAPER("PAPER", "Papel", "#F6F4F5");
 
     fun palette(isDark: Boolean): CampusTonalPalette = when (this to isDark) {
         GREEN to true -> CampusTonalPalette(
@@ -240,7 +242,7 @@ enum class CampusAccentColor(
             outline = Color(0xFF435370),
             outlineVariant = Color(0xFF2E3A4F)
         )
-        else -> CampusTonalPalette(
+        BLUE to false -> CampusTonalPalette(
             canvas = Color(0xFFF3F7FC),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerBlue,
@@ -251,6 +253,54 @@ enum class CampusAccentColor(
             onSurfaceVariant = LightTextSecondary,
             outline = Color(0xFFAEBEE0),
             outlineVariant = Color(0xFFD2DFF2)
+        )
+        ONYX to true -> CampusTonalPalette(
+            canvas = Color(0xFF0E0E10),
+            surface1 = Color(0xFF19191D),
+            surface2 = DarkPrimaryContainerOnyx,
+            primary = DarkPrimaryOnyx,
+            onPrimary = DarkOnPrimaryOnyx,
+            highlight = DarkOnPrimaryContainerOnyx,
+            ink = DarkTextPrimary,
+            onSurfaceVariant = Color(0xFFC4C4CC),
+            outline = Color(0xFF52525B),
+            outlineVariant = Color(0xFF34343B)
+        )
+        ONYX to false -> CampusTonalPalette(
+            canvas = Color(0xFFF4F4F5),
+            surface1 = Color.White,
+            surface2 = LightPrimaryContainerOnyx,
+            primary = LightPrimaryOnyx,
+            onPrimary = LightOnPrimaryOnyx,
+            highlight = LightOnPrimaryContainerOnyx,
+            ink = LightOnPrimaryContainerOnyx,
+            onSurfaceVariant = Color(0xFF52525B),
+            outline = Color(0xFFA1A1AA),
+            outlineVariant = Color(0xFFD4D4D8)
+        )
+        PAPER to true -> CampusTonalPalette(
+            canvas = Color(0xFF121112),
+            surface1 = Color(0xFF1E1C1E),
+            surface2 = DarkPrimaryContainerPaper,
+            primary = DarkPrimaryPaper,
+            onPrimary = DarkOnPrimaryPaper,
+            highlight = DarkOnPrimaryContainerPaper,
+            ink = DarkTextPrimary,
+            onSurfaceVariant = Color(0xFFC9C3C6),
+            outline = Color(0xFF5A5457),
+            outlineVariant = Color(0xFF3B3639)
+        )
+        else -> CampusTonalPalette(
+            canvas = Color(0xFFFAF9F8),
+            surface1 = Color.White,
+            surface2 = LightPrimaryContainerPaper,
+            primary = LightPrimaryPaper,
+            onPrimary = LightOnPrimaryPaper,
+            highlight = LightOnPrimaryContainerPaper,
+            ink = LightOnPrimaryContainerPaper,
+            onSurfaceVariant = Color(0xFF575255),
+            outline = Color(0xFFB8B2B5),
+            outlineVariant = Color(0xFFE2DDDF)
         )
     }
 
@@ -291,13 +341,17 @@ data class CampusThemeController(
 val LocalCampusThemeController = staticCompositionLocalOf { CampusThemeController() }
 
 /**
- * Retorna borda apenas quando `highContrastMode == true` (WCAG AAA);
- * no modo padrão privilegia degraus tonais (`Canvas -> Surface 1 -> Surface 2`).
+ * Retorna borda editorial sutil (`1.dp`) no modo padrão (`#EADCE0` claro / `#3C2D32` escuro)
+ * e borda reforçada (`1.5.dp`) quando `highContrastMode == true` (WCAG AAA).
  */
 @Composable
-fun campusCardBorder(strokeWidth: Dp = 1.5.dp): BorderStroke? {
+fun campusCardBorder(strokeWidth: Dp = 1.5.dp): BorderStroke {
     val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
-    return if (highContrast) BorderStroke(strokeWidth, MaterialTheme.colorScheme.outline) else null
+    return if (highContrast) {
+        BorderStroke(strokeWidth, MaterialTheme.colorScheme.outline)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+    }
 }
 
 /**

@@ -90,7 +90,7 @@ internal enum class ProfileDestination(val title: String) {
     SURVEYS("Pesquisas da Comunidade"),
     FEEDBACK("Feedback & Suporte"),
     UPDATES("Atualizações"),
-    FAQ("FAQ & Sobre")
+    FAQ("Ajuda & FAQ")
 }
 internal enum class LogoutStep {
     NONE,
@@ -462,7 +462,7 @@ internal fun SettingsMenuRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(40.dp),
             shape = RoundedCornerShape(12.dp),
             color = iconTint.copy(alpha = if (isDark) 0.18f else 0.12f)
         ) {
@@ -595,20 +595,20 @@ internal fun CampusAccentPalettePreviewAndGrid(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = previewPalette.surface2
                         ) {
                             Text(
                                 text = "14:00",
-                                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                style = MaterialTheme.typography.labelSmall.tabularNums(),
                                 fontWeight = FontWeight.Bold,
                                 color = previewPalette.highlight,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
                             )
                         }
                         Column(
@@ -624,8 +624,8 @@ internal fun CampusAccentPalettePreviewAndGrid(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Em andamento · Frequência 92%",
-                                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                text = "Em andamento · 92% freq.",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp).tabularNums(),
                                 color = previewPalette.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -637,10 +637,10 @@ internal fun CampusAccentPalettePreviewAndGrid(
                         ) {
                             Text(
                                 text = "AGORA",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = previewPalette.highlight,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -648,7 +648,7 @@ internal fun CampusAccentPalettePreviewAndGrid(
             }
         }
 
-        // Grade 3x3 de Esferas Cromáticas
+        // Grade de Esferas Cromáticas (11 paletas, incl. Ônix e Papel)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(CampusCardRadius),
@@ -670,7 +670,19 @@ internal fun CampusAccentPalettePreviewAndGrid(
                         rowAccents.forEach { accent ->
                             val isSelected = selectedAccent == accent
                             val palette = accent.palette(isDark)
-                            val swatchColor = palette.primary
+                            val swatchColor = when (accent) {
+                                CampusAccentColor.PAPER -> Color(0xFFF6F4F5)
+                                CampusAccentColor.ONYX -> Color(0xFF18181B)
+                                else -> palette.primary
+                            }
+                            val needsSwatchRing = accent == CampusAccentColor.PAPER ||
+                                (accent == CampusAccentColor.ONYX && isDark)
+                            val selectionRingColor = when {
+                                accent == CampusAccentColor.PAPER && !isDark -> Color(0xFF1C191B)
+                                accent == CampusAccentColor.ONYX && isDark -> Color(0xFFE4E4E7)
+                                isDark -> palette.highlight
+                                else -> swatchColor
+                            }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -690,7 +702,7 @@ internal fun CampusAccentPalettePreviewAndGrid(
                                                 Modifier
                                                     .border(
                                                         width = 2.dp,
-                                                        color = if (isDark) palette.highlight else swatchColor,
+                                                        color = selectionRingColor,
                                                         shape = CircleShape
                                                     )
                                                     .padding(4.dp)
@@ -699,7 +711,18 @@ internal fun CampusAccentPalettePreviewAndGrid(
                                             }
                                         )
                                         .clip(CircleShape)
-                                        .background(swatchColor),
+                                        .background(swatchColor)
+                                        .then(
+                                            if (needsSwatchRing) {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                                                    shape = CircleShape
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (isSelected) {
@@ -727,6 +750,9 @@ internal fun CampusAccentPalettePreviewAndGrid(
                                 )
                             }
                         }
+                        repeat((3 - rowAccents.size).coerceAtLeast(0)) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -738,6 +764,7 @@ internal fun SettingsSubViewHeader(
     title: String,
     backLabel: String = "Voltar",
     showBackButton: Boolean = true,
+    trailingContent: (@Composable () -> Unit)? = null,
     onBack: () -> Unit = {}
 ) {
     val a11y = LocalCampusAccessibility.current.settings
@@ -792,6 +819,8 @@ internal fun SettingsSubViewHeader(
                         .weight(1f)
                         .semantics { heading() }
                 )
+
+                trailingContent?.invoke()
             }
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)

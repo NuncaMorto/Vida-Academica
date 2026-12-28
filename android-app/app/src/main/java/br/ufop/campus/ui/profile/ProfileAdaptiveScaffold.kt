@@ -268,7 +268,9 @@ internal fun ProfileAdaptiveScaffold(
                             top = if (dest == null) 20.dp else 14.dp
                         )
                         .navigationBarsPadding()
-                        .padding(bottom = adaptive.bottomContentPaddingDp.dp),
+                        .padding(
+                            bottom = if (dest == null) adaptive.bottomContentPaddingDp.dp else 24.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (dest == null) {

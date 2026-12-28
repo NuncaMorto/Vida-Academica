@@ -2,34 +2,56 @@ package br.ufop.campus.ui.profile
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
@@ -38,11 +60,17 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
@@ -50,62 +78,105 @@ import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
+import br.ufop.campus.ui.theme.tabularNums
+
+private enum class FaqTopicCategory(val label: String) {
+    ALL("Tudo"),
+    ABSENCES_CRE("Faltas & CRE"),
+    GRID_PDF("Grade & PDF"),
+    BACKUP("Backup"),
+    WIDGETS_MAP("Widgets & Mapa")
+}
 
 private data class FaqAccordionItem(
     val id: String,
+    val topic: FaqTopicCategory,
+    val badge: String,
     val question: String,
-    val answer: String
+    val answer: String,
+    val keywords: String = ""
 )
+
 private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "ufop_absences_25",
+        topic = FaqTopicCategory.ABSENCES_CRE,
+        badge = "FALTAS & CRE",
         question = "Como funciona o limite de 25% de faltas na UFOP?",
-        answer = "Na UFOP, cada hora-aula tem 50 minutos e a aprovação exige no mínimo 75% de frequência (limite de 25% de faltas). Por exemplo, uma disciplina de 60h corresponde a 72 aulas de 50 min, resultando no limite de 18 faltas no semestre (30h = 36 aulas -> 9 faltas; 90h = 108 aulas -> 27 faltas). Aulas marcadas como canceladas não contam como falta."
-    ),
-    FaqAccordionItem(
-        id = "android_widget",
-        question = "Como adicionar o widget de horários na tela inicial do Android?",
-        answer = "Mantenha pressionado um espaço vazio na tela inicial do seu Android, toque em \"Widgets\" e procure por \"Vida Acadêmica\". Arraste o widget de horários para a tela inicial para acompanhar suas próximas aulas do dia sem abrir o app — ele se adapta automaticamente ao seu tema, cor de destaque e mudanças na grade."
-    ),
-    FaqAccordionItem(
-        id = "share_compare_schedule",
-        question = "Como compartilhar minha grade e comparar horários com amigos?",
-        answer = "Na aba Estudos → Grade, use a opção de compartilhar para enviar seu arquivo .ufopgrade ou gerar um QR Code. Na própria aba Grade, importe a grade de um amigo para comparar horários livres e aulas em comum."
-    ),
-    FaqAccordionItem(
-        id = "official_calendar_2026_2027",
-        question = "Como consultar o calendário acadêmico de 2026.2 e 2027.1?",
-        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026.2, 2027.1 e 2027.2 (com referência às datas públicas divulgadas para o calendário acadêmico) e use os filtros de categoria ou a busca para encontrar qualquer marco."
+        answer = "Na UFOP, cada hora-aula tem 50 minutos e a aprovação exige no mínimo 75% de frequência (limite de 25% de faltas). Por exemplo, uma disciplina de 60h corresponde a 72 aulas de 50 min, resultando no limite de 18 faltas no semestre (30h = 36 aulas → 9 faltas; 90h = 108 aulas → 27 faltas). Aulas marcadas como canceladas não contam como falta.",
+        keywords = "frequencia limite faltas horas aula 50 min reprovacao"
     ),
     FaqAccordionItem(
         id = "security_pdfs",
-        question = "Como funciona a segurança e a exclusão imediata de PDFs?",
-        answer = "Todos os seus dados acadêmicos (disciplinas, faltas, notas, histórico e agenda) ficam salvos apenas no seu aparelho e protegidos com criptografia ligada à segurança do próprio Android. Ao importar Atestado de Matrícula, Histórico Escolar, Planos de Ensino ou Calendário em PDF, o aplicativo lê as informações na hora e apaga imediatamente qualquer arquivo temporário usado na leitura."
+        topic = FaqTopicCategory.GRID_PDF,
+        badge = "PDF & DADOS",
+        question = "Importar Atestado e Histórico 100% offline",
+        answer = "Todos os seus dados acadêmicos (disciplinas, faltas, notas, histórico e agenda) ficam salvos apenas no seu aparelho e protegidos com criptografia ligada à segurança do próprio Android. Ao importar Atestado de Matrícula, Histórico Escolar, Planos de Ensino ou Calendário em PDF, o aplicativo lê as informações na hora em memória e apaga imediatamente qualquer arquivo temporário.",
+        keywords = "pdf privacidade seguranca offline atestado historico escolar"
     ),
     FaqAccordionItem(
-        id = "app_lock",
-        question = "Como ativar o bloqueio por senha e digital?",
-        answer = "Acesse Perfil → Configurações → Segurança & Privacidade e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas de senha, o app aplica um intervalo de proteção progressivo."
+        id = "share_compare_schedule",
+        topic = FaqTopicCategory.GRID_PDF,
+        badge = "GRADE",
+        question = "Compartilhar horários e comparar com amigos",
+        answer = "Na aba Estudos → Grade, toque em Compartilhar para enviar o arquivo da sua grade ou gerar um QR Code offline compatível com Android e iOS. Na própria aba Grade, importe a grade de colegas para comparar horários livres e aulas em comum.",
+        keywords = "compartilhar grade qr code amigos comparar horarios"
     ),
     FaqAccordionItem(
-        id = "ead_syllabus",
-        question = "Como funcionam os planos de ensino e disciplinas EAD?",
-        answer = "Na aba Estudos → Matérias, ao tocar em uma matéria você pode anexar o Plano de Ensino em PDF para extrair cronograma e avaliações automaticamente. Turmas identificadas como EAD ou remotas exibem a indicação EAD e não exibem textos genéricos ou separadores vazios quando não houver sala física ou docente informado."
-    ),
-    FaqAccordionItem(
-        id = "personalization_a11y",
-        question = "Onde ficam Personalização e Acessibilidade?",
-        answer = "Ambas ficam dentro de Perfil → Configurações → Aparência, Segurança & Acessibilidade. Em Personalização você escolhe Modo Claro/Escuro e uma das 9 cores de destaque (incluindo rosa e azul). Em Acessibilidade há perfil rápido para TalkBack, escala de fonte até 145%, alto contraste, texto em negrito, redução de animações e alvos de toque de 56dp."
+        id = "android_widget",
+        topic = FaqTopicCategory.WIDGETS_MAP,
+        badge = "WIDGETS",
+        question = "Adicionar widget da grade na tela inicial",
+        answer = "Mantenha pressionado um espaço vazio na tela inicial do seu Android, toque em \"Widgets\" e procure por \"Vida Acadêmica\". Arraste o widget de horários para acompanhar suas próximas aulas do dia sem abrir o app — ele se adapta automaticamente ao seu tema, paleta de cor e mudanças na grade.",
+        keywords = "widget tela inicial home horarios mapa"
     ),
     FaqAccordionItem(
         id = "encrypted_backup_logout",
-        question = "Como funciona o backup protegido ao sair da conta?",
-        answer = "Ao tocar em \"Sair da conta\" na Central do Perfil, o app oferece primeiro a criação de um arquivo de backup (.ufopbackup) protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho e fechar o app. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança & Privacidade."
+        topic = FaqTopicCategory.BACKUP,
+        badge = "PRIVACIDADE",
+        question = "Backup criptografado por senha e exclusão local",
+        answer = "Ao tocar em \"Sair da conta\" no Perfil, o app oferece primeiro a criação de um backup protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança & Privacidade.",
+        keywords = "backup senha criptografado sair conta restaurar"
+    ),
+    FaqAccordionItem(
+        id = "app_lock",
+        topic = FaqTopicCategory.BACKUP,
+        badge = "SEGURANÇA",
+        question = "Como ativar o bloqueio por senha e digital?",
+        answer = "Acesse Perfil → Configurações → Segurança & Privacidade e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas, o app aplica um intervalo de proteção progressivo.",
+        keywords = "bloqueio senha digital biometria seguranca"
+    ),
+    FaqAccordionItem(
+        id = "official_calendar_2026_2027",
+        topic = FaqTopicCategory.WIDGETS_MAP,
+        badge = "CALENDÁRIO",
+        question = "Como consultar o calendário acadêmico de 2026/2 e 2027/1?",
+        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026/2, 2027/1 e 2027/2 e use os filtros de categoria ou a busca para encontrar qualquer marco letivo, feriado ou recesso.",
+        keywords = "calendario academico feriado recesso 2026 2027"
+    ),
+    FaqAccordionItem(
+        id = "ead_syllabus",
+        topic = FaqTopicCategory.GRID_PDF,
+        badge = "PLANO DE ENSINO",
+        question = "Como funcionam os planos de ensino e disciplinas EAD?",
+        answer = "Na aba Estudos → Matérias ou ao adicionar uma avaliação, você pode anexar o Plano de Ensino em PDF para extrair cronograma e provas automaticamente. Turmas identificadas como EAD exibem indicação limpa sem exigir sala física.",
+        keywords = "plano ensino ead provas avaliacoes pdf"
     ),
     FaqAccordionItem(
         id = "legacy_curriculum",
-        question = "Entrei na UFOP antes de 2026/1: como fica minha matriz?",
-        answer = "O catálogo integrado traz a matriz vigente da UFOP (2026/2). Quem entrou na UFOP antes de 2026/1 pode ter equivalências ou cargas horárias específicas — o app sinaliza essa condição na Matriz Curricular e permite importar seu próprio Histórico Escolar (PDF) para calcular o CRE e acompanhar horas cursadas com precisão."
+        topic = FaqTopicCategory.ABSENCES_CRE,
+        badge = "MATRIZ & CRE",
+        question = "Entrei na UFOP antes de 2026/1: como fica minha matriz e CRE?",
+        answer = "O catálogo integrado traz as matrizes da UFOP (incluindo versões anteriores). Você pode alternar a versão do currículo na Matriz Curricular ou Grade Dinâmica e importar seu Histórico Escolar (PDF) para calcular o CRE acumulado e semestral com precisão.",
+        keywords = "matriz curricular cre historico versao curriculo antigo"
+    ),
+    FaqAccordionItem(
+        id = "personalization_a11y",
+        topic = FaqTopicCategory.WIDGETS_MAP,
+        badge = "PERSONALIZAÇÃO",
+        question = "Onde ficam paletas de cor, tema escuro e acessibilidade?",
+        answer = "Ambas ficam em Perfil → Configurações → Aparência, Segurança & Acessibilidade. Em Personalização você escolhe Modo Claro/Escuro, indicador de presença na agenda e uma das 11 paletas (incluindo Ônix e Papel). Em Acessibilidade há perfil TalkBack, fonte até 145%, alto contraste, negrito, redução de animações e alvos de 56dp.",
+        keywords = "tema escuro paleta cores onix papel acessibilidade talkback fonte"
     )
 )
 private val GitHubOctocatIcon: ImageVector by lazy {
@@ -368,107 +439,203 @@ internal fun ProfileFaqSubView() {
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
     val accentText = campusAccentTextColor()
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedTopic by rememberSaveable { mutableStateOf(FaqTopicCategory.ALL) }
     val expandedIds = remember { mutableStateMapOf<String, Boolean>() }
+    val cleanVersion = remember {
+        CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")
+    }
     val techStackItems = remember {
         listOf(
             TechStackBadgeSpec("Android", "App nativo", AndroidStackIcon, Color(0xFF3DDC84)),
-            TechStackBadgeSpec("Kotlin", "UI Compose", KotlinStackIcon, Color(0xFF7F52FF)),
+            TechStackBadgeSpec("Kotlin", "Compose", KotlinStackIcon, Color(0xFF7F52FF)),
             TechStackBadgeSpec("Rust", "Motor offline", RustStackIcon, Color(0xFFCE422B)),
             TechStackBadgeSpec("Python", "Dados UFOP", PythonStackIcon, Color(0xFF3776AB))
         )
+    }
+
+    val normalizedQuery = searchQuery.trim().lowercase()
+    val filteredGuides = remember(normalizedQuery, selectedTopic) {
+        PROFILE_FAQ_ITEMS.filter { item ->
+            val matchesTopic = selectedTopic == FaqTopicCategory.ALL || item.topic == selectedTopic
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                item.question.lowercase().contains(normalizedQuery) ||
+                item.answer.lowercase().contains(normalizedQuery) ||
+                item.badge.lowercase().contains(normalizedQuery) ||
+                item.keywords.lowercase().contains(normalizedQuery)
+            matchesTopic && matchesQuery
+        }
+    }
+    val showFeaturedFormulaCard = normalizedQuery.isEmpty() &&
+        (selectedTopic == FaqTopicCategory.ALL || selectedTopic == FaqTopicCategory.ABSENCES_CRE)
+    val displayedPopularGuides = remember(filteredGuides, showFeaturedFormulaCard) {
+        if (showFeaturedFormulaCard) {
+            filteredGuides.filterNot { it.id == "ufop_absences_25" }
+        } else {
+            filteredGuides
+        }
     }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(CampusCardRadius),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = campusCardElevation(1.dp),
-            border = campusCardBorder()
+        // 1. Cabeçalho Docs + Barra de Busca Instantânea
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = GitHubOctocatIcon,
-                        contentDescription = null,
-                        tint = accentText,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "AVISO DE INDEPENDÊNCIA",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = accentText,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                    contentDescription = null,
+                    tint = accentText,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
-                    text = "Projeto estudantil independente e de código aberto",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "Documentação & Guias",
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            }
+            Surface(
+                shape = RoundedCornerShape(CampusPillRadius),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
                 Text(
-                    text = "Este é um aplicativo independente, desenvolvido por estudantes sem qualquer vínculo oficial, endosso ou afiliação com a Universidade Federal de Ouro Preto (UFOP). O código-fonte é aberto, auditável e focado em privacidade local, rapidez offline e acessibilidade.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "v$cleanVersion",
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                 )
-                FilledTonalButton(
-                    onClick = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/NuncaMorto/Vida-Academica")
-                        )
-                        runCatching { context.startActivity(intent) }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(CampusPillRadius),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = accentText
-                    ),
-                    border = campusCardBorder()
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minTouchTarget),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+            ),
+            shadowElevation = campusCardElevation(1.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minTouchTarget)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Icon(
-                        imageVector = GitHubOctocatIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Buscar dúvidas, faltas, PDF, backup...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = "Buscar na documentação e perguntas frequentes" },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { searchQuery = "" },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Limpar busca",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Chips de Categoria / Tópico (Tudo, Faltas & CRE, Grade & PDF, Backup, Widgets & Mapa)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FaqTopicCategory.entries.forEach { topic ->
+                val isSelected = selectedTopic == topic
+                Surface(
+                    onClick = { selectedTopic = topic },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                        },
+                    shape = RoundedCornerShape(CampusPillRadius),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = if (isSelected) {
+                        null
+                    } else {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    }
+                ) {
                     Text(
-                        text = "Acessar repositório no GitHub",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        text = topic.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
         }
 
-        Text(
-            text = "PERGUNTAS FREQUENTES",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(horizontal = 6.dp)
-                .semantics { heading() }
-        )
-
-        PROFILE_FAQ_ITEMS.forEach { item ->
-            val isExpanded = expandedIds[item.id] == true
+        // 3. Artigo Estruturado em Destaque com Bloco Callout Visual (Regra de 25% de Faltas UFOP)
+        if (showFeaturedFormulaCard) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(CampusCardRadius),
@@ -479,46 +646,202 @@ internal fun ProfileFaqSubView() {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = minTouchTarget)
-                        .clickable { expandedIds[item.id] = !isExpanded }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = item.question,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = if (isExpanded) {
-                                Icons.Default.KeyboardArrowUp
-                            } else {
-                                Icons.Default.KeyboardArrowDown
-                            },
-                            contentDescription = if (isExpanded) "Recolher resposta" else "Expandir resposta",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Text(
+                        text = "GUIA EM DESTAQUE · FALTAS & FREQUÊNCIA",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentText,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "Como funciona o limite de 25% de faltas na UFOP?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Na UFOP, a frequência é contabilizada em horas-aula (50 min), não em horas-relógio:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
-                    CampusAnimatedVisibility(visible = isExpanded) {
-                        Text(
-                            text = item.answer,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    // Callout visual estilo GitHub Docs
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.60f),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.40f else 0.22f)
                         )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "60h = 72h/a → 18 faltas",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ).tabularNums(),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                                Text(
+                                    text = "30h = 36h/a → 9 faltas\n90h = 108h/a → 27 faltas",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ).tabularNums(),
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Aprovação exige ≥ 75% de presença. Aulas marcadas como canceladas não somam faltas.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // 4. Lista Limpa de Guias Populares (clicáveis / expansíveis)
+        Text(
+            text = if (normalizedQuery.isEmpty()) "GUIAS POPULARES" else "RESULTADOS (${displayedPopularGuides.size})",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .semantics { heading() }
+        )
+
+        if (displayedPopularGuides.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CampusCardRadius),
+                color = MaterialTheme.colorScheme.surface,
+                border = campusCardBorder()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Nenhum guia encontrado para \"$searchQuery\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = {
+                            searchQuery = ""
+                            selectedTopic = FaqTopicCategory.ALL
+                        },
+                        modifier = Modifier.defaultMinSize(minHeight = minTouchTarget)
+                    ) {
+                        Text("Mostrar todos os guias")
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CampusCardRadius),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = campusCardElevation(1.dp),
+                border = campusCardBorder()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    displayedPopularGuides.forEachIndexed { index, item ->
+                        val isExpanded = expandedIds[item.id] == true
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouchTarget)
+                                .clickable { expandedIds[item.id] = !isExpanded }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = item.badge,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentText
+                                    )
+                                    Text(
+                                        text = item.question,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (isExpanded) {
+                                        Icons.Default.KeyboardArrowUp
+                                    } else {
+                                        Icons.Default.KeyboardArrowDown
+                                    },
+                                    contentDescription = if (isExpanded) "Recolher guia" else "Expandir guia",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            CampusAnimatedVisibility(visible = isExpanded) {
+                                Text(
+                                    text = item.answer,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                        if (index < displayedPopularGuides.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Rodapé Compacto: Projeto Estudantil Independente + Link GitHub + Stack
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(CampusCardRadius),
@@ -529,73 +852,96 @@ internal fun ProfileFaqSubView() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "TECNOLOGIAS DO APLICATIVO",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = accentText,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = "Construído com stack nativa e ferramentas abertas para rodar 100% offline.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    techStackItems.chunked(2).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Projeto estudantil independente",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Sem vínculo oficial UFOP · Código aberto e 100% offline",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/NuncaMorto/Vida-Academica")
+                            )
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.heightIn(min = minTouchTarget),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(CampusPillRadius),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = accentText
+                        ),
+                        border = campusCardBorder()
+                    ) {
+                        Icon(
+                            imageVector = GitHubOctocatIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "GitHub",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    techStackItems.forEach { tech ->
+                        val chipTint = accessibleTextColor(tech.accentHex, isDark)
+                        Surface(
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = "${tech.name}: ${tech.role}"
+                            },
+                            shape = RoundedCornerShape(CampusPillRadius),
+                            color = tech.accentHex.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            border = campusCardBorder()
                         ) {
-                            rowItems.forEach { tech ->
-                                val chipTint = accessibleTextColor(tech.accentHex, isDark)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .semantics(mergeDescendants = true) {
-                                            contentDescription = "${tech.name}: ${tech.role}"
-                                        },
-                                    shape = RoundedCornerShape(CampusPillRadius),
-                                    color = tech.accentHex.copy(alpha = if (isDark) 0.16f else 0.10f),
-                                    border = campusCardBorder()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.size(22.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = tech.icon,
-                                                contentDescription = null,
-                                                tint = Color.Unspecified,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                        Column {
-                                            Text(
-                                                text = tech.name,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = chipTint
-                                            )
-                                            Text(
-                                                text = tech.role,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tech.icon,
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = tech.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = chipTint
+                                )
                             }
                         }
                     }

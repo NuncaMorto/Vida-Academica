@@ -70,6 +70,7 @@ private data class DynamicCardPalette(
 @Composable
 private fun dynamicCardPaletteFor(
     status: DynamicCourseStatus,
+    isEnrolled: Boolean,
     isDark: Boolean,
     highContrast: Boolean
 ): DynamicCardPalette {
@@ -80,12 +81,25 @@ private fun dynamicCardPaletteFor(
         else -> LightTextPrimary
     }
 
+    if (isEnrolled && status != DynamicCourseStatus.COMPLETED) {
+        val container = if (isDark) Color(0xFF341C22) else Color(0xFFF6E3E7)
+        val primary = MaterialTheme.colorScheme.primary
+        val accent = accessibleTextColor(primary, isDark, container)
+        return DynamicCardPalette(
+            container = container,
+            border = primary,
+            accent = accent,
+            titleColor = titleColor,
+            badgeBg = primary.copy(alpha = if (isDark) 0.25f else 0.14f)
+        )
+    }
+
     return when (status) {
         DynamicCourseStatus.COMPLETED -> {
-            val container = if (isDark) Color(0xFF173320) else Color(0xFFE0F2E2)
+            val container = if (isDark) Color(0xFF1B2B20) else Color(0xFFE6F3E7)
             val baseAccent = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen
             val accent = accessibleTextColor(baseAccent, isDark, container)
-            val border = if (highContrast) accent else accent.copy(alpha = 0.72f)
+            val border = if (highContrast) accent else if (isDark) Color(0xFF2E4A34) else StatusAttendingGreen.copy(alpha = 0.52f)
             DynamicCardPalette(
                 container = container,
                 border = border,
@@ -95,29 +109,27 @@ private fun dynamicCardPaletteFor(
             )
         }
         DynamicCourseStatus.AVAILABLE -> {
-            val container = if (isDark) Color(0xFF19273D) else Color(0xFFE3EEFD)
-            val baseAccent = if (isDark) DarkDepartmentBlueText else DepartmentMathBlue
-            val accent = accessibleTextColor(baseAccent, isDark, container)
-            val border = if (highContrast) accent else accent.copy(alpha = 0.65f)
+            val container = MaterialTheme.colorScheme.surface
+            val accent = MaterialTheme.colorScheme.onSurfaceVariant
+            val border = if (highContrast) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
             DynamicCardPalette(
                 container = container,
                 border = border,
                 accent = accent,
                 titleColor = titleColor,
-                badgeBg = accent.copy(alpha = if (isDark) 0.22f else 0.13f)
+                badgeBg = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         }
         DynamicCourseStatus.LOCKED -> {
-            val container = if (isDark) Color(0xFF391F1C) else Color(0xFFFCE5E0)
-            val baseCoral = if (isDark) Color(0xFFFFA99B) else Color(0xFFC44D3A)
-            val accent = accessibleTextColor(baseCoral, isDark, container)
-            val border = if (highContrast) accent else accent.copy(alpha = 0.48f)
+            val container = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.78f)
+            val accent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            val border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
             DynamicCardPalette(
                 container = container,
                 border = border,
                 accent = accent,
-                titleColor = titleColor,
-                badgeBg = accent.copy(alpha = if (isDark) 0.22f else 0.12f)
+                titleColor = titleColor.copy(alpha = 0.78f),
+                badgeBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
             )
         }
     }
@@ -135,15 +147,19 @@ internal fun DynamicGridLegendRow(
     ) {
         DynamicLegendChip(
             label = "Concluída",
-            palette = dynamicCardPaletteFor(DynamicCourseStatus.COMPLETED, isDark, highContrast)
+            palette = dynamicCardPaletteFor(DynamicCourseStatus.COMPLETED, isEnrolled = false, isDark = isDark, highContrast = highContrast)
+        )
+        DynamicLegendChip(
+            label = "Cursando",
+            palette = dynamicCardPaletteFor(DynamicCourseStatus.AVAILABLE, isEnrolled = true, isDark = isDark, highContrast = highContrast)
         )
         DynamicLegendChip(
             label = "Disponível",
-            palette = dynamicCardPaletteFor(DynamicCourseStatus.AVAILABLE, isDark, highContrast)
+            palette = dynamicCardPaletteFor(DynamicCourseStatus.AVAILABLE, isEnrolled = false, isDark = isDark, highContrast = highContrast)
         )
         DynamicLegendChip(
             label = "Bloqueada",
-            palette = dynamicCardPaletteFor(DynamicCourseStatus.LOCKED, isDark, highContrast)
+            palette = dynamicCardPaletteFor(DynamicCourseStatus.LOCKED, isEnrolled = false, isDark = isDark, highContrast = highContrast)
         )
     }
 }
@@ -165,7 +181,7 @@ private fun DynamicLegendChip(
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(palette.accent)
             )
@@ -189,15 +205,21 @@ internal fun DynamicCourseCard(
     isDark: Boolean,
     highContrast: Boolean,
     fontScaleMultiplier: Float,
+    isEnrolled: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val palette = dynamicCardPaletteFor(status = status, isDark = isDark, highContrast = highContrast)
-    val statusDescription = when (status) {
-        DynamicCourseStatus.COMPLETED -> "Concluída. Toque para desmarcar"
-        DynamicCourseStatus.AVAILABLE -> "Disponível. Toque para marcar como concluída"
-        DynamicCourseStatus.LOCKED -> {
-            if (missingPrerequisitesText.isNotBlank()) "Bloqueada. Pré-requisitos pendentes: $missingPrerequisitesText" else "Bloqueada"
-        }
+    val palette = dynamicCardPaletteFor(
+        status = status,
+        isEnrolled = isEnrolled,
+        isDark = isDark,
+        highContrast = highContrast
+    )
+    val statusDescription = when {
+        status == DynamicCourseStatus.COMPLETED -> "Concluída. Toque para desmarcar"
+        isEnrolled -> "Cursando neste semestre. Toque para marcar como concluída"
+        status == DynamicCourseStatus.AVAILABLE -> "Disponível. Toque para marcar como concluída"
+        else -> if (missingPrerequisitesText.isNotBlank()) "Bloqueada. Pré-requisitos pendentes: $missingPrerequisitesText" else "Bloqueada"
     }
     val electiveText = if (course.isElective) ", eletiva" else ""
     val a11yDescription =
@@ -208,14 +230,15 @@ internal fun DynamicCourseCard(
         DynamicCourseStatus.LOCKED -> "Ver pré-requisitos de ${course.code}"
     }
 
+    val cardShape = RoundedCornerShape(14.dp)
     val sizeModifier = if (fontScaleMultiplier > 1.05f) {
         Modifier
-            .width(136.dp)
-            .heightIn(min = 114.dp)
+            .width(176.dp)
+            .heightIn(min = 76.dp)
     } else {
         Modifier
-            .width(136.dp)
-            .height(114.dp)
+            .width(176.dp)
+            .height(74.dp)
     }
 
     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
@@ -231,9 +254,10 @@ internal fun DynamicCourseCard(
     )
 
     Surface(
-        modifier = sizeModifier
+        modifier = modifier
+            .then(sizeModifier)
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(cardShape)
             .clickable(onClickLabel = clickActionLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -243,14 +267,17 @@ internal fun DynamicCourseCard(
                     true
                 }
             },
-        shape = RoundedCornerShape(16.dp),
+        shape = cardShape,
         color = animatedContainer,
-        border = BorderStroke(if (status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp, animatedBorder)
+        border = BorderStroke(
+            width = if (isEnrolled || status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp,
+            color = animatedBorder
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 13.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -258,76 +285,55 @@ internal fun DynamicCourseCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                    )
+                    Text(
+                        text = course.code,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.accent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    if (status == DynamicCourseStatus.LOCKED && !isEnrolled) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
                 Text(
-                    text = course.code,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = palette.accent,
+                    text = "${course.workloadHours}h",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false
-                )
-                Icon(
-                    imageVector = when (status) {
-                        DynamicCourseStatus.COMPLETED -> Icons.Filled.CheckCircle
-                        DynamicCourseStatus.AVAILABLE -> Icons.Outlined.CheckCircleOutline
-                        DynamicCourseStatus.LOCKED -> Icons.Rounded.Lock
-                    },
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(16.dp)
                 )
             }
 
             Text(
                 text = course.name,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp
+                    fontSize = 12.5.sp,
+                    lineHeight = 15.5.sp
                 ),
                 fontWeight = FontWeight.SemiBold,
                 color = palette.titleColor,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = palette.badgeBg
-                ) {
-                    Text(
-                        text = "${course.workloadHours}h",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.accent,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
-                }
-                if (course.isElective) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.35f else 0.72f)
-                    ) {
-                        Text(
-                            text = "Eletiva",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.titleColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
         }
     }
 }

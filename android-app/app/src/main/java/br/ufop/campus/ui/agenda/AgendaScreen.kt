@@ -14,15 +14,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -422,7 +427,20 @@ fun AgendaScreen(
                 }
             }
         } else {
+            val singlePaneListState = rememberLazyListState()
+            val showTopScrollScrim by remember {
+                derivedStateOf {
+                    singlePaneListState.firstVisibleItemIndex > 0 ||
+                        singlePaneListState.firstVisibleItemScrollOffset > 10
+                }
+            }
+            val topScrimAlpha by animateFloatAsState(
+                targetValue = if (showTopScrollScrim) 1f else 0f,
+                animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                label = "AgendaTopScrollScrimAlpha"
+            )
             LazyColumn(
+                state = singlePaneListState,
                 modifier = Modifier
                     .fillMaxHeight()
                     .then(
@@ -437,10 +455,10 @@ fun AgendaScreen(
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = 18.dp,
+                    top = 10.dp,
                     bottom = adaptive.bottomContentPaddingDp.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // 1. Header editorial compacto ("Agenda" + pílula discreta de clima/campus)
                 item(key = "agenda_header") {
@@ -629,6 +647,26 @@ fun AgendaScreen(
                 item(key = "agenda_bottom_spacer") {
                     Spacer(modifier = Modifier.navigationBarsPadding())
                 }
+            }
+
+            if (topScrimAlpha > 0.01f) {
+                val canvasColor = MaterialTheme.colorScheme.background
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .graphicsLayer { alpha = topScrimAlpha }
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    canvasColor,
+                                    canvasColor.copy(alpha = 0.82f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
             }
 
             renderCalendarOverlay(

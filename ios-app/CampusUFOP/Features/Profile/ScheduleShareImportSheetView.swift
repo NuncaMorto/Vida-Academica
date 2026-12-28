@@ -93,11 +93,11 @@ public struct ScheduleShareImportSheetView: View {
                             Text("Exportar grade (\(store.selectedSemesterFilter))")
                                 .font(CampusTheme.tabularFont(size: 15, weight: .bold))
 
-                            Text("Arquivo \(suggestedFilename) compatível com iOS e Android (.ufopgrade / QR Code).")
+                            Text("Compatível com iOS e Android via arquivo da grade ou QR Code.")
                                 .font(CampusTheme.font(size: 12))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
-                            HStack(spacing: 8) {
+                            VStack(spacing: 8) {
                                 ShareLink(
                                     item: UfopGradeTransferable(
                                         jsonPayload: bundleJson,
@@ -109,10 +109,10 @@ public struct ScheduleShareImportSheetView: View {
                                         icon: Image(systemName: "calendar.badge.plus")
                                     )
                                 ) {
-                                    Label("Enviar .ufopgrade", systemImage: "square.and.arrow.up")
+                                    Label("Enviar arquivo da grade", systemImage: "square.and.arrow.up")
                                         .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(onPrimary)
-                                        .frame(maxWidth: .infinity, minHeight: 42)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
                                         .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
                                 }
                                 .buttonStyle(.plain)
@@ -121,10 +121,10 @@ public struct ScheduleShareImportSheetView: View {
                                 Button {
                                     qrSheetMode = .myQr
                                 } label: {
-                                    Label("QR Code", systemImage: "qrcode")
+                                    Label("Mostrar QR Code", systemImage: "qrcode")
                                         .font(CampusTheme.font(size: 13, weight: .bold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                        .frame(maxWidth: .infinity, minHeight: 42)
+                                        .frame(maxWidth: .infinity, minHeight: 44)
                                         .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
                                 }
                                 .buttonStyle(.plain)
@@ -139,11 +139,11 @@ public struct ScheduleShareImportSheetView: View {
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 40)
 
-                                Button("Copiar JSON") {
+                                Button("Copiar código de backup") {
                                     exportedJson = bundleJson
                                     UIPasteboard.general.string = exportedJson
                                     errorBanner = nil
-                                    statusBanner = "Grade (.ufopgrade) copiada para a área de transferência!"
+                                    statusBanner = "Código de backup copiado para a área de transferência!"
                                 }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 40)

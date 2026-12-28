@@ -22,11 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.School
@@ -95,8 +95,8 @@ enum class CampusTab(
 ) {
     TODAY(
         label = "Hoje",
-        icon = Icons.Rounded.CalendarToday,
-        selectedIcon = Icons.Rounded.CalendarMonth
+        icon = Icons.Outlined.Home,
+        selectedIcon = Icons.Rounded.Home
     ),
     STUDIES(
         label = "Estudos",
@@ -215,6 +215,8 @@ fun CampusNavigation(
     var pendingCrashCampusLabel by remember { mutableStateOf("") }
     var pendingTimetableFriendId by rememberSaveable { mutableStateOf<String?>(null) }
     var incomingImportErrorBanner by remember { mutableStateOf<String?>(null) }
+    var isCourseSubViewActive by rememberSaveable { mutableStateOf(false) }
+    var isProfileSubViewActive by rememberSaveable { mutableStateOf(false) }
 
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
@@ -411,6 +413,7 @@ fun CampusNavigation(
                                 showCurriculumMatrixModal = true
                             },
                             hasExternalModalOverlay = hasGlobalModalOverlay,
+                            onSubViewActiveChanged = { isCourseSubViewActive = it },
                             viewModel = profileViewModel
                         )
                     }
@@ -433,6 +436,7 @@ fun CampusNavigation(
                             onAppSecurityChanged = onAppSecurityChanged,
                             onExitApp = onExitApp,
                             hasExternalModalOverlay = hasGlobalModalOverlay,
+                            onSubViewActiveChanged = { isProfileSubViewActive = it },
                             viewModel = profileViewModel
                         )
                     }
@@ -714,58 +718,66 @@ fun CampusNavigation(
                             renderNonMapTabContent()
                         }
 
-                        // Scrim Inferior contínuo cobrindo barra flutuante + navegação do sistema (gestos ou 3 botões)
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                        ) {
-                            Box(
+                        // Scrim Inferior contínuo cobrindo barra flutuante + navegação do sistema (somente em telas raiz)
+                        val hideBottomBarForLevel2 = (selectedTab == CampusTab.COURSE && isCourseSubViewActive) ||
+                            (selectedTab == CampusTab.PROFILE && isProfileSubViewActive)
+                        if (!hideBottomBarForLevel2) {
+                            Column(
                                 modifier = Modifier
+                                    .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .height(116.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                                                MaterialTheme.colorScheme.background,
-                                                MaterialTheme.colorScheme.background
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(116.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                                    MaterialTheme.colorScheme.background,
+                                                    MaterialTheme.colorScheme.background
+                                                )
                                             )
                                         )
-                                    )
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .navigationBarsPadding()
-                            )
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .navigationBarsPadding()
+                                )
+                            }
                         }
                     }
                 }
 
-                FloatingCampusNavigationBar(
-                    selectedTab = selectedTab,
-                    isDark = isDark,
-                    reduceMotion = a11y.reduceMotion,
-                    avatarPath = studentAvatarPath,
-                    studentName = studentFullName,
-                    avatarRefreshKey = avatarRefreshKey,
-                    trackTabBounds = shouldShowGuidedTour,
-                    hasProfileUpdateBadge = appUpdateState.hasActionableUpdate,
-                    hasProfileSurveysBadge = !BuildConfig.IS_DEMO_BUILD && surveyUiState.activeUnansweredSurveys.isNotEmpty(),
-                    onSelectTab = handleSelectTab,
-                    onTabPositioned = { tab, rect ->
-                        if (shouldShowGuidedTour && tabBounds[tab] != rect) {
-                            tabBounds[tab] = rect
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                )
+                val hideBottomBarForLevel2 = (selectedTab == CampusTab.COURSE && isCourseSubViewActive) ||
+                    (selectedTab == CampusTab.PROFILE && isProfileSubViewActive)
+                if (!hideBottomBarForLevel2) {
+                    FloatingCampusNavigationBar(
+                        selectedTab = selectedTab,
+                        isDark = isDark,
+                        reduceMotion = a11y.reduceMotion,
+                        avatarPath = studentAvatarPath,
+                        studentName = studentFullName,
+                        avatarRefreshKey = avatarRefreshKey,
+                        trackTabBounds = shouldShowGuidedTour,
+                        hasProfileUpdateBadge = appUpdateState.hasActionableUpdate,
+                        hasProfileSurveysBadge = !BuildConfig.IS_DEMO_BUILD && surveyUiState.activeUnansweredSurveys.isNotEmpty(),
+                        onSelectTab = handleSelectTab,
+                        onTabPositioned = { tab, rect ->
+                            if (shouldShowGuidedTour && tabBounds[tab] != rect) {
+                                tabBounds[tab] = rect
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
             }
 
             CampusNavigationOverlays(
@@ -795,6 +807,11 @@ fun CampusNavigation(
                 onDismissDynamicGridModal = { showDynamicGridModal = false },
                 onDismissSemesterPlannerModal = { showSemesterPlannerModal = false },
                 onDismissCurriculumMatrixModal = { showCurriculumMatrixModal = false },
+                onOpenDynamicGridFromMatrix = {
+                    showCurriculumMatrixModal = false
+                    dynamicGridBackLabel = "Voltar para Curso"
+                    showDynamicGridModal = true
+                },
                 onSelectTabWithSegment = handleSelectTabWithSegment,
                 onFinishGuidedTour = {
                     CampusRepositoryHolder.setGuidedTourCompleted(context, repository, true)

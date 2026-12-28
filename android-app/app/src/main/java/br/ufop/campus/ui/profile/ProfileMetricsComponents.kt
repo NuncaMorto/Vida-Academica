@@ -39,9 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
-import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
@@ -59,7 +59,7 @@ internal fun TranscriptCourseRow(
     val minTouchTarget = campusMinTouchTarget()
     val (statusBg, statusFg) = when (entry.status.uppercase()) {
         "AP", "AE", "DE", "DJ" -> StatusAttendingGreen.copy(alpha = 0.14f) to accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
-        "CS" -> DepartmentMathBlue.copy(alpha = 0.14f) to accessibleTextColor(DepartmentMathBlue, isDark, surfaceColor)
+        "CS" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         "RN", "RF", "NF" -> StatusAbsentRed.copy(alpha = 0.14f) to accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
         else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -124,8 +124,11 @@ internal fun TranscriptCourseRow(
                     )
                 }
 
+                val cleanCourseTitle = remember(entry.name, entry.code) {
+                    stripLeadingCourseCodePrefix(entry.name, entry.code)
+                }
                 Text(
-                    text = entry.name,
+                    text = cleanCourseTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -200,8 +203,11 @@ internal fun TranscriptGradeSimulatorDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val cleanSimulatorName = remember(entry.name, entry.code) {
+                    stripLeadingCourseCodePrefix(entry.name, entry.code)
+                }
                 Text(
-                    text = if (entry.code.isNotBlank()) "${entry.code} — ${entry.name}" else entry.name,
+                    text = if (entry.code.isNotBlank()) "${entry.code} — $cleanSimulatorName" else cleanSimulatorName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

@@ -28,12 +28,18 @@ object CampusSpacing {
  */
 object CampusRadius {
     val Chip: Dp = CampusPillRadius
+    val IconTile: Dp = 12.dp
+    val Tile: Dp = 12.dp
+    val Input: Dp = 14.dp
     val Control: Dp = 16.dp
     val Card: Dp = CampusCardRadius
     val Grouped: Dp = CampusGroupedRadius
     val Sheet: Dp = CampusSheetRadius
 
     val ChipShape: RoundedCornerShape = RoundedCornerShape(Chip)
+    val IconTileShape: RoundedCornerShape = RoundedCornerShape(IconTile)
+    val TileShape: RoundedCornerShape = RoundedCornerShape(Tile)
+    val InputShape: RoundedCornerShape = RoundedCornerShape(Input)
     val ControlShape: RoundedCornerShape = RoundedCornerShape(Control)
     val CardShape: RoundedCornerShape = RoundedCornerShape(Card)
     val GroupedShape: RoundedCornerShape = RoundedCornerShape(Grouped)

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.StatusAbsentRed
@@ -81,6 +82,7 @@ private data class DisciplineCardDisplayState(
     val accentColor: Color,
     val accessibleDeptTextColor: Color,
     val codeChipLabel: String,
+    val displayTitle: String,
     val scheduleSummary: String?,
     val progress: Float,
     val riskLevel: Int,
@@ -106,6 +108,9 @@ private fun rememberDisciplineCardDisplayState(
     val codeChipLabel = remember(deptAcronym, card.code) {
         card.code.trim().ifBlank { deptAcronym }
     }
+    val displayTitle = remember(card.name, card.code, codeChipLabel) {
+        stripLeadingCourseCodePrefix(card.name, card.code.ifBlank { codeChipLabel })
+    }
     val scheduleSummary = remember(slots) { formatCourseSlotsSummary(slots) }
     val progress = (card.currentAbsences.toFloat() / card.maxAbsences.coerceAtLeast(1).toFloat())
         .coerceIn(0f, 1f)
@@ -113,7 +118,7 @@ private fun rememberDisciplineCardDisplayState(
     val riskLabel = semanticAbsenceRiskLabel(card.currentAbsences, card.maxAbsences)
     val riskColor = semanticAbsenceRiskColor(card.currentAbsences, card.maxAbsences, isDark)
     val cardDescription = buildString {
-        append(card.name)
+        append(displayTitle)
         append(", ")
         append(codeChipLabel)
         if (!scheduleSummary.isNullOrBlank()) {
@@ -126,6 +131,7 @@ private fun rememberDisciplineCardDisplayState(
         accentColor = accentColor,
         accessibleDeptTextColor = accessibleDeptTextColor,
         codeChipLabel = codeChipLabel,
+        displayTitle = displayTitle,
         scheduleSummary = scheduleSummary,
         progress = progress,
         riskLevel = riskLevel,
@@ -311,8 +317,10 @@ internal fun DisciplineGridCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(5.dp)
+                    .padding(vertical = 14.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                     .background(state.accentColor)
             )
 
@@ -320,10 +328,10 @@ internal fun DisciplineGridCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 10.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -342,11 +350,14 @@ internal fun DisciplineGridCard(
                         )
                     }
                     Text(
-                        text = card.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = state.displayTitle,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -472,8 +483,10 @@ internal fun DisciplineListCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(5.dp)
+                    .padding(vertical = 14.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                     .background(state.accentColor)
             )
 
@@ -511,7 +524,7 @@ internal fun DisciplineListCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = card.name,
+                            text = state.displayTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,

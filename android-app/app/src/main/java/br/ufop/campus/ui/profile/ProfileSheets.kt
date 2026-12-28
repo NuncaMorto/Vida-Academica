@@ -426,19 +426,27 @@ internal fun EditStudentProfileBottomSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Text("Cancelar")
+                    Text(
+                        text = "Cancelar",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
                 Button(
                     onClick = {
                         val normalizedCourse = courseName.trim().let {
@@ -461,8 +469,11 @@ internal fun EditStudentProfileBottomSheet(
                             matched
                         )
                     },
-                    modifier = Modifier.heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -470,7 +481,12 @@ internal fun EditStudentProfileBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Salvar perfil")
+                    Text(
+                        text = "Salvar",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

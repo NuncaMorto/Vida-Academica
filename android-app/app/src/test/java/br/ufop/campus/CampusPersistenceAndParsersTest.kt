@@ -980,13 +980,13 @@ class CampusPersistenceAndParsersTest {
         )
     }
 
-    // ── 11. Sprint 11/12 / Issue #13: CampusAccentColor contract (9 colors incl. Pink & Blue) ───
+    // ── 11. Sprint 11/12 / Proposta v2: CampusAccentColor contract (11 colors incl. Onyx & Paper) ───
 
     @Test
-    fun campusAccentColor_fromKeyResolvesAllNineAccentsIncludingPinkAndBlue() {
-        assertEquals(9, CampusAccentColor.entries.size)
+    fun campusAccentColor_fromKeyResolvesAllElevenAccentsIncludingOnyxAndPaper() {
+        assertEquals(11, CampusAccentColor.entries.size)
         assertEquals(
-            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE"),
+            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE", "ONYX", "PAPER"),
             CampusAccentColor.entries.map { it.storageKey }
         )
 
@@ -1008,6 +1008,10 @@ class CampusPersistenceAndParsersTest {
         assertEquals("#A62660", CampusAccentColor.PINK.previewHex)
         assertEquals("Cobalto", CampusAccentColor.BLUE.displayName)
         assertEquals("#2557B8", CampusAccentColor.BLUE.previewHex)
+        assertEquals("Ônix", CampusAccentColor.ONYX.displayName)
+        assertEquals("#18181B", CampusAccentColor.ONYX.previewHex)
+        assertEquals("Papel", CampusAccentColor.PAPER.displayName)
+        assertEquals("#F6F4F5", CampusAccentColor.PAPER.previewHex)
 
         assertEquals(CampusAccentColor.GREEN, CampusAccentColor.fromKey("GREEN"))
         assertEquals(CampusAccentColor.RED, CampusAccentColor.fromKey("red"))
@@ -1018,6 +1022,22 @@ class CampusPersistenceAndParsersTest {
         assertEquals(CampusAccentColor.BROWN, CampusAccentColor.fromKey("BROWN"))
         assertEquals(CampusAccentColor.PINK, CampusAccentColor.fromKey("  pInK "))
         assertEquals(CampusAccentColor.BLUE, CampusAccentColor.fromKey("blue"))
+        assertEquals(CampusAccentColor.ONYX, CampusAccentColor.fromKey("  onyx "))
+        assertEquals(CampusAccentColor.PAPER, CampusAccentColor.fromKey("PAPER"))
+
+        // WCAG AA/AAA contrast check for Onyx and Paper in both Light and Dark modes
+        listOf(CampusAccentColor.ONYX, CampusAccentColor.PAPER).forEach { monochrome ->
+            val lightPal = monochrome.palette(isDark = false)
+            assertTrue(contrastRatio(lightPal.onPrimary, lightPal.primary) >= 7.0)
+            assertTrue(contrastRatio(lightPal.primary, lightPal.canvas) >= 7.0)
+            assertTrue(contrastRatio(lightPal.ink, lightPal.surface2) >= 7.0)
+
+            val darkPal = monochrome.palette(isDark = true)
+            assertTrue(contrastRatio(darkPal.onPrimary, darkPal.primary) >= 7.0)
+            assertTrue(contrastRatio(darkPal.primary, darkPal.surface1) >= 7.0)
+            assertTrue(contrastRatio(darkPal.highlight, darkPal.surface1) >= 7.0)
+            assertTrue(contrastRatio(darkPal.ink, darkPal.canvas) >= 7.0)
+        }
 
         // Fallback to RED (Vinho) for null, blank, or invalid color keys
         assertEquals(CampusAccentColor.RED, CampusAccentColor.fromKey(null))

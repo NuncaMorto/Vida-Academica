@@ -749,16 +749,15 @@ public struct AgendaView: View {
         let safeClasses = max(0, classesCount)
         let safeCommitments = max(0, commitmentsCount)
         let classesLabel = safeClasses == 1 ? "1 aula" : "\(safeClasses) aulas"
-        let commitmentsShort = "\(safeCommitments) compr."
         let commitmentsFull = safeCommitments == 1 ? "1 compromisso" : "\(safeCommitments) compromissos"
 
         let countsToken: String
         if safeClasses > 0 && safeCommitments > 0 {
-            countsToken = "\(classesLabel) • \(commitmentsShort)"
+            countsToken = "\(classesLabel) • \(commitmentsFull)"
         } else if safeClasses > 0 {
             countsToken = classesLabel
         } else if safeCommitments > 0 {
-            countsToken = commitmentsShort
+            countsToken = commitmentsFull
         } else {
             countsToken = "Dia livre"
         }

@@ -109,7 +109,7 @@ internal fun AcademicCalendarSubView(
     val a11y = LocalCampusAccessibility.current.settings
     val minTouchTarget = campusMinTouchTarget()
     val safeGreenText = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
-    val accessibleBlue = accessibleTextColor(DepartmentMathBlue, isDark, surfaceColor)
+    val accessiblePrimary = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, MaterialTheme.colorScheme.background)
 
     val availableSemesters = remember(mutationVersion) {
         repository.listAvailableCalendarSemesters().ifEmpty { listOf("2026.2", "2027.1", "2027.2") }
@@ -180,94 +180,88 @@ internal fun AcademicCalendarSubView(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = surfaceColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Semestre $selectedCalendarSemester · ${filteredEvents.size}/${events.size} marcos",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = if (selectedCategory != "Todos") {
-                                "$selectedCategory · $officialSourceLabel"
-                            } else {
-                                "Referência: $officialSourceLabel"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = accessibleBlue,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Text(
+                    text = "Semestre ${selectedCalendarSemester.replace('.', '/')} · ${filteredEvents.size}/${events.size} marcos",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = if (selectedCategory != "Todos") {
+                        "$selectedCategory · $officialSourceLabel"
+                    } else {
+                        "Referência: $officialSourceLabel"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accessiblePrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-                    Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-                    CampusFilterChip(
-                        label = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                        selected = activeFilterCount > 0,
-                        onClick = { showCalendarFilterSheet = true },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        contentDescription = if (activeFilterCount > 0) {
-                            "Abrir filtros do calendário ($activeFilterCount ativos)"
-                        } else {
-                            "Abrir filtros do calendário"
-                        }
+            CampusFilterChip(
+                label = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                selected = activeFilterCount > 0,
+                onClick = { showCalendarFilterSheet = true },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
                     )
-                }
-
-                if (filteredEvents.isEmpty()) {
-                    Text(
-                        text = if (events.isEmpty()) {
-                            "Nenhum marco acadêmico cadastrado para $selectedCalendarSemester."
-                        } else {
-                            "Nenhum marco encontrado para o filtro selecionado."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                },
+                contentDescription = if (activeFilterCount > 0) {
+                    "Abrir filtros do calendário ($activeFilterCount ativos)"
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        filteredEvents.forEach { event ->
-                            val isExpanded = expandedIds[event.id] == true
-                            CalendarMilestoneRow(
-                                event = event,
-                                isExpanded = isExpanded,
-                                onToggleExpand = {
-                                    expandedIds[event.id] = !isExpanded
-                                }
-                            )
+                    "Abrir filtros do calendário"
+                }
+            )
+        }
+
+        if (filteredEvents.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = surfaceColor,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = if (events.isEmpty()) {
+                        "Nenhum marco acadêmico cadastrado para ${selectedCalendarSemester.replace('.', '/')}."
+                    } else {
+                        "Nenhum marco encontrado para o filtro selecionado."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                filteredEvents.forEach { event ->
+                    val isExpanded = expandedIds[event.id] == true
+                    CalendarMilestoneRow(
+                        event = event,
+                        isExpanded = isExpanded,
+                        onToggleExpand = {
+                            expandedIds[event.id] = !isExpanded
                         }
-                    }
+                    )
                 }
             }
         }
@@ -639,9 +633,8 @@ private fun CalendarMilestoneRow(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val a11y = LocalCampusAccessibility.current.settings
     val minTouchTarget = campusMinTouchTarget()
-    val accessibleBlue = accessibleTextColor(DepartmentMathBlue, isDark, surfaceColor)
+    val accessibleAccent = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, surfaceColor)
 
     Surface(
         onClick = onToggleExpand,
@@ -649,7 +642,7 @@ private fun CalendarMilestoneRow(
             .fillMaxWidth()
             .heightIn(min = minTouchTarget),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        color = surfaceColor,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
@@ -665,8 +658,7 @@ private fun CalendarMilestoneRow(
                 Surface(
                     modifier = Modifier.size(width = 52.dp, height = 48.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = DepartmentMathBlue.copy(alpha = if (isDark) 0.18f else 0.12f),
-                    border = BorderStroke(1.dp, accessibleBlue.copy(alpha = 0.32f))
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -676,12 +668,12 @@ private fun CalendarMilestoneRow(
                             text = event.dayNumber,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = accessibleBlue
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = event.monthShort.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = accessibleBlue
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -721,7 +713,7 @@ private fun CalendarMilestoneRow(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    color = surfaceColor
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Column(
                         modifier = Modifier
@@ -733,10 +725,10 @@ private fun CalendarMilestoneRow(
                             text = "Data: ${event.eventDate.ifBlank { "${event.dayNumber} ${event.monthShort}" }}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = accessibleBlue
+                            color = accessibleAccent
                         )
                         Text(
-                            text = "Categoria: ${event.category} · Semestre ${event.semester}",
+                            text = "Categoria: ${event.category} · Semestre ${event.semester.replace('.', '/')}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

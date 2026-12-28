@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -748,7 +749,7 @@ internal fun LogoutAccountFlowDialogs(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Se quiser restaurar sua conta depois, defina uma senha abaixo e baixe um backup protegido (.ufopbackup):",
+                            text = "Se quiser restaurar sua conta depois, defina uma senha abaixo e baixe um backup protegido antes de sair:",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -805,7 +806,11 @@ internal fun LogoutAccountFlowDialogs(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
-                            Text("Baixar backup protegido (.ufopbackup)")
+                            Text(
+                                text = "Baixar backup protegido",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
 
                         OutlinedButton(
@@ -820,19 +825,24 @@ internal fun LogoutAccountFlowDialogs(
                         }
                     }
                 },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !isExportingBackup,
-                        modifier = Modifier.heightIn(min = minTouchTarget),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                confirmButton = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("Cancelar")
+                        TextButton(
+                            onClick = onDismiss,
+                            enabled = !isExportingBackup,
+                            modifier = Modifier.heightIn(min = minTouchTarget),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Text("Cancelar")
+                        }
                     }
-                }
+                },
+                dismissButton = null
             )
         }
 

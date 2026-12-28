@@ -404,10 +404,12 @@ class CampusSprint13IhcAndCalendarTest {
         assertTrue(Regex("""^\d+\.\d+\.\d+$""").matches(CampusRepositoryHolder.CURRENT_APP_VERSION))
         assertTrue(BuildConfig.VERSION_CODE > 0)
         assertEquals(
-            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE"),
+            listOf("GREEN", "RED", "ORANGE", "PURPLE", "YELLOW", "CYAN", "BROWN", "PINK", "BLUE", "ONYX", "PAPER"),
             CampusAccentColor.entries.map { it.storageKey }
         )
         assertTrue(CampusAccentColor.entries.any { it.storageKey == "PINK" })
         assertTrue(CampusAccentColor.entries.any { it.storageKey == "BLUE" })
+        assertTrue(CampusAccentColor.entries.any { it.storageKey == "ONYX" })
+        assertTrue(CampusAccentColor.entries.any { it.storageKey == "PAPER" })
     }
 }

@@ -179,7 +179,7 @@ fun ActivitiesPlaceholderScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = if (embeddedInStudies) CampusSpacing.Sm else 20.dp,
-                bottom = adaptive.bottomContentPaddingDp.dp
+                bottom = (adaptive.bottomContentPaddingDp + 52).dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -438,12 +438,13 @@ fun ActivitiesPlaceholderScreen(
             }
 
             item(key = "activities_footer") {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Toque em uma avaliação para editar data, horário ou título, excluir ou marcar como concluída.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(16.dp))
                 Spacer(modifier = Modifier.navigationBarsPadding())
             }
         }

@@ -27,6 +27,14 @@ internal fun formatCountdownPtBr(minutesUntil: Int): String {
     return if (mins == 0) "em ${hours}h" else "em ${hours}h ${mins}min"
 }
 
+internal fun formatCompactCountdownPtBr(minutesUntil: Int): String {
+    if (minutesUntil <= 0) return "agora"
+    if (minutesUntil < 60) return "em ${minutesUntil}min"
+    val hours = minutesUntil / 60
+    val mins = minutesUntil % 60
+    return if (mins == 0) "em ${hours}h" else "em ${hours}h${mins.toString().padStart(2, '0')}"
+}
+
 internal fun openBusOfficialUrl(context: Context, rawUrl: String) {
     val cleanUrl = rawUrl.trim()
     if (cleanUrl.isEmpty()) return

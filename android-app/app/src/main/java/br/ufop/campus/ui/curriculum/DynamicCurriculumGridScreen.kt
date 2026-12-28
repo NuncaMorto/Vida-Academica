@@ -178,7 +178,7 @@ fun DynamicCurriculumGridScreen(
     var isHorizontal by rememberSaveable {
         mutableStateOf(CampusRepositoryHolder.loadDynamicGridIsHorizontal(context))
     }
-    var isHeaderCollapsed by rememberSaveable { mutableStateOf(false) }
+    var isHeaderCollapsed by rememberSaveable(isHorizontal) { mutableStateOf(isHorizontal) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showMatrixPickerDialog by remember { mutableStateOf(false) }
     var pendingPeriodCompletion by remember { mutableStateOf<DynamicGridPeriodCompletionResult?>(null) }
@@ -254,6 +254,15 @@ fun DynamicCurriculumGridScreen(
     val completedCodes = boardSnapshot.completedCodes
     val summary = boardSnapshot.summary
     val courseEvaluations = boardSnapshot.evaluations
+    val activeSemester = studentProfile.activeSemester.ifBlank { "2026.2" }
+    val enrolledCodes = remember(activeSemester, creReport) {
+        runCatching {
+            repository.listDisciplines(semester = activeSemester, departmentId = null)
+                .map { it.code.trim().uppercase() }
+                .filter { it.isNotBlank() }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
     val coursesByPeriod = remember(activeMatrix) {
         activeMatrix.courses.groupBy { it.period }
     }
@@ -460,6 +469,7 @@ fun DynamicCurriculumGridScreen(
                 DynamicGridLandscapeToolbar(
                     matrix = activeMatrix,
                     summary = summary,
+                    activeSemester = activeSemester,
                     isHorizontal = isHorizontal,
                     isCollapsed = isHeaderCollapsed,
                     controlHeight = controlHeight,
@@ -518,6 +528,7 @@ fun DynamicCurriculumGridScreen(
                 matrix = activeMatrix,
                 coursesByPeriod = coursesByPeriod,
                 completedCodes = completedCodes,
+                enrolledCodes = enrolledCodes,
                 courseEvaluations = courseEvaluations,
                 isHorizontal = isHorizontal,
                 isDark = isDark,

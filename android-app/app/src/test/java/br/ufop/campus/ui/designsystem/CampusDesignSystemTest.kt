@@ -24,10 +24,12 @@ class CampusDesignSystemTest {
         assertEquals(28.dp, CampusSpacing.Section)
 
         assertEquals(999.dp, CampusRadius.Chip)
+        assertEquals(12.dp, CampusRadius.IconTile)
+        assertEquals(14.dp, CampusRadius.Input)
         assertEquals(16.dp, CampusRadius.Control)
-        assertEquals(24.dp, CampusRadius.Card)
-        assertEquals(26.dp, CampusRadius.Grouped)
-        assertEquals(30.dp, CampusRadius.Sheet)
+        assertEquals(20.dp, CampusRadius.Card)
+        assertEquals(22.dp, CampusRadius.Grouped)
+        assertEquals(28.dp, CampusRadius.Sheet)
 
         assertEquals(CampusPillRadius, CampusRadius.Chip)
         assertEquals(CampusCardRadius, CampusRadius.Card)
@@ -35,12 +37,14 @@ class CampusDesignSystemTest {
         assertEquals(CampusSheetRadius, CampusRadius.Sheet)
 
         assertEquals(RoundedCornerShape(999.dp), CampusRadius.ChipShape)
+        assertEquals(RoundedCornerShape(12.dp), CampusRadius.IconTileShape)
+        assertEquals(RoundedCornerShape(14.dp), CampusRadius.InputShape)
         assertEquals(RoundedCornerShape(16.dp), CampusRadius.ControlShape)
-        assertEquals(RoundedCornerShape(24.dp), CampusRadius.CardShape)
-        assertEquals(RoundedCornerShape(26.dp), CampusRadius.GroupedShape)
-        assertEquals(RoundedCornerShape(30.dp), CampusRadius.SheetShape)
+        assertEquals(RoundedCornerShape(20.dp), CampusRadius.CardShape)
+        assertEquals(RoundedCornerShape(22.dp), CampusRadius.GroupedShape)
+        assertEquals(RoundedCornerShape(28.dp), CampusRadius.SheetShape)
         assertEquals(
-            RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             CampusRadius.SheetTopShape
         )
 

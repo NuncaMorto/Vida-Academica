@@ -81,8 +81,10 @@ fun CampusMapScreen(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
+    val topState by controller.topHudState.collectAsState()
     val bottomState by controller.bottomHudState.collectAsState()
     val isPlaceDetailOpen = bottomState.selectedFeature != null
+    val hasDismissibleInlineBanner = topState.isFreeRoomsModeEnabled || topState.searchQuery.isNotBlank()
     val hudStartPadding = maxOf(12.dp, startBarClearanceDp)
     var showBusSchedulesSheet by remember { mutableStateOf(false) }
 
@@ -92,8 +94,12 @@ fun CampusMapScreen(
         }
     }
 
-    BackHandler(enabled = isActive && isPlaceDetailOpen && !showBusSchedulesSheet) {
-        controller.clearSelection()
+    BackHandler(enabled = isActive && !showBusSchedulesSheet && (isPlaceDetailOpen || hasDismissibleInlineBanner)) {
+        when {
+            isPlaceDetailOpen -> controller.clearSelection()
+            topState.isFreeRoomsModeEnabled -> controller.setFreeRoomsMode(false)
+            topState.searchQuery.isNotBlank() -> controller.updateSearchQuery("")
+        }
     }
 
     Box(

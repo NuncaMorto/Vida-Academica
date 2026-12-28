@@ -51,8 +51,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.AssessmentWithCourse
+import br.ufop.campus.core.ffi.extractLeadingCourseCode
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
@@ -529,28 +532,49 @@ internal fun ConsolidatedAssessmentCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        val cleanCourseLabel = if (
-                            courseCode.isNotBlank() &&
-                            !entry.courseName.trim().startsWith(courseCode, ignoreCase = true)
-                        ) {
-                            "$courseCode · ${entry.courseName}"
-                        } else {
-                            entry.courseName
+                        val resolvedCode = remember(courseCode, entry.courseName) {
+                            courseCode.trim().ifBlank { extractLeadingCourseCode(entry.courseName) }
+                        }
+                        val cleanCourseName = remember(entry.courseName, resolvedCode) {
+                            stripLeadingCourseCodePrefix(entry.courseName, resolvedCode)
+                        }
+                        if (resolvedCode.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(CampusPillRadius),
+                                color = accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
+                            ) {
+                                Text(
+                                    text = resolvedCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accessibleAccent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                         Text(
-                            text = cleanCourseLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            text = cleanCourseName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            fontWeight = FontWeight.SemiBold,
                             color = accessibleAccent,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(top = 1.dp)
                         )
                         if (overdueDays != null) {
                             Surface(

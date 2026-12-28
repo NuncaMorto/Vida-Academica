@@ -140,13 +140,12 @@ internal fun buildCompactDaySummary(
     val safeClasses = classesCount.coerceAtLeast(0)
     val safeCommitments = commitmentsCount.coerceAtLeast(0)
     val classesLabel = if (safeClasses == 1) "1 aula" else "$safeClasses aulas"
-    val commitmentsShortLabel = "$safeCommitments compr."
     val commitmentsFullLabel = if (safeCommitments == 1) "1 compromisso" else "$safeCommitments compromissos"
 
     val countsToken = when {
-        safeClasses > 0 && safeCommitments > 0 -> "$classesLabel • $commitmentsShortLabel"
+        safeClasses > 0 && safeCommitments > 0 -> "$classesLabel • $commitmentsFullLabel"
         safeClasses > 0 -> classesLabel
-        safeCommitments > 0 -> commitmentsShortLabel
+        safeCommitments > 0 -> commitmentsFullLabel
         else -> "Dia livre"
     }
 

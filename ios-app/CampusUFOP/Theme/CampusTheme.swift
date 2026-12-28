@@ -36,7 +36,7 @@ public extension Color {
     }
 }
 
-// MARK: - 9 Curated Tonal Accent Palettes (Preserving Declaration Order & storageKeys)
+// MARK: - 11 Curated Tonal Accent Palettes (Preserving Declaration Order & storageKeys)
 
 public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Sendable {
     case green = "GREEN"
@@ -48,6 +48,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
     case brown = "BROWN"
     case pink = "PINK"
     case blue = "BLUE"
+    case onyx = "ONYX"
+    case paper = "PAPER"
 
     public var id: String { rawValue }
     public var storageKey: String { rawValue }
@@ -63,6 +65,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return "Cacau"
         case .pink: return "Rubi"
         case .blue: return "Cobalto"
+        case .onyx: return "Ônix"
+        case .paper: return "Papel"
         }
     }
 
@@ -77,6 +81,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return "#734A34"
         case .pink: return "#A62660"
         case .blue: return "#2557B8"
+        case .onyx: return "#18181B"
+        case .paper: return "#F6F4F5"
         }
     }
 
@@ -100,6 +106,10 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xFCF4F8)
         case (.blue, .dark): return Color(hex: 0x101318)
         case (.blue, _): return Color(hex: 0xF3F7FC)
+        case (.onyx, .dark): return Color(hex: 0x0E0E10)
+        case (.onyx, _): return Color(hex: 0xF4F4F5)
+        case (.paper, .dark): return Color(hex: 0x121112)
+        case (.paper, _): return Color(hex: 0xFAF9F8)
         }
     }
 
@@ -109,7 +119,7 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         }
         switch self {
         case .green: return Color(hex: 0x1A2520)
-        case .red: return Color(hex: 0x231A1D)
+        case .red: return Color(hex: 0x211A1D)
         case .orange: return Color(hex: 0x261E19)
         case .purple: return Color(hex: 0x201C29)
         case .yellow: return Color(hex: 0x242017)
@@ -117,6 +127,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return Color(hex: 0x241E1B)
         case .pink: return Color(hex: 0x261B21)
         case .blue: return Color(hex: 0x1A212D)
+        case .onyx: return Color(hex: 0x19191D)
+        case .paper: return Color(hex: 0x1E1C1E)
         }
     }
 
@@ -124,7 +136,7 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         switch (self, scheme) {
         case (.green, .dark): return Color(hex: 0x25352E)
         case (.green, _): return Color(hex: 0xE1EFE8)
-        case (.red, .dark): return Color(hex: 0x312428)
+        case (.red, .dark): return Color(hex: 0x322429)
         case (.red, _): return Color(hex: 0xF2E4E7)
         case (.orange, .dark): return Color(hex: 0x362A23)
         case (.orange, _): return Color(hex: 0xF4E6DD)
@@ -140,6 +152,10 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xF4E2EB)
         case (.blue, .dark): return Color(hex: 0x252F40)
         case (.blue, _): return Color(hex: 0xE2EBF8)
+        case (.onyx, .dark): return Color(hex: 0x27272C)
+        case (.onyx, _): return Color(hex: 0xE4E4E7)
+        case (.paper, .dark): return Color(hex: 0x2C292C)
+        case (.paper, _): return Color(hex: 0xEFECEE)
         }
     }
 
@@ -163,12 +179,18 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xA62660)
         case (.blue, .dark): return Color(hex: 0x356AD1)
         case (.blue, _): return Color(hex: 0x2557B8)
+        case (.onyx, .dark): return Color(hex: 0xD4D4D8)
+        case (.onyx, _): return Color(hex: 0x18181B)
+        case (.paper, .dark): return Color(hex: 0xF6F4F5)
+        case (.paper, _): return Color(hex: 0x1C191B)
         }
     }
 
     public func onPrimary(for scheme: ColorScheme) -> Color {
         switch (self, scheme) {
         case (.yellow, .dark): return Color(hex: 0x211602)
+        case (.onyx, .dark): return Color(hex: 0x141417)
+        case (.paper, .dark): return Color(hex: 0x161415)
         default: return .white
         }
     }
@@ -187,6 +209,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return Color(hex: 0xDFC2B2)
         case .pink: return Color(hex: 0xF5B8D2)
         case .blue: return Color(hex: 0xB3CCF8)
+        case .onyx: return Color(hex: 0xE4E4E7)
+        case .paper: return Color(hex: 0xFFFFFF)
         }
     }
 
@@ -204,6 +228,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return Color(hex: 0x291A12)
         case .pink: return Color(hex: 0x300F1E)
         case .blue: return Color(hex: 0x121F3B)
+        case .onyx: return Color(hex: 0x18181B)
+        case .paper: return Color(hex: 0x1C191B)
         }
     }
 

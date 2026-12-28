@@ -159,6 +159,50 @@ internal fun computeCampusCoreBounds(batch: RenderBatch): MapRect2D {
 }
 
 /**
+ * Enquadramento inicial mais próximo para o núcleo de prédios do Morro do Cruzeiro,
+ * evitando excesso de encosta vazia na abertura do mapa sem alterar [computeCampusCoreBounds].
+ */
+internal fun computeCampusInitialBounds(batch: RenderBatch): MapRect2D {
+    val isMorroDoCruzeiro = batch.campusId.equals("OP_MC", ignoreCase = true) ||
+        batch.campusId.equals("op_cruzeiro", ignoreCase = true) ||
+        batch.campusId.contains("cruzeiro", ignoreCase = true)
+    if (!isMorroDoCruzeiro) return computeCampusCoreBounds(batch)
+
+    var bMinX = Float.POSITIVE_INFINITY
+    var bMinY = Float.POSITIVE_INFINITY
+    var bMaxX = Float.NEGATIVE_INFINITY
+    var bMaxY = Float.NEGATIVE_INFINITY
+    var foundBuilding = false
+
+    for (item in batch.items) {
+        if (item.layer != MapLayer.BUILDING) continue
+        if (!item.bboxMinX.isFinite() || !item.bboxMinY.isFinite() ||
+            !item.bboxMaxX.isFinite() || !item.bboxMaxY.isFinite()
+        ) {
+            continue
+        }
+        bMinX = min(bMinX, item.bboxMinX)
+        bMinY = min(bMinY, item.bboxMinY)
+        bMaxX = max(bMaxX, item.bboxMaxX)
+        bMaxY = max(bMaxY, item.bboxMaxY)
+        foundBuilding = true
+    }
+
+    return if (foundBuilding && bMinX.isFinite() && bMinY.isFinite() && bMaxX.isFinite() && bMaxY.isFinite()) {
+        val marginX = (bMaxX - bMinX) * 0.04f
+        val marginY = (bMaxY - bMinY) * 0.04f
+        MapRect2D(
+            minX = bMinX - marginX,
+            minY = bMinY - marginY,
+            maxX = bMaxX + marginX,
+            maxY = bMaxY + marginY
+        )
+    } else {
+        computeCampusCoreBounds(batch)
+    }
+}
+
+/**
  * Cache geométrico imutável de um [RenderBatch], desacoplado de ocupação/seleção/filtros.
  * Preserva estritamente o z-order oficial das camadas (`0..9`) agrupando polígonos estáticos
  * single-ring e todas as vias (`WALKWAY`) em paths compostos por camada, mantendo trajetos

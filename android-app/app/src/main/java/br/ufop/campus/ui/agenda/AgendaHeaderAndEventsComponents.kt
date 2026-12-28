@@ -632,10 +632,22 @@ internal fun UrgentDeadlinesRadarCard(
                     )
                 }
                 Text(
-                    text = previewLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
+                    text = lead.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val extraSuffix = when {
+                    extraCount == 1 -> " · +1 prazo"
+                    extraCount > 1 -> " · +$extraCount prazos"
+                    else -> ""
+                }
+                Text(
+                    text = "$whenLabel$timeLabel$extraSuffix",
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -671,17 +683,17 @@ internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): Academic
                     1 -> "falta 1 dia"
                     else -> "faltam $days dias"
                 }
-                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase). Seus compromissos pessoais seguem ativos por aqui."
+                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase). Seus compromissos seguem ativos."
             } else if (nextLabel != null && nextDate != null) {
-                "As aulas de $nextLabel voltam em $nextDate. Seus compromissos pessoais seguem ativos por aqui."
+                "As aulas de $nextLabel voltam em $nextDate. Seus compromissos seguem ativos."
             } else {
-                "Aulas regulares pausadas durante as férias; seus compromissos pessoais seguem ativos por aqui."
+                "Aulas regulares pausadas durante as férias; seus compromissos seguem ativos."
             }
             AcademicTermBannerCopy(
                 badge = "FÉRIAS",
                 title = "Semestre ${status.activeSemester} encerrado · Boas férias!",
                 subtitle = subtitle,
-                actionLabel = "Ver grade",
+                actionLabel = if (nextLabel != null) "Ver grade de $nextLabel" else "Ver grade",
                 isActivitiesAction = false
             )
         }
@@ -794,14 +806,14 @@ internal fun AcademicTermStatusCard(
         useSurface2 = true,
         onClick = onActionClick
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = badgeLabel,
@@ -809,40 +821,41 @@ internal fun AcademicTermStatusCard(
                     fontWeight = FontWeight.Bold,
                     color = accentColor
                 )
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accentColor
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -27,8 +27,8 @@ class Slice3UiAndFilterBehaviorTest {
         )
 
         assertEquals("Hoje", summary.dateToken)
-        assertEquals("3 aulas • 1 compr.", summary.countsToken)
-        assertEquals("Hoje · 3 aulas • 1 compr.", summary.compactLine)
+        assertEquals("3 aulas • 1 compromisso", summary.countsToken)
+        assertEquals("Hoje · 3 aulas • 1 compromisso", summary.compactLine)
         assertEquals(
             "Terça-feira, 15 de dezembro, 3 aulas e 1 compromisso",
             summary.spokenDescription
@@ -89,7 +89,7 @@ class Slice3UiAndFilterBehaviorTest {
             commitmentsCount = 2,
             todayIsoDate = "2026-12-15"
         )
-        assertEquals("Hoje · 2 compr.", onlyCommitments.compactLine)
+        assertEquals("Hoje · 2 compromissos", onlyCommitments.compactLine)
         assertEquals("Terça-feira, 15 de dezembro, 2 compromissos", onlyCommitments.spokenDescription)
     }
 
