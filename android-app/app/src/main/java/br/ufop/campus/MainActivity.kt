@@ -15,7 +15,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,9 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +49,7 @@ import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.storage.GradeExportStorage
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.core.update.AppUpdateManager
+import br.ufop.campus.ui.designsystem.CampusLaunchSplashOverlay
 import br.ufop.campus.ui.designsystem.applyCampusSystemBarAppearance
 import br.ufop.campus.ui.navigation.CampusNavigation
 import br.ufop.campus.ui.navigation.CampusTab
@@ -125,6 +124,7 @@ class MainActivity : ComponentActivity() {
             var loadedRepository by remember {
                 mutableStateOf(CampusRepositoryHolder.getIfCreated())
             }
+            var showLaunchSplash by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
                 if (loadedRepository == null) {
                     loadedRepository = withContext(Dispatchers.IO) {
@@ -139,25 +139,27 @@ class MainActivity : ComponentActivity() {
                     syncActivitySystemBars(systemDark)
                     onDispose {}
                 }
-                val loadingBg = if (systemDark) Color(0xFF0F1115) else Color(0xFFF6F7F9)
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = loadingBg
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = if (systemDark) Color(0xFFE57373) else Color(0xFF962038)
-                        )
-                    }
-                }
+                CampusLaunchSplashOverlay(
+                    visible = true,
+                    isDark = systemDark,
+                    reduceMotion = false,
+                    modifier = Modifier.fillMaxSize()
+                )
                 return@setContent
             }
 
             val themeAndPrefs by repository.themeAndPrefsState.collectAsState()
             val persistenceLoadError by repository.persistenceLoadError.collectAsState()
+
+            LaunchedEffect(repository) {
+                if (showLaunchSplash) {
+                    withFrameNanos { }
+                    if (!themeAndPrefs.accessibilitySettings.reduceMotion) {
+                        delay(180L)
+                    }
+                    showLaunchSplash = false
+                }
+            }
 
             // Pré-aquece o catálogo de salas em I/O após o 1º frame (evita contenção com CampusNavigation).
             LaunchedEffect(repository) {
@@ -322,49 +324,60 @@ class MainActivity : ComponentActivity() {
                         color = MaterialTheme.colorScheme.background
                     ) {
                         val saveableStateHolder = rememberSaveableStateHolder()
-                        if (isAppLockedState) {
-                            AppLockOverlay(
-                                onUnlocked = {
-                                    lastBackgroundElapsedMs = 0L
-                                    isAppLockedState = false
-                                }
-                            )
-                        } else if (persistenceLoadError.hasError) {
-                            PersistenceRecoveryScreen(
-                                repository = repository,
-                                errorState = persistenceLoadError
-                            )
-                        } else {
-                            saveableStateHolder.SaveableStateProvider(key = "campus_main_content") {
-                                CampusNavigation(
-                                    repository = repository,
-                                    pendingIncomingGrade = if (isAppLockedState) null else pendingIncomingGrade,
-                                    incomingGradeError = if (isAppLockedState) null else incomingGradeError,
-                                    pendingTargetTab = if (isAppLockedState) null else pendingWidgetTargetTab,
-                                    pendingTargetStudiesSegment = if (isAppLockedState) null else pendingWidgetStudiesSegment,
-                                    pendingTargetTabNonce = pendingWidgetNavNonce,
-                                    pendingMapFocus = if (isAppLockedState) null else pendingMapFocusRequest,
-                                    pendingMapFocusNonce = pendingMapFocusNonce,
-                                    onConsumeTargetTab = {
-                                        pendingWidgetTargetTab = null
-                                        pendingWidgetStudiesSegment = null
-                                    },
-                                    onConsumeMapFocus = { pendingMapFocusRequest = null },
-                                    onConsumeIncomingGrade = { pendingIncomingGrade = null },
-                                    onDismissIncomingGradeError = { incomingGradeError = null },
-                                    onAppSecurityChanged = {
-                                        CampusRepositoryHolder.flushIfCreatedAsync()
-                                        syncWindowSecureFlag()
-                                        if (!AppLockManager.isLockEnabled(applicationContext)) {
-                                            isAppLockedState = false
-                                        }
-                                    },
-                                    onExitApp = {
-                                        CampusRepositoryHolder.flushIfCreatedAsync()
-                                        finishAffinity()
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            if (isAppLockedState) {
+                                AppLockOverlay(
+                                    onUnlocked = {
+                                        lastBackgroundElapsedMs = 0L
+                                        isAppLockedState = false
                                     }
                                 )
+                            } else if (persistenceLoadError.hasError) {
+                                PersistenceRecoveryScreen(
+                                    repository = repository,
+                                    errorState = persistenceLoadError
+                                )
+                            } else {
+                                saveableStateHolder.SaveableStateProvider(key = "campus_main_content") {
+                                    CampusNavigation(
+                                        repository = repository,
+                                        pendingIncomingGrade = if (isAppLockedState) null else pendingIncomingGrade,
+                                        incomingGradeError = if (isAppLockedState) null else incomingGradeError,
+                                        pendingTargetTab = if (isAppLockedState) null else pendingWidgetTargetTab,
+                                        pendingTargetStudiesSegment = if (isAppLockedState) null else pendingWidgetStudiesSegment,
+                                        pendingTargetTabNonce = pendingWidgetNavNonce,
+                                        pendingMapFocus = if (isAppLockedState) null else pendingMapFocusRequest,
+                                        pendingMapFocusNonce = pendingMapFocusNonce,
+                                        onConsumeTargetTab = {
+                                            pendingWidgetTargetTab = null
+                                            pendingWidgetStudiesSegment = null
+                                        },
+                                        onConsumeMapFocus = { pendingMapFocusRequest = null },
+                                        onConsumeIncomingGrade = { pendingIncomingGrade = null },
+                                        onDismissIncomingGradeError = { incomingGradeError = null },
+                                        onAppSecurityChanged = {
+                                            CampusRepositoryHolder.flushIfCreatedAsync()
+                                            syncWindowSecureFlag()
+                                            if (!AppLockManager.isLockEnabled(applicationContext)) {
+                                                isAppLockedState = false
+                                            }
+                                        },
+                                        onExitApp = {
+                                            CampusRepositoryHolder.flushIfCreatedAsync()
+                                            finishAffinity()
+                                        }
+                                    )
+                                }
                             }
+
+                            CampusLaunchSplashOverlay(
+                                visible = showLaunchSplash,
+                                isDark = isDarkTheme,
+                                reduceMotion = accessibilitySettings.reduceMotion,
+                                backgroundColor = MaterialTheme.colorScheme.background,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }

@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -63,6 +64,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import br.ufop.campus.BuildConfig
@@ -199,6 +203,7 @@ fun CampusNavigation(
     onExitApp: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val navCoroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(CampusTab.TODAY) }
     var tabBackStackNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var selectedStudiesSegment by rememberSaveable { mutableStateOf(StudiesSegment.SUBJECTS) }
@@ -282,6 +287,7 @@ fun CampusNavigation(
     val shouldShowGuidedTour = onboardingCompleted && !tourCompleted
 
     val tabBounds = remember { mutableStateMapOf<CampusTab, Rect>() }
+    var studiesTopBannerBounds by remember { mutableStateOf<Rect?>(null) }
 
     val tabBackStack = remember(tabBackStackNames) {
         tabBackStackNames.mapNotNull { name ->
@@ -396,7 +402,16 @@ fun CampusNavigation(
                             onConsumeTimetableFriend = { pendingTimetableFriendId = null },
                             onOpenLocationInMap = openMeetingInMap,
                             isTimetableVisibleInForeground = selectedTab == CampusTab.STUDIES &&
-                                selectedStudiesSegment == StudiesSegment.TIMETABLE
+                                selectedStudiesSegment == StudiesSegment.TIMETABLE,
+                            onHeaderBoundsPositioned = if (shouldShowGuidedTour) {
+                                { rect ->
+                                    if (studiesTopBannerBounds != rect) {
+                                        studiesTopBannerBounds = rect
+                                    }
+                                }
+                            } else {
+                                null
+                            }
                         )
                     }
                     CampusTab.COURSE -> {
@@ -682,6 +697,8 @@ fun CampusNavigation(
                     )
                 }
             } else {
+                val hideBottomBarForLevel2 = (selectedTab == CampusTab.COURSE && isCourseSubViewActive) ||
+                    (selectedTab == CampusTab.PROFILE && isProfileSubViewActive)
                 renderWarmMapLayer()
 
                 AnimatedVisibility(
@@ -719,8 +736,6 @@ fun CampusNavigation(
                         }
 
                         // Scrim Inferior contínuo cobrindo barra flutuante + navegação do sistema (somente em telas raiz)
-                        val hideBottomBarForLevel2 = (selectedTab == CampusTab.COURSE && isCourseSubViewActive) ||
-                            (selectedTab == CampusTab.PROFILE && isProfileSubViewActive)
                         if (!hideBottomBarForLevel2) {
                             Column(
                                 modifier = Modifier
@@ -753,8 +768,6 @@ fun CampusNavigation(
                     }
                 }
 
-                val hideBottomBarForLevel2 = (selectedTab == CampusTab.COURSE && isCourseSubViewActive) ||
-                    (selectedTab == CampusTab.PROFILE && isProfileSubViewActive)
                 if (!hideBottomBarForLevel2) {
                     FloatingCampusNavigationBar(
                         selectedTab = selectedTab,
@@ -804,6 +817,7 @@ fun CampusNavigation(
                 largeTouchTargets = a11y.largeTouchTargets,
                 reduceMotion = a11y.reduceMotion,
                 tabBounds = tabBounds,
+                studiesTopBannerBounds = studiesTopBannerBounds,
                 onDismissDynamicGridModal = { showDynamicGridModal = false },
                 onDismissSemesterPlannerModal = { showSemesterPlannerModal = false },
                 onDismissCurriculumMatrixModal = { showCurriculumMatrixModal = false },
@@ -816,6 +830,8 @@ fun CampusNavigation(
                 onFinishGuidedTour = {
                     CampusRepositoryHolder.setGuidedTourCompleted(context, repository, true)
                     tourDismissTick += 1
+                    tabBackStackNames = emptyList()
+                    selectedTab = CampusTab.TODAY
                 },
                 onOnboardingCompleted = { onboardingRefreshTick += 1 },
                 onConsumePendingCrashReport = {
@@ -824,18 +840,22 @@ fun CampusNavigation(
                 onDismissCrashReportDialog = { pendingCrashReport = null },
                 onDismissReleaseNotes = { showReleaseNotesDialog = false },
                 onConfirmIncomingGrade = { preview ->
-                    runCatching {
-                        repository.importFriendScheduleJson("", preview.rawJsonPayload)
-                    }.onSuccess { imported ->
-                        val destination = resolveIncomingGradeDestination()
-                        pendingTimetableFriendId = imported.id
-                        selectedTab = destination.tab
-                        destination.studiesSegment?.let { selectedStudiesSegment = it }
-                        onConsumeIncomingGrade()
-                    }.onFailure { err ->
-                        incomingImportErrorBanner = err.message
-                            ?: "Não foi possível importar a grade recebida."
-                        onConsumeIncomingGrade()
+                    navCoroutineScope.launch {
+                        val importResult = withContext(Dispatchers.IO) {
+                            runCatching {
+                                repository.importFriendScheduleJson("", preview.rawJsonPayload)
+                            }
+                        }
+                        importResult.onSuccess { imported ->
+                            val destination = resolveIncomingGradeDestination()
+                            pendingTimetableFriendId = imported.id
+                            handleSelectTabWithSegment(destination.tab, destination.studiesSegment)
+                            onConsumeIncomingGrade()
+                        }.onFailure { err ->
+                            incomingImportErrorBanner = err.message
+                                ?: "Não foi possível importar a grade recebida."
+                            onConsumeIncomingGrade()
+                        }
                     }
                 },
                 onConsumeIncomingGrade = onConsumeIncomingGrade,
@@ -848,6 +868,9 @@ fun CampusNavigation(
                 },
                 onDismissSurveyPopup = { survey ->
                     CommunitySurveyController.dismissHomeBanner(context, survey.id)
+                },
+                onAutoDismissSurveyPopup = { survey ->
+                    CommunitySurveyController.dismissHomeBannerForSession(survey.id)
                 },
                 onDismissSurveySheet = {
                     activeSurveySheetId = null

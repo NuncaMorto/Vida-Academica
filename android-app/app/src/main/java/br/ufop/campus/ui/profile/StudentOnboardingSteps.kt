@@ -1,15 +1,12 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -25,17 +22,19 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,22 +42,36 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.curriculum.UfopCourseCurriculum
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
-import br.ufop.campus.ui.theme.StatusAbsentRed
-import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OnboardingStep1ProfileAndAttestation(
     fullName: String,
@@ -70,21 +83,23 @@ internal fun OnboardingStep1ProfileAndAttestation(
     selectedCampus: String,
     onSelectCampus: (String) -> Unit,
     avatarBitmap: ImageBitmap?,
-    photoSkippedHint: Boolean,
     isImportingPdf: Boolean,
-    statusMessage: String?,
-    isErrorStatus: Boolean,
     catalogCourses: List<UfopCourseCurriculum>,
     identifiedCourse: UfopCourseCurriculum?,
     onSelectCatalogCourse: (UfopCourseCurriculum) -> Unit,
     onPickPhoto: () -> Unit,
-    onSkipPhoto: () -> Unit,
     onImportAttestationPdf: () -> Unit,
-    onRestoreBackup: () -> Unit,
     onContinue: () -> Unit,
-    buttonMinHeight: androidx.compose.ui.unit.Dp
+    buttonMinHeight: Dp
 ) {
-    // Seletor circular de foto de perfil (96.dp Circle) + botão "Pular foto"
+    val accentText = campusAccentTextColor()
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val density = LocalDensity.current
+    var showAttestationInfoDialog by remember { mutableStateOf(false) }
+    var campusMenuExpanded by remember { mutableStateOf(false) }
+    var campusAnchorWidthPx by remember { mutableIntStateOf(0) }
+
+    // Seletor circular de foto de perfil (96.dp Circle) + botão único centralizado
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
@@ -145,182 +160,90 @@ internal fun OnboardingStep1ProfileAndAttestation(
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-            verticalAlignment = Alignment.CenterVertically
+        TextButton(
+            onClick = onPickPhoto,
+            enabled = !isImportingPdf,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.minimumInteractiveComponentSize()
         ) {
-            TextButton(
-                onClick = onPickPhoto,
-                enabled = !isImportingPdf,
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(
-                    text = if (avatarBitmap != null) "Trocar foto" else "Escolher foto",
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            TextButton(
-                onClick = onSkipPhoto,
-                enabled = !isImportingPdf,
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(
-                    text = "Pular foto",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-
-        if (photoSkippedHint && avatarBitmap == null) {
             Text(
-                text = "Foto opcional pulada · você pode adicionar depois em Perfil.",
-                style = MaterialTheme.typography.labelSmall,
-                color = StatusAttendingGreen
+                text = if (avatarBitmap != null) "Trocar foto" else "Escolher foto",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 
-    // Atalho Rápido — Importar Atestado de Matrícula (PDF)
-    Surface(
+    // Botão enxuto para importar Atestado de Matrícula (PDF) + ícone 'i' informativo no canto
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        Column(
+        FilledTonalButton(
+            onClick = onImportAttestationPdf,
+            enabled = !isImportingPdf,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(CampusSpacing.Lg),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "ATALHO · ATESTADO DE MATRÍCULA",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Compatível com o Atestado de Matrícula em PDF (ex.: Minha UFOP) para preencher nome, matrícula, curso, disciplinas, prédios e grade horária. Disciplinas EAD são detectadas automaticamente e nenhum arquivo PDF fica salvo no aparelho.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FilledTonalButton(
-                onClick = onImportAttestationPdf,
-                enabled = !isImportingPdf,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = buttonMinHeight),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                if (isImportingPdf) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                    Text(
-                        text = "Lendo atestado em PDF...",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.PictureAsPdf,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                    Text(
-                        text = "Importar Atestado de Matrícula (PDF)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
-
-    // Card discreto — Restaurar backup criptografado (.ufopbackup)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !isImportingPdf, onClick = onRestoreBackup)
-                .padding(horizontal = 14.dp, vertical = CampusSpacing.Md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.LockReset,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Restaurar backup criptografado (.ufopbackup)",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Já tinha uma conta? Recupere todos os seus dados com sua senha.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-
-    if (statusMessage != null) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
+                .weight(1f)
+                .defaultMinSize(minHeight = buttonMinHeight),
             shape = CampusRadius.ControlShape,
-            color = if (isErrorStatus) {
-                StatusAbsentRed.copy(alpha = 0.12f)
-            } else {
-                StatusAttendingGreen.copy(alpha = 0.12f)
-            }
-        ) {
-            Text(
-                text = statusMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isErrorStatus) StatusAbsentRed else StatusAttendingGreen,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             )
+        ) {
+            if (isImportingPdf) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                Text(
+                    text = "Lendo atestado em PDF...",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.PictureAsPdf,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
+                Text(
+                    text = "Importar Atestado (PDF)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Surface(
+            onClick = { showAttestationInfoDialog = true },
+            modifier = Modifier
+                .defaultMinSize(minWidth = buttonMinHeight, minHeight = buttonMinHeight)
+                .size(buttonMinHeight)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Informações sobre o Atestado de Matrícula em PDF"
+                },
+            shape = CampusRadius.ControlShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = accentText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 
@@ -413,58 +336,133 @@ internal fun OnboardingStep1ProfileAndAttestation(
                 shape = RoundedCornerShape(18.dp)
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Seletor dropdown arredondado para Campus universitário
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.LocationOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
                 Text(
                     text = "Campus universitário",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-            }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                UFOP_CAMPUS_OPTIONS.forEach { campus ->
-                    val isSelected = selectedCampus == campus
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectCampus(campus) },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (campusMenuExpanded) 180f else 0f,
+                    animationSpec = CampusMotion.standardTween(reduceMotion),
+                    label = "CampusDropdownChevron"
+                )
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { campusMenuExpanded = !campusMenuExpanded },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                if (campusAnchorWidthPx != coords.size.width) {
+                                    campusAnchorWidthPx = coords.size.width
+                                }
                             }
-                        } else {
-                            null
-                        },
-                        label = {
-                            Text(
-                                text = campus,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        shape = RoundedCornerShape(22.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            .defaultMinSize(minHeight = maxOf(buttonMinHeight, 54.dp))
+                            .semantics {
+                                role = Role.DropdownList
+                                contentDescription = "Campus universitário: $selectedCampus. Toque para alterar."
+                            },
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (campusMenuExpanded) 1.5.dp else 1.dp,
+                            color = if (campusMenuExpanded) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
                         )
-                    )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocationOn,
+                                contentDescription = null,
+                                tint = accentText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = selectedCampus,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .rotate(chevronRotation)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = campusMenuExpanded,
+                        onDismissRequest = { campusMenuExpanded = false },
+                        modifier = if (campusAnchorWidthPx > 0) {
+                            Modifier.width(with(density) { campusAnchorWidthPx.toDp() })
+                        } else {
+                            Modifier
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        UFOP_CAMPUS_OPTIONS.forEach { campus ->
+                            val isSelected = selectedCampus == campus
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = campus,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) {
+                                            accentText
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocationOn,
+                                        contentDescription = null,
+                                        tint = if (isSelected) accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                trailingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Selecionado",
+                                            tint = accentText,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    onSelectCampus(campus)
+                                    campusMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -498,4 +496,43 @@ internal fun OnboardingStep1ProfileAndAttestation(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = CampusSpacing.Xs)
     )
+
+    if (showAttestationInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showAttestationInfoDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.PictureAsPdf,
+                    contentDescription = null,
+                    tint = accentText
+                )
+            },
+            title = {
+                Text(
+                    text = "Atestado de Matrícula (PDF)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Compatível com o Atestado de Matrícula em PDF emitido no Minha UFOP para preencher automaticamente nome, matrícula, curso, disciplinas, prédios e grade horária.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• Disciplinas EAD são detectadas automaticamente.\n• Privacidade: o arquivo PDF é lido apenas na memória e nunca fica salvo no aparelho.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAttestationInfoDialog = false }) {
+                    Text("Entendi")
+                }
+            }
+        )
+    }
 }

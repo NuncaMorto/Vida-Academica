@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
@@ -48,9 +48,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -77,6 +80,7 @@ import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.timetable.TimetableDisplayedHeaderState
 import br.ufop.campus.ui.timetable.TimetableModalScreen
 
 enum class StudiesSegment(val label: String) {
@@ -94,7 +98,8 @@ fun StudiesScreen(
     pendingTimetableFriendId: String? = null,
     onConsumeTimetableFriend: () -> Unit = {},
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
-    isTimetableVisibleInForeground: Boolean = selectedSegment == StudiesSegment.TIMETABLE
+    isTimetableVisibleInForeground: Boolean = selectedSegment == StudiesSegment.TIMETABLE,
+    onHeaderBoundsPositioned: ((Rect) -> Unit)? = null
 ) {
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
@@ -136,6 +141,7 @@ fun StudiesScreen(
     var addCourseNonce by rememberSaveable { mutableIntStateOf(0) }
     var addDeadlineNonce by rememberSaveable { mutableIntStateOf(0) }
     var shareTimetableNonce by rememberSaveable { mutableIntStateOf(0) }
+    var displayedTimetableHeader by remember { mutableStateOf<TimetableDisplayedHeaderState?>(null) }
 
     val headerSubtitle = when (selectedSegment) {
         StudiesSegment.SUBJECTS -> when (subjectsCount) {
@@ -148,7 +154,17 @@ fun StudiesScreen(
         } else {
             "Semestre $activeSemester · $pendingAssessmentsCount prazos pendentes"
         }
-        StudiesSegment.TIMETABLE -> "Semestre $activeSemester · Grade semanal ($timetableDaysCount dias)"
+        StudiesSegment.TIMETABLE -> {
+            val header = displayedTimetableHeader
+            val sem = header?.semester?.ifBlank { activeSemester } ?: activeSemester
+            val days = header?.daysCount ?: timetableDaysCount
+            val friend = header?.friendName?.takeIf { it.isNotBlank() }
+            if (friend != null) {
+                "Grade de $friend · $sem ($days dias)"
+            } else {
+                "Semestre $sem · Grade semanal ($days dias)"
+            }
+        }
     }
 
     Column(
@@ -173,6 +189,15 @@ fun StudiesScreen(
                     end = CampusSpacing.Xl,
                     top = if (a11y.largeTouchTargets) 14.dp else 10.dp,
                     bottom = CampusSpacing.Xs
+                )
+                .then(
+                    if (onHeaderBoundsPositioned != null) {
+                        Modifier.onGloballyPositioned { coords ->
+                            onHeaderBoundsPositioned(coords.boundsInRoot())
+                        }
+                    } else {
+                        Modifier
+                    }
                 ),
             verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) CampusSpacing.Md else CampusSpacing.Sm)
         ) {
@@ -201,7 +226,7 @@ fun StudiesScreen(
                     StudiesSegment.TIMETABLE -> {
                         {
                             StudiesHeaderActionButton(
-                                icon = Icons.Outlined.IosShare,
+                                icon = Icons.Outlined.Share,
                                 contentDescription = "Compartilhar grade",
                                 minTouchTarget = minTouchTarget,
                                 onClick = { shareTimetableNonce += 1 }
@@ -259,7 +284,8 @@ fun StudiesScreen(
                         initialFriendId = pendingTimetableFriendId,
                         onInitialFriendConsumed = onConsumeTimetableFriend,
                         shareTriggerNonce = shareTimetableNonce,
-                        onShareTriggerConsumed = { shareTimetableNonce = 0 }
+                        onShareTriggerConsumed = { shareTimetableNonce = 0 },
+                        onDisplayedHeaderChanged = { displayedTimetableHeader = it }
                     )
                 }
             }
@@ -373,69 +399,38 @@ private fun StudiesSegmentedSelector(
         label = "StudiesSegmentPillScale"
     )
 
-    val pillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
+    val visualPillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
+    val trackPadding = 4.dp
+    val visualTrackHeight = visualPillHeight + trackPadding * 2
+    val interactiveHeight = maxOf(minTouchTarget.coerceAtLeast(48.dp), visualTrackHeight)
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = CampusRadius.ChipShape,
-        color = trackBg,
-        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(interactiveHeight),
+        contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(
+        val gapDp = CampusSpacing.Xs
+        val gapPx = with(density) { gapDp.toPx() }
+        val padPx = with(density) { trackPadding.toPx() }
+        val innerWidthPx = (constraints.maxWidth.toFloat() - padPx * 2f).coerceAtLeast(0f)
+        val slotWidthPx = ((innerWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
+        val slotWidthDp = with(density) { slotWidthPx.toDp() }
+        val rtlSign = if (isRtl) -1f else 1f
+
+        // Fundo visual compacto da pílula segmentada (sem inflar altura visual quando alvos grandes está desligado)
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp)
+                .height(visualTrackHeight),
+            shape = CampusRadius.ChipShape,
+            color = trackBg,
+            border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
         ) {
-            val gapDp = CampusSpacing.Xs
-            val gapPx = with(density) { gapDp.toPx() }
-            val totalWidthPx = constraints.maxWidth.toFloat()
-            val slotWidthPx = ((totalWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
-            val slotWidthDp = with(density) { slotWidthPx.toDp() }
-            val rtlSign = if (isRtl) -1f else 1f
-
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(pillHeight)
-                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
-                        val stepPx = slotWidthPx + gapPx
-                        if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
-                        fun computeIndexFloat(x: Float): Float {
-                            val visualX = if (isRtl) totalWidthPx - x else x
-                            return ((visualX - slotWidthPx / 2f) / stepPx)
-                                .coerceIn(0f, (segmentCount - 1).toFloat())
-                        }
-                        detectHorizontalDragGestures(
-                            onDragStart = { startOffset ->
-                                val idxFloat = computeIndexFloat(startOffset.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
-                                dragIndexFloat = idxFloat
-                                hoveredIndex = idx
-                                isDragging = true
-                                if (segments[idx] != currentSelectedSegment) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val idxFloat = computeIndexFloat(change.position.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
-                                dragIndexFloat = idxFloat
-                                if (idx != hoveredIndex) {
-                                    hoveredIndex = idx
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onDragEnd = {
-                                val targetSegment = segments[hoveredIndex.coerceIn(0, segmentCount - 1)]
-                                isDragging = false
-                                currentOnSelectSegment(targetSegment)
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                            }
-                        )
-                    }
+                    .fillMaxSize()
+                    .padding(trackPadding)
             ) {
                 Box(
                     modifier = Modifier
@@ -451,52 +446,98 @@ private fun StudiesSegmentedSelector(
                         .clip(CampusRadius.ChipShape)
                         .background(pillBg)
                 )
+            }
+        }
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(gapDp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    segments.forEach { segment ->
-                        val isVisuallySelected = visualSelectedSegment == segment
-                        val isSemanticallySelected = selectedSegment == segment
-                        val itemColor by animateColorAsState(
-                            targetValue = if (isVisuallySelected) {
-                                selectedContentColor
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = if (reduceMotion) snap() else spring(),
-                            label = "StudiesSegmentContent_${segment.name}"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .minimumInteractiveComponentSize()
-                                .clip(CampusRadius.ChipShape)
-                                .semantics {
-                                    selected = isSemanticallySelected
-                                    contentDescription = "Seção ${segment.label}"
-                                }
-                                .clickable(
-                                    role = Role.Tab,
-                                    onClick = { onSelectSegment(segment) }
-                                )
-                                .padding(horizontal = CampusSpacing.Sm),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = segment.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = itemColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+        // Camada interativa com alvo tátil real >= 48dp (arraste horizontal + toque por aba)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = trackPadding)
+                .pointerInput(innerWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
+                    val stepPx = slotWidthPx + gapPx
+                    if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
+                    fun computeIndexFloat(x: Float): Float {
+                        val visualX = if (isRtl) innerWidthPx - x else x
+                        return ((visualX - slotWidthPx / 2f) / stepPx)
+                            .coerceIn(0f, (segmentCount - 1).toFloat())
+                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { startOffset ->
+                            val idxFloat = computeIndexFloat(startOffset.x)
+                            val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                            dragIndexFloat = idxFloat
+                            hoveredIndex = idx
+                            isDragging = true
+                            if (segments[idx] != currentSelectedSegment) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val idxFloat = computeIndexFloat(change.position.x)
+                            val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                            dragIndexFloat = idxFloat
+                            if (idx != hoveredIndex) {
+                                hoveredIndex = idx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = {
+                            val targetSegment = segments[hoveredIndex.coerceIn(0, segmentCount - 1)]
+                            isDragging = false
+                            currentOnSelectSegment(targetSegment)
+                        },
+                        onDragCancel = {
+                            isDragging = false
                         }
+                    )
+                }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gapDp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                segments.forEach { segment ->
+                    val isVisuallySelected = visualSelectedSegment == segment
+                    val isSemanticallySelected = selectedSegment == segment
+                    val itemColor by animateColorAsState(
+                        targetValue = if (isVisuallySelected) {
+                            selectedContentColor
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = if (reduceMotion) snap() else spring(),
+                        label = "StudiesSegmentContent_${segment.name}"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .minimumInteractiveComponentSize()
+                            .clip(CampusRadius.ChipShape)
+                            .semantics {
+                                selected = isSemanticallySelected
+                                contentDescription = "Seção ${segment.label}"
+                            }
+                            .clickable(
+                                role = Role.Tab,
+                                onClick = { onSelectSegment(segment) }
+                            )
+                            .padding(horizontal = CampusSpacing.Sm),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = segment.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = itemColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

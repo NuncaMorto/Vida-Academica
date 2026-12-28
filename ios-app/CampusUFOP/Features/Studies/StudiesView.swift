@@ -124,6 +124,7 @@ public struct StudiesView: View {
                     headerSection
                     segmentPickerBar
                 }
+                .guidedTourTarget(.studiesHeader)
                 .padding(.horizontal, CampusSpacing.xl)
                 .padding(.top, CampusSpacing.lg)
 

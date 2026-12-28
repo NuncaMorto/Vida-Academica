@@ -1,221 +1,235 @@
 import SwiftUI
 
-internal enum OnboardingSetupMethod: String, CaseIterable {
-    case certificate = "Atestado (PDF)"
-    case manual = "Manual"
-    case backup = "Backup"
-}
-
-// MARK: - Step 1: Identidade, Atestado e Backup
+// MARK: - Step 1: Cadastro & Atestado (#01, #02, #05, #06, #07, #08, #09)
 
 internal struct OnboardingStep1View: View {
     @Bindable var store: CampusStore
     @Bindable var appearance: CampusAppearanceController
-    @Binding var setupMethod: OnboardingSetupMethod
     @Binding var manualName: String
     @Binding var manualRegistration: String
     @Binding var manualCourseName: String
     @Binding var manualCampus: String
     let importedCourses: [DisciplineSummaryCard]
-    let certificateStatusText: String?
-    let step1Error: String?
     let accent: Color
     let highContrast: Bool
     let onSelectCertificate: () -> Void
     let onContinueToSyllabi: () -> Void
     let onSaveManualAndContinue: () -> Void
-    let onSelectBackup: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var showCertificateInfoAlert: Bool = false
+
+    private let campusOptions: [String] = ["Ouro Preto", "Mariana", "João Monlevade"]
 
     var body: some View {
+        let minTouch = appearance.accessibility.minTouchHeight
+        let accessibleAccent = CampusTheme.accessibleTextColor(
+            accent,
+            scheme: colorScheme,
+            accent: appearance.accentColor
+        )
+
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Bem-vindo ao Vida Acadêmica")
-                    .font(CampusTheme.font(size: 26, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+            // #08: Título direto e limpo, sem subtítulo longo abaixo
+            Text("Bem-vindo ao Vida Acadêmica")
+                .font(CampusTheme.font(size: 26, weight: .bold))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                .accessibilityAddTraits(.isHeader)
 
-                Text("Importe seu Atestado de Matrícula (PDF), configure manualmente ou restaure um backup criptografado.")
-                    .font(CampusTheme.font(size: 14))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            // #06: Bloco enxuto do Atestado de Matrícula (botão limpo + ícone 'i' no canto)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "doc.text.magnifyingglass")
+                        .font(CampusTheme.iconFont(size: 19, weight: .semibold))
+                        .foregroundStyle(accessibleAccent)
+                        .accessibilityHidden(true)
 
-                Text("Aplicativo independente para estudantes, sem vínculo oficial ou afiliação com a UFOP.")
-                    .font(CampusTheme.font(size: 12))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-            }
+                    Text("Atestado de Matrícula (PDF)")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
 
-            Picker("Método de cadastro", selection: $setupMethod) {
-                ForEach(OnboardingSetupMethod.allCases, id: \.self) { method in
-                    Text(method.rawValue).tag(method)
-                }
-            }
-            .pickerStyle(.segmented)
+                    Spacer(minLength: 4)
 
-            if let step1Error {
-                let errorTone = CampusSemanticColors.critical(for: colorScheme)
-                Text(step1Error)
-                    .font(CampusTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(errorTone)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(errorTone.opacity(0.14)))
-            }
-
-            switch setupMethod {
-            case .certificate:
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "doc.text.magnifyingglass")
-                            .font(CampusTheme.iconFont(size: 22))
-                            .foregroundStyle(accent)
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Atestado de Matrícula (PDF)")
-                                .font(CampusTheme.font(size: 15, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            Text("O PDF é lido localmente em memória e descartado logo em seguida. Disciplinas EAD e salas do ICEB / Bloco de Salas são detectadas automaticamente.")
-                                .font(CampusTheme.font(size: 12))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        }
-                    }
-
-                    LiquidGlassPrimaryButton(
-                        tint: accent,
-                        foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                        minHeight: appearance.accessibility.minTouchHeight
-                    ) {
-                        onSelectCertificate()
+                    Button {
+                        showCertificateInfoAlert = true
                     } label: {
-                        Label("Selecionar Atestado (PDF)", systemImage: "arrow.up.doc.fill")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
+                        Image(systemName: "info.circle")
+                            .font(CampusTheme.iconFont(size: 18, weight: .semibold))
+                            .foregroundStyle(accessibleAccent)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Informações sobre o Atestado de Matrícula")
+                }
 
-                    if let certificateStatusText {
-                        Text(certificateStatusText)
-                            .font(CampusTheme.font(size: 13, weight: .semibold))
-                            .foregroundStyle(accent)
-                    }
+                LiquidGlassPrimaryButton(
+                    tint: accent,
+                    foreground: appearance.accentColor.onPrimary(for: colorScheme),
+                    minHeight: minTouch
+                ) {
+                    onSelectCertificate()
+                } label: {
+                    Label("Importar Atestado (PDF)", systemImage: "arrow.up.doc.fill")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                }
 
-                    if !importedCourses.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(importedCourses) { disc in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(disc.code) · \(disc.name)")
-                                            .font(CampusTheme.font(size: 13, weight: .bold))
-                                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                                        Text(store.isCourseEad(disc.id) ? "A distância (EAD) · \(disc.workloadHours)h" : "\(disc.location) · \(disc.workloadHours)h")
-                                            .font(CampusTheme.tabularFont(size: 11, weight: .regular))
-                                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                                    }
-                                    Spacer()
-                                    if store.isCourseEad(disc.id) {
-                                        Text("EAD")
-                                            .font(CampusTheme.font(size: 10, weight: .bold))
-                                            .foregroundStyle(CampusTheme.mathBlue)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 3)
-                                            .background(Capsule().fill(CampusTheme.selectedPillBackground(for: colorScheme)))
-                                    }
+                if !importedCourses.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(importedCourses) { disc in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(disc.code) · \(disc.name)")
+                                        .font(CampusTheme.font(size: 13, weight: .bold))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                                    Text(store.isCourseEad(disc.id) ? "A distância (EAD) · \(disc.workloadHours)h" : "\(disc.location) · \(disc.workloadHours)h")
+                                        .font(CampusTheme.tabularFont(size: 11, weight: .regular))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                                 }
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast)))
+                                Spacer()
+                                if store.isCourseEad(disc.id) {
+                                    Text("EAD")
+                                        .font(CampusTheme.font(size: 10, weight: .bold))
+                                        .foregroundStyle(CampusTheme.mathBlue)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Capsule().fill(CampusTheme.selectedPillBackground(for: colorScheme, accent: appearance.accentColor)))
+                                }
                             }
-                        }
-
-                        LiquidGlassPrimaryButton(
-                            tint: accent,
-                            foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                            minHeight: appearance.accessibility.minTouchHeight
-                        ) {
-                            onContinueToSyllabi()
-                        } label: {
-                            Label("Continuar para Planos de Ensino", systemImage: "arrow.right")
-                                .font(CampusTheme.font(size: 15, weight: .bold))
+                            .padding(10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                            )
                         }
                     }
                 }
-                .padding(18)
-                .liquidGlassCard(tint: accent, highContrast: highContrast)
+            }
+            .padding(16)
+            .liquidGlassCard(cornerRadius: 22, tint: accent, highContrast: highContrast)
 
-            case .manual:
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Configure seu perfil e adicione suas disciplinas depois (com nome de professor opcional).")
-                        .font(CampusTheme.font(size: 13))
+            // Formulário de perfil acadêmico (#01, #02, #05 sem card de backup, #09 sem "Pular foto")
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Seus dados acadêmicos")
+                    .font(CampusTheme.font(size: 15, weight: .bold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+
+                OnboardingTextField(
+                    title: "Nome completo",
+                    placeholder: "Ex.: Lucas Almeida",
+                    text: $manualName,
+                    highContrast: highContrast,
+                    accentColor: appearance.accentColor,
+                    minTouchHeight: minTouch
+                )
+
+                OnboardingTextField(
+                    title: "Matrícula (opcional)",
+                    placeholder: "Ex.: 24.2.1165",
+                    text: $manualRegistration,
+                    highContrast: highContrast,
+                    accentColor: appearance.accentColor,
+                    minTouchHeight: minTouch
+                )
+
+                // #01: Campo de Curso + Matriz identificada + Selecionar dos 54 cursos em largura total
+                OnboardingCourseSelectorBlock(
+                    courseName: $manualCourseName,
+                    campusName: $manualCampus,
+                    accentColor: appearance.accentColor,
+                    highContrast: highContrast,
+                    minTouchHeight: minTouch
+                )
+
+                // #02: Seletor de Campus universitário em dropdown arredondado
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Campus universitário")
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
-                    OnboardingTextField(title: "Nome completo", placeholder: "Ex.: Lucas Almeida", text: $manualName, highContrast: highContrast)
-                    OnboardingTextField(title: "Matrícula (opcional)", placeholder: "Ex.: 24.2.1165", text: $manualRegistration, highContrast: highContrast)
-
-                    if !UfopCurriculumCatalog.allCourses.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Curso")
-                                .font(CampusTheme.font(size: 13, weight: .semibold))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-
-                            Picker("Curso", selection: $manualCourseName) {
-                                ForEach(UfopCurriculumCatalog.allCourses) { course in
-                                    Text("\(course.name) (\(course.campus))").tag(course.name)
+                    Menu {
+                        ForEach(campusOptions, id: \.self) { campus in
+                            Button {
+                                manualCampus = campus
+                            } label: {
+                                if manualCampus == campus {
+                                    Label(campus, systemImage: "checkmark")
+                                } else {
+                                    Text(campus)
                                 }
                             }
-                            .pickerStyle(.menu)
-                            .tint(accent)
                         }
-                    } else {
-                        OnboardingTextField(title: "Curso", placeholder: "Ex.: Ciência da Computação", text: $manualCourseName, highContrast: highContrast)
-                    }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "mappin.and.ellipse")
+                                .font(CampusTheme.iconFont(size: 15, weight: .semibold))
+                                .foregroundStyle(accessibleAccent)
+                                .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Campus")
-                            .font(CampusTheme.font(size: 13, weight: .semibold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        Picker("Campus", selection: $manualCampus) {
-                            Text("Ouro Preto").tag("Ouro Preto")
-                            Text("Mariana").tag("Mariana")
-                            Text("João Monlevade").tag("João Monlevade")
+                            Text(manualCampus.isEmpty ? "Ouro Preto" : manualCampus)
+                                .font(CampusTheme.font(size: 15, weight: .medium))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+
+                            Spacer(minLength: 8)
+
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                                .foregroundStyle(accessibleAccent)
+                                .accessibilityHidden(true)
                         }
-                        .pickerStyle(.segmented)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: minTouch)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(
+                                    highContrast
+                                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true)
+                                        : accent.opacity(colorScheme == .dark ? 0.24 : 0.14),
+                                    lineWidth: highContrast ? 1.5 : 1
+                                )
+                        )
                     }
+                    .accessibilityLabel("Campus universitário: \(manualCampus)")
+                }
 
-                    LiquidGlassPrimaryButton(
-                        tint: accent,
-                        foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                        minHeight: appearance.accessibility.minTouchHeight
-                    ) {
+                LiquidGlassPrimaryButton(
+                    tint: accent,
+                    foreground: appearance.accentColor.onPrimary(for: colorScheme),
+                    minHeight: minTouch
+                ) {
+                    if importedCourses.isEmpty {
                         onSaveManualAndContinue()
-                    } label: {
-                        Label("Continuar para Personalização", systemImage: "arrow.right")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
+                    } else {
+                        onContinueToSyllabi()
                     }
+                } label: {
+                    Label(
+                        importedCourses.isEmpty ? "Continuar para Personalização" : "Continuar para Planos de Ensino",
+                        systemImage: "arrow.right"
+                    )
+                    .font(CampusTheme.font(size: 15, weight: .bold))
                 }
-                .padding(18)
-                .liquidGlassCard(tint: accent, highContrast: highContrast)
-
-            case .backup:
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Importe um arquivo `.ufopbackup` criptografado gerado anteriormente neste aparelho ou no Android.")
-                        .font(CampusTheme.font(size: 13))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-
-                    LiquidGlassPrimaryButton(
-                        tint: accent,
-                        foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                        minHeight: appearance.accessibility.minTouchHeight
-                    ) {
-                        onSelectBackup()
-                    } label: {
-                        Label("Selecionar arquivo .ufopbackup", systemImage: "key.fill")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
-                    }
-                }
-                .padding(18)
-                .liquidGlassCard(tint: accent, highContrast: highContrast)
+                .padding(.top, 4)
             }
+            .padding(16)
+            .liquidGlassCard(cornerRadius: 22, tint: accent, highContrast: highContrast)
+        }
+        .alert("Atestado de Matrícula (PDF)", isPresented: $showCertificateInfoAlert) {
+            Button("Entendi", role: .cancel) {}
+        } message: {
+            Text("O PDF é processado localmente em memória no seu aparelho e descartado logo em seguida. Disciplinas presenciais, EAD, horários e salas do ICEB / Bloco de Salas são preenchidos automaticamente.")
         }
     }
 }
 
-// MARK: - Step 2: Planos de Ensino
+// MARK: - Step 2: Planos de Ensino (#11)
 
 internal struct OnboardingStep2View: View {
     let courses: [DisciplineSummaryCard]
@@ -235,10 +249,13 @@ internal struct OnboardingStep2View: View {
                 Text("Planos de Ensino (Opcional)")
                     .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .accessibilityAddTraits(.isHeader)
 
-                Text("Envie o PDF do plano de ensino em cada disciplina correspondente. O app valida se é o plano correto e verifica divisão de notas e datas.")
+                // #11: Subtítulo único conciso (sem caixa separada de contagem de disciplinas)
+                Text("Envie os planos em PDF para importar docente, critérios e datas. Se faltar alguma disciplina, você pode cadastrá-la e enviar os planos depois.")
                     .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             ForEach(courses) { disc in
@@ -272,6 +289,7 @@ internal struct OnboardingStep2View: View {
                                 .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
                         }
                         .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouchHeight)
                     }
 
                     if let report {
@@ -332,7 +350,7 @@ internal struct OnboardingStep2View: View {
     }
 }
 
-// MARK: - Step 3: Personalização & Acessibilidade Prompt
+// MARK: - Step 3: Personalização & Acessibilidade Prompt (#12)
 
 internal struct OnboardingStep3View: View {
     @Bindable var appearance: CampusAppearanceController
@@ -342,15 +360,23 @@ internal struct OnboardingStep3View: View {
     let onFinish: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var effectiveReduceMotion: Bool {
+        systemReduceMotion || appearance.accessibility.reduceMotion
+    }
 
     var body: some View {
+        let minTouch = appearance.accessibility.minTouchHeight
+
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Personalização")
                     .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .accessibilityAddTraits(.isHeader)
 
-                Text("Escolha tema claro ou escuro e uma das 9 cores de destaque. Você poderá alterar tudo em Perfil → Configurações.")
+                Text("Escolha tema claro ou escuro e uma das \(CampusAccentColor.allCases.count) cores de destaque. Você poderá alterar tudo em Perfil → Configurações.")
                     .font(CampusTheme.font(size: 14))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
@@ -360,12 +386,45 @@ internal struct OnboardingStep3View: View {
                     .font(CampusTheme.font(size: 14, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
-                Picker("Modo", selection: $appearance.appearanceModeRaw) {
-                    Text("Sistema").tag("system")
-                    Text("Claro").tag("light")
-                    Text("Escuro").tag("dark")
+                // #12: Cards animados de Modo Claro / Escuro / Sistema respeitando reduceMotion
+                HStack(spacing: 10) {
+                    OnboardingThemeModeCard(
+                        title: "Claro",
+                        systemImage: "sun.max.fill",
+                        isSelected: appearance.appearanceModeRaw == "light",
+                        accentColor: appearance.accentColor,
+                        highContrast: highContrast,
+                        reduceMotion: effectiveReduceMotion,
+                        minTouchHeight: minTouch
+                    ) {
+                        selectAppearanceMode("light")
+                    }
+
+                    OnboardingThemeModeCard(
+                        title: "Escuro",
+                        systemImage: "moon.stars.fill",
+                        isSelected: appearance.appearanceModeRaw == "dark",
+                        accentColor: appearance.accentColor,
+                        highContrast: highContrast,
+                        reduceMotion: effectiveReduceMotion,
+                        minTouchHeight: minTouch
+                    ) {
+                        selectAppearanceMode("dark")
+                    }
+
+                    OnboardingThemeModeCard(
+                        title: "Sistema",
+                        systemImage: "circle.lefthalf.filled",
+                        isSelected: appearance.appearanceModeRaw == "system",
+                        accentColor: appearance.accentColor,
+                        highContrast: highContrast,
+                        reduceMotion: effectiveReduceMotion,
+                        minTouchHeight: minTouch
+                    ) {
+                        selectAppearanceMode("system")
+                    }
                 }
-                .pickerStyle(.segmented)
+                .animation(effectiveReduceMotion ? nil : .snappy(duration: 0.28), value: appearance.appearanceModeRaw)
 
                 Text("Cor principal")
                     .font(CampusTheme.font(size: 14, weight: .bold))
@@ -401,7 +460,7 @@ internal struct OnboardingStep3View: View {
                         Text("Sim, configurar agora")
                             .font(CampusTheme.font(size: 13, weight: .bold))
                             .foregroundStyle(accent)
-                            .frame(maxWidth: .infinity, minHeight: appearance.accessibility.minTouchHeight)
+                            .frame(maxWidth: .infinity, minHeight: minTouch)
                             .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
                     }
                     .buttonStyle(.plain)
@@ -409,7 +468,7 @@ internal struct OnboardingStep3View: View {
                     LiquidGlassPrimaryButton(
                         tint: accent,
                         foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                        minHeight: appearance.accessibility.minTouchHeight
+                        minHeight: minTouch
                     ) {
                         onFinish()
                     } label: {
@@ -420,6 +479,16 @@ internal struct OnboardingStep3View: View {
             }
             .padding(16)
             .liquidGlassCard(tint: accent, highContrast: highContrast)
+        }
+    }
+
+    private func selectAppearanceMode(_ mode: String) {
+        if effectiveReduceMotion {
+            appearance.appearanceModeRaw = mode
+        } else {
+            withAnimation(.snappy(duration: 0.28)) {
+                appearance.appearanceModeRaw = mode
+            }
         }
     }
 }
@@ -440,6 +509,7 @@ internal struct OnboardingStep4View: View {
                 Text("Acessibilidade")
                     .font(CampusTheme.font(size: 24, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .accessibilityAddTraits(.isHeader)
 
                 Text("Ajuste conforme sua preferência visual e motora.")
                     .font(CampusTheme.font(size: 14))

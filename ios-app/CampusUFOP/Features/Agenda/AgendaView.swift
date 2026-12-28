@@ -74,6 +74,7 @@ public struct AgendaView: View {
                         HStack(alignment: .top, spacing: 22) {
                             VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                                 headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                                    .guidedTourTarget(.todayHeader)
                                     .id("agenda_header")
 
                                 weekStripCard(overview: overview, termBanner: termBanner)
@@ -104,6 +105,7 @@ public struct AgendaView: View {
                     } else {
                         LazyVStack(alignment: .leading, spacing: CampusSpacing.lg) {
                             headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                                .guidedTourTarget(.todayHeader)
                                 .id("agenda_header")
 
                             weekStripCard(overview: overview, termBanner: termBanner)

@@ -1,6 +1,12 @@
 package br.ufop.campus.ui.navigation
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -71,6 +77,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     largeTouchTargets: Boolean,
     reduceMotion: Boolean,
     tabBounds: Map<CampusTab, Rect>,
+    studiesTopBannerBounds: Rect? = null,
     onDismissDynamicGridModal: () -> Unit,
     onDismissSemesterPlannerModal: () -> Unit,
     onDismissCurriculumMatrixModal: () -> Unit,
@@ -86,6 +93,7 @@ internal fun BoxScope.CampusNavigationOverlays(
     onDismissIncomingError: () -> Unit,
     onOpenSurveyPopup: (CommunitySurvey) -> Unit,
     onDismissSurveyPopup: (CommunitySurvey) -> Unit,
+    onAutoDismissSurveyPopup: (CommunitySurvey) -> Unit = onDismissSurveyPopup,
     onDismissSurveySheet: () -> Unit,
     onRequestCompleteRaForSurvey: () -> Unit
 ) {
@@ -146,9 +154,15 @@ internal fun BoxScope.CampusNavigationOverlays(
         )
     }
 
-    if (shouldShowGuidedTour) {
+    AnimatedVisibility(
+        visible = shouldShowGuidedTour,
+        enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(220)),
+        exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(220)),
+        modifier = Modifier.fillMaxSize()
+    ) {
         GuidedTourOverlay(
             tabBounds = tabBounds,
+            topBannerBounds = studiesTopBannerBounds,
             onSelectTabWithSegment = onSelectTabWithSegment,
             onFinish = onFinishGuidedTour
         )
@@ -197,7 +211,7 @@ internal fun BoxScope.CampusNavigationOverlays(
         modifier = Modifier
             .align(Alignment.TopCenter)
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 
     if (isUpdateDialogOpen) {
@@ -235,10 +249,11 @@ internal fun BoxScope.CampusNavigationOverlays(
         reduceMotion = reduceMotion,
         onRespond = onOpenSurveyPopup,
         onDismiss = onDismissSurveyPopup,
+        onAutoDismiss = onAutoDismissSurveyPopup,
         modifier = Modifier
             .align(Alignment.TopCenter)
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
     )
 
     if (activeSurveySheet != null) {

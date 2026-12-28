@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Medalhão vinho dimensionado (~42u) para coincidir visualmente com o CampusBrandMedallion (80–84dp) -->
+    <path android:pathData="M44,33 L64,33 A11,11 0 0,1 75,44 L75,64 A11,11 0 0,1 64,75 L44,75 A11,11 0 0,1 33,64 L33,44 A11,11 0 0,1 44,33 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="33"
+                android:endX="54"
+                android:endY="75"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF8C1D35" />
+                <item android:offset="1.0" android:color="#FF6D1428" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Arco oficial Vida Acadêmica centralizado proporcionalmente no medalhão -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.49"
+        android:scaleY="0.49">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M53.2,30.0 C42.5,30.2 35.0,39.0 35.0,49.8 L35.0,75.5 C35.0,77.2 36.6,78.1 38.0,77.3 L44.6,73.5 C45.8,72.8 46.5,71.5 46.5,70.0 L46.5,43.2 C46.5,36.2 49.4,31.2 53.2,30.0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M56.2,30.2 C65.8,31.2 73.0,39.2 73.0,49.4 C72.2,44.6 67.8,42.2 61.2,42.2 L49.2,42.2 C49.4,35.8 52.4,31.2 56.2,30.2 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M61.5,44.8 C67.5,44.8 71.6,47.0 73.0,51.8 L73.0,75.5 C73.0,77.2 71.4,78.1 70.0,77.3 L63.4,73.5 C62.2,72.8 61.5,71.5 61.5,70.0 L61.5,44.8 Z" />
+    </group>
+</vector>

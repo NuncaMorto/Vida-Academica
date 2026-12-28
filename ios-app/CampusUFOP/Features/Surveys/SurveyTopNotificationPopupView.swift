@@ -14,8 +14,13 @@ public struct SurveyTopNotificationPopupView: View {
     public let onDismiss: (CommunitySurvey) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var armed: Bool = false
     @State private var dragOffsetY: CGFloat = 0
+    @State private var isDraggingBanner: Bool = false
+    @State private var autoDismissedSurveyIds: Set<String> = []
+
+    private static let autoDismissDelayNanoseconds: UInt64 = 7_000_000_000
 
     public init(
         survey: CommunitySurvey?,
@@ -39,8 +44,13 @@ public struct SurveyTopNotificationPopupView: View {
         self.onDismiss = onDismiss
     }
 
+    private var effectiveReduceMotion: Bool {
+        reduceMotion || systemReduceMotion
+    }
+
     private var shouldShow: Bool {
-        visible && armed && survey != nil
+        guard visible, armed, let activeSurvey = survey else { return false }
+        return !autoDismissedSurveyIds.contains(activeSurvey.id)
     }
 
     public var body: some View {
@@ -58,6 +68,7 @@ public struct SurveyTopNotificationPopupView: View {
                 .gesture(
                     DragGesture(minimumDistance: 8)
                         .onChanged { value in
+                            isDraggingBanner = true
                             if value.translation.height < 0 {
                                 dragOffsetY = max(value.translation.height, -96)
                             } else {
@@ -65,11 +76,12 @@ public struct SurveyTopNotificationPopupView: View {
                             }
                         }
                         .onEnded { value in
+                            isDraggingBanner = false
                             if value.translation.height < -32 {
                                 dragOffsetY = 0
                                 onDismiss(activeSurvey)
                             } else {
-                                if reduceMotion {
+                                if effectiveReduceMotion {
                                     dragOffsetY = 0
                                 } else {
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
@@ -80,27 +92,37 @@ public struct SurveyTopNotificationPopupView: View {
                         }
                 )
                 .transition(
-                    reduceMotion
+                    effectiveReduceMotion
                         ? .opacity
                         : .move(edge: .top).combined(with: .opacity)
                 )
             }
         }
         .animation(
-            reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82),
+            effectiveReduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82),
             value: shouldShow
         )
-        .task(id: "\(survey?.id ?? "")_\(visible)") {
-            if survey != nil && visible {
-                if !reduceMotion {
+        .task(id: "\(survey?.id ?? "")_\(visible)_\(isDraggingBanner)") {
+            guard let activeSurvey = survey, visible else {
+                armed = false
+                return
+            }
+            guard !autoDismissedSurveyIds.contains(activeSurvey.id) else {
+                armed = false
+                return
+            }
+            if !armed {
+                if !effectiveReduceMotion {
                     try? await Task.sleep(nanoseconds: 380_000_000)
                 }
-                if !Task.isCancelled {
-                    armed = true
-                }
-            } else {
-                armed = false
+                guard !Task.isCancelled else { return }
+                armed = true
             }
+            // #16: Recolhe automaticamente após ~7s sem ocultar a pesquisa de Perfil -> Pesquisas
+            guard !isDraggingBanner else { return }
+            try? await Task.sleep(nanoseconds: Self.autoDismissDelayNanoseconds)
+            guard !Task.isCancelled else { return }
+            autoDismissedSurveyIds.insert(activeSurvey.id)
         }
     }
 
@@ -112,7 +134,10 @@ public struct SurveyTopNotificationPopupView: View {
         let questionsLabel = activeSurvey.questions.count == 1
             ? "1 pergunta"
             : "\(activeSurvey.questions.count) perguntas"
-        let extraLabel = pendingCount > 1 ? " · +\(pendingCount - 1) ativa(s)" : ""
+        let extraCount = pendingCount - 1
+        let extraLabel = extraCount > 0
+            ? (extraCount == 1 ? " · +1 ativa" : " · +\(extraCount) ativas")
+            : ""
         let surfaceBg = CampusTheme.cardBackground(
             for: colorScheme,
             highContrast: highContrast,

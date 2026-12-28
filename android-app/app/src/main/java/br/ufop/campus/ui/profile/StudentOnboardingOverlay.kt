@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +31,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -43,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +65,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,11 +85,16 @@ import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -101,7 +115,7 @@ fun StudentOnboardingOverlay(
 
     val initialProfile = remember { repository.getStudentProfile() }
 
-    var currentStep by rememberSaveable { mutableStateOf(OnboardingStep.PROFILE_AND_ATTESTATION) }
+    var currentStep by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
     val bodyScrollState = rememberScrollState()
 
     LaunchedEffect(currentStep) {
@@ -126,13 +140,25 @@ fun StudentOnboardingOverlay(
     }
     var avatarPath by rememberSaveable { mutableStateOf(initialProfile.avatarPath) }
     var avatarRevision by remember { mutableIntStateOf(0) }
-    var photoSkippedHint by remember { mutableStateOf(false) }
     var importedCoursesCount by rememberSaveable { mutableIntStateOf(0) }
 
     var isImportingPdf by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var statusMessageNonce by remember { mutableIntStateOf(0) }
+    var lastToastMessage by remember { mutableStateOf("") }
+    var lastToastIsError by remember { mutableStateOf(false) }
     var isErrorStatus by remember { mutableStateOf(false) }
     var identifiedCourse by remember { mutableStateOf<UfopCourseCurriculum?>(null) }
+
+    LaunchedEffect(statusMessage, statusMessageNonce) {
+        val activeMsg = statusMessage ?: return@LaunchedEffect
+        lastToastMessage = activeMsg
+        lastToastIsError = isErrorStatus
+        delay(if (isErrorStatus) 5000L else 4000L)
+        if (statusMessage == activeMsg) {
+            statusMessage = null
+        }
+    }
 
     // Estado de restauração de backup criptografado (.ufopbackup)
     var pendingBackupUri by remember { mutableStateOf<Uri?>(null) }
@@ -155,14 +181,15 @@ fun StudentOnboardingOverlay(
 
     fun goToPreviousStep() {
         currentStep = when (currentStep) {
-            OnboardingStep.PROFILE_AND_ATTESTATION -> OnboardingStep.PROFILE_AND_ATTESTATION
+            OnboardingStep.WELCOME -> OnboardingStep.WELCOME
+            OnboardingStep.PROFILE_AND_ATTESTATION -> OnboardingStep.WELCOME
             OnboardingStep.SYLLABUS_UPLOAD -> OnboardingStep.PROFILE_AND_ATTESTATION
             OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION -> OnboardingStep.SYLLABUS_UPLOAD
             OnboardingStep.ACCESSIBILITY_SETUP -> OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION
         }
     }
 
-    BackHandler(enabled = currentStep != OnboardingStep.PROFILE_AND_ATTESTATION) {
+    BackHandler(enabled = currentStep != OnboardingStep.WELCOME) {
         goToPreviousStep()
     }
 
@@ -238,12 +265,12 @@ fun StudentOnboardingOverlay(
             if (savedPath != null) {
                 avatarPath = savedPath
                 avatarRevision += 1
-                photoSkippedHint = false
                 isErrorStatus = false
                 statusMessage = null
             } else {
                 isErrorStatus = true
                 statusMessage = "Não foi possível carregar a imagem selecionada."
+                statusMessageNonce += 1
             }
         }
     }
@@ -324,9 +351,11 @@ fun StudentOnboardingOverlay(
                 syllabusRefreshTick += 1
                 isErrorStatus = false
                 statusMessage = "Atestado importado ($count disciplinas, incluindo detecção automática de EAD)! Revise seus dados e toque em \"Continuar\"."
+                statusMessageNonce += 1
             }.onFailure { error ->
                 isErrorStatus = true
                 statusMessage = error.message ?: "Erro ao ler o Atestado de Matrícula (PDF)."
+                statusMessageNonce += 1
             }
         }
     }
@@ -399,39 +428,51 @@ fun StudentOnboardingOverlay(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-        ) {
-            // Barra superior de progresso do Wizard (4 etapas)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
-            ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (currentStep == OnboardingStep.WELCOME) {
+                OnboardingWelcomeStep(
+                    onStartRegistration = {
+                        currentStep = OnboardingStep.PROFILE_AND_ATTESTATION
+                    },
+                    onImportBackup = {
+                        backupPickerLauncher.launch(arrayOf("*/*"))
+                    },
+                    buttonMinHeight = buttonMinHeight,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding()
                 ) {
-                    Row(
+                    // Barra superior de progresso do Wizard (4 etapas)
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 2.dp
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (currentStep != OnboardingStep.PROFILE_AND_ATTESTATION) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 IconButton(
                                     onClick = { goToPreviousStep() },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Voltar para etapa anterior"
+                                        contentDescription = if (currentStep == OnboardingStep.PROFILE_AND_ATTESTATION) {
+                                            "Voltar para a tela inicial"
+                                        } else {
+                                            "Voltar para etapa anterior"
+                                        }
                                     }
                                 ) {
                                     Icon(
@@ -440,181 +481,233 @@ fun StudentOnboardingOverlay(
                                         tint = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
+                                Column {
+                                    Text(
+                                        text = "Etapa ${currentStep.stepNumber} de 4",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = campusAccentTextColor()
+                                    )
+                                    Text(
+                                        text = currentStep.shortLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
-                            Column {
-                                Text(
-                                    text = "Etapa ${currentStep.stepNumber} de 4",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = currentStep.shortLabel,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
 
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        ) {
-                            Text(
-                                text = "INDEPENDENTE",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            LinearProgressIndicator(
+                                progress = { currentStep.stepNumber / 4f },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         }
                     }
 
-                    LinearProgressIndicator(
-                        progress = { currentStep.stepNumber / 4f },
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Corpo rolável da etapa ativa
+                    Box(
                         modifier = Modifier
+                            .weight(1f)
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                            .verticalScroll(bodyScrollState),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 560.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = currentStep.title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                if (currentStep.subtitle.isNotBlank()) {
+                                    Text(
+                                        text = currentStep.subtitle,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+
+                            when (currentStep) {
+                                OnboardingStep.WELCOME -> Unit
+                                OnboardingStep.PROFILE_AND_ATTESTATION -> {
+                                    OnboardingStep1ProfileAndAttestation(
+                                        fullName = fullName,
+                                        onFullNameChange = { fullName = it },
+                                        courseName = courseName,
+                                        onCourseNameChange = {
+                                            courseName = it
+                                            identifiedCourse = null
+                                        },
+                                        registrationNumber = registrationNumber,
+                                        onRegistrationNumberChange = { registrationNumber = it },
+                                        selectedCampus = selectedCampus,
+                                        onSelectCampus = { selectedCampus = it },
+                                        avatarBitmap = avatarBitmap,
+                                        isImportingPdf = isImportingPdf,
+                                        catalogCourses = catalogCourses,
+                                        identifiedCourse = identifiedCourse,
+                                        onSelectCatalogCourse = { chosen ->
+                                            courseName = normalizeUfopPortugueseText(chosen.name)
+                                            selectedCampus = resolveUfopCampusOption(chosen.campus, selectedCampus)
+                                            identifiedCourse = chosen
+                                        },
+                                        onPickPhoto = { imagePickerLauncher.launch("image/*") },
+                                        onImportAttestationPdf = {
+                                            pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                                        },
+                                        onContinue = { saveDraftProfileAndAdvance() },
+                                        buttonMinHeight = buttonMinHeight
+                                    )
+                                }
+
+                                OnboardingStep.SYLLABUS_UPLOAD -> {
+                                    OnboardingStep2SyllabusUpload(
+                                        disciplines = semesterDisciplines,
+                                        disciplineDetailsById = disciplineDetailsById,
+                                        syllabusReports = syllabusReports,
+                                        uploadingCourseId = uploadingSyllabusCourseId,
+                                        onUploadSyllabus = { course ->
+                                            activeSyllabusCourseId = course.courseId
+                                            syllabusPdfPickerLauncher.launch(arrayOf("application/pdf"))
+                                        },
+                                        onBack = { goToPreviousStep() },
+                                        onSkipOrContinue = {
+                                            currentStep = OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION
+                                        },
+                                        buttonMinHeight = buttonMinHeight
+                                    )
+                                }
+
+                                OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION -> {
+                                    OnboardingStep3PersonalizationAndA11y(
+                                        isDark = themeController.isDark,
+                                        selectedAccent = themeController.accentColor,
+                                        onSelectDarkMode = { wantDark ->
+                                            if (themeController.isDark != wantDark) {
+                                                themeController.toggleTheme()
+                                            }
+                                        },
+                                        onSelectAccent = { accent ->
+                                            themeController.selectAccentColor(accent)
+                                        },
+                                        onConfigureAccessibility = {
+                                            currentStep = OnboardingStep.ACCESSIBILITY_SETUP
+                                        },
+                                        onFinishWithoutAccessibility = {
+                                            finishOnboardingAndStartTour()
+                                        },
+                                        onBack = { goToPreviousStep() },
+                                        buttonMinHeight = buttonMinHeight
+                                    )
+                                }
+
+                                OnboardingStep.ACCESSIBILITY_SETUP -> {
+                                    OnboardingStep4AccessibilitySetup(
+                                        onBack = { goToPreviousStep() },
+                                        onFinish = { finishOnboardingAndStartTour() },
+                                        buttonMinHeight = buttonMinHeight
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                    }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Corpo rolável da etapa ativa
-            Box(
+            // Pop-up flutuante rápido para feedback de importação do Atestado / foto (sem deslocar o formulário)
+            AnimatedVisibility(
+                visible = statusMessage != null,
+                enter = CampusMotion.topHudEnter(a11y.reduceMotion),
+                exit = CampusMotion.topHudExit(a11y.reduceMotion),
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(bodyScrollState),
-                contentAlignment = Alignment.TopCenter
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Column(
+                val toastIsError = if (statusMessage != null) isErrorStatus else lastToastIsError
+                val toastText = statusMessage ?: lastToastMessage
+                val accentStatusColor = if (toastIsError) {
+                    accessibleTextColor(StatusAbsentRed, themeController.isDark, MaterialTheme.colorScheme.surface)
+                } else {
+                    accessibleTextColor(StatusAttendingGreen, themeController.isDark, MaterialTheme.colorScheme.surface)
+                }
+                Surface(
                     modifier = Modifier
-                        .widthIn(max = 560.dp)
+                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { statusMessage = null }
+                        .semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, accentStatusColor.copy(alpha = 0.5f)),
+                    shadowElevation = 10.dp,
+                    tonalElevation = 6.dp
                 ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = currentStep.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = currentStep.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                when (currentStep) {
-                    OnboardingStep.PROFILE_AND_ATTESTATION -> {
-                        OnboardingStep1ProfileAndAttestation(
-                            fullName = fullName,
-                            onFullNameChange = { fullName = it },
-                            courseName = courseName,
-                            onCourseNameChange = {
-                                courseName = it
-                                identifiedCourse = null
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (toastIsError) {
+                                Icons.Outlined.ErrorOutline
+                            } else {
+                                Icons.Outlined.CheckCircle
                             },
-                            registrationNumber = registrationNumber,
-                            onRegistrationNumberChange = { registrationNumber = it },
-                            selectedCampus = selectedCampus,
-                            onSelectCampus = { selectedCampus = it },
-                            avatarBitmap = avatarBitmap,
-                            photoSkippedHint = photoSkippedHint,
-                            isImportingPdf = isImportingPdf,
-                            statusMessage = statusMessage,
-                            isErrorStatus = isErrorStatus,
-                            catalogCourses = catalogCourses,
-                            identifiedCourse = identifiedCourse,
-                            onSelectCatalogCourse = { chosen ->
-                                courseName = normalizeUfopPortugueseText(chosen.name)
-                                selectedCampus = resolveUfopCampusOption(chosen.campus, selectedCampus)
-                                identifiedCourse = chosen
-                            },
-                            onPickPhoto = { imagePickerLauncher.launch("image/*") },
-                            onSkipPhoto = {
-                                avatarPath = null
-                                avatarRevision += 1
-                                photoSkippedHint = true
-                            },
-                            onImportAttestationPdf = {
-                                pdfPickerLauncher.launch(arrayOf("application/pdf"))
-                            },
-                            onRestoreBackup = {
-                                backupPickerLauncher.launch(arrayOf("*/*"))
-                            },
-                            onContinue = { saveDraftProfileAndAdvance() },
-                            buttonMinHeight = buttonMinHeight
+                            contentDescription = null,
+                            tint = accentStatusColor,
+                            modifier = Modifier.size(20.dp)
                         )
-                    }
-
-                    OnboardingStep.SYLLABUS_UPLOAD -> {
-                        OnboardingStep2SyllabusUpload(
-                            disciplines = semesterDisciplines,
-                            disciplineDetailsById = disciplineDetailsById,
-                            syllabusReports = syllabusReports,
-                            uploadingCourseId = uploadingSyllabusCourseId,
-                            onUploadSyllabus = { course ->
-                                activeSyllabusCourseId = course.courseId
-                                syllabusPdfPickerLauncher.launch(arrayOf("application/pdf"))
-                            },
-                            onBack = { goToPreviousStep() },
-                            onSkipOrContinue = {
-                                currentStep = OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION
-                            },
-                            buttonMinHeight = buttonMinHeight
+                        Text(
+                            text = toastText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
+                        IconButton(
+                            onClick = { statusMessage = null },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .semantics { contentDescription = "Fechar aviso" }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Fechar",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-
-                    OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION -> {
-                        OnboardingStep3PersonalizationAndA11y(
-                            isDark = themeController.isDark,
-                            selectedAccent = themeController.accentColor,
-                            onSelectDarkMode = { wantDark ->
-                                if (themeController.isDark != wantDark) {
-                                    themeController.toggleTheme()
-                                }
-                            },
-                            onSelectAccent = { accent ->
-                                themeController.selectAccentColor(accent)
-                            },
-                            onConfigureAccessibility = {
-                                currentStep = OnboardingStep.ACCESSIBILITY_SETUP
-                            },
-                            onFinishWithoutAccessibility = {
-                                finishOnboardingAndStartTour()
-                            },
-                            onBack = { goToPreviousStep() },
-                            buttonMinHeight = buttonMinHeight
-                        )
-                    }
-
-                    OnboardingStep.ACCESSIBILITY_SETUP -> {
-                        OnboardingStep4AccessibilitySetup(
-                            onBack = { goToPreviousStep() },
-                            onFinish = { finishOnboardingAndStartTour() },
-                            buttonMinHeight = buttonMinHeight
-                        )
-                    }
-                }
-
-                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }
@@ -635,7 +728,7 @@ fun StudentOnboardingOverlay(
                 Icon(
                     imageVector = Icons.Outlined.LockReset,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = campusAccentTextColor()
                 )
             },
             title = {
@@ -695,7 +788,11 @@ fun StudentOnboardingOverlay(
                         Text(
                             text = backupErrorMessage!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = StatusAbsentRed
+                            color = accessibleTextColor(
+                                StatusAbsentRed,
+                                themeController.isDark,
+                                MaterialTheme.colorScheme.surface
+                            )
                         )
                     }
                 }

@@ -281,6 +281,7 @@ public struct ProfileView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                     headerSection
+                        .guidedTourTarget(.profileHeader)
                         .id("profile_header")
 
                     ProfileStudentIdentityCard(
@@ -353,6 +354,7 @@ public struct ProfileView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                         headerSection
+                            .guidedTourTarget(.profileHeader)
                             .id("profile_header")
 
                         ProfileStudentIdentityCard(
@@ -522,7 +524,9 @@ public struct ProfileView: View {
         case .surveys:
             let pendingCount = surveyController.activeUnansweredSurveys.count
             if pendingCount > 0 {
-                return "\(pendingCount) pesquisa(s) aberta(s) aguardando sua opinião (voto anônimo por RA)"
+                return pendingCount == 1
+                    ? "1 pesquisa aberta aguardando sua opinião (voto anônimo por RA)"
+                    : "\(pendingCount) pesquisas abertas aguardando sua opinião (voto anônimo por RA)"
             }
             return destination.subtitle
         case .updates:
@@ -539,7 +543,8 @@ public struct ProfileView: View {
         switch destination {
         case .surveys:
             let pendingCount = surveyController.activeUnansweredSurveys.count
-            return pendingCount > 0 ? "\(pendingCount) aberta(s)" : nil
+            guard pendingCount > 0 else { return nil }
+            return pendingCount == 1 ? "1 aberta" : "\(pendingCount) abertas"
         case .updates:
             if let tag = updateManager.availableTagName {
                 return "Nova · \(tag)"

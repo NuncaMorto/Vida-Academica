@@ -302,6 +302,7 @@ public struct FloatingCampusTabBarView: View {
         }
         .buttonStyle(.plain)
         .campusHoverLift()
+        .guidedTourTarget(.tab(tab))
         .accessibilityLabel(accessibilityLabel(for: tab))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }

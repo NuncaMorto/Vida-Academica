@@ -47,9 +47,11 @@ import br.ufop.campus.core.ffi.SyllabusImportReport
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DepartmentMathBlue
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
+import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.parseHexColor
 
 @Composable
@@ -63,6 +65,13 @@ internal fun OnboardingStep2SyllabusUpload(
     onSkipOrContinue: () -> Unit,
     buttonMinHeight: androidx.compose.ui.unit.Dp
 ) {
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val accessibleRed = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
+    val accessibleAmber = accessibleTextColor(StatusCancelledAmber, isDark, surfaceColor)
+    val accessibleGreen = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
+    val accessibleMathBlue = accessibleTextColor(DepartmentMathBlue, isDark, surfaceColor)
+
     if (disciplines.isEmpty()) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -107,20 +116,6 @@ internal fun OnboardingStep2SyllabusUpload(
             }
         }
     } else {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CampusRadius.ControlShape,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-        ) {
-            Text(
-                text = "Encontramos ${disciplines.size} disciplinas do seu atestado. Enviar os Planos de Ensino agora é opcional — você pode fazer isso depois dentro de cada disciplina.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-            )
-        }
-
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
@@ -134,11 +129,27 @@ internal fun OnboardingStep2SyllabusUpload(
                 val isEad = shortLoc.contains("EAD", ignoreCase = true) ||
                     detail?.buildingAndRoom?.contains("EAD", ignoreCase = true) == true
 
-                val (statusLabel, statusColor) = when {
-                    report == null -> "Opcional · Pendente" to MaterialTheme.colorScheme.onSurfaceVariant
-                    !report.matchedCourse -> "PDF de outra disciplina" to StatusAbsentRed
-                    report.warningMessage != null -> "Aviso parcial" to StatusCancelledAmber
-                    else -> "Plano completo importado" to StatusAttendingGreen
+                val (statusLabel, statusBgColor, statusTextColor) = when {
+                    report == null -> Triple(
+                        "Opcional · Pendente",
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    !report.matchedCourse -> Triple(
+                        "PDF de outra disciplina",
+                        StatusAbsentRed,
+                        accessibleRed
+                    )
+                    report.warningMessage != null -> Triple(
+                        "Aviso parcial",
+                        StatusCancelledAmber,
+                        accessibleAmber
+                    )
+                    else -> Triple(
+                        "Plano completo importado",
+                        StatusAttendingGreen,
+                        accessibleGreen
+                    )
                 }
 
                 Surface(
@@ -198,13 +209,13 @@ internal fun OnboardingStep2SyllabusUpload(
                                     if (isEad) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = DepartmentMathBlue.copy(alpha = 0.14f)
+                                            color = DepartmentMathBlue.copy(alpha = if (isDark) 0.22f else 0.14f)
                                         ) {
                                             Text(
                                                 text = "EAD",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = DepartmentMathBlue,
+                                                color = accessibleMathBlue,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -237,13 +248,13 @@ internal fun OnboardingStep2SyllabusUpload(
                         ) {
                             Surface(
                                 shape = CampusRadius.ChipShape,
-                                color = statusColor.copy(alpha = 0.12f)
+                                color = statusBgColor.copy(alpha = if (isDark) 0.18f else 0.12f)
                             ) {
                                 Text(
                                     text = statusLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = statusColor,
+                                    color = statusTextColor,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
@@ -357,13 +368,19 @@ internal fun OnboardingStep2SyllabusUpload(
 private fun SyllabusImportFeedbackBanner(
     report: SyllabusImportReport
 ) {
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val accessibleRed = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
+    val accessibleAmber = accessibleTextColor(StatusCancelledAmber, isDark, surfaceColor)
+    val accessibleGreen = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
+
     when {
         !report.matchedCourse -> {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = StatusAbsentRed.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.35f))
+                color = StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.12f),
+                border = BorderStroke(1.dp, accessibleRed.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier
@@ -375,14 +392,14 @@ private fun SyllabusImportFeedbackBanner(
                     Icon(
                         imageVector = Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = StatusAbsentRed,
+                        tint = accessibleRed,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = report.errorMessage?.takeIf { it.isNotBlank() }
                             ?: "Este plano de ensino não parece pertencer a esta disciplina. Confira o PDF enviado.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = StatusAbsentRed
+                        color = accessibleRed
                     )
                 }
             }
@@ -392,8 +409,8 @@ private fun SyllabusImportFeedbackBanner(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = StatusCancelledAmber.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, StatusCancelledAmber.copy(alpha = 0.45f))
+                color = StatusCancelledAmber.copy(alpha = if (isDark) 0.18f else 0.14f),
+                border = BorderStroke(1.dp, accessibleAmber.copy(alpha = 0.45f))
             ) {
                 Row(
                     modifier = Modifier
@@ -405,7 +422,7 @@ private fun SyllabusImportFeedbackBanner(
                     Icon(
                         imageVector = Icons.Outlined.WarningAmber,
                         contentDescription = null,
-                        tint = StatusCancelledAmber,
+                        tint = accessibleAmber,
                         modifier = Modifier.size(18.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -414,7 +431,7 @@ private fun SyllabusImportFeedbackBanner(
                                 text = "Docente identificado: ${report.extractedProfessor}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = StatusCancelledAmber
+                                color = accessibleAmber
                             )
                         }
                         Text(
@@ -431,8 +448,8 @@ private fun SyllabusImportFeedbackBanner(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = StatusAttendingGreen.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.35f))
+                color = StatusAttendingGreen.copy(alpha = if (isDark) 0.18f else 0.12f),
+                border = BorderStroke(1.dp, accessibleGreen.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier
@@ -444,7 +461,7 @@ private fun SyllabusImportFeedbackBanner(
                     Icon(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = null,
-                        tint = StatusAttendingGreen,
+                        tint = accessibleGreen,
                         modifier = Modifier.size(18.dp)
                     )
                     val details = buildString {
@@ -463,7 +480,7 @@ private fun SyllabusImportFeedbackBanner(
                         text = details,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = StatusAttendingGreen
+                        color = accessibleGreen
                     )
                 }
             }

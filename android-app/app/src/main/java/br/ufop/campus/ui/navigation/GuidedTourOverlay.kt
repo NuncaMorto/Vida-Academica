@@ -1,12 +1,25 @@
 package br.ufop.campus.ui.navigation
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.view.WindowInsetsController
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,7 +72,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +97,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -91,8 +109,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.applyCampusSystemBarAppearance
 import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 
 enum class TourSpotlightMode {
     TAB,
@@ -184,15 +205,83 @@ private val GUIDED_TOUR_STEPS = listOf(
     )
 )
 
+/**
+ * Expande simetricamente o retângulo alvo do spotlight com respiro generoso e o limita
+ * dentro das margens seguras da tela para nunca cortar títulos ou bordas de botões.
+ */
+internal fun computePaddedSpotlightRect(
+    rawRect: Rect,
+    containerSize: IntSize,
+    horizontalPadPx: Float,
+    verticalPadPx: Float,
+    edgeMarginPx: Float,
+    minTopPx: Float = edgeMarginPx
+): Rect {
+    if (rawRect.width <= 1f || rawRect.height <= 1f || containerSize.width <= 0 || containerSize.height <= 0) {
+        return Rect.Zero
+    }
+    val maxWidth = containerSize.width.toFloat()
+    val maxHeight = containerSize.height.toFloat()
+    val safeMarginX = edgeMarginPx.coerceIn(0f, maxWidth / 4f)
+    val safeMarginBottom = edgeMarginPx.coerceIn(0f, maxHeight / 4f)
+    val safeMinTop = minTopPx.coerceIn(0f, maxHeight / 2f)
+
+    val left = (rawRect.left - horizontalPadPx).coerceIn(safeMarginX, maxWidth - safeMarginX)
+    val top = (rawRect.top - verticalPadPx).coerceIn(safeMinTop, maxHeight - safeMarginBottom)
+    val right = (rawRect.right + horizontalPadPx).coerceIn(left, maxWidth - safeMarginX)
+    val bottom = (rawRect.bottom + verticalPadPx).coerceIn(top, maxHeight - safeMarginBottom)
+    return Rect(left = left, top = top, right = right, bottom = bottom)
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+}
+
 @Composable
 fun GuidedTourOverlay(
     tabBounds: Map<CampusTab, Rect>,
     onSelectTabWithSegment: (CampusTab, StudiesSegment?) -> Unit,
     onFinish: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topBannerBounds: Rect? = null
 ) {
     val a11y = LocalCampusAccessibility.current.settings
+    val isDark = LocalCampusThemeController.current.isDark
     val density = LocalDensity.current
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    val applyDarkScrimStatusBar = {
+        context.findHostActivity()?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.setSystemBarsAppearance(
+                    0,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                )
+            }
+        }
+    }
+
+    // Garante ícones claros na status bar enquanto o scrim escuro do tour estiver ativo,
+    // mesmo após recomposições de troca de aba que reexecutam o tema.
+    SideEffect {
+        applyDarkScrimStatusBar()
+    }
+
+    DisposableEffect(view, context, isDark) {
+        applyDarkScrimStatusBar()
+        val posted = Runnable { applyDarkScrimStatusBar() }
+        view.post(posted)
+        onDispose {
+            view.removeCallbacks(posted)
+            context.findHostActivity()?.window?.let { window ->
+                applyCampusSystemBarAppearance(window, isDark)
+            }
+        }
+    }
     var currentStepIndex by rememberSaveable { mutableIntStateOf(0) }
     var overlayRootOffset by remember { mutableStateOf(Offset.Zero) }
     var rootCanvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -218,45 +307,118 @@ fun GuidedTourOverlay(
     val statusBarPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
     val rawTabRect = tabBounds[currentStep.targetTab]
 
-    val localTargetRect = remember(currentStep.spotlightMode, rawTabRect, overlayRootOffset, rootCanvasSize, statusBarPx) {
+    val targetCutoutRect = remember(
+        currentStep.spotlightMode,
+        rawTabRect,
+        topBannerBounds,
+        overlayRootOffset,
+        rootCanvasSize,
+        statusBarPx,
+        density
+    ) {
+        val edgeMarginPx = with(density) { 6.dp.toPx() }
         when (currentStep.spotlightMode) {
             TourSpotlightMode.TAB -> {
-                rawTabRect?.translate(-overlayRootOffset.x, -overlayRootOffset.y) ?: Rect.Zero
+                val localRaw = rawTabRect?.translate(-overlayRootOffset.x, -overlayRootOffset.y) ?: Rect.Zero
+                computePaddedSpotlightRect(
+                    rawRect = localRaw,
+                    containerSize = rootCanvasSize,
+                    horizontalPadPx = with(density) { 10.dp.toPx() },
+                    verticalPadPx = with(density) { 8.dp.toPx() },
+                    edgeMarginPx = edgeMarginPx,
+                    minTopPx = edgeMarginPx
+                )
             }
             TourSpotlightMode.TOP_BANNER -> {
-                val width = rootCanvasSize.width.toFloat()
-                if (width > 0f) {
-                    val padPx = with(density) { 20.dp.toPx() }
-                    val topPx = statusBarPx + with(density) { 14.dp.toPx() }
-                    val bottomPx = statusBarPx + with(density) { 142.dp.toPx() }
+                val measuredLocal = topBannerBounds
+                    ?.takeIf { it.width > 1f && it.height > 1f }
+                    ?.translate(-overlayRootOffset.x, -overlayRootOffset.y)
+
+                val fallbackLocal = if (rootCanvasSize.width > 0) {
+                    val sideInsetPx = with(density) { 20.dp.toPx() }
+                    val topPx = statusBarPx + with(density) { 10.dp.toPx() }
+                    val bottomPx = statusBarPx + with(density) { 138.dp.toPx() }
                     Rect(
-                        left = padPx,
+                        left = sideInsetPx,
                         top = topPx,
-                        right = (width - padPx).coerceAtLeast(padPx),
+                        right = (rootCanvasSize.width.toFloat() - sideInsetPx).coerceAtLeast(sideInsetPx),
                         bottom = bottomPx
                     )
                 } else {
                     Rect.Zero
                 }
+
+                computePaddedSpotlightRect(
+                    rawRect = measuredLocal ?: fallbackLocal,
+                    containerSize = rootCanvasSize,
+                    horizontalPadPx = with(density) { 12.dp.toPx() },
+                    verticalPadPx = with(density) { 10.dp.toPx() },
+                    edgeMarginPx = edgeMarginPx,
+                    minTopPx = maxOf(statusBarPx * 0.25f, edgeMarginPx)
+                )
             }
         }
     }
 
-    LaunchedEffect(localTargetRect) {
-        if (localTargetRect.width > 1f && !hasInitialRect) {
+    LaunchedEffect(targetCutoutRect) {
+        if (targetCutoutRect.width > 1f && !hasInitialRect) {
             hasInitialRect = true
         }
     }
 
+    val spotlightSpringRect = remember {
+        spring<Rect>(dampingRatio = 0.82f, stiffness = 320f)
+    }
+    val spotlightSpringDp = remember {
+        spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.82f, stiffness = 320f)
+    }
+
     val animatedSpotlightRect by animateRectAsState(
-        targetValue = localTargetRect,
+        targetValue = targetCutoutRect,
         animationSpec = if (a11y.reduceMotion || !hasInitialRect) {
             snap()
         } else {
-            tween(durationMillis = 320, easing = FastOutSlowInEasing)
+            spotlightSpringRect
         },
         label = "GuidedTourSpotlightRect"
     )
+
+    val targetCornerRadiusDp = if (currentStep.spotlightMode == TourSpotlightMode.TOP_BANNER) {
+        22.dp
+    } else {
+        27.dp
+    }
+    val animatedCornerRadiusDp by animateDpAsState(
+        targetValue = targetCornerRadiusDp,
+        animationSpec = if (a11y.reduceMotion || !hasInitialRect) {
+            snap()
+        } else {
+            spotlightSpringDp
+        },
+        label = "GuidedTourSpotlightCorner"
+    )
+
+    val tabArrowAlpha by animateFloatAsState(
+        targetValue = if (currentStep.spotlightMode == TourSpotlightMode.TAB) 1f else 0f,
+        animationSpec = CampusMotion.standardTween(a11y.reduceMotion),
+        label = "GuidedTourTabArrowAlpha"
+    )
+
+    val pulseAlpha = if (a11y.reduceMotion) {
+        0.22f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "GuidedTourRingPulse")
+        val animatedPulse by infiniteTransition.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.34f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "GuidedTourRingPulseAlpha"
+        )
+        animatedPulse
+    }
 
     val spotlightRingColor = MaterialTheme.colorScheme.primary
     val arrowFillColor = MaterialTheme.colorScheme.surface
@@ -275,7 +437,7 @@ fun GuidedTourOverlay(
                 onClick = { /* Intercepta toques fora do cartão durante o tour */ }
             )
     ) {
-        // Spotlight recortado com CompositingStrategy.Offscreen + BlendMode.Clear
+        // Spotlight fluido com CompositingStrategy.Offscreen + BlendMode.Clear
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -286,20 +448,15 @@ fun GuidedTourOverlay(
             drawRect(color = Color.Black.copy(alpha = 0.74f))
 
             if (animatedSpotlightRect.width > 1f && animatedSpotlightRect.height > 1f) {
-                val isTopBanner = currentStep.spotlightMode == TourSpotlightMode.TOP_BANNER
-                val padPx = if (isTopBanner) 0f else 6.dp.toPx()
-                val left = (animatedSpotlightRect.left - padPx).coerceAtLeast(0f)
-                val top = (animatedSpotlightRect.top - padPx).coerceAtLeast(0f)
-                val width = (animatedSpotlightRect.width + padPx * 2f)
-                    .coerceAtMost(size.width - left)
-                val height = (animatedSpotlightRect.height + padPx * 2f)
-                    .coerceAtMost(size.height - top)
-                val cornerRadius = if (isTopBanner) {
-                    CornerRadius(16.dp.toPx(), 16.dp.toPx())
-                } else {
-                    CornerRadius(height / 2f, height / 2f)
-                }
+                val left = animatedSpotlightRect.left.coerceIn(0f, size.width)
+                val top = animatedSpotlightRect.top.coerceIn(0f, size.height)
+                val width = animatedSpotlightRect.width.coerceIn(0f, size.width - left)
+                val height = animatedSpotlightRect.height.coerceIn(0f, size.height - top)
+                val maxCornerPx = minOf(width, height) / 2f
+                val cornerPx = animatedCornerRadiusDp.toPx().coerceAtMost(maxCornerPx)
+                val cornerRadius = CornerRadius(cornerPx, cornerPx)
 
+                // Recorte transparente
                 drawRoundRect(
                     color = Color.Transparent,
                     topLeft = Offset(left, top),
@@ -308,6 +465,23 @@ fun GuidedTourOverlay(
                     blendMode = BlendMode.Clear
                 )
 
+                // Halo pulsante suave ao redor da moldura vinho
+                val haloExpandPx = 2.dp.toPx()
+                drawRoundRect(
+                    color = spotlightRingColor.copy(alpha = pulseAlpha),
+                    topLeft = Offset(
+                        (left - haloExpandPx).coerceAtLeast(0f),
+                        (top - haloExpandPx).coerceAtLeast(0f)
+                    ),
+                    size = Size(
+                        (width + haloExpandPx * 2f).coerceAtMost(size.width),
+                        (height + haloExpandPx * 2f).coerceAtMost(size.height)
+                    ),
+                    cornerRadius = CornerRadius(cornerPx + haloExpandPx, cornerPx + haloExpandPx),
+                    style = Stroke(width = 5.dp.toPx())
+                )
+
+                // Anel vinho principal sincronizado no mesmo spring espacial
                 drawRoundRect(
                     color = spotlightRingColor,
                     topLeft = Offset(left, top),
@@ -316,8 +490,8 @@ fun GuidedTourOverlay(
                     style = Stroke(width = 2.5.dp.toPx())
                 )
 
-                // Seta apontando apenas no modo TAB (em direção à barra inferior de abas)
-                if (currentStep.spotlightMode == TourSpotlightMode.TAB) {
+                // Seta apontando suavemente para a barra inferior apenas no modo TAB
+                if (tabArrowAlpha > 0.02f) {
                     val arrowTipX = (left + width / 2f).coerceIn(36.dp.toPx(), size.width - 36.dp.toPx())
                     val arrowTipY = (top - 8.dp.toPx()).coerceAtLeast(0f)
                     val arrowHalfWidth = 10.dp.toPx()
@@ -328,7 +502,10 @@ fun GuidedTourOverlay(
                         lineTo(arrowTipX + arrowHalfWidth, arrowTipY - arrowHeight)
                         close()
                     }
-                    drawPath(path = triangle, color = arrowFillColor)
+                    drawPath(
+                        path = triangle,
+                        color = arrowFillColor.copy(alpha = tabArrowAlpha)
+                    )
                 }
             }
         }
@@ -399,7 +576,7 @@ fun GuidedTourOverlay(
                         }
                     }
 
-                    // Barra segmentada de progresso das 10 etapas
+                    // Barra segmentada de progresso das 10 etapas com peso e cor animados
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -408,18 +585,26 @@ fun GuidedTourOverlay(
                         repeat(totalSteps) { index ->
                             val isActive = index == safeStepIndex
                             val isCompleted = index < safeStepIndex
+                            val segWeight by animateFloatAsState(
+                                targetValue = if (isActive) 2.2f else 1f,
+                                animationSpec = CampusMotion.snappySpring(a11y.reduceMotion),
+                                label = "TourProgressWeight_$index"
+                            )
+                            val segColor by animateColorAsState(
+                                targetValue = when {
+                                    isActive -> MaterialTheme.colorScheme.primary
+                                    isCompleted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                },
+                                animationSpec = CampusMotion.standardTween(a11y.reduceMotion),
+                                label = "TourProgressColor_$index"
+                            )
                             Box(
                                 modifier = Modifier
-                                    .weight(if (isActive) 2.2f else 1f)
+                                    .weight(segWeight.coerceAtLeast(0.5f))
                                     .height(5.dp)
                                     .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            isActive -> MaterialTheme.colorScheme.primary
-                                            isCompleted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                            else -> MaterialTheme.colorScheme.outlineVariant
-                                        }
-                                    )
+                                    .background(segColor)
                             )
                         }
                     }
@@ -429,7 +614,7 @@ fun GuidedTourOverlay(
                         targetState = safeStepIndex,
                         transitionSpec = {
                             if (a11y.reduceMotion) {
-                                EnterTransition.None togetherWith ExitTransition.None
+                                fadeIn(tween(140)) togetherWith fadeOut(tween(120))
                             } else {
                                 val direction = if (targetState >= initialState) 1 else -1
                                 (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 6 * direction })

@@ -91,7 +91,11 @@ internal fun ProfileOverviewPane(
             } else {
                 "Enquetes anônimas da comunidade UFOP"
             },
-            badgeText = if (pendingSurveysCount > 0) "$pendingSurveysCount aberta(s)" else null
+            badgeText = when {
+                pendingSurveysCount == 1 -> "1 aberta"
+                pendingSurveysCount > 1 -> "$pendingSurveysCount abertas"
+                else -> null
+            }
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.FEEDBACK,

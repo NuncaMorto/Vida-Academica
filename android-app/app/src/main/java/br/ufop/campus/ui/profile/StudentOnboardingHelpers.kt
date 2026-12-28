@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,8 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -53,8 +56,12 @@ import br.ufop.campus.core.curriculum.UfopCourseCurriculum
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.curriculum.checkCurriculumCompatibility
 import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.DepartmentMathBlue
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -134,6 +141,8 @@ internal fun UfopCourseSuggestionAndPickerBlock(
     onSelectCourse: (UfopCourseCurriculum) -> Unit
 ) {
     var showCatalogDialog by remember { mutableStateOf(false) }
+    val isDark = LocalCampusThemeController.current.isDark
+    val accessibleGreen = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
 
     val resolvedIdentified = identifiedCourse ?: remember(catalogCourses, courseName, campusHint) {
         if (courseName.trim().length >= 3) {
@@ -154,20 +163,42 @@ internal fun UfopCourseSuggestionAndPickerBlock(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         if (resolvedIdentified != null) {
             Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = StatusAttendingGreen.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.35f))
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp),
+                shape = CampusRadius.ControlShape,
+                color = StatusAttendingGreen.copy(alpha = if (isDark) 0.18f else 0.12f),
+                border = BorderStroke(1.dp, accessibleGreen.copy(alpha = 0.42f))
             ) {
-                Text(
-                    text = "✓ Matriz identificada: ${resolvedIdentified.code} (${resolvedIdentified.chTotal}h)",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = StatusAttendingGreen,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = accessibleGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Matriz identificada: ${resolvedIdentified.code} (${formatCurriculumHours(resolvedIdentified.chTotal)}h)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accessibleGreen,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
@@ -194,25 +225,46 @@ internal fun UfopCourseSuggestionAndPickerBlock(
             }
         }
 
-        AssistChip(
+        Surface(
             onClick = { showCatalogDialog = true },
             enabled = catalogCourses.isNotEmpty(),
-            leadingIcon = {
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 50.dp),
+            shape = CampusRadius.ControlShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.52f else 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.School,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    tint = campusAccentTextColor(),
+                    modifier = Modifier.size(20.dp)
                 )
-            },
-            label = {
                 Text(
                     text = "Selecionar dos ${catalogCourses.size.takeIf { it > 0 } ?: 54} cursos (ref. UFOP)",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-            },
-            shape = RoundedCornerShape(22.dp)
-        )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 
     if (showCatalogDialog) {
@@ -235,6 +287,7 @@ private fun UfopCourseCatalogPickerDialog(
     onSelectCourse: (UfopCourseCurriculum) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    val accentText = campusAccentTextColor()
     val filtered = remember(courses, query) {
         UfopCurriculumCatalog.searchCourses(courses, query)
     }
@@ -245,7 +298,7 @@ private fun UfopCourseCatalogPickerDialog(
             Icon(
                 imageVector = Icons.Outlined.School,
                 contentDescription = null,
-                tint = DepartmentMathBlue
+                tint = MaterialTheme.colorScheme.primary
             )
         },
         title = {
@@ -264,7 +317,13 @@ private fun UfopCourseCatalogPickerDialog(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar curso, código ou campus...") },
+                    placeholder = {
+                        Text(
+                            text = "Buscar curso ou código...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -353,7 +412,7 @@ private fun UfopCourseCatalogPickerDialog(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = "Selecionado",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = accentText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -593,17 +652,23 @@ internal enum class OnboardingStep(
     val title: String,
     val subtitle: String
 ) {
+    WELCOME(
+        stepNumber = 0,
+        shortLabel = "Boas-vindas",
+        title = "Vida Acadêmica",
+        subtitle = ""
+    ),
     PROFILE_AND_ATTESTATION(
         stepNumber = 1,
         shortLabel = "Cadastro & Atestado",
         title = "Bem-vindo ao Vida Acadêmica",
-        subtitle = "Importe seu Atestado de Matrícula (PDF), restaure um backup criptografado ou configure seu perfil manualmente."
+        subtitle = ""
     ),
     SYLLABUS_UPLOAD(
         stepNumber = 2,
         shortLabel = "Planos de Ensino",
         title = "Planos de Ensino (Opcional)",
-        subtitle = "Envie o plano em PDF de cada disciplina para importar docente, critérios e datas de provas automaticamente."
+        subtitle = "Envie os planos em PDF para importar docente, critérios e datas. Se faltar alguma disciplina, você pode cadastrá-la e enviar os planos depois."
     ),
     PERSONALIZATION_AND_A11Y_QUESTION(
         stepNumber = 3,

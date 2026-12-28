@@ -30,14 +30,21 @@ private struct CampusRootCoordinatorView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var selectedTab: CampusTab = .today
+    @State private var isShowingLaunchSplash: Bool = true
+    @State private var launchSplashOpacity: Double = 1.0
     @State private var isReleaseNotesPresented: Bool = false
     @State private var pendingIncomingGrade: IncomingGradePreview?
     @State private var incomingGradeError: String?
     @State private var surveyController = CommunitySurveyController.shared
     @State private var updateManager = AppUpdateManager.shared
     @State private var activeSurveySheetId: String? = nil
+
+    private var effectiveReduceMotion: Bool {
+        systemReduceMotion || appearance.accessibility.reduceMotion
+    }
 
     private var canPresentIncomingGrade: Bool {
         (!lockManager.isLockEnabled || lockManager.isUnlocked) && store.studentProfile.onboardingCompleted
@@ -103,16 +110,18 @@ private struct CampusRootCoordinatorView: View {
                 )
             } else {
                 MainTabView(selectedTab: $selectedTab)
-                    .overlay {
+                    .overlayPreferenceValue(GuidedTourTargetBoundsKey.self) { anchors in
                         if !store.guidedTourCompleted {
                             GuidedTourOverlayView(
                                 selectedTab: $selectedTab,
+                                targetAnchors: anchors,
                                 onSelectStudiesSegment: { segment in
                                     store.requestedStudiesSegment = segment
                                 }
                             ) {
-                                store.guidedTourCompleted = true
+                                finishGuidedTourAndReturnHome()
                             }
+                            .transition(.opacity)
                         }
                     }
                     .onAppear {
@@ -130,15 +139,24 @@ private struct CampusRootCoordinatorView: View {
             if lockManager.isLockEnabled && scenePhase != .active && lockManager.isUnlocked {
                 PrivacyBlurOverlayView()
             }
+
+            // #10: Transição inicial com fundo editorial, arcos concêntricos e medalhão vinho
+            if isShowingLaunchSplash {
+                CampusBrandedLaunchOverlayView(
+                    accent: appearance.accentColor,
+                    highContrast: appearance.accessibility.highContrastMode
+                )
+                .opacity(launchSplashOpacity)
+            }
         }
         .overlay(alignment: .top) {
             VStack(spacing: 8) {
                 AppUpdateTopNotificationPopupView(
                     state: updateManager.state,
-                    visible: !hasBlockingModalOverlay,
+                    visible: !hasBlockingModalOverlay && !isShowingLaunchSplash,
                     accentColor: appearance.accentColor,
                     highContrast: appearance.accessibility.highContrastMode,
-                    reduceMotion: appearance.accessibility.reduceMotion,
+                    reduceMotion: effectiveReduceMotion,
                     minTouch: appearance.accessibility.minTouchHeight,
                     onOpenDetails: {
                         updateManager.openUpdateDetails()
@@ -151,10 +169,10 @@ private struct CampusRootCoordinatorView: View {
                 SurveyTopNotificationPopupView(
                     survey: surveyController.homeBannerSurvey,
                     pendingCount: surveyController.activeUnansweredSurveys.count,
-                    visible: !hasBlockingModalOverlay && !updateManager.state.isTopBannerVisible,
+                    visible: !hasBlockingModalOverlay && !isShowingLaunchSplash && !updateManager.state.isTopBannerVisible,
                     accentColor: appearance.accentColor,
                     highContrast: appearance.accessibility.highContrastMode,
-                    reduceMotion: appearance.accessibility.reduceMotion,
+                    reduceMotion: effectiveReduceMotion,
                     minTouch: appearance.accessibility.minTouchHeight,
                     onRespond: { survey in
                         activeSurveySheetId = survey.id
@@ -166,6 +184,20 @@ private struct CampusRootCoordinatorView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 8)
+        }
+        .task {
+            guard isShowingLaunchSplash else { return }
+            if effectiveReduceMotion {
+                launchSplashOpacity = 0
+                isShowingLaunchSplash = false
+            } else {
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                withAnimation(.easeOut(duration: 0.30)) {
+                    launchSplashOpacity = 0
+                }
+                try? await Task.sleep(nanoseconds: 320_000_000)
+                isShowingLaunchSplash = false
+            }
         }
         .tint(accent)
         .modifier(AccessibilityRootModifier(accessibility: appearance.accessibility))
@@ -279,6 +311,19 @@ private struct CampusRootCoordinatorView: View {
             }
         } message: {
             Text(incomingGradeError ?? "Arquivo .ufopgrade inválido.")
+        }
+    }
+
+    private func finishGuidedTourAndReturnHome() {
+        // #15: Retorno animado e suave para a aba "Hoje" ao concluir ou pular o tour
+        if effectiveReduceMotion {
+            store.guidedTourCompleted = true
+            selectedTab = .today
+        } else {
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.84)) {
+                store.guidedTourCompleted = true
+                selectedTab = .today
+            }
         }
     }
 

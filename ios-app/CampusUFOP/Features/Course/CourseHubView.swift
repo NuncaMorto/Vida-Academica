@@ -156,6 +156,7 @@ public struct CourseHubView: View {
                             title: "Curso",
                             subtitle: courseSubtitle
                         )
+                        .guidedTourTarget(.courseHeader)
                         .id("course_header")
 
                         kpiTilesRow
@@ -277,18 +278,75 @@ public struct CourseHubView: View {
 
         let creDisplay = isCrePrivacyHidden ? "••••" : creValue
         let creCaption = isCrePrivacyHidden
-            ? "CRE oculto · Toque para exibir"
+            ? "CRE oculto"
             : "\(cachedCreReport.totalApproved) aprovadas"
+        let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
 
         return HStack(spacing: CampusSpacing.md) {
-            CampusMetricTile(
-                value: creDisplay,
-                label: "CRE Geral",
-                caption: creCaption,
-                accent: primaryAccent,
-                systemImage: isCrePrivacyHidden ? "eye.slash" : "eye",
-                onClick: { isCrePrivacyHidden.toggle() }
-            )
+            CampusSurfaceCard(tint: primaryAccent) {
+                VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+                    HStack(spacing: CampusSpacing.xs) {
+                        Button {
+                            isMatrixPresented = true
+                        } label: {
+                            HStack(spacing: CampusSpacing.xs + 2) {
+                                Text(creDisplay)
+                                    .font(CampusTypography.metricCompact(boldBoost: boldBoost))
+                                    .foregroundStyle(accessibleAccent)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("CRE Geral: \(isCrePrivacyHidden ? "oculto" : creValue)")
+                        .accessibilityHint("Abrir Matriz Curricular e simulador de CRE")
+
+                        Button {
+                            isCrePrivacyHidden.toggle()
+                        } label: {
+                            Image(systemName: isCrePrivacyHidden ? "eye.slash" : "eye")
+                                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .frame(minWidth: 36, minHeight: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
+                        .accessibilityLabel(isCrePrivacyHidden ? "Exibir CRE Geral" : "Ocultar CRE Geral")
+                    }
+
+                    Button {
+                        isMatrixPresented = true
+                    } label: {
+                        VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+                            HStack(spacing: CampusSpacing.xs) {
+                                Text("CRE Geral")
+                                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                                    .lineLimit(2)
+                                Spacer(minLength: CampusSpacing.xs)
+                                Image(systemName: "chevron.right")
+                                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                    .accessibilityHidden(true)
+                            }
+                            Text(creCaption)
+                                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("CRE Geral, \(creCaption)")
+                    .accessibilityHint("Abrir Matriz Curricular e simulador de CRE")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
 
             CampusMetricTile(
                 value: "\(integralPercent)%",

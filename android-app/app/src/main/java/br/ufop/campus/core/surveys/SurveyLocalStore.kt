@@ -63,6 +63,7 @@ data class CommunitySurveyUiState(
     val isLoading: Boolean = false,
     val surveys: List<CommunitySurvey> = emptyList(),
     val dismissedBannerIds: Set<String> = emptySet(),
+    val sessionDismissedBannerIds: Set<String> = emptySet(),
     val errorMessage: String? = null,
     val lastSyncedEpochMs: Long? = null
 ) {
@@ -70,7 +71,9 @@ data class CommunitySurveyUiState(
         get() = surveys.filter { it.isActive && !it.hasVoted }
 
     val homeBannerSurvey: CommunitySurvey?
-        get() = activeUnansweredSurveys.firstOrNull { it.id !in dismissedBannerIds }
+        get() = activeUnansweredSurveys.firstOrNull {
+            it.id !in dismissedBannerIds && it.id !in sessionDismissedBannerIds
+        }
 }
 
 /**
@@ -214,7 +217,20 @@ object CommunitySurveyController {
         val store = SurveyLocalStore(context)
         store.dismissBanner(surveyId)
         _uiState.update {
-            it.copy(dismissedBannerIds = it.dismissedBannerIds + surveyId)
+            it.copy(
+                dismissedBannerIds = it.dismissedBannerIds + surveyId,
+                sessionDismissedBannerIds = it.sessionDismissedBannerIds + surveyId
+            )
+        }
+    }
+
+    /**
+     * Dispensa o pop-up flutuante apenas na sessão atual (auto-dismiss), preservando a pesquisa
+     * sempre acessível em Perfil → Pesquisas da Comunidade.
+     */
+    fun dismissHomeBannerForSession(surveyId: String) {
+        _uiState.update {
+            it.copy(sessionDismissedBannerIds = it.sessionDismissedBannerIds + surveyId)
         }
     }
 

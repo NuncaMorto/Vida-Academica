@@ -58,11 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.surveys.CommunitySurvey
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.delay
 
 /**
  * Pop-up flutuante estilo notificação heads-up que desliza do topo da tela quando há
- * pesquisa ativa pendente. Aceita toque para responder, botão fechar ou arrastar para cima.
+ * pesquisa ativa pendente. Aceita toque para responder, botão fechar, arrastar para cima
+ * e recolhe automaticamente após [autoDismissDelayMs] sem ocultar a pesquisa em Perfil.
  */
 @Composable
 fun SurveyTopNotificationPopup(
@@ -73,9 +75,19 @@ fun SurveyTopNotificationPopup(
     reduceMotion: Boolean,
     onRespond: (CommunitySurvey) -> Unit,
     onDismiss: (CommunitySurvey) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAutoDismiss: (CommunitySurvey) -> Unit = onDismiss,
+    autoDismissDelayMs: Long = DEFAULT_SURVEY_POPUP_AUTO_DISMISS_MS
 ) {
     var armed by remember(survey?.id) { mutableStateOf(false) }
+    var userInteracted by remember(survey?.id) { mutableStateOf(false) }
+    var isDragging by remember(survey?.id) { mutableStateOf(false) }
+    var lastNonNullSurvey by remember { mutableStateOf(survey) }
+
+    if (survey != null) {
+        lastNonNullSurvey = survey
+    }
+
     LaunchedEffect(survey?.id, visible) {
         if (survey != null && visible) {
             if (!reduceMotion) {
@@ -87,8 +99,15 @@ fun SurveyTopNotificationPopup(
         }
     }
 
-    val displayedSurvey = remember(survey) { survey }
-    val showPopup = visible && armed && displayedSurvey != null
+    val showPopup = visible && armed && survey != null
+
+    LaunchedEffect(showPopup, survey?.id, isDragging, userInteracted, autoDismissDelayMs) {
+        if (showPopup && !isDragging && !userInteracted && autoDismissDelayMs > 0L) {
+            val active = survey ?: return@LaunchedEffect
+            delay(autoDismissDelayMs)
+            onAutoDismiss(active)
+        }
+    }
 
     val enterTransition = if (reduceMotion) {
         EnterTransition.None
@@ -107,8 +126,8 @@ fun SurveyTopNotificationPopup(
     } else {
         slideOutVertically(
             targetOffsetY = { -it - (it / 3) },
-            animationSpec = tween(190)
-        ) + fadeOut(animationSpec = tween(160))
+            animationSpec = tween(220)
+        ) + fadeOut(animationSpec = tween(180))
     }
 
     val minTouch = if (largeTouchTargets) 56.dp else 48.dp
@@ -121,15 +140,23 @@ fun SurveyTopNotificationPopup(
         exit = exitTransition,
         modifier = modifier
     ) {
-        val activeSurvey = displayedSurvey ?: return@AnimatedVisibility
+        val activeSurvey = survey ?: lastNonNullSurvey ?: return@AnimatedVisibility
         val questionsLabel = if (activeSurvey.questions.size == 1) {
             "1 pergunta"
         } else {
             "${activeSurvey.questions.size} perguntas"
         }
-        val extraLabel = if (pendingCount > 1) " · +${pendingCount - 1} ativa(s)" else ""
+        val extraLabel = when {
+            pendingCount == 2 -> " · +1 ativa"
+            pendingCount > 2 -> " · +${pendingCount - 1} ativas"
+            else -> ""
+        }
 
         Surface(
+            onClick = {
+                userInteracted = true
+                onRespond(activeSurvey)
+            },
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
@@ -138,41 +165,45 @@ fun SurveyTopNotificationPopup(
                 }
                 .pointerInput(activeSurvey.id) {
                     detectVerticalDragGestures(
+                        onDragStart = { isDragging = true },
                         onDragEnd = {
+                            isDragging = false
                             if (dragOffsetY < -dismissThresholdPx) {
                                 dragOffsetY = 0f
+                                userInteracted = true
                                 onDismiss(activeSurvey)
                             } else {
                                 dragOffsetY = 0f
                             }
                         },
-                        onDragCancel = { dragOffsetY = 0f },
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffsetY = 0f
+                        },
                         onVerticalDrag = { _, dragAmount ->
                             val next = dragOffsetY + dragAmount
                             dragOffsetY = next.coerceIn(-dismissThresholdPx * 3f, 0f)
                         }
                     )
                 }
-                .clip(RoundedCornerShape(22.dp))
-                .clickable(
-                    onClickLabel = "Responder pesquisa ${activeSurvey.title}",
-                    onClick = { onRespond(activeSurvey) }
-                ),
-            shape = RoundedCornerShape(22.dp),
+                .semantics {
+                    contentDescription = "Responder pesquisa ${activeSurvey.title}"
+                },
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             ),
-            shadowElevation = 10.dp,
-            tonalElevation = 6.dp
+            shadowElevation = 8.dp,
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -181,7 +212,7 @@ fun SurveyTopNotificationPopup(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
@@ -190,7 +221,7 @@ fun SurveyTopNotificationPopup(
                             imageVector = Icons.Outlined.HowToVote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
@@ -202,7 +233,7 @@ fun SurveyTopNotificationPopup(
                             text = "Pesquisa da Comunidade · $questionsLabel$extraLabel",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = campusAccentTextColor(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -211,20 +242,23 @@ fun SurveyTopNotificationPopup(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Toque para responder anonimamente com seu RA",
+                            text = "Responda anonimamente usando seu RA",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     IconButton(
-                        onClick = { onDismiss(activeSurvey) },
+                        onClick = {
+                            userInteracted = true
+                            onDismiss(activeSurvey)
+                        },
                         modifier = Modifier
                             .defaultMinSize(minWidth = minTouch, minHeight = minTouch)
                             .semantics { contentDescription = "Dispensar notificação de pesquisa" }
@@ -256,7 +290,10 @@ fun SurveyTopNotificationPopup(
                     )
 
                     FilledTonalButton(
-                        onClick = { onRespond(activeSurvey) },
+                        onClick = {
+                            userInteracted = true
+                            onRespond(activeSurvey)
+                        },
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -273,3 +310,5 @@ fun SurveyTopNotificationPopup(
         }
     }
 }
+
+internal const val DEFAULT_SURVEY_POPUP_AUTO_DISMISS_MS: Long = 7_000L
