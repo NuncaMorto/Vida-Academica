@@ -54,6 +54,7 @@ import br.ufop.campus.core.ffi.UfopGradeCodec
 import br.ufop.campus.core.map.CampusUiBreadcrumbs
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
@@ -61,6 +62,7 @@ import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -92,7 +94,8 @@ fun TimetableModalScreen(
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null,
     initialFriendId: String? = null,
     onInitialFriendConsumed: () -> Unit = {},
-    shareTriggerNonce: Int = 0
+    shareTriggerNonce: Int = 0,
+    onShareTriggerConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
@@ -264,7 +267,12 @@ fun TimetableModalScreen(
     var inspectedCellDetail by remember(effectiveSemester, selectedFriendId, mutationVersion) {
         mutableStateOf(defaultInspectedCell)
     }
-    var selectedCellDetail by remember { mutableStateOf<SelectedTimetableCellDetail?>(null) }
+    var activeCourseDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeCourseDetail = remember(activeCourseDetailId, mutationVersion) {
+        activeCourseDetailId?.let { id ->
+            runCatching { repository.getDisciplineDetail(id) }.getOrNull()
+        }
+    }
     var pendingExportJson by remember { mutableStateOf("") }
     var pendingSuggestedFilename by remember { mutableStateOf("grade_ufop.ufopgrade") }
     var feedbackBannerMessage by remember { mutableStateOf<String?>(null) }
@@ -333,6 +341,7 @@ fun TimetableModalScreen(
 
     LaunchedEffect(shareTriggerNonce) {
         if (shareTriggerNonce > 0) {
+            onShareTriggerConsumed()
             handleStartShareGrade()
         }
     }
@@ -577,15 +586,66 @@ fun TimetableModalScreen(
                     )
                 }
 
-                selectedCellDetail?.let { detailInfo ->
-                    TimetableCellDetailDialog(
-                        detailInfo = detailInfo,
-                        isDark = isDark,
-                        minTouchTarget = minTouchTarget,
-                        onDismiss = { selectedCellDetail = null },
+                if (activeCourseDetail != null) {
+                    val detailCourseId = activeCourseDetail.summary.courseId
+                    DisciplineDetailBottomSheet(
+                        detail = activeCourseDetail,
+                        onDismiss = { activeCourseDetailId = null },
+                        onSaveNotes = { notes ->
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.updateDisciplineNotes(
+                                        courseId = detailCourseId,
+                                        notes = notes
+                                    )
+                                }
+                            }
+                        },
+                        onToggleAssessmentCompleted = { assessmentId, completed ->
+                            runCatching {
+                                repository.toggleAssessmentCompleted(
+                                    assessmentId = assessmentId,
+                                    completed = completed
+                                )
+                            }
+                        },
+                        onCreateAssessment = { title, kind, dueDate, dueTime ->
+                            runCatching {
+                                repository.createAssessment(
+                                    courseId = detailCourseId,
+                                    title = title,
+                                    kind = kind,
+                                    dueDate = dueDate,
+                                    dueTime = dueTime
+                                )
+                            }
+                        },
+                        onDeleteAssessment = { assessmentId ->
+                            repository.deleteAssessment(assessmentId)
+                        },
+                        onUpdateCourseDetails = { name, professor, departmentId, workloadHours ->
+                            repository.updateCourse(
+                                courseId = detailCourseId,
+                                name = name,
+                                professor = professor,
+                                departmentId = departmentId,
+                                workloadHours = workloadHours
+                            )
+                        },
+                        onUpdateAssessment = { assessmentId, courseId, title, kind, dueDate, dueTime, completed ->
+                            repository.updateAssessment(
+                                assessmentId = assessmentId,
+                                courseId = courseId,
+                                title = title,
+                                kind = kind,
+                                dueDate = dueDate,
+                                dueTime = dueTime,
+                                completed = completed
+                            )
+                        },
                         onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
                             { request ->
-                                selectedCellDetail = null
+                                activeCourseDetailId = null
                                 handleDismiss()
                                 openInMap(request)
                             }
@@ -628,7 +688,9 @@ fun TimetableModalScreen(
                                 endTime = endTime
                             )
                             if (inspectedCellDetail?.selectionKey == resolved.selectionKey) {
-                                selectedCellDetail = resolved
+                                if (activeFriend == null && resolved.cell.courseId.isNotBlank()) {
+                                    activeCourseDetailId = resolved.cell.courseId
+                                }
                             } else {
                                 inspectedCellDetail = resolved
                             }
@@ -636,6 +698,8 @@ fun TimetableModalScreen(
                     )
 
                     inspectedCellDetail?.let { activeInspection ->
+                        val canOpenCourseDetail = activeFriend == null &&
+                            activeInspection.cell.courseId.isNotBlank()
                         Spacer(modifier = Modifier.height(10.dp))
                         TimetableSelectedBelowHintPill(
                             courseCode = activeInspection.cell.code,
@@ -664,7 +728,12 @@ fun TimetableModalScreen(
                                 detailInfo = activeInspection,
                                 isDark = isDark,
                                 minTouchTarget = minTouchTarget,
-                                onOpenDetailsDialog = { selectedCellDetail = activeInspection },
+                                canOpenCourse = canOpenCourseDetail,
+                                onOpenDetailsDialog = {
+                                    if (canOpenCourseDetail) {
+                                        activeCourseDetailId = activeInspection.cell.courseId
+                                    }
+                                },
                                 onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
                                     { request ->
                                         handleDismiss()

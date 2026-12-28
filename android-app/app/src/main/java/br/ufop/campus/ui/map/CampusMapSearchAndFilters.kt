@@ -230,17 +230,17 @@ internal fun CampusMapSearchBar(
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
                 )
             }
-            if (query.isNotEmpty() || hasActiveFilters) {
+            if (query.isNotEmpty()) {
                 IconButton(
                     onClick = {
                         focusManager.clearFocus()
-                        onClearAll()
+                        onQueryChange("")
                     },
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Limpar busca e filtros",
+                        contentDescription = "Limpar busca",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )

@@ -232,9 +232,10 @@ class AcademicTermStatusTest {
         )
         val copy = requireNotNull(resolveAcademicTermBannerCopy(vacation))
         assertEquals("FÉRIAS", copy.badge)
-        assertTrue(copy.title.contains("Boas férias"))
+        assertEquals("Semestre 2026.2 encerrado\nBoas férias!", copy.title)
         assertTrue(copy.subtitle.contains("22/02/2027"))
         assertTrue(copy.subtitle.contains("2027.1"))
+        assertTrue(copy.subtitle.contains("\nSeus compromissos seguem ativos."))
 
         val demoRepo = InMemoryCampusRepository()
         DemoSeedBootstrap.seedDemoShowcase(demoRepo, today = LocalDate.of(2026, 12, 22))

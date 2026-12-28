@@ -534,66 +534,70 @@ internal fun ConsolidatedAssessmentCard(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        val resolvedCode = remember(courseCode, entry.courseName) {
-                            courseCode.trim().ifBlank { extractLeadingCourseCode(entry.courseName) }
-                        }
-                        val cleanCourseName = remember(entry.courseName, resolvedCode) {
-                            stripLeadingCourseCodePrefix(entry.courseName, resolvedCode)
-                        }
-                        if (resolvedCode.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                color = accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
-                            ) {
-                                Text(
-                                    text = resolvedCode,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accessibleAccent,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val resolvedCode = remember(courseCode, entry.courseName) {
+                        courseCode.trim().ifBlank { extractLeadingCourseCode(entry.courseName) }
+                    }
+                    val cleanCourseName = remember(entry.courseName, resolvedCode) {
+                        stripLeadingCourseCodePrefix(entry.courseName, resolvedCode)
+                    }
+                    if (resolvedCode.isNotBlank() || overdueDays != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (resolvedCode.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(CampusPillRadius),
+                                    color = accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
+                                ) {
+                                    Text(
+                                        text = resolvedCode,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accessibleAccent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
-                        }
-                        Text(
-                            text = cleanCourseName,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = accessibleAccent,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(top = 1.dp)
-                        )
-                        if (overdueDays != null) {
-                            Surface(
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                color = StatusAbsentRed.copy(alpha = if (isDark) 0.24f else 0.14f)
-                            ) {
-                                Text(
-                                    text = "Há ${overdueDays}d",
-                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = accessibleRed,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
-                                )
+                            if (overdueDays != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(CampusPillRadius),
+                                    color = StatusAbsentRed.copy(alpha = if (isDark) 0.24f else 0.14f)
+                                ) {
+                                    Text(
+                                        text = "Há ${overdueDays}d",
+                                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                        fontWeight = FontWeight.Bold,
+                                        color = accessibleRed,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    if (cleanCourseName.isNotBlank()) {
+                        Text(
+                            text = cleanCourseName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = accessibleAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Text(
                         text = formattedTitle,
                         style = MaterialTheme.typography.titleSmall,
@@ -609,9 +613,9 @@ internal fun ConsolidatedAssessmentCard(
                             TextDecoration.None
                         },
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
                     val suffix = if (isCompleted) " · Concluída" else ""
                     val timePart = if (item.dueTime.isNotBlank()) " · ${item.dueTime}" else ""
                     Text(
@@ -621,7 +625,10 @@ internal fun ConsolidatedAssessmentCard(
                             isCompleted -> accessibleGreen
                             isOverdue -> accessibleRed
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

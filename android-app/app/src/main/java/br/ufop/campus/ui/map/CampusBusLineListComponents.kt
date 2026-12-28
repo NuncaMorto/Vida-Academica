@@ -1,16 +1,24 @@
 package br.ufop.campus.ui.map
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,13 +50,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -67,8 +89,10 @@ import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.ui.designsystem.CampusLimits
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
 import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
@@ -341,59 +365,11 @@ internal fun BusLinesListView(
             }
         }
 
-        // Controle segmentado de tipo de dia direto na lista (Figma 25:268: Dias úteis | Sábados | Domingos)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CampusRadius.InputShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val dayTabs = listOf(
-                    BusDayType.WEEKDAY to "Dias úteis",
-                    BusDayType.SATURDAY to "Sábados",
-                    BusDayType.SUNDAY to "Domingos"
-                )
-                dayTabs.forEach { (dayType, label) ->
-                    val isSelected = selectedDayType == dayType
-                    Surface(
-                        onClick = { onDayTypeSelect(dayType) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 38.dp)
-                            .semantics { selected = isSelected },
-                        shape = RoundedCornerShape(11.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        shadowElevation = if (isSelected && !isDark) 1.dp else 0.dp
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Controle segmentado em cápsula redonda com indicador deslizável e arraste (padrão Estudos)
+        BusDayTypeSegmentedSelector(
+            selectedDayType = selectedDayType,
+            onDayTypeSelect = onDayTypeSelect
+        )
     }
 
     Spacer(modifier = Modifier.height(10.dp))
@@ -637,6 +613,200 @@ private fun BusLineListCard(
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+private val BUS_DAY_SEGMENT_SPRING_SPEC = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
+
+@Composable
+private fun BusDayTypeSegmentedSelector(
+    selectedDayType: BusDayType,
+    onDayTypeSelect: (BusDayType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dayTabs = remember {
+        listOf(
+            BusDayType.WEEKDAY to "Dias úteis",
+            BusDayType.SATURDAY to "Sábados",
+            BusDayType.SUNDAY to "Domingos"
+        )
+    }
+    val segmentCount = dayTabs.size
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val a11y = LocalCampusAccessibility.current.settings
+    val minTouchTarget = campusTouchTargetSize()
+    val reduceMotion = a11y.reduceMotion
+    val highContrast = a11y.highContrastMode
+
+    val trackBg = if (highContrast) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    val pillBg = if (highContrast) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val selectedContentColor = if (highContrast) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val selectedIndex = dayTabs.indexOfFirst { it.first == selectedDayType }.coerceAtLeast(0)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragIndexFloat by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var hoveredIndex by remember { mutableIntStateOf(selectedIndex) }
+    val currentSelectedDay by rememberUpdatedState(selectedDayType)
+    val currentOnDayTypeSelect by rememberUpdatedState(onDayTypeSelect)
+    val visualSelectedDay = if (isDragging) {
+        dayTabs[hoveredIndex.coerceIn(0, segmentCount - 1)].first
+    } else {
+        selectedDayType
+    }
+
+    val animatedIndexState = animateFloatAsState(
+        targetValue = if (isDragging) dragIndexFloat else selectedIndex.toFloat(),
+        animationSpec = if (reduceMotion || isDragging) snap() else BUS_DAY_SEGMENT_SPRING_SPEC,
+        label = "BusDaySegmentPillSlideIndex"
+    )
+    val pillScaleState = animateFloatAsState(
+        targetValue = if (isDragging && !reduceMotion) 1.04f else 1f,
+        animationSpec = if (reduceMotion) snap() else BUS_DAY_SEGMENT_SPRING_SPEC,
+        label = "BusDaySegmentPillScale"
+    )
+
+    val pillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CampusRadius.ChipShape,
+        color = trackBg,
+        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp)
+        ) {
+            val gapDp = CampusSpacing.Xs
+            val gapPx = with(density) { gapDp.toPx() }
+            val totalWidthPx = constraints.maxWidth.toFloat()
+            val slotWidthPx = ((totalWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
+            val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val rtlSign = if (isRtl) -1f else 1f
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(pillHeight)
+                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
+                        val stepPx = slotWidthPx + gapPx
+                        if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
+                        fun computeIndexFloat(x: Float): Float {
+                            val visualX = if (isRtl) totalWidthPx - x else x
+                            return ((visualX - slotWidthPx / 2f) / stepPx)
+                                .coerceIn(0f, (segmentCount - 1).toFloat())
+                        }
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                val idxFloat = computeIndexFloat(startOffset.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                                dragIndexFloat = idxFloat
+                                hoveredIndex = idx
+                                isDragging = true
+                                if (dayTabs[idx].first != currentSelectedDay) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val idxFloat = computeIndexFloat(change.position.x)
+                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                                dragIndexFloat = idxFloat
+                                if (idx != hoveredIndex) {
+                                    hoveredIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            },
+                            onDragEnd = {
+                                val targetDay = dayTabs[hoveredIndex.coerceIn(0, segmentCount - 1)].first
+                                isDragging = false
+                                currentOnDayTypeSelect(targetDay)
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                            }
+                        )
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(slotWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val currentIndex = if (isDragging) dragIndexFloat else animatedIndexState.value
+                            translationX = rtlSign * currentIndex * (slotWidthPx + gapPx)
+                            val s = pillScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CampusRadius.ChipShape)
+                        .background(pillBg)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(gapDp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    dayTabs.forEach { (dayType, label) ->
+                        val isVisuallySelected = visualSelectedDay == dayType
+                        val isSemanticallySelected = selectedDayType == dayType
+                        val itemColor by animateColorAsState(
+                            targetValue = if (isVisuallySelected) {
+                                selectedContentColor
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = if (reduceMotion) snap() else spring(),
+                            label = "BusDaySegmentContent_${dayType.name}"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .minimumInteractiveComponentSize()
+                                .clip(CampusRadius.ChipShape)
+                                .semantics {
+                                    selected = isSemanticallySelected
+                                    contentDescription = "Horários de $label"
+                                }
+                                .clickable(
+                                    role = Role.Tab,
+                                    onClick = { onDayTypeSelect(dayType) }
+                                )
+                                .padding(horizontal = CampusSpacing.Sm),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = itemColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

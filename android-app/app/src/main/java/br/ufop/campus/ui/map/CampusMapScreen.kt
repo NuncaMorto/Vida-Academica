@@ -220,8 +220,7 @@ private fun CampusMapTopHud(
                 controller.updateSearchQuery(newQuery)
             },
             onClearAll = {
-                controller.clearSearchAndFilters()
-                controller.setFreeRoomsMode(false)
+                controller.updateSearchQuery("")
             },
             campuses = topState.campuses,
             activeCampusId = topState.activeCampusId,

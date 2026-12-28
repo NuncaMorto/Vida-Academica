@@ -1,5 +1,6 @@
 package br.ufop.campus.core.planner
 
+import br.ufop.campus.core.curriculum.DynamicCourseNode
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
@@ -301,13 +302,112 @@ object SemesterPlannerEngine {
         planItems: List<PlannerItem>
     ): PlannerCurriculumEvaluation {
         val cleanCode = normalizeCode(code)
-        val normalizedCompleted = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
-        val node = matrix?.courses?.firstOrNull { normalizeCode(it.code) == cleanCode }
+        val normalizedCompleted = completedCodes.mapTo(HashSet(completedCodes.size * 2)) { normalizeCode(it) }
+        val planStatusByCode = HashMap<String, PlannerItemStatus>(planItems.size * 2).apply {
+            for (item in planItems) {
+                val key = normalizeCode(item.code)
+                if (key.isNotEmpty() && key !in this) {
+                    put(key, item.status)
+                }
+            }
+        }
+        val coursesByCode = if (matrix != null) {
+            HashMap<String, DynamicCourseNode>(matrix.courses.size * 2).apply {
+                for (course in matrix.courses) {
+                    put(normalizeCode(course.code), course)
+                }
+            }
+        } else {
+            emptyMap()
+        }
+        val completedHours = if (matrix != null) {
+            var sum = 0
+            for (course in matrix.courses) {
+                if (normalizeCode(course.code) in normalizedCompleted) {
+                    sum += course.workloadHours
+                }
+            }
+            sum
+        } else {
+            0
+        }
+        return evaluateCurriculumStatusIndexed(
+            cleanCode = cleanCode,
+            coursesByCode = coursesByCode,
+            normalizedCompleted = normalizedCompleted,
+            completedHours = completedHours,
+            planStatusByCode = planStatusByCode
+        )
+    }
+
+    /**
+     * Avalia em lote todas as ofertas contra a Grade Dinâmica em O(N + M),
+     * pré-indexando concluídas, mapa da matriz, carga horária acumulada e itens do plano.
+     */
+    fun evaluateCurriculumStatusesBatch(
+        offerings: List<PlannerOffering>,
+        matrix: DynamicCurriculumMatrix?,
+        completedCodes: Set<String>,
+        planItems: List<PlannerItem>
+    ): Map<String, PlannerCurriculumEvaluation> {
+        val normalizedCompleted = completedCodes.mapTo(HashSet(completedCodes.size * 2)) { normalizeCode(it) }
+        val planStatusByCode = HashMap<String, PlannerItemStatus>(planItems.size * 2).apply {
+            for (item in planItems) {
+                val key = normalizeCode(item.code)
+                if (key.isNotEmpty() && key !in this) {
+                    put(key, item.status)
+                }
+            }
+        }
+        val coursesByCode = if (matrix != null) {
+            HashMap<String, DynamicCourseNode>(matrix.courses.size * 2).apply {
+                for (course in matrix.courses) {
+                    put(normalizeCode(course.code), course)
+                }
+            }
+        } else {
+            emptyMap()
+        }
+        val completedHours = if (matrix != null) {
+            var sum = 0
+            for (course in matrix.courses) {
+                if (normalizeCode(course.code) in normalizedCompleted) {
+                    sum += course.workloadHours
+                }
+            }
+            sum
+        } else {
+            0
+        }
+
+        val result = HashMap<String, PlannerCurriculumEvaluation>(offerings.size * 2)
+        for (offering in offerings) {
+            val cleanCode = normalizeCode(offering.code)
+            if (cleanCode.isEmpty() || cleanCode in result) continue
+            result[cleanCode] = evaluateCurriculumStatusIndexed(
+                cleanCode = cleanCode,
+                coursesByCode = coursesByCode,
+                normalizedCompleted = normalizedCompleted,
+                completedHours = completedHours,
+                planStatusByCode = planStatusByCode
+            )
+        }
+        return result
+    }
+
+    private fun evaluateCurriculumStatusIndexed(
+        cleanCode: String,
+        coursesByCode: Map<String, DynamicCourseNode>,
+        normalizedCompleted: Set<String>,
+        completedHours: Int,
+        planStatusByCode: Map<String, PlannerItemStatus>
+    ): PlannerCurriculumEvaluation {
+        val node = coursesByCode[cleanCode]
         val period = node?.period?.takeIf { it > 0 }
 
-        val planItem = planItems.firstOrNull { normalizeCode(it.code) == cleanCode }
-        if (planItem != null) {
-            val status = if (planItem.status == PlannerItemStatus.ENROLLED) {
+        val planStatus = planStatusByCode[cleanCode]
+        if (planStatus != null) {
+            val status = if (planStatus == PlannerItemStatus.ENROLLED) {
                 PlannerAvailabilityStatus.ENROLLED
             } else {
                 PlannerAvailabilityStatus.PLANNED
@@ -323,24 +423,17 @@ object SemesterPlannerEngine {
             )
         }
 
-        if (matrix != null && node != null) {
+        if (node != null) {
             val missingPrereqs = node.prerequisites
                 .map { normalizeCode(it) }
                 .filter { it.isNotEmpty() && it !in normalizedCompleted }
-            val completedHours = matrix.courses
-                .filter { normalizeCode(it.code) in normalizedCompleted }
-                .sumOf { it.workloadHours }
             val missingHours = (node.minHoursRequired - completedHours).coerceAtLeast(0)
 
             if (missingPrereqs.isNotEmpty() || missingHours > 0) {
-                val courseNameByCode = matrix.courses.associateBy(
-                    { normalizeCode(it.code) },
-                    { it.name }
-                )
                 val parts = mutableListOf<String>()
                 if (missingPrereqs.isNotEmpty()) {
                     val prereqText = missingPrereqs.joinToString(", ") { req ->
-                        val reqName = courseNameByCode[req]
+                        val reqName = coursesByCode[req]?.name
                         if (reqName != null) "$req ($reqName)" else req
                     }
                     parts.add("Requer $prereqText")

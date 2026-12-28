@@ -23,11 +23,10 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -127,52 +126,42 @@ internal fun CurriculumMatrixTopBar(
             )
 
             if (allowCourseSelection) {
-                OutlinedButton(
+                Surface(
                     onClick = onOpenCoursePicker,
                     enabled = catalogCourseCount > 0,
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
                     shape = CampusRadius.ChipShape,
-                    contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = CampusSpacing.Sm)
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = campusAccentTextColor(),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                    )
                 ) {
-                    Text(
-                        text = "${catalogCourseCount.takeIf { it > 0 } ?: 54} cursos",
-                        style = MaterialTheme.typography.labelMedium.tabularNums(),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Spacer(modifier = Modifier.width(CampusSpacing.Xs))
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Selecionar curso",
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapHoriz,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Trocar curso",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Selecionar curso",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
-            }
-        }
-
-        if (onOpenDynamicGrid != null) {
-            FilledTonalButton(
-                onClick = onOpenDynamicGrid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = minTouchTarget),
-                shape = CampusRadius.ChipShape,
-                contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = CampusSpacing.Sm)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AccountTree,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                Text(
-                    text = "Abrir Fluxograma em Paisagem (Grade Dinâmica)",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }

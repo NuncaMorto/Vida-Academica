@@ -320,8 +320,8 @@ fun CourseHubScreen(
         CourseCanonicalEntry(
             id = "course_semester_planner",
             icon = Icons.Outlined.Calculate,
-            title = "Simulador de Formatura",
-            subtitle = "Projete semestres restantes e carga ideal",
+            title = "Planejador de Semestre",
+            subtitle = "Monte combinações de horários sem conflitos",
             isSelected = false,
             onClick = openPlannerAction
         )

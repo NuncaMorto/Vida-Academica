@@ -258,7 +258,8 @@ fun StudiesScreen(
                         onOpenLocationInMap = onOpenLocationInMap,
                         initialFriendId = pendingTimetableFriendId,
                         onInitialFriendConsumed = onConsumeTimetableFriend,
-                        shareTriggerNonce = shareTimetableNonce
+                        shareTriggerNonce = shareTimetableNonce,
+                        onShareTriggerConsumed = { shareTimetableNonce = 0 }
                     )
                 }
             }

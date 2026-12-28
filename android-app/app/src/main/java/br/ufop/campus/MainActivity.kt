@@ -61,6 +61,7 @@ import br.ufop.campus.ui.studies.StudiesSegment
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.CampusTheme
 import br.ufop.campus.ui.theme.LocalCampusRepository
+import br.ufop.campus.ui.theme.resolveDarkThemeForAccentSelection
 import br.ufop.campus.widget.VidaAcademicaWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -280,12 +281,24 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     onSelectAccentColor = { selected ->
+                        val resolvedDark = resolveDarkThemeForAccentSelection(
+                            accent = selected,
+                            currentIsDark = isDarkTheme
+                        )
                         accentColorKey = selected.storageKey
                         CampusRepositoryHolder.saveAccentColor(
                             context = applicationContext,
                             repository = repository,
                             accentKey = selected.storageKey
                         )
+                        if (resolvedDark != isDarkTheme) {
+                            isDarkTheme = resolvedDark
+                            CampusRepositoryHolder.saveDarkTheme(
+                                context = applicationContext,
+                                repository = repository,
+                                isDark = resolvedDark
+                            )
+                        }
                     },
                     onSelectAttendanceIndicatorStyle = { style ->
                         val saved = CampusRepositoryHolder.saveAttendanceIndicatorStyle(

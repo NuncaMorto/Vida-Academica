@@ -40,9 +40,11 @@ import br.ufop.campus.ui.theme.LightSurface
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.contrastRatio
+import br.ufop.campus.ui.theme.resolveDarkThemeForAccentSelection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1038,6 +1040,24 @@ class CampusPersistenceAndParsersTest {
             assertTrue(contrastRatio(darkPal.highlight, darkPal.surface1) >= 7.0)
             assertTrue(contrastRatio(darkPal.ink, darkPal.canvas) >= 7.0)
         }
+
+        // ONYX (Preto) e PAPER (Branco) devem ser claramente distintos entre si e alinhar Claro/Escuro
+        assertTrue(resolveDarkThemeForAccentSelection(CampusAccentColor.ONYX, currentIsDark = false))
+        assertFalse(resolveDarkThemeForAccentSelection(CampusAccentColor.PAPER, currentIsDark = true))
+        assertTrue(resolveDarkThemeForAccentSelection(CampusAccentColor.RED, currentIsDark = true))
+        assertFalse(resolveDarkThemeForAccentSelection(CampusAccentColor.RED, currentIsDark = false))
+        assertNotEquals(
+            CampusAccentColor.ONYX.palette(isDark = false).canvas,
+            CampusAccentColor.PAPER.palette(isDark = false).canvas
+        )
+        assertNotEquals(
+            CampusAccentColor.ONYX.palette(isDark = false).primary,
+            CampusAccentColor.PAPER.palette(isDark = false).primary
+        )
+        assertNotEquals(
+            CampusAccentColor.ONYX.palette(isDark = true).canvas,
+            CampusAccentColor.PAPER.palette(isDark = true).canvas
+        )
 
         // Fallback to RED (Vinho) for null, blank, or invalid color keys
         assertEquals(CampusAccentColor.RED, CampusAccentColor.fromKey(null))

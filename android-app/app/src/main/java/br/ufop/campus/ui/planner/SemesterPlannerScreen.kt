@@ -90,8 +90,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
+import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
+import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.planner.OfferingsRefreshResult
 import br.ufop.campus.core.planner.PlannerApplyPreview
 import br.ufop.campus.core.planner.PlannerCatalogFilter
@@ -136,6 +138,20 @@ private sealed interface ActivePlannerSheet {
     data object ImportJson : ActivePlannerSheet
 }
 
+private data class PlannerInitialSnapshot(
+    val activeSemester: String,
+    val enrolledDisciplines: List<DisciplineSummaryCard>,
+    val baseCatalog: UfopOfferingsCatalogData,
+    val customOfferings: List<PlannerOffering>,
+    val scenarios: List<PlannerScenario>,
+    val activeScenarioId: String,
+    val activeMatrix: DynamicCurriculumMatrix,
+    val completedCodes: Set<String>,
+    val combinations: List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>,
+    val evaluationsByCode: Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>,
+    val shouldPersistInitial: Boolean
+)
+
 @Composable
 fun SemesterPlannerScreen(
     repository: CampusCoreRepository,
@@ -151,23 +167,18 @@ fun SemesterPlannerScreen(
     val minTouch = campusTouchTargetSize()
     val mutationVersion by repository.mutationVersion.collectAsState()
 
-    val studentProfile = remember(mutationVersion) { repository.getStudentProfile() }
-    val activeSemester = remember(studentProfile.activeSemester) {
-        studentProfile.activeSemester.ifBlank { "2026.2" }
-    }
-    val enrolledDisciplines = remember(mutationVersion, activeSemester) {
-        repository.listDisciplines(activeSemester, null)
-    }
-    val creReport = remember(mutationVersion) { repository.getAcademicCreReport() }
-
+    var activeSemester by remember { mutableStateOf("2026.2") }
+    var enrolledDisciplines by remember { mutableStateOf<List<DisciplineSummaryCard>>(emptyList()) }
     var isInitialLoading by remember { mutableStateOf(true) }
     var baseCatalog by remember { mutableStateOf(UfopOfferingsCatalog.peekCachedCatalog() ?: UfopOfferingsCatalogData.empty()) }
     var customOfferings by remember { mutableStateOf<List<PlannerOffering>>(emptyList()) }
     var scenarios by remember { mutableStateOf<List<PlannerScenario>>(emptyList()) }
     var activeScenarioId by remember { mutableStateOf("plan-principal") }
 
-    var activeMatrix by remember { mutableStateOf(DynamicCurriculumCatalog.defaultMatrix) }
+    var activeMatrix by remember { mutableStateOf<DynamicCurriculumMatrix?>(null) }
     var completedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var combinations by remember { mutableStateOf<List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>>(emptyList()) }
+    var evaluationsByCode by remember { mutableStateOf<Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>>(emptyMap()) }
 
     // Estado de UI
     var portraitTab by rememberSaveable { mutableStateOf(PortraitPlannerTab.GRID) }
@@ -203,69 +214,128 @@ fun SemesterPlannerScreen(
         )
     }
 
-    // Carregamento inicial assíncrono (catálogo + cenários salvos + Grade Dinâmica)
-    LaunchedEffect(context, activeSemester) {
-        isInitialLoading = true
-        val loaded = withContext(Dispatchers.IO) {
+    // Carregamento inicial em snapshot único assíncrono (perfil + disciplinas + histórico + catálogo + matriz + combinações + avaliações)
+    // Só libera isInitialLoading quando todos os cálculos iniciais estão prontos juntos, evitando flicker.
+    LaunchedEffect(context, mutationVersion) {
+        val snapshot = withContext(Dispatchers.IO) {
+            val studentProfile = runCatching { repository.getStudentProfile() }.getOrNull()
+            val resolvedSemester = studentProfile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2"
+            val disciplines = runCatching { repository.listDisciplines(resolvedSemester, null) }.getOrDefault(emptyList())
+            val creReport = runCatching { repository.getAcademicCreReport() }.getOrNull()
             val catalog = UfopOfferingsCatalog.loadCatalog(context)
             val persisted = SemesterPlannerStore.load(context)
             val curriculumCourses = runCatching {
                 UfopCurriculumCatalog.peekCachedCourses() ?: UfopCurriculumCatalog.getAllCourses(context)
             }.getOrDefault(emptyList())
-            Triple(catalog, persisted, curriculumCourses)
+
+            val earliestSemester = creReport?.semesters.orEmpty()
+                .mapNotNull { it.semester.trim().takeIf { s -> s.isNotEmpty() } }
+                .minByOrNull { raw ->
+                    DynamicCurriculumCatalog.parseSemesterTerm(raw)
+                        ?.let { (year, sem) -> year * 10 + sem }
+                        ?: Int.MAX_VALUE
+                }
+            val resolvedMatrix = runCatching {
+                DynamicCurriculumCatalog.resolveMatrixForStudent(
+                    courseName = studentProfile?.courseName.orEmpty(),
+                    registrationNumber = studentProfile?.registrationNumber.orEmpty(),
+                    earliestTranscriptSemester = earliestSemester,
+                    catalogCourses = curriculumCourses,
+                    campusHint = studentProfile?.campusName.orEmpty()
+                ).matrix
+            }.getOrDefault(DynamicCurriculumCatalog.defaultMatrix)
+
+            val gridCompleted = runCatching {
+                DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(
+                    matrix = resolvedMatrix,
+                    reader = repository::getDynamicGridCompletedCodes
+                )
+            }.getOrDefault(emptySet())
+            val approvedStatuses = setOf("AP", "AE", "DE", "DJ", "DI")
+            val transcriptApproved = creReport?.semesters.orEmpty()
+                .flatMap { it.courses }
+                .filter { it.status.trim().uppercase() in approvedStatuses }
+                .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
+                .toSet()
+            val resolvedCompleted = gridCompleted + transcriptApproved
+
+            val resolvedCustom: List<PlannerOffering>
+            val resolvedScenarios: List<PlannerScenario>
+            val resolvedActiveId: String
+            var shouldPersistInitial = false
+            if (persisted != null && persisted.scenarios.isNotEmpty()) {
+                resolvedCustom = persisted.customOfferings
+                resolvedScenarios = persisted.scenarios
+                resolvedActiveId = persisted.activeScenarioId
+            } else {
+                val slotsByCourse = disciplines.associate { disc ->
+                    disc.courseId to runCatching { repository.listCourseSlots(disc.courseId) }.getOrDefault(emptyList())
+                }
+                val initialScenario = SemesterPlannerEngine.buildInitialScenarioFromEnrolled(
+                    semester = resolvedSemester,
+                    enrolledDisciplines = disciplines,
+                    slotsByCourseId = slotsByCourse,
+                    offerings = catalog.offerings
+                )
+                resolvedCustom = emptyList()
+                resolvedScenarios = listOf(initialScenario)
+                resolvedActiveId = initialScenario.id
+                shouldPersistInitial = true
+            }
+
+            val resolvedAllOfferings = if (resolvedCustom.isEmpty()) {
+                catalog.offerings
+            } else {
+                val customCodes = resolvedCustom.mapTo(HashSet()) { SemesterPlannerEngine.normalizeCode(it.code) }
+                resolvedCustom + catalog.offerings.filterNot {
+                    SemesterPlannerEngine.normalizeCode(it.code) in customCodes
+                }
+            }
+            val resolvedActiveScenario = resolvedScenarios.firstOrNull { it.id == resolvedActiveId }
+                ?: resolvedScenarios.first()
+
+            val (initialCombinations, initialEvaluations) = withContext(Dispatchers.Default) {
+                val combos = SemesterPlannerEngine.computeValidCombinations(
+                    scenario = resolvedActiveScenario,
+                    offerings = resolvedAllOfferings,
+                    isCancelled = { !coroutineContext.isActive }
+                )
+                val evals = SemesterPlannerEngine.evaluateCurriculumStatusesBatch(
+                    offerings = resolvedAllOfferings,
+                    matrix = resolvedMatrix,
+                    completedCodes = resolvedCompleted,
+                    planItems = resolvedActiveScenario.items
+                )
+                combos to evals
+            }
+
+            PlannerInitialSnapshot(
+                activeSemester = resolvedSemester,
+                enrolledDisciplines = disciplines,
+                baseCatalog = catalog,
+                customOfferings = resolvedCustom,
+                scenarios = resolvedScenarios,
+                activeScenarioId = resolvedActiveId,
+                activeMatrix = resolvedMatrix,
+                completedCodes = resolvedCompleted,
+                combinations = initialCombinations,
+                evaluationsByCode = initialEvaluations,
+                shouldPersistInitial = shouldPersistInitial
+            )
         }
-        val (catalog, persisted, curriculumCourses) = loaded
-        baseCatalog = catalog
 
-        val earliestSemester = creReport.semesters
-            .mapNotNull { it.semester.trim().takeIf { s -> s.isNotEmpty() } }
-            .minByOrNull { raw ->
-                DynamicCurriculumCatalog.parseSemesterTerm(raw)
-                    ?.let { (year, sem) -> year * 10 + sem }
-                    ?: Int.MAX_VALUE
-            }
-        val resolvedMatrix = runCatching {
-            DynamicCurriculumCatalog.resolveMatrixForStudent(
-                courseName = studentProfile.courseName,
-                registrationNumber = studentProfile.registrationNumber,
-                earliestTranscriptSemester = earliestSemester,
-                catalogCourses = curriculumCourses,
-                campusHint = studentProfile.campusName
-            ).matrix
-        }.getOrDefault(DynamicCurriculumCatalog.defaultMatrix)
-        activeMatrix = resolvedMatrix
-
-        val gridCompleted = runCatching {
-            DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(
-                matrix = resolvedMatrix,
-                reader = repository::getDynamicGridCompletedCodes
-            )
-        }.getOrDefault(emptySet())
-        val approvedStatuses = setOf("AP", "AE", "DE", "DJ", "DI")
-        val transcriptApproved = creReport.semesters
-            .flatMap { it.courses }
-            .filter { it.status.trim().uppercase() in approvedStatuses }
-            .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
-            .toSet()
-        completedCodes = gridCompleted + transcriptApproved
-
-        if (persisted != null && persisted.scenarios.isNotEmpty()) {
-            customOfferings = persisted.customOfferings
-            scenarios = persisted.scenarios
-            activeScenarioId = persisted.activeScenarioId
-        } else {
-            val slotsByCourse = enrolledDisciplines.associate { disc ->
-                disc.courseId to repository.listCourseSlots(disc.courseId)
-            }
-            val initialScenario = SemesterPlannerEngine.buildInitialScenarioFromEnrolled(
-                semester = activeSemester,
-                enrolledDisciplines = enrolledDisciplines,
-                slotsByCourseId = slotsByCourse,
-                offerings = catalog.offerings
-            )
-            scenarios = listOf(initialScenario)
-            activeScenarioId = initialScenario.id
-            persistCurrentState(initialScenario.id, listOf(initialScenario), emptyList())
+        activeSemester = snapshot.activeSemester
+        enrolledDisciplines = snapshot.enrolledDisciplines
+        baseCatalog = snapshot.baseCatalog
+        customOfferings = snapshot.customOfferings
+        scenarios = snapshot.scenarios
+        activeScenarioId = snapshot.activeScenarioId
+        activeMatrix = snapshot.activeMatrix
+        completedCodes = snapshot.completedCodes
+        combinations = snapshot.combinations
+        evaluationsByCode = snapshot.evaluationsByCode
+        if (snapshot.shouldPersistInitial) {
+            persistCurrentState(snapshot.activeScenarioId, snapshot.scenarios, snapshot.customOfferings)
         }
         isInitialLoading = false
     }
@@ -308,12 +378,10 @@ fun SemesterPlannerScreen(
     val conflicts = remember(occupancy) {
         SemesterPlannerEngine.getConflicts(occupancy)
     }
-    val combinations by produceState<List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>>(
-        initialValue = emptyList(),
-        key1 = activeScenario,
-        key2 = allOfferings
-    ) {
-        value = withContext(Dispatchers.Default) {
+
+    LaunchedEffect(isInitialLoading, activeScenario, allOfferings) {
+        if (isInitialLoading) return@LaunchedEffect
+        combinations = withContext(Dispatchers.Default) {
             SemesterPlannerEngine.computeValidCombinations(
                 scenario = activeScenario,
                 offerings = allOfferings,
@@ -321,25 +389,20 @@ fun SemesterPlannerScreen(
             )
         }
     }
+
     val currentCombinationIdx = remember(activeScenario, combinations) {
         SemesterPlannerEngine.currentCombinationIndex(activeScenario, combinations)
     }
-    val evaluationsByCode by produceState<Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>>(
-        initialValue = emptyMap(),
-        key1 = allOfferings,
-        key2 = activeMatrix,
-        key3 = completedCodes to activeScenario.items
-    ) {
-        value = withContext(Dispatchers.Default) {
-            allOfferings.associate { offering ->
-                val key = SemesterPlannerEngine.normalizeCode(offering.code)
-                key to SemesterPlannerEngine.evaluateCurriculumStatus(
-                    code = offering.code,
-                    matrix = activeMatrix,
-                    completedCodes = completedCodes,
-                    planItems = activeScenario.items
-                )
-            }
+
+    LaunchedEffect(isInitialLoading, allOfferings, activeMatrix, completedCodes, activeScenario.items) {
+        if (isInitialLoading) return@LaunchedEffect
+        evaluationsByCode = withContext(Dispatchers.Default) {
+            SemesterPlannerEngine.evaluateCurriculumStatusesBatch(
+                offerings = allOfferings,
+                matrix = activeMatrix,
+                completedCodes = completedCodes,
+                planItems = activeScenario.items
+            )
         }
     }
 

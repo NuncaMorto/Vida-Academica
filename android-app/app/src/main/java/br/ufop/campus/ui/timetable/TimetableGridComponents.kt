@@ -31,12 +31,14 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -497,6 +499,7 @@ internal fun SelectedTimetableInspectorCard(
     isDark: Boolean,
     minTouchTarget: Dp,
     onOpenDetailsDialog: () -> Unit,
+    canOpenCourse: Boolean = true,
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
     val accentColor = remember(detailInfo.cell.colorHex) { parseHexColor(detailInfo.cell.colorHex) }
@@ -505,6 +508,7 @@ internal fun SelectedTimetableInspectorCard(
 
     Surface(
         onClick = onOpenDetailsDialog,
+        enabled = canOpenCourse,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
         color = MaterialTheme.colorScheme.surface,
@@ -514,8 +518,8 @@ internal fun SelectedTimetableInspectorCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -557,45 +561,48 @@ internal fun SelectedTimetableInspectorCard(
 
                 if (canOpenInMap) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        onClick = {
-                            onOpenLocationInMap?.invoke(
-                                MapMeetingFocusRequest(
-                                    courseCode = detailInfo.cell.code,
-                                    section = detailInfo.section,
-                                    weekday = detailInfo.dayOfWeek,
-                                    startTime = detailInfo.startTime,
-                                    fallbackBuildingRaw = detailInfo.rawLocationForMap
-                                )
-                            )
-                        },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                        shape = RoundedCornerShape(999.dp),
-                        color = accentColor.copy(alpha = if (isDark) 0.22f else 0.13f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.42f else 0.26f))
+                    CompositionLocalProvider(
+                        LocalMinimumInteractiveComponentSize provides if (minTouchTarget > 48.dp) minTouchTarget else Dp.Unspecified
                     ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 10.dp,
-                                vertical = if (minTouchTarget > 48.dp) 8.dp else 4.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            onClick = {
+                                onOpenLocationInMap?.invoke(
+                                    MapMeetingFocusRequest(
+                                        courseCode = detailInfo.cell.code,
+                                        section = detailInfo.section,
+                                        weekday = detailInfo.dayOfWeek,
+                                        startTime = detailInfo.startTime,
+                                        fallbackBuildingRaw = detailInfo.rawLocationForMap
+                                    )
+                                )
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = accentColor.copy(alpha = if (isDark) 0.22f else 0.13f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.42f else 0.26f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.LocationOn,
-                                contentDescription = "Ver sala no mapa",
-                                tint = readableAccent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Mapa",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = readableAccent,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = 10.dp,
+                                    vertical = if (minTouchTarget > 48.dp) 8.dp else 5.dp
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = "Ver sala no mapa",
+                                    tint = readableAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Mapa",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = readableAccent,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -607,7 +614,8 @@ internal fun SelectedTimetableInspectorCard(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
 
             val metaParts = buildList {
@@ -616,40 +624,45 @@ internal fun SelectedTimetableInspectorCard(
                     add("${detailInfo.currentAbsences} de ${detailInfo.maxAbsences} faltas")
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (metaParts.isNotEmpty()) {
-                    Text(
-                        text = metaParts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
+            if (metaParts.isNotEmpty() || canOpenCourse) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Abrir matéria",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
-                    )
+                    if (metaParts.isNotEmpty()) {
+                        Text(
+                            text = metaParts.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    if (canOpenCourse) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Abrir matéria",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

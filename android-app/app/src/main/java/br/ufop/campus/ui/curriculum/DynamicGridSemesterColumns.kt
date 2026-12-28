@@ -129,8 +129,34 @@ internal fun DynamicGridScrollableBoard(
                         boardCoordinates = coords
                     }
                 ) {
-                    // Conectores limpos de pré-requisitos entre colunas adjacentes (Figma 9:203)
+                    // Trilho visual de agrupamento por semestre + conectores de pré-requisitos entre colunas adjacentes
                     Canvas(modifier = Modifier.matchParentSize()) {
+                        val periodRailWidth = 2.dp.toPx()
+                        for (period in 1..matrix.totalPeriods) {
+                            val periodCourses = coursesByPeriod[period].orEmpty()
+                            if (periodCourses.size < 2) continue
+                            val rects = periodCourses.mapNotNull { course ->
+                                cardBoundsByCode[course.code.trim().uppercase()]
+                            }.sortedBy { it.top }
+                            if (rects.size < 2) continue
+                            val allDone = periodCourses.all { it.code.trim().uppercase() in completedCodes }
+                            val isCurrent = currentEnrolledPeriod == period
+                            val railColor = when {
+                                allDone -> completedLineColor.copy(alpha = if (isDark) 0.44f else 0.36f)
+                                isCurrent -> enrolledLineColor.copy(alpha = if (isDark) 0.50f else 0.38f)
+                                else -> neutralLineColor.copy(alpha = if (isDark) 0.72f else 0.85f)
+                            }
+                            val first = rects.first()
+                            val last = rects.last()
+                            drawLine(
+                                color = railColor,
+                                start = Offset(first.center.x, first.center.y),
+                                end = Offset(last.center.x, last.center.y),
+                                strokeWidth = periodRailWidth,
+                                cap = StrokeCap.Round
+                            )
+                        }
+
                         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                         val strokeWidth = 1.8.dp.toPx()
                         prerequisiteEdges.forEach { (fromCode, toCode) ->
@@ -232,49 +258,76 @@ internal fun DynamicGridScrollableBoard(
                     }
                 }
             } else {
+                val completedRailColor = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen
+                val enrolledRailColor = MaterialTheme.colorScheme.primary
+                val neutralRailColor = MaterialTheme.colorScheme.outlineVariant
+
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     for (period in 1..matrix.totalPeriods) {
                         val periodCourses = coursesByPeriod[period].orEmpty()
                         val doneInPeriod = periodCourses.count { it.code.uppercase() in completedCodes }
+                        val allDoneInPeriod = periodCourses.isNotEmpty() && doneInPeriod == periodCourses.size
+                        val isCurrentPeriod = currentEnrolledPeriod == period
                         val periodClick = remember(period, onPeriodClick) { { onPeriodClick(period) } }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            PeriodRowBadgeCard(
-                                period = period,
-                                completedCount = doneInPeriod,
-                                totalCount = periodCourses.size,
-                                totalHours = periodCourses.sumOf { it.workloadHours },
-                                isDark = isDark,
-                                onClick = periodClick
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                periodCourses.forEach { course ->
-                                    val upperCode = course.code.trim().uppercase()
-                                    val evaluation = courseEvaluations[upperCode]
-                                    val status = evaluation?.status ?: DynamicCourseStatus.AVAILABLE
-                                    val missingText = if (status == DynamicCourseStatus.LOCKED) {
-                                        evaluation?.missingPrerequisites.orEmpty().joinToString(", ")
-                                    } else {
-                                        ""
-                                    }
-                                    val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
-                                    DynamicCourseCard(
-                                        course = course,
-                                        status = status,
-                                        missingPrerequisitesText = missingText,
-                                        isDark = isDark,
-                                        highContrast = highContrast,
-                                        fontScaleMultiplier = fontScaleMultiplier,
-                                        isEnrolled = upperCode in enrolledCodes,
-                                        onClick = courseClick
+                        val rowRailColor = when {
+                            allDoneInPeriod -> completedRailColor.copy(alpha = if (isDark) 0.44f else 0.36f)
+                            isCurrentPeriod -> enrolledRailColor.copy(alpha = if (isDark) 0.50f else 0.38f)
+                            else -> neutralRailColor.copy(alpha = if (isDark) 0.72f else 0.85f)
+                        }
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (periodCourses.isNotEmpty()) {
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    val centerY = size.height / 2f
+                                    val startX = 38.dp.toPx()
+                                    val endX = (size.width - 88.dp.toPx()).coerceAtLeast(startX)
+                                    drawLine(
+                                        color = rowRailColor,
+                                        start = Offset(startX, centerY),
+                                        end = Offset(endX, centerY),
+                                        strokeWidth = 2.dp.toPx(),
+                                        cap = StrokeCap.Round
                                     )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                PeriodRowBadgeCard(
+                                    period = period,
+                                    completedCount = doneInPeriod,
+                                    totalCount = periodCourses.size,
+                                    totalHours = periodCourses.sumOf { it.workloadHours },
+                                    isDark = isDark,
+                                    onClick = periodClick
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    periodCourses.forEach { course ->
+                                        val upperCode = course.code.trim().uppercase()
+                                        val evaluation = courseEvaluations[upperCode]
+                                        val status = evaluation?.status ?: DynamicCourseStatus.AVAILABLE
+                                        val missingText = if (status == DynamicCourseStatus.LOCKED) {
+                                            evaluation?.missingPrerequisites.orEmpty().joinToString(", ")
+                                        } else {
+                                            ""
+                                        }
+                                        val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
+                                        DynamicCourseCard(
+                                            course = course,
+                                            status = status,
+                                            missingPrerequisitesText = missingText,
+                                            isDark = isDark,
+                                            highContrast = highContrast,
+                                            fontScaleMultiplier = fontScaleMultiplier,
+                                            isEnrolled = upperCode in enrolledCodes,
+                                            onClick = courseClick
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -378,12 +431,12 @@ private fun PeriodRowBadgeCard(
     } else {
         "${period}º Período, $completedCount de $totalCount disciplinas concluídas, ${totalHours} horas. Toque para concluir as disciplinas disponíveis deste período."
     }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
 
     Surface(
         modifier = Modifier
-            .width(92.dp)
-            .heightIn(min = 114.dp)
+            .width(76.dp)
+            .heightIn(min = 74.dp)
             .minimumInteractiveComponentSize()
             .clip(shape)
             .clickable(onClickLabel = clickActionLabel, onClick = onClick)
@@ -404,29 +457,25 @@ private fun PeriodRowBadgeCard(
         }
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "${period}º Período",
-                style = MaterialTheme.typography.labelLarge,
+                text = "${period}º Per.",
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = "$completedCount/$totalCount",
                 style = MaterialTheme.typography.titleSmall.tabularNums(),
                 fontWeight = FontWeight.ExtraBold,
-                color = counterColor
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "${totalHours}h",
-                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = counterColor,
+                maxLines = 1
             )
         }
     }

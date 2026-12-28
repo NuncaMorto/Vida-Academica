@@ -22,11 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.School
@@ -95,8 +95,8 @@ enum class CampusTab(
 ) {
     TODAY(
         label = "Hoje",
-        icon = Icons.Outlined.Home,
-        selectedIcon = Icons.Rounded.Home
+        icon = Icons.Rounded.CalendarToday,
+        selectedIcon = Icons.Rounded.CalendarMonth
     ),
     STUDIES(
         label = "Estudos",

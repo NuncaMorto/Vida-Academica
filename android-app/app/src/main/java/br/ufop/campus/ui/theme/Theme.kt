@@ -255,52 +255,52 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFFD2DFF2)
         )
         ONYX to true -> CampusTonalPalette(
-            canvas = Color(0xFF0E0E10),
-            surface1 = Color(0xFF19191D),
+            canvas = Color(0xFF09090B),
+            surface1 = Color(0xFF141417),
             surface2 = DarkPrimaryContainerOnyx,
             primary = DarkPrimaryOnyx,
             onPrimary = DarkOnPrimaryOnyx,
             highlight = DarkOnPrimaryContainerOnyx,
-            ink = DarkTextPrimary,
-            onSurfaceVariant = Color(0xFFC4C4CC),
-            outline = Color(0xFF52525B),
-            outlineVariant = Color(0xFF34343B)
+            ink = Color(0xFFFAFAFA),
+            onSurfaceVariant = Color(0xFFB4B4BE),
+            outline = Color(0xFF4A4A55),
+            outlineVariant = Color(0xFF2C2C33)
         )
         ONYX to false -> CampusTonalPalette(
-            canvas = Color(0xFFF4F4F5),
-            surface1 = Color.White,
+            canvas = Color(0xFFECEEF1),
+            surface1 = Color(0xFFF8F9FA),
             surface2 = LightPrimaryContainerOnyx,
             primary = LightPrimaryOnyx,
             onPrimary = LightOnPrimaryOnyx,
             highlight = LightOnPrimaryContainerOnyx,
             ink = LightOnPrimaryContainerOnyx,
-            onSurfaceVariant = Color(0xFF52525B),
-            outline = Color(0xFFA1A1AA),
-            outlineVariant = Color(0xFFD4D4D8)
+            onSurfaceVariant = Color(0xFF4B505A),
+            outline = Color(0xFF8C929E),
+            outlineVariant = Color(0xFFC8CDD6)
         )
         PAPER to true -> CampusTonalPalette(
-            canvas = Color(0xFF121112),
-            surface1 = Color(0xFF1E1C1E),
+            canvas = Color(0xFF1F1C1A),
+            surface1 = Color(0xFF2B2724),
             surface2 = DarkPrimaryContainerPaper,
             primary = DarkPrimaryPaper,
             onPrimary = DarkOnPrimaryPaper,
             highlight = DarkOnPrimaryContainerPaper,
-            ink = DarkTextPrimary,
-            onSurfaceVariant = Color(0xFFC9C3C6),
-            outline = Color(0xFF5A5457),
-            outlineVariant = Color(0xFF3B3639)
+            ink = Color(0xFFF7F2EC),
+            onSurfaceVariant = Color(0xFFD0C6BD),
+            outline = Color(0xFF6E655E),
+            outlineVariant = Color(0xFF47403B)
         )
         else -> CampusTonalPalette(
-            canvas = Color(0xFFFAF9F8),
-            surface1 = Color.White,
+            canvas = Color(0xFFFFFFFF),
+            surface1 = Color(0xFFFAF9F7),
             surface2 = LightPrimaryContainerPaper,
             primary = LightPrimaryPaper,
             onPrimary = LightOnPrimaryPaper,
-            highlight = LightOnPrimaryContainerPaper,
+            highlight = LightPrimaryPaper,
             ink = LightOnPrimaryContainerPaper,
-            onSurfaceVariant = Color(0xFF575255),
-            outline = Color(0xFFB8B2B5),
-            outlineVariant = Color(0xFFE2DDDF)
+            onSurfaceVariant = Color(0xFF635D61),
+            outline = Color(0xFFC5BFC4),
+            outlineVariant = Color(0xFFE2DFE3)
         )
     }
 
@@ -308,6 +308,21 @@ enum class CampusAccentColor(
         fun fromKey(raw: String?): CampusAccentColor =
             entries.firstOrNull { it.storageKey.equals(raw?.trim(), ignoreCase = true) } ?: RED
     }
+}
+
+/**
+ * Alinha automaticamente o modo Claro/Escuro ao escolher os temas monocromáticos explícitos:
+ * - [CampusAccentColor.ONYX] (Preto/Ônix) → ativa Modo Escuro (OLED).
+ * - [CampusAccentColor.PAPER] (Branco/Papel) → ativa Modo Claro (editorial).
+ * Demais cores preservam o modo atual escolhido pelo usuário.
+ */
+fun resolveDarkThemeForAccentSelection(
+    accent: CampusAccentColor,
+    currentIsDark: Boolean
+): Boolean = when (accent) {
+    CampusAccentColor.ONYX -> true
+    CampusAccentColor.PAPER -> false
+    else -> currentIsDark
 }
 
 /**

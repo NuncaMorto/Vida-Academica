@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -359,18 +360,18 @@ internal fun ShareGradeDialog(
                 }
             }
 
-            // Acesso discreto a importação / grades de colegas (sem poluir a barra da Grade)
+            // Acesso enxuto a importação (2 opções bem espaçadas, sem cortar texto nem listar colegas)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "IMPORTAR OU COMPARAR GRADE",
+                    text = "IMPORTAR GRADE",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
                         onClick = {
@@ -380,8 +381,9 @@ internal fun ShareGradeDialog(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = minTouchTarget),
-                        shape = CampusRadius.InputShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        shape = CampusRadius.ControlShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.QrCodeScanner,
@@ -390,9 +392,11 @@ internal fun ShareGradeDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Ler QR",
+                            text = "Ler QR Code",
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -404,8 +408,9 @@ internal fun ShareGradeDialog(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = minTouchTarget),
-                        shape = CampusRadius.InputShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        shape = CampusRadius.ControlShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Folder,
@@ -414,82 +419,13 @@ internal fun ShareGradeDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Arquivo",
+                            text = "Importar arquivo",
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Medium
                         )
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenImportTextDialog()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = minTouchTarget),
-                        shape = CampusRadius.InputShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Código",
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-                if (friendSchedules.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        friendSchedules.forEach { friend ->
-                            val isSelectedFriend = activeFriendId == friend.id
-                            Surface(
-                                onClick = {
-                                    onSelectFriend(if (isSelectedFriend) null else friend.id)
-                                    onDismiss()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 44.dp),
-                                shape = CampusRadius.InputShape,
-                                color = if (isSelectedFriend) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.background
-                                },
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = friend.friendName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = if (isSelectedFriend) "Em exibição" else "Abrir",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = campusAccentTextColor()
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }

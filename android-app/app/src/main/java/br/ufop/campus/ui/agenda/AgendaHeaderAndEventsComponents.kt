@@ -683,15 +683,15 @@ internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): Academic
                     1 -> "falta 1 dia"
                     else -> "faltam $days dias"
                 }
-                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase). Seus compromissos seguem ativos."
+                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase).\nSeus compromissos seguem ativos."
             } else if (nextLabel != null && nextDate != null) {
-                "As aulas de $nextLabel voltam em $nextDate. Seus compromissos seguem ativos."
+                "As aulas de $nextLabel voltam em $nextDate.\nSeus compromissos seguem ativos."
             } else {
-                "Aulas regulares pausadas durante as férias; seus compromissos seguem ativos."
+                "Aulas regulares pausadas durante as férias.\nSeus compromissos seguem ativos."
             }
             AcademicTermBannerCopy(
                 badge = "FÉRIAS",
-                title = "Semestre ${status.activeSemester} encerrado · Boas férias!",
+                title = "Semestre ${status.activeSemester} encerrado\nBoas férias!",
                 subtitle = subtitle,
                 actionLabel = if (nextLabel != null) "Ver grade de $nextLabel" else "Ver grade",
                 isActivitiesAction = false

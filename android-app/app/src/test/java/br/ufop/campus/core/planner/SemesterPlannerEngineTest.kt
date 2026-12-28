@@ -372,6 +372,29 @@ class SemesterPlannerEngineTest {
         assertEquals(PlannerAvailabilityStatus.BLOCKED, blockedHours.status)
         assertEquals(60, blockedHours.missingHours)
         assertTrue(blockedHours.note.orEmpty().contains("120h"))
+
+        // Batch O(N) deve produzir resultados idênticos à avaliação individual
+        val testOfferings = listOf("BCC701", "BCC425", "BCC722", "CAT490").map { code ->
+            PlannerOffering(
+                code = code,
+                name = code,
+                department = code.take(3),
+                departmentName = "",
+                modality = "PRESENCIAL",
+                hoursWeek = 4,
+                turmas = emptyList()
+            )
+        }
+        val batch = SemesterPlannerEngine.evaluateCurriculumStatusesBatch(
+            offerings = testOfferings,
+            matrix = matrix,
+            completedCodes = completed,
+            planItems = listOf(PlannerItem("BCC425", "11", PlannerItemStatus.PLANNED))
+        )
+        assertEquals(PlannerAvailabilityStatus.COMPLETED, batch["BCC701"]?.status)
+        assertEquals(PlannerAvailabilityStatus.PLANNED, batch["BCC425"]?.status)
+        assertEquals(blockedPrereq, batch["BCC722"])
+        assertEquals(blockedHours, batch["CAT490"])
     }
 
     @Test
