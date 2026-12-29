@@ -180,9 +180,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "GREEN" to false -> WidgetTonalPalette(
-                canvas = 0xFFF3F9F6.toInt(),
+                canvas = 0xFFF3F8F5.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFE1EFE8.toInt(),
+                surface2 = 0xFFE4EFE9.toInt(),
                 primary = 0xFF216B4A.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF11291F.toInt(),
@@ -206,9 +206,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "ORANGE" to false -> WidgetTonalPalette(
-                canvas = 0xFFFBF6F3.toInt(),
+                canvas = 0xFFFAF5F2.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFF4E6DD.toInt(),
+                surface2 = 0xFFF4E7DF.toInt(),
                 primary = 0xFFB54717.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF2E170D.toInt(),
@@ -232,9 +232,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "PURPLE" to false -> WidgetTonalPalette(
-                canvas = 0xFFF7F5FC.toInt(),
+                canvas = 0xFFF6F4FA.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFEAE4F7.toInt(),
+                surface2 = 0xFFECE6F7.toInt(),
                 primary = 0xFF5F3DC4.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF1E1438.toInt(),
@@ -258,15 +258,15 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "YELLOW" to false -> WidgetTonalPalette(
-                canvas = 0xFFFAF7F0.toInt(),
+                canvas = 0xFFFAF6EE.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFF0E7D1.toInt(),
-                primary = 0xFF9A680E.toInt(),
+                surface2 = 0xFFF1E8D5.toInt(),
+                primary = 0xFF94630C.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF2E2107.toInt(),
                 ink = 0xFF2E2107.toInt(),
                 onSurfaceVariant = lightVariant,
-                accentText = 0xFF9A680E.toInt(),
+                accentText = 0xFF94630C.toInt(),
                 liveBadgeBg = liveBg,
                 liveBadgeFg = liveFg
             )
@@ -284,9 +284,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "CYAN" to false -> WidgetTonalPalette(
-                canvas = 0xFFF2F9FA.toInt(),
+                canvas = 0xFFF2F8F9.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFDFEEF1.toInt(),
+                surface2 = 0xFFE1EEF1.toInt(),
                 primary = 0xFF126E7B.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF0D282D.toInt(),
@@ -310,9 +310,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "BROWN" to false -> WidgetTonalPalette(
-                canvas = 0xFFFAF6F3.toInt(),
+                canvas = 0xFFF8F5F3.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFEFE6E0.toInt(),
+                surface2 = 0xFFEFE7E1.toInt(),
                 primary = 0xFF734A34.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF291A12.toInt(),
@@ -336,9 +336,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "PINK" to false -> WidgetTonalPalette(
-                canvas = 0xFFFCF4F8.toInt(),
+                canvas = 0xFFFAF3F6.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFF4E2EB.toInt(),
+                surface2 = 0xFFF4E3EB.toInt(),
                 primary = 0xFFA62660.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF300F1E.toInt(),
@@ -362,9 +362,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             "BLUE" to false -> WidgetTonalPalette(
-                canvas = 0xFFF3F7FC.toInt(),
+                canvas = 0xFFF3F6FA.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFE2EBF8.toInt(),
+                surface2 = 0xFFE4ECF8.toInt(),
                 primary = 0xFF2557B8.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF121F3B.toInt(),
@@ -440,9 +440,9 @@ internal object WidgetAccentThemeHelper {
                 liveBadgeFg = liveFg
             )
             else -> WidgetTonalPalette(
-                canvas = 0xFFFBF5F6.toInt(),
+                canvas = 0xFFF8F4F5.toInt(),
                 surface1 = 0xFFFFFFFF.toInt(),
-                surface2 = 0xFFF2E4E7.toInt(),
+                surface2 = 0xFFF2E5E8.toInt(),
                 primary = 0xFF8C1D35.toInt(),
                 onPrimary = 0xFFFFFFFF.toInt(),
                 highlight = 0xFF2B1217.toInt(),

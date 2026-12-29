@@ -45,27 +45,24 @@ public struct CampusSheetScaffold<BodyContent: View, FooterContent: View>: View 
     public var body: some View {
         VStack(spacing: 0) {
             headerView
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast))
 
             bodyContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             if FooterContent.self != EmptyView.self {
-                Divider()
-                    .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast))
                 footerContent
-                    .padding(.horizontal, CampusSpacing.lg)
+                    .padding(.horizontal, CampusSpacing.xl)
                     .padding(.vertical, CampusSpacing.md)
             }
         }
-        .background(CampusTheme.appBackground(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+        .background(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: activeAccent))
         .clipShape(RoundedRectangle(cornerRadius: CampusRadius.sheet, style: .continuous))
         .presentationCornerRadius(CampusRadius.sheet)
     }
 
     private var headerView: some View {
-        HStack(alignment: .center, spacing: CampusSpacing.md) {
+        let closeVisualSize: CGFloat = (appearance?.accessibility.largeTouchTargets ?? false) ? 44 : 36
+        return HStack(alignment: .center, spacing: CampusSpacing.md) {
             VStack(alignment: .leading, spacing: CampusSpacing.xs / 2) {
                 Text(title)
                     .font(CampusTypography.titleLarge(boldBoost: boldBoost))
@@ -81,18 +78,34 @@ public struct CampusSheetScaffold<BodyContent: View, FooterContent: View>: View 
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(action: onClose) {
-                Text("Fechar")
-                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                    .foregroundStyle(activeAccent.highlight(for: colorScheme))
-                    .padding(.horizontal, CampusSpacing.sm)
-                    .minimumTouchTarget(minTouch)
+                Image(systemName: "xmark")
+                    .font(CampusTheme.iconFont(size: 14, weight: .medium))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .frame(width: closeVisualSize, height: closeVisualSize)
+                    .background(
+                        Circle()
+                            .fill(activeAccent.surface2(for: colorScheme).opacity(0.78))
+                    )
+                    .overlay {
+                        if highContrast {
+                            Circle()
+                                .strokeBorder(
+                                    CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent),
+                                    lineWidth: 1.5
+                                )
+                        }
+                    }
+                    .frame(minWidth: minTouch, minHeight: minTouch)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .campusHoverLift()
             .accessibilityLabel("Fechar")
         }
-        .padding(.horizontal, CampusSpacing.lg)
-        .padding(.vertical, CampusSpacing.md)
+        .padding(.leading, CampusSpacing.xl)
+        .padding(.trailing, CampusSpacing.lg)
+        .padding(.top, CampusSpacing.md)
+        .padding(.bottom, CampusSpacing.sm)
     }
 }
 

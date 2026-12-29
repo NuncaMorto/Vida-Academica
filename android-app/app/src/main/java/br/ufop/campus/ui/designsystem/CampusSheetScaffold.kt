@@ -1,31 +1,34 @@
 package br.ufop.campus.ui.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +39,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusCardBorder
 import kotlinx.coroutines.launch
 
 /**
@@ -145,7 +153,9 @@ fun CampusSheetScaffoldContent(
     onPrimaryAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val a11y = LocalCampusAccessibility.current.settings
     val touchTarget = campusTouchTargetSize()
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
 
     Column(
         modifier = modifier
@@ -159,7 +169,7 @@ fun CampusSheetScaffoldContent(
                 .padding(
                     start = CampusSpacing.Xl,
                     top = CampusSpacing.Xs,
-                    end = CampusSpacing.Sm,
+                    end = CampusSpacing.Lg,
                     bottom = CampusSpacing.Md
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -189,43 +199,54 @@ fun CampusSheetScaffoldContent(
 
             Spacer(modifier = Modifier.width(CampusSpacing.Sm))
 
-            IconButton(
+            Surface(
                 onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(
-                    minWidth = touchTarget,
-                    minHeight = touchTarget
-                )
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(closeVisualSize)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Fechar"
+                    },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Fechar",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
-
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        )
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Lg),
+                .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Sm),
             content = content
         )
 
         if (!primaryActionLabel.isNullOrBlank() && onPrimaryAction != null) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
             Button(
                 onClick = onPrimaryAction,
                 enabled = primaryActionEnabled,
                 shape = CampusRadius.ControlShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Md)
+                    .padding(
+                        start = CampusSpacing.Xl,
+                        end = CampusSpacing.Xl,
+                        top = CampusSpacing.Md,
+                        bottom = CampusSpacing.Lg
+                    )
                     .heightIn(min = touchTarget)
             ) {
                 Text(

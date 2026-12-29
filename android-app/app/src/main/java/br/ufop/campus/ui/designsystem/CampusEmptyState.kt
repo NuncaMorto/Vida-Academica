@@ -1,20 +1,16 @@
 package br.ufop.campus.ui.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,11 +19,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import br.ufop.campus.ui.theme.campusAccentTextColor
 
 /**
- * Estado vazio calmo e padronizado com ícone em círculo tonal, título, mensagem
- * e no máximo 1 ação primária opcional.
+ * Estado vazio calmo e padronizado (Rodada 3 · Opção A): ícone solto estilo Lucide sem
+ * caixinha/círculo pesado, título, mensagem e no máximo 1 ação primária opcional (`12.dp`).
  */
 @Composable
 fun CampusEmptyState(
@@ -47,25 +42,14 @@ fun CampusEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(56.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = campusAccentTextColor(),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+            modifier = Modifier.size(32.dp)
+        )
 
-        Spacer(modifier = Modifier.height(CampusSpacing.Lg))
+        Spacer(modifier = Modifier.height(CampusSpacing.Md))
 
         Text(
             text = title,
@@ -75,7 +59,7 @@ fun CampusEmptyState(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(CampusSpacing.Sm))
+        Spacer(modifier = Modifier.height(CampusSpacing.Xs))
 
         Text(
             text = message,

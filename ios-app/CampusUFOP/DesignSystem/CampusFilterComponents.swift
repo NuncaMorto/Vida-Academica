@@ -1,6 +1,127 @@
 import SwiftUI
 
-// MARK: - Horizontal Overflow Row, Filter Bar & Filter Chip Components
+// MARK: - Segmented Control, Horizontal Overflow Row, Filter Bar & Filter Chip Components
+
+/// Controle segmentado elevado da Rodada 3 (Opção A):
+/// - Trilho externo em `surface2` (`12pt`, padding interno `4pt`)
+/// - Segmento ativo elevado em `surface1` com raio concêntrico `8pt` e texto `primary`/`highlight`
+/// - Segmentos inativos transparentes com texto secundário
+/// - Alvo tátil `>= 48pt` e respeito integral a `reduceMotion`.
+public struct CampusSegmentedControl<Item: Hashable>: View {
+    public let items: [Item]
+    public let selectedItem: Item
+    public let label: (Item) -> String
+    public let onSelect: (Item) -> Void
+
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    public init(
+        items: [Item],
+        selectedItem: Item,
+        label: @escaping (Item) -> String,
+        onSelect: @escaping (Item) -> Void
+    ) {
+        self.items = items
+        self.selectedItem = selectedItem
+        self.label = label
+        self.onSelect = onSelect
+    }
+
+    private var activeAccent: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var highContrast: Bool {
+        appearance?.accessibility.highContrastMode ?? false
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
+    private var minTouch: CGFloat {
+        appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
+    }
+
+    public var body: some View {
+        let trackFill = highContrast
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: activeAccent)
+            : activeAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.82 : 0.72)
+        let activeFill = CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: activeAccent)
+        let activeText = activeAccent.highlight(for: colorScheme)
+        let inactiveText = CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+
+        HStack(spacing: CampusSpacing.xs) {
+            ForEach(items, id: \.self) { item in
+                let isSelected = item == selectedItem
+                let title = label(item)
+
+                Button {
+                    onSelect(item)
+                } label: {
+                    Text(title)
+                        .font(CampusTheme.font(size: 14, weight: isSelected ? .semibold : .medium, boldBoost: boldBoost))
+                        .foregroundStyle(isSelected ? activeText : inactiveText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CampusSpacing.sm)
+                        .frame(minHeight: max(36, minTouch - 12))
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isSelected ? activeFill : Color.clear)
+                                .shadow(
+                                    color: (isSelected && colorScheme != .dark && !highContrast)
+                                        ? CampusTheme.cardShadow(for: colorScheme)
+                                        : Color.clear,
+                                    radius: 2,
+                                    x: 0,
+                                    y: 1
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(
+                                    isSelected && highContrast
+                                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                                        : (isSelected && colorScheme == .dark
+                                            ? activeAccent.outlineVariant(for: colorScheme).opacity(0.65)
+                                            : Color.clear),
+                                    lineWidth: highContrast ? 1.5 : 1
+                                )
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(minHeight: minTouch - 8)
+                .campusHoverLift()
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(CampusSpacing.xs)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .fill(trackFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .strokeBorder(
+                    highContrast
+                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                        : activeAccent.outlineVariant(for: colorScheme).opacity(0.45),
+                    lineWidth: highContrast ? 1.5 : 1
+                )
+        )
+        .animation(CampusMotion.fast(reduceMotion), value: selectedItem)
+    }
+}
 
 private struct CampusHorizontalOverflowMaxXKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
@@ -244,22 +365,27 @@ public struct CampusFilterChip: View {
     }
 
     private var resolvedAccent: Color {
-        accentColor ?? activeAccent.primary(for: colorScheme)
+        accentColor ?? activeAccent.highlight(for: colorScheme)
     }
 
     private var foregroundColor: Color {
         if isSelected {
-            return activeAccent.onPrimary(for: colorScheme)
+            return highContrast ? activeAccent.onPrimary(for: colorScheme) : resolvedAccent
         }
         return CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent)
     }
 
     public var body: some View {
+        let selectedFill = highContrast
+            ? activeAccent.primary(for: colorScheme)
+            : activeAccent.surface2(for: colorScheme)
+        let unselectedFill = CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: activeAccent)
+
         Button(action: action) {
             HStack(spacing: CampusSpacing.xs + 2) {
                 if let systemImage, !systemImage.isEmpty {
                     Image(systemName: systemImage)
-                        .font(CampusTheme.iconFont(size: 12, weight: isSelected ? .bold : .semibold))
+                        .font(CampusTheme.iconFont(size: 12, weight: isSelected ? .semibold : .regular))
                 }
                 Text(title)
                     .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
@@ -270,14 +396,16 @@ public struct CampusFilterChip: View {
             .padding(.vertical, CampusSpacing.sm)
             .background(
                 RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
-                    .fill(isSelected ? resolvedAccent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+                    .fill(isSelected ? selectedFill : unselectedFill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
                     .strokeBorder(
                         isSelected
-                            ? (highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : resolvedAccent.opacity(0.6))
-                            : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                            ? (highContrast
+                                ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                                : activeAccent.primary(for: colorScheme).opacity(0.28))
+                            : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activeAccent),
                         lineWidth: highContrast ? 2 : 1
                     )
             )
@@ -355,10 +483,14 @@ public struct CampusSearchWithFilterBar: View {
         let resolvedFilterLabel = filterAccessibilityLabel ?? (
             hasActiveFilters ? "Abrir filtros, \(activeFilterCount) ativos" : "Abrir filtros"
         )
+        let fieldFill = highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.65 : 0.58)
+        let filterTint = activePalette.highlight(for: colorScheme)
 
         HStack(spacing: CampusSpacing.sm) {
             Image(systemName: "magnifyingglass")
-                .font(CampusTheme.iconFont(size: 14, weight: .medium))
+                .font(CampusTheme.iconFont(size: 15, weight: .regular))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 .accessibilityHidden(true)
 
@@ -373,8 +505,8 @@ public struct CampusSearchWithFilterBar: View {
                 Button {
                     query = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 15))
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 }
                 .buttonStyle(.plain)
@@ -384,40 +516,41 @@ public struct CampusSearchWithFilterBar: View {
 
             Button(action: onOpenFilters) {
                 HStack(spacing: 4) {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .font(CampusTheme.iconFont(size: 13, weight: hasActiveFilters ? .bold : .semibold))
+                    Image(systemName: "slider.horizontal.3")
+                        .font(CampusTheme.iconFont(size: 15, weight: hasActiveFilters ? .semibold : .regular))
 
-                    if !collapseFilterLabel {
-                        Text(hasActiveFilters ? "Filtros (\(activeFilterCount))" : "Filtros")
-                            .font(CampusTheme.font(size: 12, weight: hasActiveFilters ? .bold : .semibold, boldBoost: boldBoost))
-                            .lineLimit(1)
-                    } else if hasActiveFilters {
-                        Text("(\(activeFilterCount))")
+                    if hasActiveFilters {
+                        Text(collapseFilterLabel ? "(\(activeFilterCount))" : "\(activeFilterCount)")
                             .font(CampusTheme.tabularFont(size: 12, weight: .bold, boldBoost: boldBoost))
                             .lineLimit(1)
                     }
                 }
-                .foregroundStyle(
-                    hasActiveFilters
-                        ? activePalette.onPrimary(for: colorScheme)
-                        : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
-                )
-                .padding(.horizontal, (collapseFilterLabel && !hasActiveFilters) ? 9 : 11)
+                .foregroundStyle(filterTint)
+                .padding(.horizontal, hasActiveFilters ? 10 : 8)
                 .padding(.vertical, 6)
                 .background(
-                    Capsule(style: .continuous)
-                        .fill(
-                            hasActiveFilters
-                                ? primaryAccent
-                                : activePalette.surface2(for: colorScheme)
-                        )
+                    Group {
+                        if hasActiveFilters {
+                            Capsule(style: .continuous)
+                                .fill(activePalette.surface2(for: colorScheme))
+                        } else {
+                            Color.clear
+                        }
+                    }
                 )
                 .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear,
-                            lineWidth: highContrast ? 1.5 : 0
-                        )
+                    Group {
+                        if highContrast {
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activePalette),
+                                    lineWidth: 1.5
+                                )
+                        } else if hasActiveFilters {
+                            Capsule(style: .continuous)
+                                .strokeBorder(primaryAccent.opacity(0.25), lineWidth: 1)
+                        }
+                    }
                 )
             }
             .buttonStyle(.plain)
@@ -426,9 +559,21 @@ public struct CampusSearchWithFilterBar: View {
             .accessibilityLabel(resolvedFilterLabel)
             .accessibilityAddTraits(hasActiveFilters ? .isSelected : [])
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
+        .padding(.leading, CampusSpacing.md)
+        .padding(.trailing, 6)
         .frame(minHeight: max(48, minTouch))
-        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: false, highContrast: highContrast)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                .fill(fieldFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                .strokeBorder(
+                    highContrast
+                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activePalette)
+                        : activePalette.outlineVariant(for: colorScheme).opacity(0.55),
+                    lineWidth: highContrast ? 1.5 : 1
+                )
+        )
     }
 }

@@ -76,7 +76,7 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .red: return "#8C1D35"
         case .orange: return "#B54717"
         case .purple: return "#5F3DC4"
-        case .yellow: return "#9A680E"
+        case .yellow: return "#94630C"
         case .cyan: return "#126E7B"
         case .brown: return "#734A34"
         case .pink: return "#A62660"
@@ -89,23 +89,23 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
     public func canvas(for scheme: ColorScheme) -> Color {
         switch (self, scheme) {
         case (.green, .dark): return Color(hex: 0x101513)
-        case (.green, _): return Color(hex: 0xF3F9F6)
+        case (.green, _): return Color(hex: 0xF3F8F5)
         case (.red, .dark): return Color(hex: 0x151112)
-        case (.red, _): return Color(hex: 0xFBF5F6)
+        case (.red, _): return Color(hex: 0xF8F4F5)
         case (.orange, .dark): return Color(hex: 0x161210)
-        case (.orange, _): return Color(hex: 0xFBF6F3)
+        case (.orange, _): return Color(hex: 0xFAF5F2)
         case (.purple, .dark): return Color(hex: 0x131117)
-        case (.purple, _): return Color(hex: 0xF7F5FC)
+        case (.purple, _): return Color(hex: 0xF6F4FA)
         case (.yellow, .dark): return Color(hex: 0x15130F)
-        case (.yellow, _): return Color(hex: 0xFAF7F0)
+        case (.yellow, _): return Color(hex: 0xFAF6EE)
         case (.cyan, .dark): return Color(hex: 0x101517)
-        case (.cyan, _): return Color(hex: 0xF2F9FA)
+        case (.cyan, _): return Color(hex: 0xF2F8F9)
         case (.brown, .dark): return Color(hex: 0x151210)
-        case (.brown, _): return Color(hex: 0xFAF6F3)
+        case (.brown, _): return Color(hex: 0xF8F5F3)
         case (.pink, .dark): return Color(hex: 0x161114)
-        case (.pink, _): return Color(hex: 0xFCF4F8)
+        case (.pink, _): return Color(hex: 0xFAF3F6)
         case (.blue, .dark): return Color(hex: 0x101318)
-        case (.blue, _): return Color(hex: 0xF3F7FC)
+        case (.blue, _): return Color(hex: 0xF3F6FA)
         case (.onyx, .dark): return Color(hex: 0x111110)
         case (.onyx, _): return Color(hex: 0xECEEF1)
         case (.paper, .dark): return Color(hex: 0x1F1C1A)
@@ -138,27 +138,81 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
     public func surface2(for scheme: ColorScheme) -> Color {
         switch (self, scheme) {
         case (.green, .dark): return Color(hex: 0x25352E)
-        case (.green, _): return Color(hex: 0xE1EFE8)
+        case (.green, _): return Color(hex: 0xE4EFE9)
         case (.red, .dark): return Color(hex: 0x322429)
-        case (.red, _): return Color(hex: 0xF2E4E7)
+        case (.red, _): return Color(hex: 0xF2E5E8)
         case (.orange, .dark): return Color(hex: 0x362A23)
-        case (.orange, _): return Color(hex: 0xF4E6DD)
+        case (.orange, _): return Color(hex: 0xF4E7DF)
         case (.purple, .dark): return Color(hex: 0x2D273B)
-        case (.purple, _): return Color(hex: 0xEAE4F7)
+        case (.purple, _): return Color(hex: 0xECE6F7)
         case (.yellow, .dark): return Color(hex: 0x332D20)
-        case (.yellow, _): return Color(hex: 0xF0E7D1)
+        case (.yellow, _): return Color(hex: 0xF1E8D5)
         case (.cyan, .dark): return Color(hex: 0x233339)
-        case (.cyan, _): return Color(hex: 0xDFEEF1)
+        case (.cyan, _): return Color(hex: 0xE1EEF1)
         case (.brown, .dark): return Color(hex: 0x332B26)
-        case (.brown, _): return Color(hex: 0xEFE6E0)
+        case (.brown, _): return Color(hex: 0xEFE7E1)
         case (.pink, .dark): return Color(hex: 0x36252F)
-        case (.pink, _): return Color(hex: 0xF4E2EB)
+        case (.pink, _): return Color(hex: 0xF4E3EB)
         case (.blue, .dark): return Color(hex: 0x252F40)
-        case (.blue, _): return Color(hex: 0xE2EBF8)
+        case (.blue, _): return Color(hex: 0xE4ECF8)
         case (.onyx, .dark): return Color(hex: 0x262522)
-        case (.onyx, _): return Color(hex: 0xE4E4E7)
+        case (.onyx, _): return Color(hex: 0xDCE0E6)
         case (.paper, .dark): return Color(hex: 0x3A3430)
-        case (.paper, _): return Color(hex: 0xEFECEE)
+        case (.paper, _): return Color(hex: 0xF0ECE8)
+        }
+    }
+
+    public func outline(for scheme: ColorScheme) -> Color {
+        switch (self, scheme) {
+        case (.green, .dark): return Color(hex: 0x43594F)
+        case (.green, _): return Color(hex: 0xB1C7BC)
+        case (.red, .dark): return Color(hex: 0x5C4B50)
+        case (.red, _): return Color(hex: 0xD2C3C7)
+        case (.orange, .dark): return Color(hex: 0x614D41)
+        case (.orange, _): return Color(hex: 0xD6C0B3)
+        case (.purple, .dark): return Color(hex: 0x53486B)
+        case (.purple, _): return Color(hex: 0xC5BCDC)
+        case (.yellow, .dark): return Color(hex: 0x5D533C)
+        case (.yellow, _): return Color(hex: 0xD2C4A8)
+        case (.cyan, .dark): return Color(hex: 0x3F5963)
+        case (.cyan, _): return Color(hex: 0xB0CBD1)
+        case (.brown, .dark): return Color(hex: 0x5C4E46)
+        case (.brown, _): return Color(hex: 0xCFC1B6)
+        case (.pink, .dark): return Color(hex: 0x614353)
+        case (.pink, _): return Color(hex: 0xD7BAC8)
+        case (.blue, .dark): return Color(hex: 0x435370)
+        case (.blue, _): return Color(hex: 0xB5C3DF)
+        case (.onyx, .dark): return Color(hex: 0x4F4D47)
+        case (.onyx, _): return Color(hex: 0x8C929E)
+        case (.paper, .dark): return Color(hex: 0x6E655E)
+        case (.paper, _): return Color(hex: 0xC5BFC4)
+        }
+    }
+
+    public func outlineVariant(for scheme: ColorScheme) -> Color {
+        switch (self, scheme) {
+        case (.green, .dark): return Color(hex: 0x2D3F36)
+        case (.green, _): return Color(hex: 0xDCE7E1)
+        case (.red, .dark): return Color(hex: 0x3F3135)
+        case (.red, _): return Color(hex: 0xEBE2E4)
+        case (.orange, .dark): return Color(hex: 0x45362D)
+        case (.orange, _): return Color(hex: 0xEDE2DA)
+        case (.purple, .dark): return Color(hex: 0x3A324D)
+        case (.purple, _): return Color(hex: 0xE4DEF0)
+        case (.yellow, .dark): return Color(hex: 0x423A2A)
+        case (.yellow, _): return Color(hex: 0xEAE2D0)
+        case (.cyan, .dark): return Color(hex: 0x2C4047)
+        case (.cyan, _): return Color(hex: 0xD9E7EA)
+        case (.brown, .dark): return Color(hex: 0x423832)
+        case (.brown, _): return Color(hex: 0xE8DFD9)
+        case (.pink, .dark): return Color(hex: 0x452F3B)
+        case (.pink, _): return Color(hex: 0xEEDCE4)
+        case (.blue, .dark): return Color(hex: 0x2E3A4F)
+        case (.blue, _): return Color(hex: 0xDCE4F2)
+        case (.onyx, .dark): return Color(hex: 0x31302C)
+        case (.onyx, _): return Color(hex: 0xD0D5DD)
+        case (.paper, .dark): return Color(hex: 0x47403B)
+        case (.paper, _): return Color(hex: 0xE5E1DC)
         }
     }
 
@@ -173,7 +227,7 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.purple, .dark): return Color(hex: 0x7554D1)
         case (.purple, _): return Color(hex: 0x5F3DC4)
         case (.yellow, .dark): return Color(hex: 0xE0AE43)
-        case (.yellow, _): return Color(hex: 0x9A680E)
+        case (.yellow, _): return Color(hex: 0x94630C)
         case (.cyan, .dark): return Color(hex: 0x177C8A)
         case (.cyan, _): return Color(hex: 0x126E7B)
         case (.brown, .dark): return Color(hex: 0x8F6249)
@@ -505,11 +559,15 @@ public enum CampusTheme {
         return accent.surface2(for: scheme)
     }
 
-    public static func cardBorder(for scheme: ColorScheme, highContrast: Bool = false) -> Color {
+    public static func cardBorder(
+        for scheme: ColorScheme,
+        highContrast: Bool = false,
+        accent: CampusAccentColor = .red
+    ) -> Color {
         if highContrast {
             return scheme == .dark ? Color(hex: 0xF2F0EB).opacity(0.90) : Color(hex: 0x111110).opacity(0.90)
         }
-        return scheme == .dark ? Color(hex: 0xF2F0EB).opacity(0.10) : Color(hex: 0x111110).opacity(0.06)
+        return accent.outlineVariant(for: scheme).opacity(0.78)
     }
 
     public static func primaryText(
@@ -558,7 +616,7 @@ public enum CampusTheme {
     }
 
     public static func cardShadow(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.black.opacity(0.32) : Color.black.opacity(0.05)
+        scheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.03)
     }
 
     // MARK: WCAG Contrast & Absence Semantics (IHC Sprint 13+)
@@ -677,13 +735,14 @@ public enum CampusTheme {
         }
     }
 
-    // MARK: Layout Metrics (Fase 1 Organic Radii)
+    // MARK: Layout Metrics (Rodada 3 · Opção A Concentric Radii — SSOT: design-tokens/tokens.json)
 
-    public static let cardCornerRadius: CGFloat = 24
-    public static let groupedCornerRadius: CGFloat = 26
-    public static let sheetCornerRadius: CGFloat = 30
+    public static let cardCornerRadius: CGFloat = 20
+    public static let groupedCornerRadius: CGFloat = 20
+    public static let controlCornerRadius: CGFloat = 12
+    public static let sheetCornerRadius: CGFloat = 28
     public static let pillCornerRadius: CGFloat = 999
-    public static let leftAccentBarWidth: CGFloat = 5
+    public static let leftAccentBarWidth: CGFloat = 3
 }
 
 // MARK: - Atmospheric Tonal Backdrop & Tonal Card Modifiers
@@ -707,7 +766,7 @@ public struct LiquidGlassBackdrop: View {
             if !highContrast {
                 RadialGradient(
                     colors: [
-                        accent.primary(for: colorScheme).opacity(colorScheme == .dark ? 0.16 : 0.08),
+                        accent.primary(for: colorScheme).opacity(colorScheme == .dark ? 0.11 : 0.035),
                         Color.clear
                     ],
                     center: .topTrailing,
@@ -718,7 +777,7 @@ public struct LiquidGlassBackdrop: View {
 
                 RadialGradient(
                     colors: [
-                        accent.highlight(for: colorScheme).opacity(colorScheme == .dark ? 0.08 : 0.06),
+                        accent.highlight(for: colorScheme).opacity(colorScheme == .dark ? 0.05 : 0.02),
                         Color.clear
                     ],
                     center: .bottomLeading,
@@ -809,13 +868,19 @@ private struct LiquidGlassCardModifier: ViewModifier {
                 ZStack {
                     shape.fill(baseFill)
                     if let tint {
-                        shape.fill(tint.opacity(colorScheme == .dark ? 0.08 : 0.035))
+                        shape.fill(tint.opacity(colorScheme == .dark ? 0.08 : 0.03))
                     }
                 }
             )
+            .overlay(
+                shape.strokeBorder(
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: false, accent: activeAccent),
+                    lineWidth: 1
+                )
+            )
             .shadow(
                 color: colorScheme == .dark ? Color.clear : CampusTheme.cardShadow(for: colorScheme),
-                radius: floating ? 10 : 3,
+                radius: floating ? 10 : 2,
                 x: 0,
                 y: floating ? 4 : 1
             )
@@ -988,7 +1053,7 @@ public struct LiquidGlassPrimaryButton<Label: View>: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: minHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: CampusTheme.controlCornerRadius, style: .continuous)
                         .fill(tint)
                 )
         }

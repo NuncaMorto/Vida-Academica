@@ -116,13 +116,13 @@ public struct CampusBannerHost: View {
 
         HStack(alignment: .center, spacing: CampusSpacing.md) {
             Image(systemName: iconName)
-                .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                .font(CampusTheme.iconFont(size: 18, weight: .medium))
                 .foregroundStyle(tone)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CampusSpacing.xs / 2) {
                 Text(item.title)
-                    .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
+                    .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -154,7 +154,7 @@ public struct CampusBannerHost: View {
                     onDismiss(item)
                 } label: {
                     Image(systemName: "xmark")
-                        .font(CampusTheme.iconFont(size: 13, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                         .frame(minWidth: minTouch, minHeight: minTouch)
                         .contentShape(Rectangle())
@@ -164,16 +164,22 @@ public struct CampusBannerHost: View {
                 .accessibilityLabel("Fechar aviso")
             }
         }
-        .padding(.horizontal, CampusSpacing.md)
-        .padding(.vertical, CampusSpacing.sm)
+        .padding(.horizontal, CampusSpacing.lg)
+        .padding(.vertical, CampusSpacing.md)
         .background(
-            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                .fill(tone.opacity(colorScheme == .dark ? 0.18 : 0.11))
+            ZStack {
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .fill(tone.opacity(colorScheme == .dark ? 0.15 : 0.08))
+            }
         )
         .overlay(
-            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                 .strokeBorder(
-                    highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : tone.opacity(0.35),
+                    highContrast
+                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                        : tone.opacity(colorScheme == .dark ? 0.30 : 0.24),
                     lineWidth: highContrast ? 2 : 1
                 )
         )

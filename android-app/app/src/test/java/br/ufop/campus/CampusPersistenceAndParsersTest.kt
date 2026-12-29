@@ -1001,7 +1001,7 @@ class CampusPersistenceAndParsersTest {
         assertEquals("Ametista", CampusAccentColor.PURPLE.displayName)
         assertEquals("#5F3DC4", CampusAccentColor.PURPLE.previewHex)
         assertEquals("Ouro Velho", CampusAccentColor.YELLOW.displayName)
-        assertEquals("#9A680E", CampusAccentColor.YELLOW.previewHex)
+        assertEquals("#94630C", CampusAccentColor.YELLOW.previewHex)
         assertEquals("Mineral", CampusAccentColor.CYAN.displayName)
         assertEquals("#126E7B", CampusAccentColor.CYAN.previewHex)
         assertEquals("Cacau", CampusAccentColor.BROWN.displayName)

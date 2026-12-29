@@ -54,19 +54,27 @@ public struct CampusGroupedList<Content: View>: View {
     public let spacing: CGFloat
     public let cornerRadius: CGFloat
     public let padding: CGFloat
+    public let showDividers: Bool
+    public let useSurface2: Bool
     public let content: Content
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
 
+    /// Container agrupado (Rodada 3 · Opção A): raio `20pt`, superfície limpa (`surface1`)
+    /// e zero linhas divisórias por padrão (`showDividers = false`), separando itens por respiro vertical.
     public init(
         spacing: CGFloat = CampusSpacing.md,
         cornerRadius: CGFloat = CampusRadius.grouped,
         padding: CGFloat = CampusSpacing.lg,
+        showDividers: Bool = false,
+        useSurface2: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.spacing = spacing
         self.cornerRadius = cornerRadius
         self.padding = padding
+        self.showDividers = showDividers
+        self.useSurface2 = useSurface2
         self.content = content()
     }
 
@@ -83,8 +91,43 @@ public struct CampusGroupedList<Content: View>: View {
         .liquidGlassCard(
             cornerRadius: cornerRadius,
             interactive: false,
-            highContrast: highContrast
+            highContrast: highContrast,
+            useSurface2: useSurface2
         )
+    }
+}
+
+/// Ícone editorial solto (Rodada 3 · Opção A — traço fino estilo Lucide, sem quadradinho colorido)
+/// para linhas agrupadas, configurações, curso e ações secundárias.
+public struct CampusLeadingIcon: View {
+    public let systemImage: String
+    public let size: CGFloat
+    public let tint: Color?
+
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init(
+        systemImage: String,
+        size: CGFloat = 19,
+        tint: Color? = nil
+    ) {
+        self.systemImage = systemImage
+        self.size = size
+        self.tint = tint
+    }
+
+    private var activeAccent: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    public var body: some View {
+        let resolvedTint = tint ?? activeAccent.highlight(for: colorScheme)
+        Image(systemName: systemImage)
+            .font(CampusTheme.iconFont(size: size, weight: .regular))
+            .foregroundStyle(resolvedTint)
+            .frame(width: 28, height: 28)
+            .accessibilityHidden(true)
     }
 }
 

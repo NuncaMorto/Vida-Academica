@@ -70,7 +70,7 @@ fun CampusSurfaceCard(
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
         val pressScaleState = animateFloatAsState(
-            targetValue = if (isPressed && !reduceMotion) 0.96f else 1f,
+            targetValue = if (isPressed && !reduceMotion) 0.975f else 1f,
             animationSpec = CampusMotion.pressSpring(reduceMotion),
             label = "CampusSurfaceCardPressScale"
         )
@@ -117,14 +117,19 @@ fun CampusSurfaceCard(
 }
 
 /**
- * Container agrupado (`CampusRadius.Grouped`) com divisores opcionais entre os itens.
+ * Container agrupado (`CampusRadius.Grouped`, `20.dp`) sobre superfície limpa (`surface1`)
+ * com borda externa ultra-sutil e **zero linhas divisórias por padrão** (Rodada 3 · Opção A).
+ * Itens são separados por respiro vertical limpo (`itemSpacing`); passe `showDividers = true`
+ * somente para divisórias estruturais explícitas.
  */
 @Composable
 fun CampusGroupedList(
     itemCount: Int,
     modifier: Modifier = Modifier,
-    showDividers: Boolean = true,
+    showDividers: Boolean = false,
     useSurface2: Boolean = false,
+    itemSpacing: Dp = 2.dp,
+    contentPadding: PaddingValues = PaddingValues(vertical = CampusSpacing.Xs),
     itemContent: @Composable (index: Int) -> Unit
 ) {
     val containerColor = if (useSurface2) {
@@ -141,13 +146,18 @@ fun CampusGroupedList(
         border = campusCardBorder(),
         shadowElevation = campusCardElevation()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(if (showDividers) 0.dp else itemSpacing)
+        ) {
             for (index in 0 until itemCount) {
                 itemContent(index)
                 if (showDividers && index < itemCount - 1) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = CampusSpacing.Lg),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                 }
             }
@@ -162,15 +172,19 @@ fun CampusGroupedList(
 fun <T> CampusGroupedList(
     items: List<T>,
     modifier: Modifier = Modifier,
-    showDividers: Boolean = true,
+    showDividers: Boolean = false,
     useSurface2: Boolean = false,
+    itemSpacing: Dp = 2.dp,
+    contentPadding: PaddingValues = PaddingValues(vertical = CampusSpacing.Xs),
     itemContent: @Composable (index: Int, item: T) -> Unit
 ) {
     CampusGroupedList(
         itemCount = items.size,
         modifier = modifier,
         showDividers = showDividers,
-        useSurface2 = useSurface2
+        useSurface2 = useSurface2,
+        itemSpacing = itemSpacing,
+        contentPadding = contentPadding
     ) { index ->
         itemContent(index, items[index])
     }
@@ -301,40 +315,81 @@ fun CampusAccordionChevronCapsule(
 }
 
 /**
- * Container de ícone em estilo "square redondo" (squircle `12.dp`) padronizado
- * para linhas agrupadas (Curso, Feedback, Importar PDF, Compartilhar Grade).
+ * Ícone editorial solto (Rodada 3 · Opção A — estilo Lucide limpo, sem quadradinho colorido de fundo)
+ * para linhas agrupadas, configurações, curso e ações secundárias.
+ */
+@Composable
+fun CampusLeadingIcon(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+    tint: Color = campusAccentTextColor(),
+    contentDescription: String? = null
+) {
+    Box(
+        modifier = modifier.size(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(size)
+        )
+    }
+}
+
+/**
+ * Ícone de linha agrupada (mantém assinatura legada de `CampusSquircleIconTile`, mas segue
+ * por padrão a Rodada 3 · Opção A: ícone solto sem quadradinho colorido quando `showContainer == false`).
  */
 @Composable
 fun CampusSquircleIconTile(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: Dp = 28.dp,
     iconSize: Dp = 20.dp,
     selected: Boolean = false,
+    showContainer: Boolean = false,
     containerColor: Color = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.primaryContainer
     },
-    contentColor: Color = if (selected) {
+    contentColor: Color = if (showContainer && selected) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         campusAccentTextColor()
     }
 ) {
-    Surface(
-        modifier = modifier.size(size),
-        shape = CampusRadius.IconTileShape,
-        color = containerColor,
-        contentColor = contentColor
-    ) {
-        Box(contentAlignment = Alignment.Center) {
+    if (!showContainer) {
+        val resolvedTint = if (selected) campusAccentTextColor() else contentColor
+        Box(
+            modifier = modifier.size(size.coerceAtLeast(24.dp)),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = contentColor,
+                tint = resolvedTint,
                 modifier = Modifier.size(iconSize)
             )
+        }
+    } else {
+        Surface(
+            modifier = modifier.size(size),
+            shape = CampusRadius.IconTileShape,
+            color = containerColor,
+            contentColor = contentColor
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
         }
     }
 }

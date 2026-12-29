@@ -48,7 +48,7 @@ public struct CampusEmptyState: View {
     public var body: some View {
         VStack(spacing: CampusSpacing.md) {
             Image(systemName: systemImage)
-                .font(CampusTheme.iconFont(size: 32, weight: .light))
+                .font(CampusTheme.iconFont(size: 32, weight: .regular))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 .accessibilityHidden(true)
 
@@ -75,7 +75,7 @@ public struct CampusEmptyState: View {
                     HStack(spacing: CampusSpacing.sm) {
                         if let actionSystemImage, !actionSystemImage.isEmpty {
                             Image(systemName: actionSystemImage)
-                                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
+                                .font(CampusTheme.iconFont(size: 14, weight: .medium))
                         }
                         Text(actionTitle)
                             .font(CampusTypography.labelLarge(boldBoost: boldBoost))

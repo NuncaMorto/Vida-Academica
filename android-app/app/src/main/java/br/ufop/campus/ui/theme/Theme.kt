@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 val CampusCardRadius = 20.dp
-val CampusGroupedRadius = 22.dp
+val CampusGroupedRadius = 20.dp
+val CampusControlRadius = 12.dp
 val CampusSheetRadius = 28.dp
 val CampusPillRadius = 999.dp
 
@@ -29,7 +30,7 @@ enum class CampusAccentColor(
     RED("RED", "Vinho", "#8C1D35"),
     ORANGE("ORANGE", "Terracota", "#B54717"),
     PURPLE("PURPLE", "Ametista", "#5F3DC4"),
-    YELLOW("YELLOW", "Ouro Velho", "#9A680E"),
+    YELLOW("YELLOW", "Ouro Velho", "#94630C"),
     CYAN("CYAN", "Mineral", "#126E7B"),
     BROWN("BROWN", "Cacau", "#734A34"),
     PINK("PINK", "Rubi", "#A62660"),
@@ -51,7 +52,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF2D3F36)
         )
         GREEN to false -> CampusTonalPalette(
-            canvas = Color(0xFFF3F9F6),
+            canvas = Color(0xFFF3F8F5),
             surface1 = Color.White,
             surface2 = LightSelectedPillBg,
             primary = LightPrimaryGreen,
@@ -59,8 +60,8 @@ enum class CampusAccentColor(
             highlight = LightSelectedPillText,
             ink = LightSelectedPillText,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFA7C1B4),
-            outlineVariant = Color(0xFFD0E2D8)
+            outline = Color(0xFFB1C7BC),
+            outlineVariant = Color(0xFFDCE7E1)
         )
         RED to true -> CampusTonalPalette(
             canvas = DarkBackground,
@@ -99,7 +100,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF45362D)
         )
         ORANGE to false -> CampusTonalPalette(
-            canvas = Color(0xFFFBF6F3),
+            canvas = Color(0xFFFAF5F2),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerOrange,
             primary = LightPrimaryOrange,
@@ -107,8 +108,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerOrange,
             ink = LightOnPrimaryContainerOrange,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFD4BAAB),
-            outlineVariant = Color(0xFFEBD9CE)
+            outline = Color(0xFFD6C0B3),
+            outlineVariant = Color(0xFFEDE2DA)
         )
         PURPLE to true -> CampusTonalPalette(
             canvas = Color(0xFF131117),
@@ -123,7 +124,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF3A324D)
         )
         PURPLE to false -> CampusTonalPalette(
-            canvas = Color(0xFFF7F5FC),
+            canvas = Color(0xFFF6F4FA),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerPurple,
             primary = LightPrimaryPurple,
@@ -131,8 +132,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerPurple,
             ink = LightOnPrimaryContainerPurple,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFC1B6DD),
-            outlineVariant = Color(0xFFDED6F0)
+            outline = Color(0xFFC5BCDC),
+            outlineVariant = Color(0xFFE4DEF0)
         )
         YELLOW to true -> CampusTonalPalette(
             canvas = Color(0xFF15130F),
@@ -147,7 +148,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF423A2A)
         )
         YELLOW to false -> CampusTonalPalette(
-            canvas = Color(0xFFFAF7F0),
+            canvas = Color(0xFFFAF6EE),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerYellow,
             primary = LightPrimaryYellow,
@@ -155,8 +156,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerYellow,
             ink = LightOnPrimaryContainerYellow,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFCFC0A0),
-            outlineVariant = Color(0xFFE7DEC6)
+            outline = Color(0xFFD2C4A8),
+            outlineVariant = Color(0xFFEAE2D0)
         )
         CYAN to true -> CampusTonalPalette(
             canvas = Color(0xFF101517),
@@ -171,7 +172,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF2C4047)
         )
         CYAN to false -> CampusTonalPalette(
-            canvas = Color(0xFFF2F9FA),
+            canvas = Color(0xFFF2F8F9),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerCyan,
             primary = LightPrimaryCyan,
@@ -179,8 +180,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerCyan,
             ink = LightOnPrimaryContainerCyan,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFA7C7CD),
-            outlineVariant = Color(0xFFCDE2E6)
+            outline = Color(0xFFB0CBD1),
+            outlineVariant = Color(0xFFD9E7EA)
         )
         BROWN to true -> CampusTonalPalette(
             canvas = Color(0xFF151210),
@@ -195,7 +196,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF423832)
         )
         BROWN to false -> CampusTonalPalette(
-            canvas = Color(0xFFFAF6F3),
+            canvas = Color(0xFFF8F5F3),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerBrown,
             primary = LightPrimaryBrown,
@@ -203,8 +204,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerBrown,
             ink = LightOnPrimaryContainerBrown,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFCBBBAE),
-            outlineVariant = Color(0xFFE5DAD2)
+            outline = Color(0xFFCFC1B6),
+            outlineVariant = Color(0xFFE8DFD9)
         )
         PINK to true -> CampusTonalPalette(
             canvas = Color(0xFF161114),
@@ -219,7 +220,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF452F3B)
         )
         PINK to false -> CampusTonalPalette(
-            canvas = Color(0xFFFCF4F8),
+            canvas = Color(0xFFFAF3F6),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerPink,
             primary = LightPrimaryPink,
@@ -227,8 +228,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerPink,
             ink = LightOnPrimaryContainerPink,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFD6B4C4),
-            outlineVariant = Color(0xFFECD5E0)
+            outline = Color(0xFFD7BAC8),
+            outlineVariant = Color(0xFFEEDCE4)
         )
         BLUE to true -> CampusTonalPalette(
             canvas = Color(0xFF101318),
@@ -243,7 +244,7 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF2E3A4F)
         )
         BLUE to false -> CampusTonalPalette(
-            canvas = Color(0xFFF3F7FC),
+            canvas = Color(0xFFF3F6FA),
             surface1 = Color.White,
             surface2 = LightPrimaryContainerBlue,
             primary = LightPrimaryBlue,
@@ -251,8 +252,8 @@ enum class CampusAccentColor(
             highlight = LightOnPrimaryContainerBlue,
             ink = LightOnPrimaryContainerBlue,
             onSurfaceVariant = LightTextSecondary,
-            outline = Color(0xFFAEBEE0),
-            outlineVariant = Color(0xFFD2DFF2)
+            outline = Color(0xFFB5C3DF),
+            outlineVariant = Color(0xFFDCE4F2)
         )
         ONYX to true -> CampusTonalPalette(
             canvas = Color(0xFF111110),
@@ -276,7 +277,7 @@ enum class CampusAccentColor(
             ink = LightOnPrimaryContainerOnyx,
             onSurfaceVariant = Color(0xFF4B505A),
             outline = Color(0xFF8C929E),
-            outlineVariant = Color(0xFFC8CDD6)
+            outlineVariant = Color(0xFFD0D5DD)
         )
         PAPER to true -> CampusTonalPalette(
             canvas = Color(0xFF1F1C1A),
@@ -300,7 +301,7 @@ enum class CampusAccentColor(
             ink = LightOnPrimaryContainerPaper,
             onSurfaceVariant = Color(0xFF635D61),
             outline = Color(0xFFC5BFC4),
-            outlineVariant = Color(0xFFE2DFE3)
+            outlineVariant = Color(0xFFE5E1DC)
         )
     }
 
@@ -356,7 +357,7 @@ data class CampusThemeController(
 val LocalCampusThemeController = staticCompositionLocalOf { CampusThemeController() }
 
 /**
- * Retorna borda editorial sutil (`1.dp`) no modo padrão (`#EADCE0` claro / `#3C2D32` escuro)
+ * Retorna borda editorial ultra-sutil (`1.dp`) no modo padrão (`outlineVariant`)
  * e borda reforçada (`1.5.dp`) quando `highContrastMode == true` (WCAG AAA).
  */
 @Composable
@@ -365,7 +366,7 @@ fun campusCardBorder(strokeWidth: Dp = 1.5.dp): BorderStroke {
     return if (highContrast) {
         BorderStroke(strokeWidth, MaterialTheme.colorScheme.outline)
     } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f))
     }
 }
 

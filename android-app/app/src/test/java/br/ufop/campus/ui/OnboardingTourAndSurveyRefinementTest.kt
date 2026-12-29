@@ -137,7 +137,7 @@ class OnboardingTourAndSurveyRefinementTest {
 
         val lightColors = mainSourceFile("res/values/colors.xml").readText(Charsets.UTF_8)
         val darkColors = mainSourceFile("res/values-night/colors.xml").readText(Charsets.UTF_8)
-        assertTrue(lightColors.contains("#FBF5F6"))
+        assertTrue(lightColors.contains("#F8F4F5"))
         assertTrue(darkColors.contains("#151112"))
 
         val navSrc = mainSourceFile("java/br/ufop/campus/ui/navigation/CampusNavigation.kt").readText(Charsets.UTF_8)

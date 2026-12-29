@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.CampusControlRadius
 import br.ufop.campus.ui.theme.CampusGroupedRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -24,14 +25,16 @@ object CampusSpacing {
 }
 
 /**
- * Tokens oficiais de raio e formas alinhados a `design-tokens/tokens.json`.
+ * Tokens oficiais de raio e formas alinhados a `design-tokens/tokens.json` (Rodada 3 · Opção A).
+ * Família concêntrica: `20.dp` cards/listas, `12.dp` controles/inputs/segmentados/botões,
+ * `28.dp` sheets, `999.dp` apenas nav flutuante, botão `+` e chips raros.
  */
 object CampusRadius {
     val Chip: Dp = CampusPillRadius
-    val IconTile: Dp = 12.dp
-    val Tile: Dp = 12.dp
-    val Input: Dp = 14.dp
-    val Control: Dp = 16.dp
+    val IconTile: Dp = CampusControlRadius
+    val Tile: Dp = CampusControlRadius
+    val Input: Dp = CampusControlRadius
+    val Control: Dp = CampusControlRadius
     val Card: Dp = CampusCardRadius
     val Grouped: Dp = CampusGroupedRadius
     val Sheet: Dp = CampusSheetRadius
@@ -53,6 +56,7 @@ object CampusRadius {
 object CampusLimits {
     const val MaxSimultaneousBanners: Int = 1
     const val MaxVisibleToolbarActions: Int = 3
+    const val MaxPillsPerScreen: Int = 3
     val MinTouchTarget: Dp = 48.dp
     val LargeTouchTarget: Dp = 56.dp
     val CompactControlHeight: Dp = 36.dp

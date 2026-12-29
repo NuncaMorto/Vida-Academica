@@ -14,15 +14,18 @@ public enum CampusSpacing {
 
 public enum CampusRadius {
     public static let chip: CGFloat = 999
-    public static let control: CGFloat = 16
-    public static let card: CGFloat = 24
-    public static let grouped: CGFloat = 26
-    public static let sheet: CGFloat = 30
+    public static let iconTile: CGFloat = 12
+    public static let input: CGFloat = 12
+    public static let control: CGFloat = 12
+    public static let card: CGFloat = 20
+    public static let grouped: CGFloat = 20
+    public static let sheet: CGFloat = 28
 }
 
 public enum CampusLimits {
     public static let maxSimultaneousBanners: Int = 1
     public static let maxVisibleToolbarActions: Int = 3
+    public static let maxPillsPerScreen: Int = 3
     public static let minTouchTarget: CGFloat = 48
     public static let largeTouchTarget: CGFloat = 56
     public static let compactControlHeight: CGFloat = 36

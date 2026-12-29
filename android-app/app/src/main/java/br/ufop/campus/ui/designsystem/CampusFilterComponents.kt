@@ -54,7 +54,112 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
+
+/**
+ * Controle segmentado elevado da Rodada 3 (Opção A):
+ * - Trilho externo em `surfaceVariant` (`12.dp`, padding interno `4.dp`)
+ * - Segmento ativo elevado em `surface` (`surface1`) com raio concêntrico `8.dp` e texto `primary`/`highlight`
+ * - Segmentos inativos transparentes com texto `onSurfaceVariant`
+ * - Alvo tátil `>= 48.dp` (`minimumInteractiveComponentSize()`) e respeito integral a `reduceMotion`.
+ */
+@Composable
+fun <T> CampusSegmentedControl(
+    items: List<T>,
+    selectedItem: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier
+) {
+    val a11y = LocalCampusAccessibility.current.settings
+    val isDark = LocalCampusThemeController.current.isDark
+    val activeTextColor = campusAccentTextColor()
+    val trackColor = if (a11y.highContrastMode) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.82f else 0.72f)
+    }
+    val innerRadius = RoundedCornerShape(8.dp)
+    val segmentVisualHeight = if (a11y.largeTouchTargets) 46.dp else 36.dp
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CampusRadius.ControlShape,
+        color = trackColor,
+        border = if (a11y.highContrastMode) {
+            campusCardBorder(1.5.dp)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(CampusSpacing.Xs),
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { item ->
+                val isSelected = item == selectedItem
+                val segmentLabel = label(item)
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                    label = "CampusSegmentedItemBg"
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) activeTextColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                    label = "CampusSegmentedItemText"
+                )
+
+                Surface(
+                    selected = isSelected,
+                    onClick = { onSelect(item) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                            contentDescription = segmentLabel
+                        },
+                    shape = innerRadius,
+                    color = bgColor,
+                    contentColor = textColor,
+                    shadowElevation = if (isSelected) campusCardElevation(1.dp) else 0.dp,
+                    border = if (isSelected && a11y.highContrastMode) {
+                        campusCardBorder(1.5.dp)
+                    } else if (isSelected && isDark) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                    } else {
+                        null
+                    }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = segmentVisualHeight)
+                            .padding(horizontal = CampusSpacing.Sm, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = segmentLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Faixa horizontal rolável edge-to-edge com `contentPadding` interno (os chips sangram até a
@@ -198,19 +303,21 @@ fun CampusFilterChip(
         modifier.minimumInteractiveComponentSize()
     }
 
-    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val a11y = LocalCampusAccessibility.current.settings
+    val reduceMotion = a11y.reduceMotion
+    val accentText = campusAccentTextColor()
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.surface
         },
         animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "CampusFilterChipBg"
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            accentText
         } else {
             MaterialTheme.colorScheme.onSurface
         },
@@ -219,17 +326,18 @@ fun CampusFilterChip(
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
         } else {
-            MaterialTheme.colorScheme.outlineVariant
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
         },
         animationSpec = CampusMotion.fastTween(reduceMotion),
         label = "CampusFilterChipBorder"
     )
-    val border = campusCardBorder() ?: BorderStroke(
-        width = 1.dp,
-        color = borderColor
-    )
+    val border = if (a11y.highContrastMode) {
+        campusCardBorder(if (selected) 2.dp else 1.5.dp)
+    } else {
+        BorderStroke(width = 1.dp, color = borderColor)
+    }
 
     Surface(
         selected = selected,
@@ -308,19 +416,24 @@ fun CampusSearchWithFilterBar(
         targetValue = if (hasActiveFilters) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            Color.Transparent
         },
         animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
         label = "SearchEmbeddedFilterPillBg"
     )
     val filterPillContentColor by animateColorAsState(
-        targetValue = if (hasActiveFilters) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
+        targetValue = campusAccentTextColor(),
         animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
         label = "SearchEmbeddedFilterPillContent"
+    )
+    val fieldBgColor by animateColorAsState(
+        targetValue = if (isFocused || a11y.highContrastMode) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)
+        },
+        animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+        label = "SearchFieldContainerBg"
     )
 
     val resolvedFilterDescription = filterContentDescription ?: if (hasActiveFilters) {
@@ -333,14 +446,14 @@ fun CampusSearchWithFilterBar(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minTouchTarget),
-        shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surface,
+        shape = CampusRadius.InputShape,
+        color = fieldBgColor,
         border = BorderStroke(
-            width = if (isFocused) 1.5.dp else 1.dp,
-            color = if (isFocused) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
+            width = if (isFocused || a11y.highContrastMode) 1.5.dp else 1.dp,
+            color = when {
+                isFocused -> MaterialTheme.colorScheme.primary
+                a11y.highContrastMode -> MaterialTheme.colorScheme.outline
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
         )
     ) {
@@ -412,11 +525,13 @@ fun CampusSearchWithFilterBar(
                         selected = hasActiveFilters
                         contentDescription = resolvedFilterDescription
                     },
-                shape = RoundedCornerShape(50),
+                shape = if (hasActiveFilters) CampusRadius.ChipShape else CampusRadius.ControlShape,
                 color = filterPillContainerColor,
                 contentColor = filterPillContentColor,
-                border = campusCardBorder() ?: if (hasActiveFilters) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                border = if (a11y.highContrastMode) {
+                    campusCardBorder(1.5.dp)
+                } else if (hasActiveFilters) {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 } else {
                     null
                 }
@@ -425,28 +540,20 @@ fun CampusSearchWithFilterBar(
                     modifier = Modifier
                         .heightIn(min = if (a11y.largeTouchTargets) 44.dp else 34.dp)
                         .padding(
-                            horizontal = if (collapseFilterLabel && !hasActiveFilters) 10.dp else 11.dp,
+                            horizontal = if (!hasActiveFilters || collapseFilterLabel) 9.dp else 10.dp,
                             vertical = 6.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Tune,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    if (!collapseFilterLabel) {
+                    if (hasActiveFilters) {
                         Text(
-                            text = if (hasActiveFilters) "Filtros ($activeFilterCount)" else "Filtros",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (hasActiveFilters) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    } else if (hasActiveFilters) {
-                        Text(
-                            text = "($activeFilterCount)",
+                            text = if (collapseFilterLabel) "($activeFilterCount)" else "$activeFilterCount",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,

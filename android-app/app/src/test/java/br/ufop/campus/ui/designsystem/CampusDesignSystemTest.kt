@@ -6,6 +6,7 @@ import androidx.compose.animation.core.SnapSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.CampusControlRadius
 import br.ufop.campus.ui.theme.CampusGroupedRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -29,23 +30,24 @@ class CampusDesignSystemTest {
 
         assertEquals(999.dp, CampusRadius.Chip)
         assertEquals(12.dp, CampusRadius.IconTile)
-        assertEquals(14.dp, CampusRadius.Input)
-        assertEquals(16.dp, CampusRadius.Control)
+        assertEquals(12.dp, CampusRadius.Input)
+        assertEquals(12.dp, CampusRadius.Control)
         assertEquals(20.dp, CampusRadius.Card)
-        assertEquals(22.dp, CampusRadius.Grouped)
+        assertEquals(20.dp, CampusRadius.Grouped)
         assertEquals(28.dp, CampusRadius.Sheet)
 
         assertEquals(CampusPillRadius, CampusRadius.Chip)
+        assertEquals(CampusControlRadius, CampusRadius.Control)
         assertEquals(CampusCardRadius, CampusRadius.Card)
         assertEquals(CampusGroupedRadius, CampusRadius.Grouped)
         assertEquals(CampusSheetRadius, CampusRadius.Sheet)
 
         assertEquals(RoundedCornerShape(999.dp), CampusRadius.ChipShape)
         assertEquals(RoundedCornerShape(12.dp), CampusRadius.IconTileShape)
-        assertEquals(RoundedCornerShape(14.dp), CampusRadius.InputShape)
-        assertEquals(RoundedCornerShape(16.dp), CampusRadius.ControlShape)
+        assertEquals(RoundedCornerShape(12.dp), CampusRadius.InputShape)
+        assertEquals(RoundedCornerShape(12.dp), CampusRadius.ControlShape)
         assertEquals(RoundedCornerShape(20.dp), CampusRadius.CardShape)
-        assertEquals(RoundedCornerShape(22.dp), CampusRadius.GroupedShape)
+        assertEquals(RoundedCornerShape(20.dp), CampusRadius.GroupedShape)
         assertEquals(RoundedCornerShape(28.dp), CampusRadius.SheetShape)
         assertEquals(
             RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -54,6 +56,7 @@ class CampusDesignSystemTest {
 
         assertEquals(1, CampusLimits.MaxSimultaneousBanners)
         assertEquals(3, CampusLimits.MaxVisibleToolbarActions)
+        assertEquals(3, CampusLimits.MaxPillsPerScreen)
         assertEquals(48.dp, CampusLimits.MinTouchTarget)
         assertEquals(56.dp, CampusLimits.LargeTouchTarget)
         assertEquals(36.dp, CampusLimits.CompactControlHeight)

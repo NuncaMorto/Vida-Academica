@@ -113,7 +113,8 @@ fun CampusBannerHost(
     modifier: Modifier = Modifier
 ) {
     val activeNow = selectActiveCampusBanner(banners)
-    val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
+    val a11y = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings
+    val reduceMotion = a11y.reduceMotion
     var lastActive by remember { mutableStateOf(activeNow) }
     if (activeNow != null) {
         lastActive = activeNow
@@ -130,12 +131,16 @@ fun CampusBannerHost(
         val touchTarget = campusTouchTargetSize()
         val visual = resolveBannerVisualStyle(active.priority, isDark)
         val containerColor = visual.accentColor
-            .copy(alpha = if (isDark) 0.16f else 0.10f)
+            .copy(alpha = if (isDark) 0.15f else 0.08f)
             .compositeOver(MaterialTheme.colorScheme.surface)
-        val border = campusCardBorder() ?: BorderStroke(
-            width = 1.dp,
-            color = visual.accentColor.copy(alpha = 0.35f)
-        )
+        val border = if (a11y.highContrastMode) {
+            campusCardBorder(1.5.dp)
+        } else {
+            BorderStroke(
+                width = 1.dp,
+                color = visual.accentColor.copy(alpha = if (isDark) 0.30f else 0.24f)
+            )
+        }
 
         val bannerDescription = buildString {
             append(visual.priorityLabel)
