@@ -24,7 +24,7 @@ internal final class SurveyLocalStore {
         return (parsed, fetchedAt)
     }
 
-    func writeCachedFeed(_ surveys: [CommunitySurvey], fetchedAtMs: Int64 = Self.nowEpochMs()) {
+    func writeCachedFeed(_ surveys: [CommunitySurvey], fetchedAtMs: Int64 = SurveyLocalStore.nowEpochMs()) {
         let serialized = SurveyApiClient.serializeFeedForCache(surveys)
         defaults.set(serialized, forKey: Self.keyFeedJson)
         defaults.set(Double(fetchedAtMs), forKey: Self.keyFeedFetchedAt)
