@@ -63,10 +63,21 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.38",
-            title = "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
+            version = "v1.9.39",
+            title = "Hotfix de Toques e Cliques nas Abas & Estabilidade",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Hotfix de cliques ignorados nas abas (Hoje, Estudos, Curso e Perfil): corrigida a regressão da v1.9.38 que cancelava toques físicos com micro-movimento (especialmente em telas 120 Hz), com proteção automática em teste para evitar retorno.",
+                "Diálogo de compartilhamento da Grade blindado contra travamento em caso de falha na exportação.",
+                "Mantém todas as novidades da v1.9.38: Requerimentos UFOP na Grade Dinâmica (quebra de pré-requisito/CH, períodos consecutivos, abertura de vaga/turma), adaptação de caráter curricular e aumento de carga horária semanal por curso."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.38",
+            title = "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Quebra de pré-requisito e de carga horária mínima: toque em disciplinas bloqueadas (ou segure em qualquer card da Grade Dinâmica) para liberar por quebra, marcar como concluída sem remoção em cascata e registrar quebra de período consecutivo (PC) ou pedido de abertura de vaga/turma.",
                 "Adaptação de caráter curricular: altere individualmente o caráter de disciplinas entre Obrigatória, Eletiva, Facultativa ou Dispensada após reformas de matriz, com recálculo automático do progresso.",

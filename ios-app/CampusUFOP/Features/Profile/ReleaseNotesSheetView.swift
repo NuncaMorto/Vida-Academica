@@ -10,14 +10,24 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.38"
+    public static let currentVersionString = "1.9.39"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.38",
-            title: "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
+            version: "v1.9.39",
+            title: "Hotfix de Toques (Android) & Sincronização de Versão",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Sincronização de versão v1.9.39 (build 56) acompanhando o hotfix imediato de cliques nas abas do Android (telas 120 Hz) e a correção de compilação iOS no Xcode 26.",
+                "Mantém integralmente os Requerimentos UFOP na Grade Dinâmica, adaptação de caráter curricular e limite semanal UFOP por curso sincronizado com o Planejador."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.38",
+            title: "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Quebra de pré-requisito e de carga horária mínima: toque em disciplinas bloqueadas (ou use o menu de contexto na Grade Dinâmica) para liberar por quebra, marcar como concluída sem remoção em cascata e acompanhar quebra de período consecutivo (PC) e abertura de vaga/turma.",
                 "Adaptação de caráter curricular: reclassifique disciplinas entre Obrigatória, Eletiva, Facultativa ou Dispensada após mudanças de matriz, recalculando o progresso da grade automaticamente.",

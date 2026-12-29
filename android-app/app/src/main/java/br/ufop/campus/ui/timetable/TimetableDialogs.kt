@@ -250,19 +250,24 @@ internal fun ShareGradeDialog(
                             if (isExportingGrade) return@ShareGradeActionTile
                             coroutineScope.launch {
                                 isExportingGrade = true
-                                val payload = pendingExportJson.ifBlank {
-                                    repository.exportMyGradeBundleJson(effectiveSemester)
-                                }
-                                val shareUriResult = runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        GradeExportStorage.createShareableFileUri(
-                                            context = context,
-                                            filename = pendingSuggestedFilename,
-                                            jsonPayload = payload
-                                        )
+                                val shareUriResult = try {
+                                    runCatching {
+                                        val payload = pendingExportJson.ifBlank {
+                                            withContext(Dispatchers.IO) {
+                                                repository.exportMyGradeBundleJson(effectiveSemester)
+                                            }
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            GradeExportStorage.createShareableFileUri(
+                                                context = context,
+                                                filename = pendingSuggestedFilename,
+                                                jsonPayload = payload
+                                            )
+                                        }
                                     }
+                                } finally {
+                                    isExportingGrade = false
                                 }
-                                isExportingGrade = false
                                 shareUriResult.onSuccess { shareUri ->
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "application/octet-stream"

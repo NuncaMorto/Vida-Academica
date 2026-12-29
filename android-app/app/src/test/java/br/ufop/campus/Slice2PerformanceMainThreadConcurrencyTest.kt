@@ -474,4 +474,18 @@ class Slice2PerformanceMainThreadConcurrencyTest {
         assertEquals(historyCallsBefore, counting.listHistoryCalls.get())
         assertEquals(listCallsBefore, counting.listDisciplinesCalls.get())
     }
+
+    @Test
+    fun campusNavigationNonMapLayerNeverConsumesPointerEventsInMainPass() {
+        val navSource = mainSourceFile("ui/navigation/CampusNavigation.kt").readText(Charsets.UTF_8)
+        assertTrue(
+            "CampusNavigation deve manter awaitPointerEvent(PointerEventPass.Main) para isolar hit-test do Mapa",
+            navSource.contains("awaitPointerEvent(PointerEventPass.Main)")
+        )
+        assertFalse(
+            "CampusNavigation NUNCA pode chamar .consume() dentro do pointerInput das abas (cancela cliques em telas 120Hz - regressão v1.9.33/v1.9.38)",
+            navSource.contains("event.changes.forEach { it.consume() }") ||
+                navSource.contains(".consume()")
+        )
+    }
 }

@@ -660,11 +660,15 @@ fun CampusNavigation(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.background)
+                                // IMPORTANTE (regressão v1.9.33 / v1.9.38):
+                                // NÃO chamar `consume()` aqui! Em Compose, apenas o `pointerInput` com
+                                // `awaitPointerEvent(PointerEventPass.Main)` já bloqueia hit-testing para o Mapa irmão
+                                // atrás da camada. Chamar `consume()` no pass Main consome micro-movimentos entre Down e Up
+                                // em telas físicas 120Hz e cancela cliques nos filhos (Hoje, Estudos, Curso, Perfil).
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Main)
-                                            event.changes.forEach { it.consume() }
+                                            awaitPointerEvent(PointerEventPass.Main)
                                         }
                                     }
                                 }
@@ -721,11 +725,12 @@ fun CampusNavigation(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
+                            // IMPORTANTE (regressão v1.9.33 / v1.9.38):
+                            // NÃO chamar `consume()` aqui! Ver comentário no bloco tablet acima.
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Main)
-                                        event.changes.forEach { it.consume() }
+                                        awaitPointerEvent(PointerEventPass.Main)
                                     }
                                 }
                             }

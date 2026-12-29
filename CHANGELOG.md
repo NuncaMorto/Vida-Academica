@@ -10,6 +10,17 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.39 — Hotfix de Toques e Cliques nas Abas (Android 120Hz) & Blindagem de Compartilhamento
+
+- **Android (`1.9.39` · Beta) & iOS (`1.9.39`):**
+  - **Hotfix imediato de cliques ignorados nas abas (Android):** removido o consumo de eventos de ponteiro (`consume()`) no container pai das abas não-mapa em `CampusNavigation.kt` introduzido na `v1.9.38`, que cancelava toques com micro-movimento em telas físicas (especialmente 120 Hz) nas abas **Hoje**, **Estudos**, **Curso** e **Perfil**. Adicionado teste de regressão automático proibindo o retorno desse comportamento.
+  - **Blindagem no diálogo de compartilhamento da Grade:** protegido o estado de carregamento (`isExportingGrade`) em `try/finally` para impedir travamento do diálogo em caso de erro de exportação.
+  - **CI & iOS Xcode 26:** corrigido erro de compilação `Covariant Self` em `SurveyLocalStore` (iOS) e atualizado o workflow `CodeQL` para `v4` com compilação de variante única.
+
+<!-- versionCode: 56 -->
+
+---
+
 ## v1.9.38 — Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual Rodada 2
 
 - **Android (`1.9.38` · Beta) & iOS (`1.9.38`):**
