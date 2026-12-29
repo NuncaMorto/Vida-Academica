@@ -134,6 +134,17 @@ class OnboardingTourAndSurveyRefinementTest {
         assertTrue(welcomeSrc.contains("Fazer cadastro"))
         assertTrue(welcomeSrc.contains("Importar um backup"))
         assertTrue(welcomeSrc.contains("CampusArchBackdrop"))
+        assertTrue(welcomeSrc.contains("CampusBrandMedallion"))
+
+        val tourSrc = mainSourceFile("java/br/ufop/campus/ui/navigation/GuidedTourOverlay.kt").readText(Charsets.UTF_8)
+        assertFalse("Tour guiado enxuto não deve exibir pílula 'Etapa X de Y'", tourSrc.contains("Etapa \${safeStepIndex + 1} de"))
+        assertTrue("Tour guiado enxuto deve exibir contador simples 'X/4'", tourSrc.contains("\${stepIdx + 1}/\$totalSteps"))
+        assertTrue("Tour guiado deve preservar botão Pular e Próximo", tourSrc.contains("\"Pular\"") && tourSrc.contains("\"Próximo\""))
+
+        val lockSrc = mainSourceFile("java/br/ufop/campus/ui/security/AppLockOverlay.kt").readText(Charsets.UTF_8)
+        assertTrue("Bloqueio do App deve usar medalhão oficial real", lockSrc.contains("CampusBrandMedallion"))
+        assertTrue("Bloqueio do App deve usar arcos sutis", lockSrc.contains("CampusArchBackdrop"))
+        assertTrue("Bloqueio do App deve suportar teclado PIN e teclado completo", lockSrc.contains("Digite seu PIN") && lockSrc.contains("Usar teclado completo"))
 
         val lightColors = mainSourceFile("res/values/colors.xml").readText(Charsets.UTF_8)
         val darkColors = mainSourceFile("res/values-night/colors.xml").readText(Charsets.UTF_8)

@@ -55,6 +55,7 @@ import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 
@@ -122,37 +123,30 @@ internal fun OnboardingStep3PersonalizationAndA11y(
         onSelectAccent = onSelectAccent
     )
 
-    // Card 3: Pergunta explícita de Acessibilidade
+    // Card 3: Pergunta explícita de Acessibilidade (Opção A — superfície limpa, ícone solto)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(CampusSpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AccessibilityNew,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.AccessibilityNew,
+                    contentDescription = null,
+                    tint = campusAccentTextColor(),
+                    modifier = Modifier.size(22.dp)
+                )
                 Text(
                     text = "Você precisa configurar opções de acessibilidade?",
                     style = MaterialTheme.typography.titleMedium,
@@ -168,23 +162,26 @@ internal fun OnboardingStep3PersonalizationAndA11y(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = onConfigureAccessibility,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = buttonMinHeight),
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.ControlShape,
+                border = campusCardBorder()
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AccessibilityNew,
                     contentDescription = null,
+                    tint = campusAccentTextColor(),
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(CampusSpacing.Sm))
                 Text(
                     text = "Sim, configurar acessibilidade",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -193,7 +190,7 @@ internal fun OnboardingStep3PersonalizationAndA11y(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = buttonMinHeight),
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
@@ -296,7 +293,7 @@ private fun ThemeModeChoiceCard(
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected },
-        shape = RoundedCornerShape(18.dp),
+        shape = CampusRadius.ControlShape,
         color = containerColor,
         border = BorderStroke(borderWidth, borderColor)
     ) {
@@ -385,7 +382,8 @@ internal fun OnboardingStep4AccessibilitySetup(
             modifier = Modifier
                 .weight(0.9f)
                 .defaultMinSize(minHeight = buttonMinHeight),
-            shape = RoundedCornerShape(20.dp)
+            shape = CampusRadius.ControlShape,
+            border = campusCardBorder()
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -405,7 +403,7 @@ internal fun OnboardingStep4AccessibilitySetup(
             modifier = Modifier
                 .weight(1.4f)
                 .defaultMinSize(minHeight = buttonMinHeight),
-            shape = RoundedCornerShape(20.dp)
+            shape = CampusRadius.ControlShape
         ) {
             Icon(
                 imageVector = Icons.Default.Check,

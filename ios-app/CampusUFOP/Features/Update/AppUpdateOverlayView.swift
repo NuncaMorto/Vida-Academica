@@ -118,28 +118,27 @@ public struct AppUpdateTopNotificationPopupView: View {
             ? "NOVA ATUALIZAÇÃO BETA · \(info.tagName)"
             : "NOVA VERSÃO · \(info.tagName)"
 
+        let accessibleAccent = CampusTheme.accessibleTextColor(
+            primaryAccent,
+            scheme: colorScheme,
+            accent: accentColor
+        )
         return VStack(spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(primaryAccent)
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "arrow.down.app.fill")
-                        .font(CampusTheme.iconFont(size: 19, weight: .bold))
-                        .foregroundStyle(onPrimary)
+                        .fill(accentColor.surface2(for: colorScheme))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "arrow.down.app")
+                        .font(CampusTheme.iconFont(size: 18, weight: .regular))
+                        .foregroundStyle(accessibleAccent)
                 }
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(pillTitle)
                         .font(CampusTheme.font(size: 10.5, weight: .bold))
-                        .foregroundStyle(
-                            CampusTheme.accessibleTextColor(
-                                primaryAccent,
-                                scheme: colorScheme,
-                                accent: accentColor
-                            )
-                        )
+                        .foregroundStyle(accessibleAccent)
                         .lineLimit(1)
 
                     Text("Atualização \(info.tagName) disponível")
@@ -180,16 +179,12 @@ public struct AppUpdateTopNotificationPopupView: View {
                 Button {
                     onOpenDetails()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                        Text("Atualizar agora")
-                            .font(CampusTheme.font(size: 12.5, weight: .bold))
-                    }
-                    .foregroundStyle(onPrimary)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 38)
-                    .background(Capsule(style: .continuous).fill(primaryAccent))
+                    Text("Atualizar agora")
+                        .font(CampusTheme.font(size: 12.5, weight: .semibold))
+                        .foregroundStyle(onPrimary)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 38)
+                        .background(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous).fill(primaryAccent))
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -202,23 +197,23 @@ public struct AppUpdateTopNotificationPopupView: View {
         .padding(.bottom, 10)
         .frame(maxWidth: 560)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                 .fill(surfaceBg)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                 .strokeBorder(
-                    highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : primaryAccent.opacity(0.65),
-                    lineWidth: highContrast ? 2 : 1.5
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                    lineWidth: highContrast ? 2 : 1
                 )
         )
         .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.45 : 0.18),
-            radius: 16,
+            color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.12),
+            radius: 12,
             x: 0,
-            y: 7
+            y: 5
         )
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous))
         .onTapGesture {
             onOpenDetails()
         }
@@ -288,7 +283,7 @@ public struct AppUpdateDetailsSheetView: View {
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .liquidGlassCard(cornerRadius: 16, tint: nil, highContrast: highContrast)
+                        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
 
                         Button {
                             onDismiss()
@@ -334,9 +329,11 @@ public struct AppUpdateDetailsSheetView: View {
                         }
 
                         HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "lock.shield.fill")
-                                .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                                .foregroundStyle(primaryAccent)
+                            Image(systemName: "lock.shield")
+                                .font(CampusTheme.iconFont(size: 16, weight: .regular))
+                                .foregroundStyle(
+                                    CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor)
+                                )
                                 .padding(.top, 2)
                             Text("Seus dados locais criptografados (disciplinas, faltas, notas e histórico) são preservados ao atualizar o aplicativo via IPA/AltStore/SideStore.")
                                 .font(CampusTheme.font(size: 12.5))
@@ -344,7 +341,7 @@ public struct AppUpdateDetailsSheetView: View {
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .liquidGlassCard(cornerRadius: 14, tint: primaryAccent, highContrast: highContrast)
+                        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
 
                         if let ipaUrlString = info.ipaDownloadUrl, let ipaUrl = URL(string: ipaUrlString) {
                             Button {

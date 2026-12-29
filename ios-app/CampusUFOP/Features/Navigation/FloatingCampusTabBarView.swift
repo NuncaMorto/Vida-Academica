@@ -452,7 +452,13 @@ private struct FloatingBarGlassSurface<S: InsettableShape>: ViewModifier {
             .background(
                 shape.fill(activeAccentColor.surface1(for: colorScheme).opacity(0.96))
             )
-            .shadow(color: CampusTheme.cardShadow(for: colorScheme), radius: 12, x: 0, y: 5)
+            .overlay(
+                shape.strokeBorder(
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: false),
+                    lineWidth: 1
+                )
+            )
+            .shadow(color: CampusTheme.cardShadow(for: colorScheme), radius: 10, x: 0, y: 4)
     }
 }
 

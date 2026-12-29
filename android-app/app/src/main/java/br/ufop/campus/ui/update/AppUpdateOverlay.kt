@@ -77,8 +77,12 @@ import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateReleaseInfo
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -193,20 +197,17 @@ fun InAppUpdateBanner(
                                 }
                             )
                         }
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(CampusRadius.CardShape)
                         .clickable(
                             onClickLabel = "Ver detalhes e baixar atualização ${state.info.tagName}",
                             onClick = onOpenDetails
                         ),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.CardShape,
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                    ),
-                    shadowElevation = 12.dp,
-                    tonalElevation = 6.dp
+                    border = campusCardBorder(strokeWidth = 2.dp),
+                    shadowElevation = 8.dp,
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -221,16 +222,16 @@ fun InAppUpdateBanner(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.SystemUpdate,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = accentText,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
@@ -296,6 +297,7 @@ fun InAppUpdateBanner(
 
                             Button(
                                 onClick = onOpenDetails,
+                                shape = CampusRadius.ControlShape,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -318,12 +320,12 @@ fun InAppUpdateBanner(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(CampusRadius.CardShape)
                         .clickable(onClick = onOpenDetails),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                    shadowElevation = 10.dp
+                    shape = CampusRadius.CardShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder(),
+                    shadowElevation = 8.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -344,7 +346,7 @@ fun InAppUpdateBanner(
                             )
                             Text(
                                 text = if (state.totalBytes > 0L) "$pct%" else formatBytes(state.downloadedBytes),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelMedium.tabularNums(),
                                 fontWeight = FontWeight.Bold,
                                 color = accentText
                             )
@@ -374,12 +376,12 @@ fun InAppUpdateBanner(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(CampusRadius.CardShape)
                         .clickable(onClick = onOpenDetails),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shadowElevation = 10.dp
+                    shape = CampusRadius.CardShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder(),
+                    shadowElevation = 8.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -503,6 +505,7 @@ fun InAppUpdateBanner(
                         }
                         Button(
                             onClick = onOpenDetails,
+                            shape = CampusRadius.ControlShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -549,15 +552,15 @@ fun AppUpdateDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(26.dp),
+            shape = CampusRadius.SheetShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            tonalElevation = 6.dp
+            border = campusCardBorder(),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(CampusSpacing.Xl)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -646,7 +649,7 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Fechar", fontWeight = FontWeight.Bold)
                         }
@@ -664,7 +667,8 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape,
+                                border = campusCardBorder()
                             ) {
                                 Text("Mais tarde", fontWeight = FontWeight.SemiBold)
                             }
@@ -675,7 +679,7 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Text("Baixar e instalar", fontWeight = FontWeight.Bold)
                             }
@@ -701,7 +705,7 @@ fun AppUpdateDialog(
                                     } else {
                                         formatBytes(state.downloadedBytes)
                                     },
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.tabularNums(),
                                     color = accentText,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -711,14 +715,14 @@ fun AppUpdateDialog(
                                     progress = { state.progress },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(8.dp)
+                                        .height(6.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                 )
                             } else {
                                 LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(8.dp)
+                                        .height(6.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                 )
                             }
@@ -728,7 +732,8 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape,
+                            border = campusCardBorder()
                         ) {
                             Text("Continuar usando o app em segundo plano")
                         }
@@ -743,7 +748,7 @@ fun AppUpdateDialog(
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(8.dp)
+                                .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp))
                         )
                     }
@@ -760,7 +765,7 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Autorizar instalação nas Configurações", fontWeight = FontWeight.Bold)
                         }
@@ -778,7 +783,8 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape,
+                                border = campusCardBorder()
                             ) {
                                 Text("Abrir instalador")
                             }
@@ -787,7 +793,7 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Text("Já autorizei")
                             }
@@ -826,7 +832,7 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Abrir instalador do Android", fontWeight = FontWeight.Bold)
                         }
@@ -835,7 +841,8 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape,
+                            border = campusCardBorder()
                         ) {
                             Text("Usar modo alternativo (sessão)")
                         }
@@ -850,7 +857,7 @@ fun AppUpdateDialog(
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(8.dp)
+                                .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp))
                         )
                         OutlinedButton(
@@ -858,7 +865,8 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape,
+                            border = campusCardBorder()
                         ) {
                             Text("Abrir instalador do Android")
                         }
@@ -886,7 +894,8 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape,
+                                border = campusCardBorder()
                             ) {
                                 Text("Abrir instalador", fontWeight = FontWeight.SemiBold)
                             }
@@ -900,7 +909,8 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape,
+                                border = campusCardBorder()
                             ) {
                                 Text("Fechar")
                             }
@@ -909,7 +919,7 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Text("Tentar novamente", fontWeight = FontWeight.Bold)
                             }
@@ -965,9 +975,9 @@ private fun ReleaseMetadataHeader(info: AppUpdateReleaseInfo) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 170.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = campusCardBorder()
             ) {
                 Text(
                     text = info.releaseNotes,
@@ -986,8 +996,9 @@ private fun ReleaseMetadataHeader(info: AppUpdateReleaseInfo) {
 private fun SecurityPreservationNote() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        shape = CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = campusCardBorder()
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -997,7 +1008,7 @@ private fun SecurityPreservationNote() {
             Icon(
                 imageVector = Icons.Outlined.Security,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = campusAccentTextColor(),
                 modifier = Modifier
                     .size(18.dp)
                     .padding(top = 1.dp)
@@ -1005,7 +1016,7 @@ private fun SecurityPreservationNote() {
             Text(
                 text = "Integridade verificada via SHA-256 antes de instalar. Suas disciplinas, faltas, notas e histórico criptografado são preservados durante a atualização.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -78,38 +78,36 @@ internal struct OnboardingStep1View: View {
                 }
 
                 if !importedCourses.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         ForEach(importedCourses) { disc in
-                            HStack {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(accessibleAccent)
+                                    .frame(width: 6, height: 6)
+                                    .accessibilityHidden(true)
+
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(disc.code) · \(disc.name)")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
+                                        .font(CampusTheme.font(size: 13.5, weight: .semibold))
                                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
-                                    Text(store.isCourseEad(disc.id) ? "A distância (EAD) · \(disc.workloadHours)h" : "\(disc.location) · \(disc.workloadHours)h")
-                                        .font(CampusTheme.tabularFont(size: 11, weight: .regular))
+                                    Text(
+                                        store.isCourseEad(disc.id)
+                                            ? "EAD · \(disc.workloadHours)h"
+                                            : "\(disc.location) · \(disc.workloadHours)h"
+                                    )
+                                        .font(CampusTheme.tabularFont(size: 11.5, weight: .regular))
                                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                                 }
-                                Spacer()
-                                if store.isCourseEad(disc.id) {
-                                    Text("EAD")
-                                        .font(CampusTheme.font(size: 10, weight: .bold))
-                                        .foregroundStyle(CampusTheme.mathBlue)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(Capsule().fill(CampusTheme.selectedPillBackground(for: colorScheme, accent: appearance.accentColor)))
-                                }
+                                Spacer(minLength: 4)
                             }
-                            .padding(10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
-                            )
+                            .padding(.vertical, 2)
                         }
                     }
+                    .padding(.top, 4)
                 }
             }
-            .padding(16)
-            .liquidGlassCard(cornerRadius: 22, tint: accent, highContrast: highContrast)
+            .padding(CampusSpacing.lg)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
 
             // Formulário de perfil acadêmico (#01, #02, #05 sem card de backup, #09 sem "Pular foto")
             VStack(alignment: .leading, spacing: 14) {
@@ -183,15 +181,13 @@ internal struct OnboardingStep1View: View {
                         .padding(.horizontal, 14)
                         .frame(maxWidth: .infinity, minHeight: minTouch)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
                                 .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
                                 .strokeBorder(
-                                    highContrast
-                                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true)
-                                        : accent.opacity(colorScheme == .dark ? 0.24 : 0.14),
+                                    CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
                                     lineWidth: highContrast ? 1.5 : 1
                                 )
                         )
@@ -218,8 +214,8 @@ internal struct OnboardingStep1View: View {
                 }
                 .padding(.top, 4)
             }
-            .padding(16)
-            .liquidGlassCard(cornerRadius: 22, tint: accent, highContrast: highContrast)
+            .padding(CampusSpacing.lg)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
         }
         .alert("Atestado de Matrícula (PDF)", isPresented: $showCertificateInfoAlert) {
             Button("Entendi", role: .cancel) {}
@@ -282,11 +278,18 @@ internal struct OnboardingStep2View: View {
                             onSendSyllabus(disc)
                         } label: {
                             Label(report?.matchedCourse == true ? "Reenviar" : "Enviar PDF", systemImage: "doc.badge.plus")
-                                .font(CampusTheme.font(size: 12, weight: .bold))
-                                .foregroundStyle(accent)
+                                .font(CampusTheme.font(size: 12.5, weight: .semibold))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                                )
                         }
                         .buttonStyle(.plain)
                         .minimumTouchTarget(minTouchHeight)
@@ -300,17 +303,17 @@ internal struct OnboardingStep2View: View {
                         } else if let warn = report.warningMessage {
                             let warnTone = CampusSemanticColors.warningVivid(for: colorScheme)
                             HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
+                                Image(systemName: "exclamationmark.triangle")
                                     .foregroundStyle(warnTone)
                                 Text(warn)
                                     .font(CampusTheme.font(size: 12, weight: .medium))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             }
                             .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(warnTone.opacity(0.14)))
+                            .background(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous).fill(warnTone.opacity(0.12)))
                         } else {
                             HStack(spacing: 6) {
-                                Image(systemName: "checkmark.circle.fill")
+                                Image(systemName: "checkmark.circle")
                                     .foregroundStyle(CampusTheme.algebraGreen)
                                 Text("Plano validado · \(report.parsedAssessments.count) avaliação(ões) importada(s)")
                                     .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
@@ -319,8 +322,8 @@ internal struct OnboardingStep2View: View {
                         }
                     }
                 }
-                .padding(14)
-                .liquidGlassCard(cornerRadius: 18, tint: accent, highContrast: highContrast)
+                .padding(CampusSpacing.lg)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
             }
 
             HStack(spacing: 12) {
@@ -329,9 +332,16 @@ internal struct OnboardingStep2View: View {
                 } label: {
                     Text("Pular por enquanto")
                         .font(CampusTheme.font(size: 14, weight: .semibold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: minTouchHeight)
-                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                        )
                 }
                 .buttonStyle(.plain)
 
@@ -433,14 +443,16 @@ internal struct OnboardingStep3View: View {
 
                 CampusAccentPalettePreviewGrid(appearance: appearance)
             }
-            .padding(16)
-            .liquidGlassCard(cornerRadius: 24, tint: accent, highContrast: highContrast)
+            .padding(CampusSpacing.lg)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "accessibility")
-                        .font(CampusTheme.iconFont(size: 20, weight: .semibold))
-                        .foregroundStyle(accent)
+                        .font(CampusTheme.iconFont(size: 20, weight: .regular))
+                        .foregroundStyle(
+                            CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance.accentColor)
+                        )
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Precisa configurar acessibilidade?")
@@ -458,10 +470,17 @@ internal struct OnboardingStep3View: View {
                         onConfigureAccessibility()
                     } label: {
                         Text("Sim, configurar agora")
-                            .font(CampusTheme.font(size: 13, weight: .bold))
-                            .foregroundStyle(accent)
+                            .font(CampusTheme.font(size: 13.5, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .frame(maxWidth: .infinity, minHeight: minTouch)
-                            .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                            )
                     }
                     .buttonStyle(.plain)
 
@@ -477,8 +496,8 @@ internal struct OnboardingStep3View: View {
                     }
                 }
             }
-            .padding(16)
-            .liquidGlassCard(tint: accent, highContrast: highContrast)
+            .padding(CampusSpacing.lg)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
         }
     }
 

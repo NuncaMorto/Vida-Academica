@@ -219,7 +219,7 @@ internal fun UfopCourseSuggestionAndPickerBlock(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        shape = RoundedCornerShape(18.dp)
+                        shape = CampusRadius.ControlShape
                     )
                 }
             }
@@ -343,7 +343,7 @@ private fun UfopCourseCatalogPickerDialog(
                         null
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 LazyColumn(
@@ -360,7 +360,7 @@ private fun UfopCourseCatalogPickerDialog(
                         Surface(
                             onClick = { onSelectCourse(course) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CampusRadius.ControlShape,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                             } else {

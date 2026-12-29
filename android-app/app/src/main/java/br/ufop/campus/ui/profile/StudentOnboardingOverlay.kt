@@ -88,6 +88,7 @@ import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.core.security.SecurePdfProcessor
 import br.ufop.campus.core.storage.GradeExportStorage
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusAccentColor
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
@@ -95,6 +96,7 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -466,68 +468,55 @@ fun StudentOnboardingOverlay(
                             .navigationBarsPadding()
                             .imePadding()
                     ) {
-                        // Barra superior de progresso do Wizard (4 etapas)
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp
+                        // Barra superior de progresso do Wizard (4 etapas — Opção A limpa)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { goToPreviousStep() },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = if (currentStep == OnboardingStep.PROFILE_AND_ATTESTATION) {
+                                            "Voltar para a tela inicial"
+                                        } else {
+                                            "Voltar para etapa anterior"
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "${currentStep.stepNumber}/4 · ${currentStep.shortLabel}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = campusAccentTextColor()
+                                    )
+                                }
+                            }
+
+                            LinearProgressIndicator(
+                                progress = { animatedStepProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = { goToPreviousStep() },
-                                        modifier = Modifier.semantics {
-                                            contentDescription = if (currentStep == OnboardingStep.PROFILE_AND_ATTESTATION) {
-                                                "Voltar para a tela inicial"
-                                            } else {
-                                                "Voltar para etapa anterior"
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "Etapa ${currentStep.stepNumber} de 4",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = campusAccentTextColor()
-                                        )
-                                        Text(
-                                            text = currentStep.shortLabel,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-
-                                LinearProgressIndicator(
-                                    progress = { animatedStepProgress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(999.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            }
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
                         }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         // Corpo rolável da etapa ativa com transição direcional suave
                         Box(
@@ -689,16 +678,20 @@ fun StudentOnboardingOverlay(
                     modifier = Modifier
                         .widthIn(max = 520.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(CampusRadius.CardShape)
                         .clickable { statusMessage = null }
                         .semantics {
                             liveRegion = LiveRegionMode.Polite
                         },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CampusRadius.CardShape,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.2.dp, accentStatusColor.copy(alpha = 0.5f)),
-                    shadowElevation = 10.dp,
-                    tonalElevation = 6.dp
+                    border = if (a11y.highContrastMode) {
+                        campusCardBorder()
+                    } else {
+                        BorderStroke(1.dp, accentStatusColor.copy(alpha = 0.42f))
+                    },
+                    shadowElevation = 6.dp,
+                    tonalElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -812,7 +805,7 @@ fun StudentOnboardingOverlay(
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = CampusRadius.InputShape
                     )
                     if (!backupErrorMessage.isNullOrBlank()) {
                         Text(
@@ -830,6 +823,7 @@ fun StudentOnboardingOverlay(
             confirmButton = {
                 Button(
                     enabled = !isRestoringBackup && backupPassword.isNotBlank(),
+                    shape = CampusRadius.ControlShape,
                     onClick = {
                         isRestoringBackup = true
                         backupErrorMessage = null

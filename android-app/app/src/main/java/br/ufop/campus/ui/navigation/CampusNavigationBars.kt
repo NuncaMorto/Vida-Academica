@@ -98,10 +98,10 @@ internal fun FloatingVerticalCampusNavigationIsland(
     val capsuleBorder = campusCardBorder(strokeWidth = 2.dp)
     val pillBg = if (highContrast) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     val activeAccentText = campusAccentTextColor()
-    val selectedContentColor = when {
-        highContrast -> MaterialTheme.colorScheme.onPrimary
-        isDark -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> activeAccentText
+    val selectedContentColor = if (highContrast) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        activeAccentText
     }
 
     var lastPrimaryIndex by rememberSaveable {
@@ -149,7 +149,7 @@ internal fun FloatingVerticalCampusNavigationIsland(
         modifier = modifier.width(islandWidthDp),
         shape = RoundedCornerShape(999.dp),
         color = capsuleBg,
-        shadowElevation = if (isDark) 14.dp else 8.dp,
+        shadowElevation = if (highContrast) 0.dp else if (isDark) 10.dp else 6.dp,
         tonalElevation = 0.dp,
         border = capsuleBorder
     ) {
@@ -274,10 +274,10 @@ internal fun FloatingCampusNavigationBar(
     val capsuleBorder = campusCardBorder(strokeWidth = 2.dp)
     val pillBg = if (highContrast) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     val activeAccentText = campusAccentTextColor()
-    val selectedContentColor = when {
-        highContrast -> MaterialTheme.colorScheme.onPrimary
-        isDark -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> activeAccentText
+    val selectedContentColor = if (highContrast) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        activeAccentText
     }
 
     var lastPrimaryIndex by rememberSaveable {
@@ -328,7 +328,7 @@ internal fun FloatingCampusNavigationBar(
             .height(effectiveBarHeight),
         shape = RoundedCornerShape(999.dp),
         color = capsuleBg,
-        shadowElevation = if (isDark) 14.dp else 8.dp,
+        shadowElevation = if (highContrast) 0.dp else if (isDark) 10.dp else 6.dp,
         tonalElevation = 0.dp,
         border = capsuleBorder
     ) {

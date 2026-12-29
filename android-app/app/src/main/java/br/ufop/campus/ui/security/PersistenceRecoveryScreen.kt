@@ -72,6 +72,8 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.PersistenceLoadErrorState
 import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.profile.isFeedbackEndpointConfigured
 import br.ufop.campus.ui.profile.sendPersistenceErrorReport
 import br.ufop.campus.ui.profile.syncThemeAndA11yAfterBackupRestore
@@ -80,6 +82,8 @@ import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,19 +147,20 @@ fun PersistenceRecoveryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.size(68.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.48f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f))
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.WarningAmber,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(36.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
 
             Column(
@@ -181,14 +186,15 @@ fun PersistenceRecoveryScreen(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = CampusRadius.CardShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = campusCardBorder(),
+                shadowElevation = campusCardElevation()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(CampusSpacing.Lg),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -224,7 +230,7 @@ fun PersistenceRecoveryScreen(
             if (!feedbackMessage.isNullOrBlank()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CampusRadius.ControlShape,
                     color = if (feedbackIsError) {
                         MaterialTheme.colorScheme.errorContainer
                     } else {
@@ -269,7 +275,7 @@ fun PersistenceRecoveryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
@@ -299,11 +305,17 @@ fun PersistenceRecoveryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.ControlShape,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    border = campusCardBorder()
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Restore,
                         contentDescription = null,
+                        tint = accentText,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -331,11 +343,17 @@ fun PersistenceRecoveryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(18.dp)
+                        shape = CampusRadius.ControlShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = campusCardBorder()
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.BugReport,
                             contentDescription = null,
+                            tint = accentText,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -356,7 +374,7 @@ fun PersistenceRecoveryScreen(
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     ),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteForever,
@@ -440,7 +458,7 @@ fun PersistenceRecoveryScreen(
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = CampusRadius.InputShape
                     )
                     if (!backupErrorMessage.isNullOrBlank()) {
                         Text(
@@ -454,6 +472,7 @@ fun PersistenceRecoveryScreen(
             confirmButton = {
                 Button(
                     enabled = !isBusy && backupPassword.isNotBlank(),
+                    shape = CampusRadius.ControlShape,
                     modifier = Modifier.heightIn(min = minTouchTarget),
                     onClick = {
                         isBusy = true
@@ -567,6 +586,7 @@ fun PersistenceRecoveryScreen(
             confirmButton = {
                 Button(
                     enabled = !isBusy,
+                    shape = CampusRadius.ControlShape,
                     modifier = Modifier.heightIn(min = minTouchTarget),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,

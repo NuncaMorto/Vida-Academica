@@ -71,6 +71,8 @@ import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 
 @Composable
 internal fun OnboardingStep1ProfileAndAttestation(
@@ -163,7 +165,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
         TextButton(
             onClick = onPickPhoto,
             enabled = !isImportingPdf,
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.ControlShape,
             modifier = Modifier.minimumInteractiveComponentSize()
         ) {
             Text(
@@ -233,8 +235,8 @@ internal fun OnboardingStep1ProfileAndAttestation(
                     contentDescription = "Informações sobre o Atestado de Matrícula em PDF"
                 },
             shape = CampusRadius.ControlShape,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            color = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder()
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -270,9 +272,10 @@ internal fun OnboardingStep1ProfileAndAttestation(
     // Campos manuais de cadastro
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation()
     ) {
         Column(
             modifier = Modifier
@@ -293,7 +296,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             OutlinedTextField(
@@ -309,7 +312,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             UfopCourseSuggestionAndPickerBlock(
@@ -333,7 +336,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             // Seletor dropdown arredondado para Campus universitário
@@ -369,14 +372,14 @@ internal fun OnboardingStep1ProfileAndAttestation(
                                 role = Role.DropdownList
                                 contentDescription = "Campus universitário: $selectedCampus. Toque para alterar."
                             },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = CampusRadius.InputShape,
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             width = if (campusMenuExpanded) 1.5.dp else 1.dp,
                             color = if (campusMenuExpanded) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.outline
+                                MaterialTheme.colorScheme.outlineVariant
                             }
                         )
                     ) {
@@ -418,7 +421,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
                         } else {
                             Modifier
                         },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = CampusRadius.CardShape,
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         UFOP_CAMPUS_OPTIONS.forEach { campus ->
@@ -475,7 +478,7 @@ internal fun OnboardingStep1ProfileAndAttestation(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = buttonMinHeight),
-        shape = RoundedCornerShape(22.dp)
+        shape = CampusRadius.ControlShape
     ) {
         Text(
             text = "Continuar",

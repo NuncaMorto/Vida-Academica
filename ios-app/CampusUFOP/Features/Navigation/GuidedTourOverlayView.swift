@@ -109,14 +109,13 @@ private struct AnimatableSpotlightRingShape: Shape {
     }
 }
 
-// MARK: - Guided Tour Steps
+// MARK: - Guided Tour Steps (Rodada 3 · Opção A — Enxuto em 4 etapas)
 
 private struct GuidedTourStepItem {
     let tab: CampusTab
     let studiesSegment: StudiesSegment?
     let targetId: GuidedTourTargetId
     let spotlightCornerRadius: CGFloat
-    let icon: String
     let title: String
     let description: String
 }
@@ -126,91 +125,33 @@ private let guidedTourSteps: [GuidedTourStepItem] = [
         tab: .today,
         studiesSegment: nil,
         targetId: .todayHeader,
-        spotlightCornerRadius: 22,
-        icon: "calendar",
-        title: "Hoje · Sua Agenda do Dia",
-        description: "Acompanhe suas aulas de hoje, horários, salas, clima do campus, radar de prazos urgentes e faça check-in rápido de presença, falta ou aula cancelada."
+        spotlightCornerRadius: 20,
+        title: "Acompanhe sua rotina",
+        description: "Veja suas aulas do dia, registre presença e confira os próximos prazos."
     ),
     GuidedTourStepItem(
         tab: .studies,
         studiesSegment: .subjects,
         targetId: .studiesHeader,
-        spotlightCornerRadius: 22,
-        icon: "books.vertical.fill",
-        title: "Estudos · Matérias & Faltas",
-        description: "Gerencie suas disciplinas matriculadas no semestre, acompanhe o limite de 25% de faltas, registre notas e consulte os planos de ensino."
-    ),
-    GuidedTourStepItem(
-        tab: .studies,
-        studiesSegment: .activities,
-        targetId: .studiesHeader,
-        spotlightCornerRadius: 22,
-        icon: "checklist",
-        title: "Estudos · Atividades e Prazos",
-        description: "Centralize provas, trabalhos e entregas com datas de vencimento, filtros rápidos e lembretes automáticos antes dos prazos."
-    ),
-    GuidedTourStepItem(
-        tab: .studies,
-        studiesSegment: .timetable,
-        targetId: .studiesHeader,
-        spotlightCornerRadius: 22,
-        icon: "tablecells.fill",
-        title: "Estudos · Grade Semanal & QR Code",
-        description: "Visualize sua grade semanal completa, compare horários com colegas e compartilhe sua turma por QR Code ou arquivo .ufopgrade."
+        spotlightCornerRadius: 20,
+        title: "Matérias, atividades e grade",
+        description: "Organize faltas, notas, entregas e compartilhe sua grade semanal por QR Code."
     ),
     GuidedTourStepItem(
         tab: .campus,
         studiesSegment: nil,
         targetId: .tab(.campus),
         spotlightCornerRadius: 26,
-        icon: "map.fill",
-        title: "Campus · Mapa 2D, Salas & Ônibus",
-        description: "Explore o mapa vetorial 2D offline da UFOP, consulte salas livres em tempo real, filtre pontos de interesse e confira os horários de ônibus."
-    ),
-    GuidedTourStepItem(
-        tab: .course,
-        studiesSegment: nil,
-        targetId: .courseHeader,
-        spotlightCornerRadius: 22,
-        icon: "graduationcap.fill",
-        title: "Curso · Progresso & Documentos PDF",
-        description: "Acompanhe seu CRE e integralização de horas e importe o Histórico Escolar e o Atestado de Matrícula em PDF na seção Importar Documentos."
-    ),
-    GuidedTourStepItem(
-        tab: .course,
-        studiesSegment: nil,
-        targetId: .courseHeader,
-        spotlightCornerRadius: 22,
-        icon: "square.grid.3x3.fill",
-        title: "Curso · Grade Dinâmica & Matriz",
-        description: "Visualize toda a cadeia de pré-requisitos na Grade Dinâmica interativa e consulte as 54 matrizes curriculares oficiais da UFOP."
+        title: "Mapa 2D e horários de ônibus",
+        description: "Localize prédios, consulte salas livres no campus e confira os ônibus offline."
     ),
     GuidedTourStepItem(
         tab: .course,
         studiesSegment: nil,
         targetId: .tab(.course),
         spotlightCornerRadius: 26,
-        icon: "calendar.badge.plus",
-        title: "Curso · Planejador de Semestre",
-        description: "Monte cenários com as ofertas reais de disciplinas, resolva choques de horário, gere combinações sem conflito e aplique tudo nas suas matérias."
-    ),
-    GuidedTourStepItem(
-        tab: .course,
-        studiesSegment: nil,
-        targetId: .courseHeader,
-        spotlightCornerRadius: 22,
-        icon: "calendar.badge.clock",
-        title: "Curso · Calendário Acadêmico",
-        description: "Consulte datas oficiais do semestre letivo, recessos, feriados, períodos de matrícula e prazos acadêmicos sempre offline."
-    ),
-    GuidedTourStepItem(
-        tab: .profile,
-        studiesSegment: nil,
-        targetId: .profileHeader,
-        spotlightCornerRadius: 22,
-        icon: "person.crop.circle.fill",
-        title: "Perfil · Configurações, Backup & Feedback",
-        description: "Personalize tema e cores, configure campus padrão, notificações, acessibilidade, bloqueio, backup criptografado (.ufopbackup) e envie sugestões em Feedback."
+        title: "Seu curso, matriz e ajustes",
+        description: "Acompanhe seu CRE, planeje semestres na Grade Dinâmica e personalize o app em Perfil."
     )
 ]
 
@@ -324,44 +265,19 @@ public struct GuidedTourOverlayView: View {
         hc: Bool,
         isLast: Bool
     ) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: current.icon)
-                        .font(CampusTheme.iconFont(size: 16, weight: .bold))
-                        .foregroundStyle(appearance.accentColor.onPrimary(for: colorScheme))
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(accent))
-                        .accessibilityHidden(true)
+        let accessibleAccent = CampusTheme.accessibleTextColor(
+            accent,
+            scheme: colorScheme,
+            accent: appearance.accentColor
+        )
+        let minTouch = appearance.accessibility.minTouchHeight
 
-                    Text("ETAPA \(stepIndex + 1) DE \(guidedTourSteps.count)")
-                        .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                        .tracking(1.1)
-                        .foregroundStyle(
-                            CampusTheme.accessibleTextColor(
-                                accent,
-                                scheme: colorScheme,
-                                accent: appearance.accentColor
-                            )
-                        )
-                }
-
-                Spacer()
-
-                Button {
-                    onFinish()
-                } label: {
-                    Text("Pular")
-                        .font(CampusTheme.font(size: 13, weight: .semibold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .padding(.horizontal, 8)
-                }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(appearance.accessibility.minTouchHeight)
-                .accessibilityLabel("Pular tour guiado")
-            }
-
+        return VStack(alignment: .leading, spacing: CampusSpacing.md) {
             VStack(alignment: .leading, spacing: 8) {
+                Text("\(stepIndex + 1)/\(guidedTourSteps.count)")
+                    .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                    .foregroundStyle(accessibleAccent)
+
                 Text(current.title)
                     .font(CampusTheme.font(size: 19, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
@@ -382,72 +298,55 @@ public struct GuidedTourOverlayView: View {
                     )
             )
 
-            HStack(spacing: 4) {
-                ForEach(guidedTourSteps.indices, id: \.self) { idx in
-                    let isActive = idx == stepIndex
-                    let isCompleted = idx < stepIndex
-                    Capsule(style: .continuous)
-                        .fill(
-                            isActive
-                                ? accent
-                                : isCompleted
-                                    ? accent.opacity(0.45)
-                                    : CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
-                        )
-                        .frame(
-                            minWidth: isActive ? 22 : 6,
-                            maxWidth: isActive ? 28 : .infinity,
-                            minHeight: 5,
-                            maxHeight: 5
-                        )
+            HStack {
+                Button {
+                    onFinish()
+                } label: {
+                    Text("Pular")
+                        .font(CampusTheme.font(size: 14, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .padding(.horizontal, 4)
                 }
-            }
-            .animation(spotlightSpring, value: stepIndex)
-            .accessibilityHidden(true)
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel("Pular tour guiado")
 
-            HStack(spacing: 10) {
-                if stepIndex > 0 {
-                    Button {
-                        changeStep(to: stepIndex - 1)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.left")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                            Text("Anterior")
-                                .font(CampusTheme.font(size: 14, weight: .semibold))
-                        }
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-                        .frame(maxWidth: .infinity, minHeight: appearance.accessibility.minTouchHeight)
-                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Voltar para etapa anterior do tour")
-                }
+                Spacer(minLength: 12)
 
-                LiquidGlassPrimaryButton(
-                    tint: accent,
-                    foreground: appearance.accentColor.onPrimary(for: colorScheme),
-                    minHeight: appearance.accessibility.minTouchHeight
-                ) {
+                Button {
                     if isLast {
                         onFinish()
                     } else {
                         changeStep(to: stepIndex + 1)
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Text(isLast ? "Concluir" : "Próximo")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
-                        Image(systemName: isLast ? "checkmark" : "arrow.right")
-                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                    }
+                    Text(isLast ? "Concluir" : "Próximo")
+                        .font(CampusTheme.font(size: 14.5, weight: .semibold))
+                        .foregroundStyle(appearance.accentColor.onPrimary(for: colorScheme))
+                        .padding(.horizontal, 24)
+                        .frame(minHeight: minTouch)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(accent)
+                        )
+                        .overlay {
+                            if hc {
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        CampusTheme.cardBorder(for: colorScheme, highContrast: true),
+                                        lineWidth: 2
+                                    )
+                            }
+                        }
                 }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: effectiveReduceMotion))
                 .accessibilityLabel(isLast ? "Concluir tour guiado e voltar para Hoje" : "Avançar para a próxima etapa do tour")
             }
+            .padding(.top, 4)
         }
-        .padding(20)
-        .frame(maxWidth: 480)
-        .liquidGlassCard(cornerRadius: 26, tint: accent, interactive: false, highContrast: hc)
+        .padding(CampusSpacing.xl)
+        .frame(maxWidth: 440)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, interactive: false, highContrast: hc)
     }
 
     // MARK: - Spotlight Geometry & Generous Padding (#14)

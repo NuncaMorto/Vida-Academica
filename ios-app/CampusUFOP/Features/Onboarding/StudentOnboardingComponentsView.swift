@@ -37,7 +37,7 @@ public struct AccessibilityControlsSection: View {
                     Spacer()
                 }
                 .padding(14)
-                .liquidGlassCard(cornerRadius: 16, tint: accent, interactive: true, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, interactive: true, highContrast: hc)
             }
             .buttonStyle(.plain)
 
@@ -63,7 +63,7 @@ public struct AccessibilityControlsSection: View {
                 .tint(accent)
             }
             .padding(14)
-            .liquidGlassCard(cornerRadius: 16, highContrast: hc)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
 
             toggleRow(
                 title: "Alto contraste (WCAG AAA)",
@@ -130,7 +130,7 @@ public struct AccessibilityControlsSection: View {
         }
         .tint(accent)
         .padding(14)
-        .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 }
 
@@ -148,9 +148,8 @@ internal struct OnboardingStepHeaderBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("CONFIGURAÇÃO INICIAL · ETAPA \(step) DE 4")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                    .tracking(1.3)
+                Text("\(step)/4 · Configuração inicial")
+                    .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
                     .foregroundStyle(accent)
 
                 Spacer()
@@ -161,7 +160,7 @@ internal struct OnboardingStepHeaderBar: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left")
-                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                                .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                             Text("Voltar")
                                 .font(CampusTheme.font(size: 13, weight: .semibold))
                         }
@@ -174,13 +173,16 @@ internal struct OnboardingStepHeaderBar: View {
                 }
             }
 
-            HStack(spacing: 6) {
-                ForEach(1...4, id: \.self) { idx in
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(idx <= step ? accent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
-                        .frame(height: 5)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                    Capsule(style: .continuous)
+                        .fill(accent)
+                        .frame(width: geo.size.width * CGFloat(max(1, min(4, step))) / 4.0)
                 }
             }
+            .frame(height: 4)
             .accessibilityHidden(true)
         }
     }
@@ -249,21 +251,21 @@ internal struct OnboardingFloatingToastView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: 520)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                 .fill(surface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                 .strokeBorder(
-                    highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : tone.opacity(0.45),
-                    lineWidth: highContrast ? 2 : 1.2
+                    highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : tone.opacity(0.42),
+                    lineWidth: highContrast ? 2 : 1
                 )
         )
         .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.14),
-            radius: 14,
+            color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.10),
+            radius: 10,
             x: 0,
-            y: 6
+            y: 4
         )
         .accessibilityElement(children: .contain)
     }
@@ -293,14 +295,14 @@ internal struct OnboardingTextField: View {
                 .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity, minHeight: minTouchHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
                         .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: accentColor))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
                         .strokeBorder(
-                            highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear,
-                            lineWidth: 1.5
+                            CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                            lineWidth: highContrast ? 1.5 : 1
                         )
                 )
         }
@@ -374,11 +376,11 @@ internal struct OnboardingCourseSelectorBlock: View {
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: minTouchHeight, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                         .fill(successTone.opacity(colorScheme == .dark ? 0.16 : 0.10))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                         .strokeBorder(
                             highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : successTone.opacity(0.32),
                             lineWidth: highContrast ? 1.5 : 1
@@ -414,15 +416,13 @@ internal struct OnboardingCourseSelectorBlock: View {
                     .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: minTouchHeight)
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                             .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: accentColor))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                             .strokeBorder(
-                                highContrast
-                                    ? CampusTheme.cardBorder(for: colorScheme, highContrast: true)
-                                    : primaryAccent.opacity(colorScheme == .dark ? 0.28 : 0.18),
+                                CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
                                 lineWidth: highContrast ? 1.5 : 1
                             )
                     )
@@ -525,7 +525,7 @@ private struct OnboardingCourseCatalogPickerSheet: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: minTouchHeight)
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
                             .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: accentColor))
                     )
                     .padding(.horizontal, 16)
@@ -561,7 +561,7 @@ private struct OnboardingCourseCatalogPickerSheet: View {
                                     .padding(.vertical, 10)
                                     .frame(minHeight: minTouchHeight)
                                     .liquidGlassCard(
-                                        cornerRadius: 16,
+                                        cornerRadius: CampusRadius.control,
                                         tint: isSelected ? primaryAccent : nil,
                                         interactive: true,
                                         highContrast: highContrast
@@ -609,17 +609,11 @@ internal struct OnboardingThemeModeCard: View {
 
         Button(action: action) {
             VStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(isSelected ? primaryAccent : accentColor.surface2(for: colorScheme))
-                        .frame(width: 38, height: 38)
-
-                    Image(systemName: systemImage)
-                        .font(CampusTheme.iconFont(size: 16, weight: .bold))
-                        .foregroundStyle(isSelected ? accentColor.onPrimary(for: colorScheme) : accessibleAccent)
-                        .rotationEffect(.degrees(isSelected || reduceMotion ? 0 : -14))
-                        .scaleEffect(isSelected && !reduceMotion ? 1.08 : 0.96)
-                }
+                Image(systemName: systemImage)
+                    .font(CampusTheme.iconFont(size: 20, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? accessibleAccent : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .rotationEffect(.degrees(isSelected || reduceMotion ? 0 : -14))
+                    .scaleEffect(isSelected && !reduceMotion ? 1.08 : 0.96)
 
                 HStack(spacing: 4) {
                     Text(title)
@@ -642,13 +636,13 @@ internal struct OnboardingThemeModeCard: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: max(84, minTouchHeight))
+            .frame(maxWidth: .infinity, minHeight: max(76, minTouchHeight))
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                     .fill(isSelected ? selectedFill : unselectedFill)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                     .strokeBorder(
                         isSelected
                             ? (highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : primaryAccent)
@@ -749,11 +743,11 @@ internal struct CampusAccentPalettePreviewGrid: View {
             }
             .padding(14)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                     .fill(selected.canvas(for: colorScheme))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                     .strokeBorder(
                         hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : primarySwatch.opacity(0.22),
                         lineWidth: hc ? 1.5 : 1

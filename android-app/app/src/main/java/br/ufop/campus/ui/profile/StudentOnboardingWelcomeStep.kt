@@ -55,6 +55,7 @@ import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -285,15 +286,10 @@ internal fun OnboardingWelcomeStep(
                         },
                     shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(
-                            alpha = if (isDark) 0.42f else 0.72f
-                        ),
-                        contentColor = MaterialTheme.colorScheme.onBackground
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
+                    border = campusCardBorder()
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.History,

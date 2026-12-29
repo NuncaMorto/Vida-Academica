@@ -52,6 +52,9 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.parseHexColor
 
 @Composable
@@ -75,9 +78,10 @@ internal fun OnboardingStep2SyllabusUpload(
     if (disciplines.isEmpty()) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = campusCardBorder(),
+            shadowElevation = campusCardElevation()
         ) {
             Column(
                 modifier = Modifier
@@ -86,20 +90,12 @@ internal fun OnboardingStep2SyllabusUpload(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = null,
+                    tint = campusAccentTextColor(),
+                    modifier = Modifier.size(30.dp)
+                )
                 Text(
                     text = "Sem disciplinas importadas ainda",
                     style = MaterialTheme.typography.titleMedium,
@@ -154,72 +150,52 @@ internal fun OnboardingStep2SyllabusUpload(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = CampusRadius.CardShape,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        when {
-                            report == null -> MaterialTheme.colorScheme.outlineVariant
-                            !report.matchedCourse -> StatusAbsentRed.copy(alpha = 0.55f)
-                            report.warningMessage != null -> StatusCancelledAmber.copy(alpha = 0.6f)
-                            else -> StatusAttendingGreen.copy(alpha = 0.55f)
-                        }
-                    )
+                    border = when {
+                        report == null -> campusCardBorder()
+                        !report.matchedCourse -> BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.50f))
+                        report.warningMessage != null -> BorderStroke(1.dp, StatusCancelledAmber.copy(alpha = 0.55f))
+                        else -> BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.50f))
+                    },
+                    shadowElevation = campusCardElevation()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(CampusSpacing.Lg),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(4.dp)
+                                    .width(3.dp)
                                     .height(44.dp)
                                     .clip(CampusRadius.ChipShape)
                                     .background(parseHexColor(course.colorHex))
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (course.code.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant
-                                        ) {
-                                            Text(
-                                                text = course.code,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
+                                val metaLine = buildString {
+                                    if (course.code.isNotBlank()) append(course.code)
                                     if (isEad) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = DepartmentMathBlue.copy(alpha = if (isDark) 0.22f else 0.14f)
-                                        ) {
-                                            Text(
-                                                text = "EAD",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = accessibleMathBlue,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        if (isNotEmpty()) append(" · ")
+                                        append("EAD")
                                     }
+                                }
+                                if (metaLine.isNotBlank()) {
+                                    Text(
+                                        text = metaLine,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isEad) accessibleMathBlue else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
 
                                 Text(
@@ -246,23 +222,30 @@ internal fun OnboardingStep2SyllabusUpload(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                shape = CampusRadius.ChipShape,
-                                color = statusBgColor.copy(alpha = if (isDark) 0.18f else 0.12f)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(statusBgColor)
+                                )
                                 Text(
                                     text = statusLabel,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = statusTextColor,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    color = statusTextColor
                                 )
                             }
 
-                            FilledTonalButton(
+                            OutlinedButton(
                                 onClick = { onUploadSyllabus(course) },
                                 enabled = uploadingCourseId == null,
-                                shape = RoundedCornerShape(14.dp)
+                                shape = CampusRadius.ControlShape,
+                                border = campusCardBorder()
                             ) {
                                 if (isUploading) {
                                     CircularProgressIndicator(
@@ -278,13 +261,15 @@ internal fun OnboardingStep2SyllabusUpload(
                                     Icon(
                                         imageVector = Icons.Outlined.UploadFile,
                                         contentDescription = null,
+                                        tint = campusAccentTextColor(),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Enviar Plano (PDF)",
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -314,7 +299,8 @@ internal fun OnboardingStep2SyllabusUpload(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = buttonMinHeight),
-                shape = RoundedCornerShape(20.dp)
+                shape = CampusRadius.ControlShape,
+                border = campusCardBorder()
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -335,7 +321,7 @@ internal fun OnboardingStep2SyllabusUpload(
                 modifier = Modifier
                     .weight(1.3f)
                     .defaultMinSize(minHeight = buttonMinHeight),
-                shape = RoundedCornerShape(20.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Continuar",
