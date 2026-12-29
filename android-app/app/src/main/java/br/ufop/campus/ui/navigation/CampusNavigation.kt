@@ -222,6 +222,7 @@ fun CampusNavigation(
     var incomingImportErrorBanner by remember { mutableStateOf<String?>(null) }
     var isCourseSubViewActive by rememberSaveable { mutableStateOf(false) }
     var isProfileSubViewActive by rememberSaveable { mutableStateOf(false) }
+    var activeSurveySheetId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val isDark = LocalCampusThemeController.current.isDark
     val a11y = LocalCampusAccessibility.current.settings
@@ -361,7 +362,8 @@ fun CampusNavigation(
         pendingCrashReport != null ||
         showReleaseNotesDialog ||
         isUpdateDialogOpen ||
-        pendingIncomingGrade != null
+        pendingIncomingGrade != null ||
+        activeSurveySheetId != null
 
     val canPopTabBack = !hasGlobalModalOverlay && (tabBackStack.isNotEmpty() || selectedTab != CampusTab.TODAY)
     BackHandler(enabled = canPopTabBack) {
@@ -585,7 +587,6 @@ fun CampusNavigation(
     }
 
     val surveyUiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
-    var activeSurveySheetId by rememberSaveable { mutableStateOf<String?>(null) }
     val profileUiStateForSurveys by profileViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(
@@ -662,7 +663,8 @@ fun CampusNavigation(
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         while (true) {
-                                            awaitPointerEvent(PointerEventPass.Main)
+                                            val event = awaitPointerEvent(PointerEventPass.Main)
+                                            event.changes.forEach { it.consume() }
                                         }
                                     }
                                 }
@@ -722,7 +724,8 @@ fun CampusNavigation(
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {
-                                        awaitPointerEvent(PointerEventPass.Main)
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        event.changes.forEach { it.consume() }
                                     }
                                 }
                             }

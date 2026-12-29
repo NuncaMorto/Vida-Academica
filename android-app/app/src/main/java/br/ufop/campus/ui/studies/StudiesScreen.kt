@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
@@ -138,10 +139,23 @@ fun StudiesScreen(
         }
     }
 
-    var addCourseNonce by rememberSaveable { mutableIntStateOf(0) }
-    var addDeadlineNonce by rememberSaveable { mutableIntStateOf(0) }
-    var shareTimetableNonce by rememberSaveable { mutableIntStateOf(0) }
+    var addCourseNonce by remember { mutableIntStateOf(0) }
+    var addDeadlineNonce by remember { mutableIntStateOf(0) }
+    var shareTimetableNonce by remember { mutableIntStateOf(0) }
     var displayedTimetableHeader by remember { mutableStateOf<TimetableDisplayedHeaderState?>(null) }
+
+    val handleSelectSegment: (StudiesSegment) -> Unit = { next ->
+        addCourseNonce = 0
+        addDeadlineNonce = 0
+        shareTimetableNonce = 0
+        onSelectSegment(next)
+    }
+
+    LaunchedEffect(selectedSegment) {
+        addCourseNonce = 0
+        addDeadlineNonce = 0
+        shareTimetableNonce = 0
+    }
 
     val headerSubtitle = when (selectedSegment) {
         StudiesSegment.SUBJECTS -> when (subjectsCount) {
@@ -238,7 +252,7 @@ fun StudiesScreen(
             StudiesSegmentedSelector(
                 selectedSegment = selectedSegment,
                 minTouchTarget = minTouchTarget,
-                onSelectSegment = onSelectSegment
+                onSelectSegment = handleSelectSegment
             )
         }
 
@@ -261,6 +275,7 @@ fun StudiesScreen(
                         repository = repository,
                         embeddedInStudies = true,
                         addCourseNonce = addCourseNonce,
+                        onAddCourseConsumed = { addCourseNonce = 0 },
                         onOpenLocationInMap = onOpenLocationInMap
                     )
                 }
@@ -269,13 +284,14 @@ fun StudiesScreen(
                         repository = repository,
                         embeddedInStudies = true,
                         addDeadlineNonce = addDeadlineNonce,
+                        onAddDeadlineConsumed = { addDeadlineNonce = 0 },
                         onOpenLocationInMap = onOpenLocationInMap
                     )
                 }
                 StudiesSegment.TIMETABLE -> {
                     TimetableModalScreen(
                         repository = repository,
-                        onDismiss = { onSelectSegment(StudiesSegment.SUBJECTS) },
+                        onDismiss = { handleSelectSegment(StudiesSegment.SUBJECTS) },
                         isEmbedded = true,
                         isVisibleInForeground = isTimetableVisibleInForeground &&
                             activeSegment == StudiesSegment.TIMETABLE,

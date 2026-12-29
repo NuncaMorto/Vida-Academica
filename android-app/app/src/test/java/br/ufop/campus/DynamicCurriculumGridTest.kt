@@ -2,12 +2,17 @@ package br.ufop.campus
 
 import android.content.SharedPreferences
 import br.ufop.campus.core.curriculum.DynamicCourseNode
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicCourseRoleOverride
 import br.ufop.campus.core.curriculum.DynamicCourseStatus
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
+import br.ufop.campus.core.curriculum.DynamicEnrollmentRequestStatus
 import br.ufop.campus.core.curriculum.DynamicGridEngine
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
 import br.ufop.campus.core.curriculum.DynamicGridSummary
 import br.ufop.campus.core.curriculum.DynamicGridToggleAction
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.core.curriculum.DynamicSemesterTerm
 import br.ufop.campus.core.curriculum.UfopCourseCurriculum
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
@@ -1028,5 +1033,248 @@ class DynamicCurriculumGridTest {
             setOf("BCC701", "MTM122"),
             repo.getDynamicGridCompletedCodes("eng_controle_automacao_2024_1")
         )
+    }
+
+    @Test
+    fun exceptions_minHoursWaiver_dir751_unlocksAndSurvivesSanitizeAndCascade() {
+        val matrix = DynamicCurriculumMatrix(
+            id = "dir_test_2026_1",
+            courseName = "Direito",
+            curriculumLabel = "2026/1",
+            totalPeriods = 10,
+            requiredActivitiesHours = 200,
+            totalCourseHours = 3700,
+            courseCode = "DIR",
+            courses = listOf(
+                DynamicCourseNode("DIR101", "Introdução ao Direito", 60, 1),
+                DynamicCourseNode("DIR102", "Direito Constitucional I", 60, 1, prerequisites = listOf("DIR101")),
+                DynamicCourseNode("DIR201", "Base Prática", 855, 2),
+                DynamicCourseNode("DIR751", "Estágio Supervisionado I", 60, 7, minHoursRequired = 1500),
+                DynamicCourseNode("DIR752", "Estágio Supervisionado II", 60, 8, prerequisites = listOf("DIR751"))
+            )
+        )
+        val completedBefore = setOf("DIR101", "DIR201") // 915h concluídas
+
+        val lockedEval = DynamicGridEngine.evaluateAll(matrix, completedBefore)["DIR751"]
+        assertNotNull(lockedEval)
+        assertEquals(DynamicCourseStatus.LOCKED, lockedEval!!.status)
+        assertEquals(585, lockedEval.missingHours)
+        assertFalse(lockedEval.unlockedByWaiver)
+
+        val waiver = mapOf(
+            "DIR751" to DynamicCourseOverride(
+                code = "DIR751",
+                prerequisiteWaived = true,
+                requestStatus = DynamicEnrollmentRequestStatus.SUBMITTED
+            )
+        )
+
+        val unlockedEval = DynamicGridEngine.evaluateAll(matrix, completedBefore, waiver)["DIR751"]
+        assertNotNull(unlockedEval)
+        assertEquals(DynamicCourseStatus.AVAILABLE, unlockedEval!!.status)
+        assertTrue(unlockedEval.unlockedByWaiver)
+        assertEquals(585, unlockedEval.missingHours)
+
+        val marked = DynamicGridEngine.toggleCourse(matrix, "DIR751", completedBefore, waiver)
+        assertEquals(DynamicGridToggleAction.MARKED_COMPLETED, marked.action)
+        assertTrue("DIR751" in marked.updatedCompletedCodes)
+
+        val sanitized = DynamicGridEngine.sanitizeCompleted(matrix, marked.updatedCompletedCodes, waiver)
+        assertTrue("DIR751" in sanitized)
+
+        // Desmarcar DIR201 (que reduz CH total) não deve remover DIR751 em cascata pois está com quebra ativa
+        val cascade = DynamicGridEngine.toggleCourse(matrix, "DIR201", sanitized, waiver)
+        assertEquals(DynamicGridToggleAction.UNMARKED_WITH_CASCADE, cascade.action)
+        assertTrue("DIR751" in cascade.updatedCompletedCodes)
+        assertFalse("DIR751" in cascade.cascadeRemovedCodes)
+    }
+
+    @Test
+    fun exceptions_roleReclassification_waivedCountsAsPrereqAndExcludedFromTotals() {
+        val matrix = DynamicCurriculumMatrix(
+            id = "role_test_2026_1",
+            courseName = "Ciência da Computação",
+            curriculumLabel = "2026/1",
+            totalPeriods = 8,
+            requiredActivitiesHours = 200,
+            totalCourseHours = 3200,
+            courseCode = "BCC",
+            courses = listOf(
+                DynamicCourseNode("BCC101", "Algoritmos I", 60, 1),
+                DynamicCourseNode("BCC102", "Algoritmos II", 60, 2, prerequisites = listOf("BCC101")),
+                DynamicCourseNode("BCC103", "Tópico Extra", 60, 3)
+            )
+        )
+        val overrides = mapOf(
+            "BCC101" to DynamicCourseOverride(
+                code = "BCC101",
+                roleOverride = DynamicCourseRoleOverride.WAIVED,
+                countsAsPrereqWhenWaived = true
+            ),
+            "BCC103" to DynamicCourseOverride(
+                code = "BCC103",
+                roleOverride = DynamicCourseRoleOverride.FACULTATIVE
+            )
+        )
+
+        val evals = DynamicGridEngine.evaluateAll(matrix, emptySet(), overrides)
+        assertEquals(DynamicCourseRoleOverride.WAIVED, evals["BCC101"]?.effectiveRole)
+        assertEquals(DynamicCourseStatus.AVAILABLE, evals["BCC102"]?.status)
+        assertEquals(DynamicCourseRoleOverride.FACULTATIVE, evals["BCC103"]?.effectiveRole)
+
+        val summary = DynamicGridEngine.summarize(matrix, emptySet(), overrides)
+        assertEquals(1, summary.totalCount)
+        assertEquals(60, summary.totalGridHours)
+    }
+
+    @Test
+    fun exceptions_consecutiveWindowAndUfopWeeklyHoursLimits() {
+        val matrix = DynamicCurriculumMatrix(
+            id = "pc_test_2026_1",
+            courseName = "Engenharia Civil",
+            curriculumLabel = "2026/1",
+            totalPeriods = 10,
+            requiredActivitiesHours = 200,
+            totalCourseHours = 3600,
+            courseCode = "CIV",
+            courses = listOf(
+                DynamicCourseNode("CIV101", "Base 1", 60, 1),
+                DynamicCourseNode("CIV401", "Meio 4", 60, 4),
+                DynamicCourseNode("CIV501", "Avançada 5", 60, 5),
+                DynamicCourseNode("CIV601", "Avançada 6", 60, 6)
+            )
+        )
+        val rules = DynamicGridRuleSettings(consecutivePeriodsWindow = 4, showConsecutivePeriodsAlert = true)
+        val window = DynamicGridEngine.consecutiveWindowInfo(matrix, emptySet(), emptyMap(), rules)
+        assertEquals(1, window.earliestPendingMandatoryPeriod)
+        assertEquals(4, window.maxRegularPeriod)
+
+        val overrides = mapOf(
+            "CIV601" to DynamicCourseOverride(code = "CIV601", consecutivePeriodWaived = true)
+        )
+        val evals = DynamicGridEngine.evaluateAll(matrix, emptySet(), overrides, rules)
+        assertFalse(evals["CIV401"]!!.exceedsConsecutivePeriods)
+        assertTrue(evals["CIV501"]!!.exceedsConsecutivePeriods)
+        assertFalse(evals["CIV601"]!!.exceedsConsecutivePeriods)
+        assertTrue(evals["CIV601"]!!.consecutivePeriodWaived)
+
+        assertEquals(32, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("CIV", "Engenharia Civil"))
+        assertEquals(32, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("DIR", "Direito"))
+        assertEquals(24, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("AUT", "Engenharia de Controle e Automação"))
+        assertEquals(24, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("PRO", "Engenharia de Produção"))
+        assertEquals(32, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("PJM", "Engenharia de Produção Monlevade"))
+        assertEquals(34, DynamicGridEngine.ufopDefaultWeeklyHoursLimit("MED", "Medicina"))
+    }
+
+    @Test
+    fun persistence_overridesAndRuleSettings_roundTripBackupAndWipe() {
+        val stateFile = File(tempFolder.root, "overrides_state.json")
+        val repo = InMemoryCampusRepository(stateFile = stateFile, asyncPersistence = false)
+        val matrixId = "eng_controle_automacao_2024_1"
+        val override = DynamicCourseOverride(
+            code = "dir751",
+            prerequisiteWaived = true,
+            consecutivePeriodWaived = true,
+            seatOrClassRequest = DynamicSeatRequestType.CLASS_OPENING,
+            requestStatus = DynamicEnrollmentRequestStatus.SUBMITTED,
+            roleOverride = DynamicCourseRoleOverride.ELECTIVE,
+            countsAsPrereqWhenWaived = false,
+            note = "Protocolado no 1º ajuste"
+        )
+        val rules = DynamicGridRuleSettings(
+            weeklyHoursLimitOverride = 36,
+            weeklyHoursIncreaseRequested = true,
+            consecutivePeriodsWindow = 5,
+            showConsecutivePeriodsAlert = false
+        )
+
+        repo.saveDynamicGridCourseOverride(matrixId, override)
+        repo.saveDynamicGridRuleSettings(rules)
+
+        val reloaded = InMemoryCampusRepository(stateFile = stateFile, asyncPersistence = false)
+        val saved = reloaded.getDynamicGridCourseOverrides(matrixId)["DIR751"]
+        assertNotNull(saved)
+        assertEquals(override.copy(code = "DIR751"), saved)
+        assertEquals(rules, reloaded.getDynamicGridRuleSettings())
+
+        // Salvar override padrão remove a entrada
+        reloaded.saveDynamicGridCourseOverride(matrixId, DynamicCourseOverride(code = "DIR751"))
+        assertTrue(reloaded.getDynamicGridCourseOverrides(matrixId).isEmpty())
+
+        // Re-insere e testa export/restore snapshot JSON
+        reloaded.saveDynamicGridCourseOverride(matrixId, override)
+        val snapshotJson = reloaded.exportFullAccountSnapshotJson()
+        reloaded.wipeAllUserDataForLogout()
+        assertTrue(reloaded.getDynamicGridCourseOverrides(matrixId).isEmpty())
+        assertEquals(DynamicGridRuleSettings(), reloaded.getDynamicGridRuleSettings())
+
+        assertTrue(reloaded.restoreFullAccountSnapshotJson(snapshotJson))
+        assertEquals(override.copy(code = "DIR751"), reloaded.getDynamicGridCourseOverrides(matrixId)["DIR751"])
+        assertEquals(rules, reloaded.getDynamicGridRuleSettings())
+
+        reloaded.clearDynamicGridCourseOverrides(matrixId)
+        assertTrue(reloaded.getDynamicGridCourseOverrides(matrixId).isEmpty())
+    }
+
+    @Test
+    fun weeklyHoursLimitByCourse_isolatesCoursesAndPersistsRetrocompatibly() {
+        val stateFile = File(tempFolder.root, "weekly_limit_by_course.json")
+        val repo = InMemoryCampusRepository(stateFile = stateFile, asyncPersistence = false)
+
+        // Aumentar QUI para 36h não pode vazar para AUT (24h) nem para ADM (32h)
+        val quiRules = DynamicGridRuleSettings().withWeeklyLimitFor(
+            courseCode = " qui ",
+            limit = 36,
+            defaultLimit = 32
+        )
+        assertEquals(mapOf("QUI" to 36), quiRules.weeklyHoursLimitByCourse)
+        assertEquals(null, quiRules.weeklyHoursLimitOverride)
+        assertEquals(36, quiRules.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(36, quiRules.effectiveWeeklyLimitFor("qui", 32))
+        assertEquals(24, quiRules.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, quiRules.effectiveWeeklyLimitFor("ADM", 32))
+
+        repo.saveDynamicGridRuleSettings(quiRules)
+        val reloaded = InMemoryCampusRepository(stateFile = stateFile, asyncPersistence = false)
+        val loadedRules = reloaded.getDynamicGridRuleSettings()
+        assertEquals(36, loadedRules.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(24, loadedRules.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, loadedRules.effectiveWeeklyLimitFor("ADM", 32))
+
+        // Configurar AUT independentemente e restaurar QUI não pode afetar AUT
+        val bothCourses = loadedRules.withWeeklyLimitFor("AUT", 30, 24)
+        assertEquals(36, bothCourses.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(30, bothCourses.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, bothCourses.effectiveWeeklyLimitFor("ADM", 32))
+
+        val onlyAut = bothCourses.withWeeklyLimitFor("QUI", 32, 32)
+        assertEquals(32, onlyAut.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(30, onlyAut.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, onlyAut.effectiveWeeklyLimitFor("ADM", 32))
+
+        // Snapshot backup / restore mantém o mapa por curso intacto
+        reloaded.saveDynamicGridRuleSettings(bothCourses)
+        val snapshotJson = reloaded.exportFullAccountSnapshotJson()
+        reloaded.wipeAllUserDataForLogout()
+        assertTrue(reloaded.getDynamicGridRuleSettings().weeklyHoursLimitByCourse.isEmpty())
+        assertTrue(reloaded.restoreFullAccountSnapshotJson(snapshotJson))
+        val restored = reloaded.getDynamicGridRuleSettings()
+        assertEquals(36, restored.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(30, restored.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, restored.effectiveWeeklyLimitFor("ADM", 32))
+
+        // Fallback legado funciona enquanto weeklyHoursLimitByCourse estiver vazio,
+        // mas withWeeklyLimitFor limpa o campo legado e isola o curso alterado.
+        val legacyRules = DynamicGridRuleSettings(
+            weeklyHoursLimitOverride = 38,
+            weeklyHoursIncreaseRequested = true
+        )
+        assertEquals(38, legacyRules.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(38, legacyRules.effectiveWeeklyLimitFor("AUT", 24))
+        val migrated = legacyRules.withWeeklyLimitFor("QUI", 36, 32)
+        assertEquals(null, migrated.weeklyHoursLimitOverride)
+        assertEquals(36, migrated.effectiveWeeklyLimitFor("QUI", 32))
+        assertEquals(24, migrated.effectiveWeeklyLimitFor("AUT", 24))
+        assertEquals(32, migrated.effectiveWeeklyLimitFor("ADM", 32))
     }
 }

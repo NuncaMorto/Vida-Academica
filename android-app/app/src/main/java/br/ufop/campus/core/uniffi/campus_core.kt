@@ -794,6 +794,18 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -849,9 +861,13 @@ internal interface UniffiLib : Library {
     ): Int
     fun uniffi_campus_core_fn_func_compute_transcript_cre_report(`entries`: RustBuffer.ByValue,`totalRequiredHours`: Int,`extraCourses`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_consecutive_window_info(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_course_status(`matrix`: RustBuffer.ByValue,`courseCode`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses_with_options(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_parse_semester_term(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -859,12 +875,20 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_sanitize_completed(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_sanitize_completed_with_options(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_search_matrices(`matrices`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_summarize_progress(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`alreadySanitized`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_summarize_progress_with_options(`matrix`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,`alreadySanitized`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_curriculum_toggle_course(`matrix`: RustBuffer.ByValue,`courseCode`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_toggle_course_with_options(`matrix`: RustBuffer.ByValue,`courseCode`: RustBuffer.ByValue,`completedCodes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_campus_core_fn_func_curriculum_ufop_default_weekly_hours_limit(`courseCode`: RustBuffer.ByValue,`courseName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     fun uniffi_campus_core_fn_func_decode_ufop_grade_qr(`qrText`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_campus_core_fn_func_derive_course_code_fallback(`explicitCode`: RustBuffer.ByValue,`notes`: RustBuffer.ByValue,`courseId`: RustBuffer.ByValue,`courseName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1013,9 +1037,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_campus_core_checksum_func_compute_transcript_cre_report(
     ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_consecutive_window_info(
+    ): Short
     fun uniffi_campus_core_checksum_func_curriculum_course_status(
     ): Short
     fun uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses_with_options(
     ): Short
     fun uniffi_campus_core_checksum_func_curriculum_parse_semester_term(
     ): Short
@@ -1023,11 +1051,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_campus_core_checksum_func_curriculum_sanitize_completed(
     ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_sanitize_completed_with_options(
+    ): Short
     fun uniffi_campus_core_checksum_func_curriculum_search_matrices(
     ): Short
     fun uniffi_campus_core_checksum_func_curriculum_summarize_progress(
     ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_summarize_progress_with_options(
+    ): Short
     fun uniffi_campus_core_checksum_func_curriculum_toggle_course(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_toggle_course_with_options(
+    ): Short
+    fun uniffi_campus_core_checksum_func_curriculum_ufop_default_weekly_hours_limit(
     ): Short
     fun uniffi_campus_core_checksum_func_decode_ufop_grade_qr(
     ): Short
@@ -1112,10 +1148,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_campus_core_checksum_func_compute_transcript_cre_report() != 46293.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_consecutive_window_info() != 50782.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_campus_core_checksum_func_curriculum_course_status() != 55067.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses() != 7644.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses_with_options() != 36104.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_func_curriculum_parse_semester_term() != 25459.toShort()) {
@@ -1127,13 +1169,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_campus_core_checksum_func_curriculum_sanitize_completed() != 5219.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_sanitize_completed_with_options() != 11484.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_campus_core_checksum_func_curriculum_search_matrices() != 25816.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_func_curriculum_summarize_progress() != 22670.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_summarize_progress_with_options() != 25667.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_campus_core_checksum_func_curriculum_toggle_course() != 65516.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_toggle_course_with_options() != 59700.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_campus_core_checksum_func_curriculum_ufop_default_weekly_hours_limit() != 11791.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_campus_core_checksum_func_decode_ufop_grade_qr() != 917.toShort()) {
@@ -2040,6 +2094,86 @@ public object FfiConverterTypeCampusMapSummary: FfiConverterRustBuffer<CampusMap
 
 
 
+data class CurriculumConsecutiveWindowInfo (
+    var `earliestPendingMandatoryPeriod`: kotlin.UInt?, 
+    var `maxRegularPeriod`: kotlin.UInt?, 
+    var `windowSize`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumConsecutiveWindowInfo: FfiConverterRustBuffer<CurriculumConsecutiveWindowInfo> {
+    override fun read(buf: ByteBuffer): CurriculumConsecutiveWindowInfo {
+        return CurriculumConsecutiveWindowInfo(
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumConsecutiveWindowInfo) = (
+            FfiConverterOptionalUInt.allocationSize(value.`earliestPendingMandatoryPeriod`) +
+            FfiConverterOptionalUInt.allocationSize(value.`maxRegularPeriod`) +
+            FfiConverterUInt.allocationSize(value.`windowSize`)
+    )
+
+    override fun write(value: CurriculumConsecutiveWindowInfo, buf: ByteBuffer) {
+            FfiConverterOptionalUInt.write(value.`earliestPendingMandatoryPeriod`, buf)
+            FfiConverterOptionalUInt.write(value.`maxRegularPeriod`, buf)
+            FfiConverterUInt.write(value.`windowSize`, buf)
+    }
+}
+
+
+
+data class CurriculumCourseException (
+    var `code`: kotlin.String, 
+    var `prerequisiteWaived`: kotlin.Boolean, 
+    var `consecutivePeriodWaived`: kotlin.Boolean, 
+    var `roleOverride`: CurriculumCourseRoleOverride, 
+    var `countsAsPrereqWhenWaived`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumCourseException: FfiConverterRustBuffer<CurriculumCourseException> {
+    override fun read(buf: ByteBuffer): CurriculumCourseException {
+        return CurriculumCourseException(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCurriculumCourseRoleOverride.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumCourseException) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterBoolean.allocationSize(value.`prerequisiteWaived`) +
+            FfiConverterBoolean.allocationSize(value.`consecutivePeriodWaived`) +
+            FfiConverterTypeCurriculumCourseRoleOverride.allocationSize(value.`roleOverride`) +
+            FfiConverterBoolean.allocationSize(value.`countsAsPrereqWhenWaived`)
+    )
+
+    override fun write(value: CurriculumCourseException, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterBoolean.write(value.`prerequisiteWaived`, buf)
+            FfiConverterBoolean.write(value.`consecutivePeriodWaived`, buf)
+            FfiConverterTypeCurriculumCourseRoleOverride.write(value.`roleOverride`, buf)
+            FfiConverterBoolean.write(value.`countsAsPrereqWhenWaived`, buf)
+    }
+}
+
+
+
 data class CurriculumCourseNode (
     var `code`: kotlin.String, 
     var `name`: kotlin.String, 
@@ -2127,6 +2261,97 @@ public object FfiConverterTypeCurriculumCourseState: FfiConverterRustBuffer<Curr
             FfiConverterTypeCurriculumCourseStatus.write(value.`status`, buf)
             FfiConverterSequenceString.write(value.`missingPrerequisites`, buf)
             FfiConverterUInt.write(value.`missingHours`, buf)
+    }
+}
+
+
+
+data class CurriculumCourseStateV2 (
+    var `code`: kotlin.String, 
+    var `status`: CurriculumCourseStatus, 
+    var `missingPrerequisites`: List<kotlin.String>, 
+    var `missingHours`: kotlin.UInt, 
+    var `unlockedByWaiver`: kotlin.Boolean, 
+    var `exceedsConsecutivePeriods`: kotlin.Boolean, 
+    var `consecutivePeriodWaived`: kotlin.Boolean, 
+    var `effectiveRole`: CurriculumCourseRoleOverride
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumCourseStateV2: FfiConverterRustBuffer<CurriculumCourseStateV2> {
+    override fun read(buf: ByteBuffer): CurriculumCourseStateV2 {
+        return CurriculumCourseStateV2(
+            FfiConverterString.read(buf),
+            FfiConverterTypeCurriculumCourseStatus.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCurriculumCourseRoleOverride.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumCourseStateV2) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterTypeCurriculumCourseStatus.allocationSize(value.`status`) +
+            FfiConverterSequenceString.allocationSize(value.`missingPrerequisites`) +
+            FfiConverterUInt.allocationSize(value.`missingHours`) +
+            FfiConverterBoolean.allocationSize(value.`unlockedByWaiver`) +
+            FfiConverterBoolean.allocationSize(value.`exceedsConsecutivePeriods`) +
+            FfiConverterBoolean.allocationSize(value.`consecutivePeriodWaived`) +
+            FfiConverterTypeCurriculumCourseRoleOverride.allocationSize(value.`effectiveRole`)
+    )
+
+    override fun write(value: CurriculumCourseStateV2, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterTypeCurriculumCourseStatus.write(value.`status`, buf)
+            FfiConverterSequenceString.write(value.`missingPrerequisites`, buf)
+            FfiConverterUInt.write(value.`missingHours`, buf)
+            FfiConverterBoolean.write(value.`unlockedByWaiver`, buf)
+            FfiConverterBoolean.write(value.`exceedsConsecutivePeriods`, buf)
+            FfiConverterBoolean.write(value.`consecutivePeriodWaived`, buf)
+            FfiConverterTypeCurriculumCourseRoleOverride.write(value.`effectiveRole`, buf)
+    }
+}
+
+
+
+data class CurriculumEvaluationOptions (
+    var `exceptions`: List<CurriculumCourseException>, 
+    /**
+     * Largura da janela de períodos consecutivos (ex.: 4 -> [menor, menor + 3]). 0 desativa o alerta.
+     */
+    var `consecutivePeriodWindow`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumEvaluationOptions: FfiConverterRustBuffer<CurriculumEvaluationOptions> {
+    override fun read(buf: ByteBuffer): CurriculumEvaluationOptions {
+        return CurriculumEvaluationOptions(
+            FfiConverterSequenceTypeCurriculumCourseException.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CurriculumEvaluationOptions) = (
+            FfiConverterSequenceTypeCurriculumCourseException.allocationSize(value.`exceptions`) +
+            FfiConverterUInt.allocationSize(value.`consecutivePeriodWindow`)
+    )
+
+    override fun write(value: CurriculumEvaluationOptions, buf: ByteBuffer) {
+            FfiConverterSequenceTypeCurriculumCourseException.write(value.`exceptions`, buf)
+            FfiConverterUInt.write(value.`consecutivePeriodWindow`, buf)
     }
 }
 
@@ -3975,6 +4200,39 @@ public object FfiConverterTypeCampusError : FfiConverterRustBuffer<CampusExcepti
 
 
 
+enum class CurriculumCourseRoleOverride {
+    
+    MATRIX_DEFAULT,
+    MANDATORY,
+    ELECTIVE,
+    FACULTATIVE,
+    WAIVED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCurriculumCourseRoleOverride: FfiConverterRustBuffer<CurriculumCourseRoleOverride> {
+    override fun read(buf: ByteBuffer) = try {
+        CurriculumCourseRoleOverride.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: CurriculumCourseRoleOverride) = 4UL
+
+    override fun write(value: CurriculumCourseRoleOverride, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class CurriculumCourseStatus {
     
     COMPLETED,
@@ -4892,6 +5150,34 @@ public object FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCurriculumCourseException: FfiConverterRustBuffer<List<CurriculumCourseException>> {
+    override fun read(buf: ByteBuffer): List<CurriculumCourseException> {
+        val len = buf.getInt()
+        return List<CurriculumCourseException>(len) {
+            FfiConverterTypeCurriculumCourseException.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CurriculumCourseException>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCurriculumCourseException.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CurriculumCourseException>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCurriculumCourseException.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeCurriculumCourseNode: FfiConverterRustBuffer<List<CurriculumCourseNode>> {
     override fun read(buf: ByteBuffer): List<CurriculumCourseNode> {
         val len = buf.getInt()
@@ -4938,6 +5224,34 @@ public object FfiConverterSequenceTypeCurriculumCourseState: FfiConverterRustBuf
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCurriculumCourseState.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeCurriculumCourseStateV2: FfiConverterRustBuffer<List<CurriculumCourseStateV2>> {
+    override fun read(buf: ByteBuffer): List<CurriculumCourseStateV2> {
+        val len = buf.getInt()
+        return List<CurriculumCourseStateV2>(len) {
+            FfiConverterTypeCurriculumCourseStateV2.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CurriculumCourseStateV2>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCurriculumCourseStateV2.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CurriculumCourseStateV2>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCurriculumCourseStateV2.write(it, buf)
         }
     }
 }
@@ -5437,6 +5751,15 @@ public object FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRu
     )
     }
     
+ fun `curriculumConsecutiveWindowInfo`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>, `options`: CurriculumEvaluationOptions): CurriculumConsecutiveWindowInfo {
+            return FfiConverterTypeCurriculumConsecutiveWindowInfo.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_consecutive_window_info(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterTypeCurriculumEvaluationOptions.lower(`options`),_status)
+}
+    )
+    }
+    
  fun `curriculumCourseStatus`(`matrix`: CurriculumMatrixSpec, `courseCode`: kotlin.String, `completedCodes`: List<kotlin.String>): CurriculumCourseStatus {
             return FfiConverterTypeCurriculumCourseStatus.lift(
     uniffiRustCall() { _status ->
@@ -5451,6 +5774,15 @@ public object FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRu
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(
         FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+ fun `curriculumEvaluateAllStatusesWithOptions`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>, `options`: CurriculumEvaluationOptions): List<CurriculumCourseStateV2> {
+            return FfiConverterSequenceTypeCurriculumCourseStateV2.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterTypeCurriculumEvaluationOptions.lower(`options`),_status)
 }
     )
     }
@@ -5482,6 +5814,15 @@ public object FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRu
     )
     }
     
+ fun `curriculumSanitizeCompletedWithOptions`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>, `options`: CurriculumEvaluationOptions): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_sanitize_completed_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterTypeCurriculumEvaluationOptions.lower(`options`),_status)
+}
+    )
+    }
+    
  fun `curriculumSearchMatrices`(`matrices`: List<CurriculumMatrixSpec>, `query`: kotlin.String): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
     uniffiRustCall() { _status ->
@@ -5500,11 +5841,38 @@ public object FfiConverterSequenceTypeTranscriptSimulationCourse: FfiConverterRu
     )
     }
     
+ fun `curriculumSummarizeProgressWithOptions`(`matrix`: CurriculumMatrixSpec, `completedCodes`: List<kotlin.String>, `options`: CurriculumEvaluationOptions, `alreadySanitized`: kotlin.Boolean): CurriculumGridSummary {
+            return FfiConverterTypeCurriculumGridSummary.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_summarize_progress_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterTypeCurriculumEvaluationOptions.lower(`options`),FfiConverterBoolean.lower(`alreadySanitized`),_status)
+}
+    )
+    }
+    
  fun `curriculumToggleCourse`(`matrix`: CurriculumMatrixSpec, `courseCode`: kotlin.String, `completedCodes`: List<kotlin.String>): CurriculumToggleResult {
             return FfiConverterTypeCurriculumToggleResult.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_toggle_course(
         FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterString.lower(`courseCode`),FfiConverterSequenceString.lower(`completedCodes`),_status)
+}
+    )
+    }
+    
+ fun `curriculumToggleCourseWithOptions`(`matrix`: CurriculumMatrixSpec, `courseCode`: kotlin.String, `completedCodes`: List<kotlin.String>, `options`: CurriculumEvaluationOptions): CurriculumToggleResult {
+            return FfiConverterTypeCurriculumToggleResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_toggle_course_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(`matrix`),FfiConverterString.lower(`courseCode`),FfiConverterSequenceString.lower(`completedCodes`),FfiConverterTypeCurriculumEvaluationOptions.lower(`options`),_status)
+}
+    )
+    }
+    
+ fun `curriculumUfopDefaultWeeklyHoursLimit`(`courseCode`: kotlin.String, `courseName`: kotlin.String): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_campus_core_fn_func_curriculum_ufop_default_weekly_hours_limit(
+        FfiConverterString.lower(`courseCode`),FfiConverterString.lower(`courseName`),_status)
 }
     )
     }

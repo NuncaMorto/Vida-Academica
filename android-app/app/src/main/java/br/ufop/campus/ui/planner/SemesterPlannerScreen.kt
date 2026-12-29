@@ -94,8 +94,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
+import br.ufop.campus.core.curriculum.DynamicGridEngine
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
@@ -149,7 +153,9 @@ private data class PlannerRepoDerivedSnapshot(
     val enrolledDisciplines: List<DisciplineSummaryCard>,
     val activeMatrix: DynamicCurriculumMatrix,
     val hasMatchedStudentMatrix: Boolean,
-    val completedCodes: Set<String>
+    val completedCodes: Set<String>,
+    val courseOverrides: Map<String, DynamicCourseOverride>,
+    val ruleSettings: DynamicGridRuleSettings
 )
 
 private data class PlannerInitialSnapshot(
@@ -208,13 +214,21 @@ private fun loadPlannerRepoDerivedSnapshot(
         .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
         .toSet()
     val resolvedCompleted = gridCompleted + transcriptApproved
+    val courseOverrides = runCatching {
+        repository.getDynamicGridCourseOverrides(resolvedMatrix.id)
+    }.getOrDefault(emptyMap())
+    val ruleSettings = runCatching {
+        repository.getDynamicGridRuleSettings()
+    }.getOrDefault(DynamicGridRuleSettings())
 
     return PlannerRepoDerivedSnapshot(
         activeSemester = resolvedSemester,
         enrolledDisciplines = disciplines,
         activeMatrix = resolvedMatrix,
         hasMatchedStudentMatrix = hasMatchedStudentMatrix,
-        completedCodes = resolvedCompleted
+        completedCodes = resolvedCompleted,
+        courseOverrides = courseOverrides,
+        ruleSettings = ruleSettings
     )
 }
 
@@ -225,8 +239,6 @@ fun SemesterPlannerScreen(
     modifier: Modifier = Modifier,
     enableBackHandler: Boolean = true
 ) {
-    BackHandler(enabled = enableBackHandler, onBack = onDismiss)
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = LocalCampusThemeController.current.isDark
@@ -234,7 +246,28 @@ fun SemesterPlannerScreen(
     val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
     var lastSyncedMutationVersion by remember { mutableStateOf<Long?>(null) }
 
-    var activeSemester by remember { mutableStateOf("2026.2") }
+    val initialQuickProfile = remember(repository) {
+        runCatching { repository.getStudentProfile() }.getOrNull()
+    }
+    val initialQuickRules = remember(repository) {
+        runCatching { repository.getDynamicGridRuleSettings() }.getOrDefault(DynamicGridRuleSettings())
+    }
+    val initialQuickMatrix = remember(initialQuickProfile) {
+        val cachedCourses = UfopCurriculumCatalog.peekCachedCourses().orEmpty()
+        runCatching {
+            DynamicCurriculumCatalog.resolveMatrixForStudent(
+                courseName = initialQuickProfile?.courseName.orEmpty(),
+                registrationNumber = initialQuickProfile?.registrationNumber.orEmpty(),
+                earliestTranscriptSemester = null,
+                catalogCourses = cachedCourses,
+                campusHint = initialQuickProfile?.campusName.orEmpty()
+            ).matrix
+        }.getOrNull()
+    }
+
+    var activeSemester by remember {
+        mutableStateOf(initialQuickProfile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2")
+    }
     var enrolledDisciplines by remember { mutableStateOf<List<DisciplineSummaryCard>>(emptyList()) }
     var isInitialLoading by remember { mutableStateOf(true) }
     var baseCatalog by remember { mutableStateOf(UfopOfferingsCatalog.peekCachedCatalog() ?: UfopOfferingsCatalogData.empty()) }
@@ -242,9 +275,11 @@ fun SemesterPlannerScreen(
     var scenarios by remember { mutableStateOf<List<PlannerScenario>>(emptyList()) }
     var activeScenarioId by remember { mutableStateOf("plan-principal") }
 
-    var activeMatrix by remember { mutableStateOf<DynamicCurriculumMatrix?>(null) }
+    var activeMatrix by remember { mutableStateOf<DynamicCurriculumMatrix?>(initialQuickMatrix) }
     var hasMatchedStudentMatrix by remember { mutableStateOf(false) }
     var completedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var courseOverrides by remember { mutableStateOf<Map<String, DynamicCourseOverride>>(emptyMap()) }
+    var ruleSettings by remember { mutableStateOf(initialQuickRules) }
     var combinations by remember { mutableStateOf<List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>>(emptyList()) }
     var evaluationsByCode by remember { mutableStateOf<Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>>(emptyMap()) }
 
@@ -261,7 +296,18 @@ fun SemesterPlannerScreen(
 
     var activeSheet by remember { mutableStateOf<ActivePlannerSheet?>(null) }
     var pendingApplyPreview by remember { mutableStateOf<PlannerApplyPreview?>(null) }
+    var isApplying by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    BackHandler(enabled = enableBackHandler) {
+        when {
+            pendingApplyPreview != null -> {
+                if (!isApplying) pendingApplyPreview = null
+            }
+            activeSheet != null -> activeSheet = null
+            else -> onDismiss()
+        }
+    }
 
     var isRefreshingOfferings by remember { mutableStateOf(false) }
     var refreshSheetMessage by remember { mutableStateOf<String?>(null) }
@@ -310,8 +356,16 @@ fun SemesterPlannerScreen(
                     slotsByCourseId = slotsByCourse,
                     offerings = catalog.offerings
                 )
+                val initialDefaultLimit = DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+                    repoDerived.activeMatrix.courseCode,
+                    repoDerived.activeMatrix.courseName
+                )
+                val initialEffectiveLimit = repoDerived.ruleSettings.effectiveWeeklyLimitFor(
+                    repoDerived.activeMatrix.courseCode,
+                    initialDefaultLimit
+                )
                 resolvedCustom = emptyList()
-                resolvedScenarios = listOf(initialScenario)
+                resolvedScenarios = listOf(initialScenario.copy(maxHours = initialEffectiveLimit))
                 resolvedActiveId = initialScenario.id
                 shouldPersistInitial = true
             }
@@ -337,7 +391,9 @@ fun SemesterPlannerScreen(
                     offerings = resolvedAllOfferings,
                     matrix = repoDerived.activeMatrix,
                     completedCodes = repoDerived.completedCodes,
-                    planItems = resolvedActiveScenario.items
+                    planItems = resolvedActiveScenario.items,
+                    courseOverrides = repoDerived.courseOverrides,
+                    ruleSettings = repoDerived.ruleSettings
                 )
                 combos to evals
             }
@@ -364,6 +420,8 @@ fun SemesterPlannerScreen(
         activeMatrix = snapshot.repoDerived.activeMatrix
         hasMatchedStudentMatrix = snapshot.repoDerived.hasMatchedStudentMatrix
         completedCodes = snapshot.repoDerived.completedCodes
+        courseOverrides = snapshot.repoDerived.courseOverrides
+        ruleSettings = snapshot.repoDerived.ruleSettings
         if (!snapshot.repoDerived.hasMatchedStudentMatrix && catalogScopeFilter == PlannerCatalogScopeFilter.MATRIX_PENDING) {
             catalogScopeFilter = PlannerCatalogScopeFilter.AVAILABLE
         }
@@ -388,6 +446,8 @@ fun SemesterPlannerScreen(
         activeMatrix = derived.activeMatrix
         hasMatchedStudentMatrix = derived.hasMatchedStudentMatrix
         completedCodes = derived.completedCodes
+        courseOverrides = derived.courseOverrides
+        ruleSettings = derived.ruleSettings
         lastSyncedMutationVersion = mutationVersion
     }
 
@@ -402,12 +462,25 @@ fun SemesterPlannerScreen(
         }
     }
 
-    val activeScenario = remember(scenarios, activeScenarioId) {
+    val defaultWeeklyHoursLimit = remember(activeMatrix?.courseCode, activeMatrix?.courseName) {
+        DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+            activeMatrix?.courseCode.orEmpty(),
+            activeMatrix?.courseName.orEmpty()
+        )
+    }
+    val effectiveMaxHours = ruleSettings.effectiveWeeklyLimitFor(
+        activeMatrix?.courseCode.orEmpty(),
+        defaultWeeklyHoursLimit
+    )
+    val weeklyHoursIncreaseExtra = (effectiveMaxHours - defaultWeeklyHoursLimit).coerceAtLeast(0)
+
+    val activeScenario = remember(scenarios, activeScenarioId, effectiveMaxHours) {
         scenarios.firstOrNull { it.id == activeScenarioId }
             ?: scenarios.firstOrNull()
             ?: PlannerScenario(
                 id = "plan-principal",
-                name = "Plano ${activeSemester.replace('.', '/')} · Principal"
+                name = "Plano ${activeSemester.replace('.', '/')} · Principal",
+                maxHours = effectiveMaxHours
             )
     }
 
@@ -445,15 +518,35 @@ fun SemesterPlannerScreen(
         SemesterPlannerEngine.currentCombinationIndex(activeScenario, combinations)
     }
 
-    LaunchedEffect(isInitialLoading, allOfferings, activeMatrix, completedCodes, activeScenario.items) {
+    LaunchedEffect(isInitialLoading, allOfferings, activeMatrix, completedCodes, activeScenario.items, courseOverrides, ruleSettings) {
         if (isInitialLoading) return@LaunchedEffect
         evaluationsByCode = withContext(Dispatchers.Default) {
             SemesterPlannerEngine.evaluateCurriculumStatusesBatch(
                 offerings = allOfferings,
                 matrix = activeMatrix,
                 completedCodes = completedCodes,
-                planItems = activeScenario.items
+                planItems = activeScenario.items,
+                courseOverrides = courseOverrides,
+                ruleSettings = ruleSettings
             )
+        }
+    }
+
+    val handleSaveSeatRequest: (String, DynamicSeatRequestType) -> Unit = remember(activeMatrix, repository) {
+        { code, nextType ->
+            val matrix = activeMatrix
+            if (matrix != null) {
+                val upper = SemesterPlannerEngine.normalizeCode(code)
+                val existing = courseOverrides[upper] ?: DynamicCourseOverride(code = upper)
+                val updated = existing.copy(seatOrClassRequest = nextType)
+                repository.saveDynamicGridCourseOverride(matrix.id, updated)
+                courseOverrides = repository.getDynamicGridCourseOverrides(matrix.id)
+                feedbackBanner = when (nextType) {
+                    DynamicSeatRequestType.NONE -> "Pedido de vaga/turma removido para $upper."
+                    DynamicSeatRequestType.SEAT_OPENING -> "Abertura de vaga marcada para $upper."
+                    DynamicSeatRequestType.CLASS_OPENING -> "Abertura de turma marcada para $upper."
+                } to false
+            }
         }
     }
 
@@ -537,6 +630,8 @@ fun SemesterPlannerScreen(
                     scenarios = scenarios,
                     activeScenario = activeScenario,
                     totalWeeklyHours = totalWeeklyHours,
+                    effectiveMaxHours = effectiveMaxHours,
+                    weeklyHoursIncreaseExtra = weeklyHoursIncreaseExtra,
                     plannedCount = plannedCount,
                     enrolledCount = enrolledCount,
                     conflictsCount = conflicts.size,
@@ -567,6 +662,8 @@ fun SemesterPlannerScreen(
                         collapsed = headerCollapsed,
                         onToggleCollapse = { headerCollapsed = !headerCollapsed },
                         totalWeeklyHours = totalWeeklyHours,
+                        effectiveMaxHours = effectiveMaxHours,
+                        weeklyHoursIncreaseExtra = weeklyHoursIncreaseExtra,
                         plannedCount = plannedCount,
                         enrolledCount = enrolledCount,
                         conflictsCount = conflicts.size,
@@ -748,6 +845,7 @@ fun SemesterPlannerScreen(
                                 updateActiveScenario { nextScenario }
                                 feedbackBanner = msg to false
                             },
+                            onSetSeatOrClassRequest = handleSaveSeatRequest,
                             onOpenRefreshSheet = {
                                 refreshSheetMessage = null
                                 refreshSheetIsError = false
@@ -839,6 +937,7 @@ fun SemesterPlannerScreen(
                                     updateActiveScenario { nextScenario }
                                     feedbackBanner = msg to false
                                 },
+                                onSetSeatOrClassRequest = handleSaveSeatRequest,
                                 onOpenRefreshSheet = {
                                     refreshSheetMessage = null
                                     refreshSheetIsError = false
@@ -893,7 +992,9 @@ fun SemesterPlannerScreen(
                     onDismiss = { activeSheet = null }
                 )
             } else {
-                activeSheet = null
+                LaunchedEffect(sheet) {
+                    activeSheet = null
+                }
             }
         }
 
@@ -924,20 +1025,32 @@ fun SemesterPlannerScreen(
                     onDismiss = { activeSheet = null }
                 )
             } else {
-                activeSheet = null
+                LaunchedEffect(sheet) {
+                    activeSheet = null
+                }
             }
         }
 
         ActivePlannerSheet.Options -> {
+            val currentCourseCode = activeMatrix?.courseCode.orEmpty()
             PlannerOptionsSheet(
                 plannedCount = plannedCount,
                 canDeleteScenario = scenarios.size > 1,
+                courseCode = currentCourseCode,
+                defaultWeeklyHoursLimit = defaultWeeklyHoursLimit,
+                ruleSettings = ruleSettings,
+                onSaveRuleSettings = { next ->
+                    ruleSettings = next
+                    repository.saveDynamicGridRuleSettings(next)
+                    val newLimit = next.effectiveWeeklyLimitFor(currentCourseCode, defaultWeeklyHoursLimit)
+                    updateActiveScenario { it.copy(maxHours = newLimit) }
+                },
                 onCreateNewScenario = {
                     val nextNum = scenarios.size + 1
                     val newScenario = PlannerScenario(
                         id = "plan-${System.currentTimeMillis()}",
                         name = "Plano ${activeSemester.replace('.', '/')} · Opção $nextNum",
-                        maxHours = 24
+                        maxHours = effectiveMaxHours
                     )
                     val nextList = scenarios + newScenario
                     scenarios = nextList
@@ -1059,7 +1172,9 @@ fun SemesterPlannerScreen(
     // =========================================================================
     pendingApplyPreview?.let { preview ->
         AlertDialog(
-            onDismissRequest = { pendingApplyPreview = null },
+            onDismissRequest = {
+                if (!isApplying) pendingApplyPreview = null
+            },
             title = {
                 Text(
                     text = "Aplicar inclusões nas minhas matérias",
@@ -1150,44 +1265,51 @@ fun SemesterPlannerScreen(
             confirmButton = {
                 if (preview.toAdd.isNotEmpty()) {
                     Button(
+                        enabled = !isApplying,
                         onClick = {
-                            runCatching {
-                                SemesterPlannerEngine.applyPlannedDraftsToRepository(
-                                    repository = repository,
-                                    semester = activeSemester,
-                                    preview = preview
-                                )
-                            }.onSuccess { result ->
-                                val appliedCodes = preview.toAdd.mapTo(HashSet()) {
-                                    SemesterPlannerEngine.normalizeCode(it.code)
-                                }
-                                updateActiveScenario { sc ->
-                                    sc.copy(
-                                        items = sc.items.map { item ->
-                                            if (SemesterPlannerEngine.normalizeCode(item.code) in appliedCodes) {
-                                                item.copy(status = PlannerItemStatus.ENROLLED)
-                                            } else {
-                                                item
-                                            }
-                                        }
+                            if (isApplying) return@Button
+                            isApplying = true
+                            try {
+                                runCatching {
+                                    SemesterPlannerEngine.applyPlannedDraftsToRepository(
+                                        repository = repository,
+                                        semester = activeSemester,
+                                        preview = preview
                                     )
-                                }
-                                val msg = buildString {
-                                    append("${result.addedCoursesCount} ${if (result.addedCoursesCount == 1) "matéria adicionada" else "matérias adicionadas"} em Estudos")
-                                    if (result.addedSlotsCount > 0) {
-                                        append(" (${result.addedSlotsCount} horários)")
+                                }.onSuccess { result ->
+                                    val appliedCodes = preview.toAdd.mapTo(HashSet()) {
+                                        SemesterPlannerEngine.normalizeCode(it.code)
                                     }
-                                    append(".")
-                                    if (result.slotConflictWarnings.isNotEmpty()) {
-                                        append(" ${result.slotConflictWarnings.size} horário(s) ignorado(s) por choque.")
+                                    updateActiveScenario { sc ->
+                                        sc.copy(
+                                            items = sc.items.map { item ->
+                                                if (SemesterPlannerEngine.normalizeCode(item.code) in appliedCodes) {
+                                                    item.copy(status = PlannerItemStatus.ENROLLED)
+                                                } else {
+                                                    item
+                                                }
+                                            }
+                                        )
                                     }
+                                    val msg = buildString {
+                                        append("${result.addedCoursesCount} ${if (result.addedCoursesCount == 1) "matéria adicionada" else "matérias adicionadas"} em Estudos")
+                                        if (result.addedSlotsCount > 0) {
+                                            append(" (${result.addedSlotsCount} horários)")
+                                        }
+                                        append(".")
+                                        if (result.slotConflictWarnings.isNotEmpty()) {
+                                            append(" ${result.slotConflictWarnings.size} horário(s) ignorado(s) por choque.")
+                                        }
+                                    }
+                                    feedbackBanner = msg to result.slotConflictWarnings.isNotEmpty()
+                                    pendingApplyPreview = null
+                                }.onFailure { err ->
+                                    feedbackBanner = (err.message?.takeIf { it.isNotBlank() }
+                                        ?: "Não foi possível aplicar as inclusões em Estudos. Tente novamente.") to true
+                                    pendingApplyPreview = null
                                 }
-                                feedbackBanner = msg to result.slotConflictWarnings.isNotEmpty()
-                                pendingApplyPreview = null
-                            }.onFailure { err ->
-                                feedbackBanner = (err.message?.takeIf { it.isNotBlank() }
-                                    ?: "Não foi possível aplicar as inclusões em Estudos. Tente novamente.") to true
-                                pendingApplyPreview = null
+                            } finally {
+                                isApplying = false
                             }
                         },
                         modifier = Modifier.heightIn(min = minTouch)
@@ -1198,6 +1320,7 @@ fun SemesterPlannerScreen(
             },
             dismissButton = {
                 TextButton(
+                    enabled = !isApplying,
                     onClick = { pendingApplyPreview = null },
                     modifier = Modifier.heightIn(min = minTouch)
                 ) {
@@ -1216,6 +1339,8 @@ private fun PlannerTopBar(
     scenarios: List<PlannerScenario>,
     activeScenario: PlannerScenario,
     totalWeeklyHours: Int,
+    effectiveMaxHours: Int,
+    weeklyHoursIncreaseExtra: Int,
     plannedCount: Int,
     enrolledCount: Int,
     conflictsCount: Int,
@@ -1240,15 +1365,15 @@ private fun PlannerTopBar(
             modifier = Modifier.widthIn(min = 160.dp, max = 230.dp)
         )
 
-        val ratio = (totalWeeklyHours.toFloat() / activeScenario.maxHours.coerceAtLeast(1).toFloat())
+        val ratio = (totalWeeklyHours.toFloat() / effectiveMaxHours.coerceAtLeast(1).toFloat())
             .coerceIn(0f, 1f)
-        val barColor = hoursProgressColor(totalWeeklyHours, activeScenario.maxHours, isDark)
+        val barColor = hoursProgressColor(totalWeeklyHours, effectiveMaxHours, isDark)
         Column(
             modifier = Modifier.width(72.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = "$totalWeeklyHours/${activeScenario.maxHours}h",
+                text = "$totalWeeklyHours/${effectiveMaxHours}h",
                 style = MaterialTheme.typography.labelSmall.tabularNums(),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -1264,6 +1389,23 @@ private fun PlannerTopBar(
                 gapSize = 0.dp,
                 drawStopIndicator = {}
             )
+        }
+
+        if (weeklyHoursIncreaseExtra > 0) {
+            Surface(
+                shape = CampusRadius.ChipShape,
+                color = Color(if (isDark) 0xFF3A2B14 else 0xFFFEF5E7)
+            ) {
+                Text(
+                    text = "+${weeklyHoursIncreaseExtra}h Aumento",
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = Color(if (isDark) 0xFFF5C26B else 0xFF8A5608),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
         }
 
         LegendCounterPill(
@@ -1409,6 +1551,8 @@ private fun PortraitSummaryHeader(
     collapsed: Boolean,
     onToggleCollapse: () -> Unit,
     totalWeeklyHours: Int,
+    effectiveMaxHours: Int,
+    weeklyHoursIncreaseExtra: Int,
     plannedCount: Int,
     enrolledCount: Int,
     conflictsCount: Int,
@@ -1419,14 +1563,14 @@ private fun PortraitSummaryHeader(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val minTouch = campusTouchTargetSize()
-    val pct = if (activeScenario.maxHours > 0) {
-        ((totalWeeklyHours * 100f) / activeScenario.maxHours.toFloat()).toInt()
+    val pct = if (effectiveMaxHours > 0) {
+        ((totalWeeklyHours * 100f) / effectiveMaxHours.toFloat()).toInt()
     } else {
         0
     }
-    val ratio = (totalWeeklyHours.toFloat() / activeScenario.maxHours.coerceAtLeast(1).toFloat())
+    val ratio = (totalWeeklyHours.toFloat() / effectiveMaxHours.coerceAtLeast(1).toFloat())
         .coerceIn(0f, 1f)
-    val barColor = hoursProgressColor(totalWeeklyHours, activeScenario.maxHours, isDark)
+    val barColor = hoursProgressColor(totalWeeklyHours, effectiveMaxHours, isDark)
 
     CampusSurfaceCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1454,12 +1598,35 @@ private fun PortraitSummaryHeader(
 
             if (!collapsed) {
                 val turmasCount = activeScenario.items.size
-                Text(
-                    text = "$totalWeeklyHours/${activeScenario.maxHours}h semanais ($pct%) · $turmasCount ${if (turmasCount == 1) "turma" else "turmas"}",
-                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$totalWeeklyHours/${effectiveMaxHours}h semanais ($pct%) · $turmasCount ${if (turmasCount == 1) "turma" else "turmas"}",
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (weeklyHoursIncreaseExtra > 0) {
+                        Surface(
+                            shape = CampusRadius.ChipShape,
+                            color = Color(if (isDark) 0xFF3A2B14 else 0xFFFEF5E7)
+                        ) {
+                            Text(
+                                text = "+${weeklyHoursIncreaseExtra}h Aumento",
+                                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                fontWeight = FontWeight.Bold,
+                                color = Color(if (isDark) 0xFFF5C26B else 0xFF8A5608),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
                 LinearProgressIndicator(
                     progress = { ratio },
                     modifier = Modifier

@@ -220,19 +220,34 @@ public struct PlannerCourseCurriculumInfo: Hashable, Sendable {
     public let prereqNote: String?
     public let missingPrerequisites: [String]
     public let workloadHours: Int?
+    public let unlockedByWaiver: Bool
+    public let exceedsConsecutivePeriods: Bool
+    public let consecutivePeriodWaived: Bool
+    public let seatRequest: DynamicSeatRequestType
+    public let effectiveRole: DynamicCourseRoleOverride
 
     public init(
         gradeStatus: PlannerAvailabilityStatus,
         periodLabel: String? = nil,
         prereqNote: String? = nil,
         missingPrerequisites: [String] = [],
-        workloadHours: Int? = nil
+        workloadHours: Int? = nil,
+        unlockedByWaiver: Bool = false,
+        exceedsConsecutivePeriods: Bool = false,
+        consecutivePeriodWaived: Bool = false,
+        seatRequest: DynamicSeatRequestType = .none,
+        effectiveRole: DynamicCourseRoleOverride = .matrixDefault
     ) {
         self.gradeStatus = gradeStatus
         self.periodLabel = periodLabel
         self.prereqNote = prereqNote
         self.missingPrerequisites = missingPrerequisites
         self.workloadHours = workloadHours
+        self.unlockedByWaiver = unlockedByWaiver
+        self.exceedsConsecutivePeriods = exceedsConsecutivePeriods
+        self.consecutivePeriodWaived = consecutivePeriodWaived
+        self.seatRequest = seatRequest
+        self.effectiveRole = effectiveRole
     }
 }
 
@@ -456,9 +471,9 @@ public enum SemesterPlannerEngine {
         return orderedCodes.compactMap { byCode[$0] }
     }
 
-    // MARK: - Cruzamento com Grade Dinâmica e Histórico Escolar
+    // MARK: - Cruzamento com Grade Dinâmica, Regras UFOP e Histórico Escolar
 
-    public static func buildCurriculumInfoMap(for store: CampusStore) -> [String: PlannerCourseCurriculumInfo] {
+    public static func resolveStudentMatrix(for store: CampusStore) -> DynamicMatrixResolution {
         let earliestSemester = store.transcriptEntries
             .map { $0.semester.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -473,14 +488,39 @@ public enum SemesterPlannerEngine {
                 }
             }
 
-        let resolution = DynamicCurriculumCatalog.resolveMatrixForStudent(
+        return DynamicCurriculumCatalog.resolveMatrixForStudent(
             courseName: store.studentProfile.courseName,
             registrationNumber: store.studentProfile.registrationNumber,
             earliestTranscriptSemester: earliestSemester,
             campusHint: store.studentProfile.campusName
         )
+    }
 
+    public static func defaultWeeklyHoursLimit(for store: CampusStore) -> Int {
+        let matrix = resolveStudentMatrix(for: store).matrix
+        let courseName = store.studentProfile.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? matrix.courseName
+            : store.studentProfile.courseName
+        return DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+            courseCode: matrix.courseCode,
+            courseName: courseName
+        )
+    }
+
+    public static func effectiveWeeklyHoursLimit(for store: CampusStore) -> Int {
+        let matrix = resolveStudentMatrix(for: store).matrix
+        let defaultLimit = defaultWeeklyHoursLimit(for: store)
+        return store.dynamicGridRuleSettings.effectiveWeeklyLimit(
+            forCourseCode: matrix.courseCode,
+            defaultLimit: defaultLimit
+        )
+    }
+
+    public static func buildCurriculumInfoMap(for store: CampusStore) -> [String: PlannerCourseCurriculumInfo] {
+        let resolution = resolveStudentMatrix(for: store)
         let matrix = resolution.matrix
+        let overrides = store.dynamicGridCourseOverrides(for: matrix.id)
+        let ruleSettings = store.dynamicGridRuleSettings
         var completed = store.dynamicGridCompletedSet(for: matrix.id)
 
         // Une aprovações do Histórico Escolar importado
@@ -495,8 +535,12 @@ public enum SemesterPlannerEngine {
             }
         }
 
-        let statuses = DynamicGridEngine.evaluateAllStatuses(matrix: matrix, completedCodes: completed)
-        let currentCompletedHours = DynamicGridEngine.completedHours(matrix: matrix, completedCodes: completed)
+        let evaluations = DynamicGridEngine.evaluateAll(
+            matrix: matrix,
+            completedCodes: completed,
+            overrides: overrides,
+            ruleSettings: ruleSettings
+        )
         let courseByCode = Dictionary(
             matrix.courses.map { ($0.code.uppercased(), $0) },
             uniquingKeysWith: { first, _ in first }
@@ -506,7 +550,16 @@ public enum SemesterPlannerEngine {
 
         for course in matrix.courses {
             let codeUpper = course.code.uppercased()
-            let dynStatus = statuses[course.code] ?? .available
+            let evaluation = evaluations[codeUpper]
+            let courseOverride = overrides[codeUpper]
+            let dynStatus = evaluation?.status ?? .available
+            let missing = evaluation?.missingPrerequisites ?? []
+            let missingHours = evaluation?.missingHours ?? 0
+            let unlockedByWaiver = evaluation?.unlockedByWaiver ?? false
+            let exceedsPc = evaluation?.exceedsConsecutivePeriods ?? false
+            let pcWaived = evaluation?.consecutivePeriodWaived ?? false
+            let seatRequest = courseOverride?.seatRequest ?? .none
+            let effectiveRole = evaluation?.effectiveRole ?? (course.isElective ? .elective : .mandatory)
             let periodLabel = course.period > 0 ? "\(course.period)º Período" : (course.isElective ? "Eletiva" : nil)
 
             switch dynStatus {
@@ -516,19 +569,42 @@ public enum SemesterPlannerEngine {
                     periodLabel: periodLabel,
                     prereqNote: "Disciplina já concluída na Grade Dinâmica",
                     missingPrerequisites: [],
-                    workloadHours: course.workloadHours
+                    workloadHours: course.workloadHours,
+                    unlockedByWaiver: unlockedByWaiver,
+                    exceedsConsecutivePeriods: false,
+                    consecutivePeriodWaived: pcWaived,
+                    seatRequest: seatRequest,
+                    effectiveRole: effectiveRole
                 )
             case .available:
+                var notes: [String] = []
+                if unlockedByWaiver {
+                    notes.append("Liberada por quebra de pré-requisito / carga horária (requer pedido ao departamento).")
+                }
+                if exceedsPc {
+                    notes.append("Excede a janela de períodos consecutivos (pode exigir quebra de PC no Colegiado).")
+                } else if pcWaived {
+                    notes.append("Quebra de períodos consecutivos registrada.")
+                }
+                if seatRequest != .none {
+                    notes.append("Requerimento registrado: \(seatRequest.label).")
+                }
+                if effectiveRole == .waived {
+                    notes.append("Dispensada na adaptação de matriz.")
+                }
                 map[codeUpper] = PlannerCourseCurriculumInfo(
                     gradeStatus: .available,
                     periodLabel: periodLabel,
-                    prereqNote: nil,
-                    missingPrerequisites: [],
-                    workloadHours: course.workloadHours
+                    prereqNote: notes.isEmpty ? nil : notes.joined(separator: " "),
+                    missingPrerequisites: missing,
+                    workloadHours: course.workloadHours,
+                    unlockedByWaiver: unlockedByWaiver,
+                    exceedsConsecutivePeriods: exceedsPc,
+                    consecutivePeriodWaived: pcWaived,
+                    seatRequest: seatRequest,
+                    effectiveRole: effectiveRole
                 )
             case .locked:
-                let missing = DynamicGridEngine.missingPrerequisites(for: course, completedCodes: completed)
-                let missingHours = max(0, course.minHoursRequired - currentCompletedHours)
                 let noteParts: [String] = {
                     var parts: [String] = []
                     if !missing.isEmpty {
@@ -543,6 +619,12 @@ public enum SemesterPlannerEngine {
                     if missingHours > 0 {
                         parts.append("Faltam \(missingHours)h integralizadas")
                     }
+                    if exceedsPc {
+                        parts.append("Excede períodos consecutivos")
+                    }
+                    if seatRequest != .none {
+                        parts.append(seatRequest.label)
+                    }
                     return parts
                 }()
                 let note = noteParts.isEmpty ? "Pré-requisito pendente na Grade Dinâmica." : noteParts.joined(separator: " · ")
@@ -551,7 +633,12 @@ public enum SemesterPlannerEngine {
                     periodLabel: periodLabel,
                     prereqNote: note,
                     missingPrerequisites: missing,
-                    workloadHours: course.workloadHours
+                    workloadHours: course.workloadHours,
+                    unlockedByWaiver: false,
+                    exceedsConsecutivePeriods: exceedsPc,
+                    consecutivePeriodWaived: pcWaived,
+                    seatRequest: seatRequest,
+                    effectiveRole: effectiveRole
                 )
             }
         }
@@ -626,7 +713,7 @@ public enum SemesterPlannerEngine {
         return PlannerScenario(
             id: "plan-principal",
             name: "Plano \(semesterLabel) · Principal",
-            maxHours: 24,
+            maxHours: effectiveWeeklyHoursLimit(for: store),
             items: items,
             blockedSlots: []
         )

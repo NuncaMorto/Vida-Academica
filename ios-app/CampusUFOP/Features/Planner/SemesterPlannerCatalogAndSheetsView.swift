@@ -367,8 +367,18 @@ public struct SemesterPlannerCatalogPaneView: View {
         let curriculumInfo = curriculumMap[course.code.uppercased()]
         let isBlocked = curriculumInfo?.gradeStatus == .blocked
         let isCompleted = curriculumInfo?.gradeStatus == .completed
+        let unlockedByWaiver = curriculumInfo?.unlockedByWaiver ?? false
+        let exceedsPc = curriculumInfo?.exceedsConsecutivePeriods ?? false
+        let pcWaived = curriculumInfo?.consecutivePeriodWaived ?? false
+        let seatRequest = curriculumInfo?.seatRequest ?? .none
+        let effectiveRole = curriculumInfo?.effectiveRole ?? .matrixDefault
         let inConflict = selectedItem != nil && SemesterPlannerEngine.isCourseInConflict(code: course.code, occupancy: occupancy)
         let isExpanded = expandedCourseCode == course.code || slotFilter != nil
+
+        let warningTone = CampusSemanticColors.warning(for: colorScheme)
+        let infoTone = CampusSemanticColors.info(for: colorScheme)
+        let accessibleWarning = CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme)
+        let accessibleInfo = CampusTheme.accessibleTextColor(infoTone, scheme: colorScheme)
 
         let badgeInfo: (text: String, fg: Color, bg: Color, icon: String?) = {
             if isBlocked {
@@ -385,12 +395,18 @@ public struct SemesterPlannerCatalogPaneView: View {
             }
             if let selectedItem {
                 if selectedItem.status == .enrolled {
-                    let tone = CampusSemanticColors.info(for: colorScheme)
-                    return ("Na grade · T\(selectedItem.turmaId)", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), nil)
+                    return ("Na grade · T\(selectedItem.turmaId)", infoTone, infoTone.opacity(colorScheme == .dark ? 0.24 : 0.14), nil)
                 } else {
                     let tone = CampusSemanticColors.success(for: colorScheme)
                     return ("Inclusão · T\(selectedItem.turmaId)", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), nil)
                 }
+            }
+            if unlockedByWaiver {
+                return ("Liberada · Quebra", accessibleWarning, warningTone.opacity(colorScheme == .dark ? 0.24 : 0.14), "key.fill")
+            }
+            if effectiveRole == .waived {
+                let tone = CampusSemanticColors.neutral(for: colorScheme)
+                return ("Dispensada", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), "checkmark.seal")
             }
             let neutral = CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
             return ("Disponível", neutral, CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor), nil)
@@ -399,12 +415,13 @@ public struct SemesterPlannerCatalogPaneView: View {
         let borderOverride: Color? = {
             if inConflict || isBlocked { return CampusSemanticColors.danger(for: colorScheme).opacity(0.65) }
             if let selectedItem {
-                return (selectedItem.status == .enrolled
-                    ? CampusSemanticColors.info(for: colorScheme)
-                    : CampusSemanticColors.success(for: colorScheme)).opacity(0.65)
+                return (selectedItem.status == .enrolled ? infoTone : CampusSemanticColors.success(for: colorScheme)).opacity(0.65)
             }
+            if unlockedByWaiver || exceedsPc { return warningTone.opacity(0.55) }
             return nil
         }()
+
+        let hasExtraTag = exceedsPc || pcWaived || seatRequest != .none || effectiveRole == .facultative
 
         return AccentBarCardContainer(
             accentColor: deptStyle.stripe,
@@ -452,6 +469,22 @@ public struct SemesterPlannerCatalogPaneView: View {
                                 .font(CampusTypography.titleSmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                                 .multilineTextAlignment(.leading)
+
+                            if hasExtraTag {
+                                HStack(spacing: 4) {
+                                    if exceedsPc {
+                                        plannerTagPill(text: "Quebra PC", fg: accessibleWarning, bg: warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                    } else if pcWaived {
+                                        plannerTagPill(text: "PC lib.", fg: accessibleInfo, bg: infoTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                    }
+                                    if seatRequest != .none {
+                                        plannerTagPill(text: seatRequest.label, fg: accessibleInfo, bg: infoTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                    }
+                                    if effectiveRole == .facultative {
+                                        plannerTagPill(text: "Facultativa", fg: CampusTheme.secondaryText(for: colorScheme, highContrast: hc), bg: CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
+                                    }
+                                }
+                            }
                         }
 
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -463,23 +496,37 @@ public struct SemesterPlannerCatalogPaneView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(course.code), \(course.name), \(course.hoursWeek) horas semanais, \(badgeInfo.text)")
+                .accessibilityLabel("\(course.code), \(course.name), \(course.hoursWeek) horas semanais, \(badgeInfo.text)\(exceedsPc ? ", quebra de períodos consecutivos" : "")\(seatRequest != .none ? ", \(seatRequest.label)" : "")")
                 .accessibilityHint(isExpanded ? "Toque para recolher turmas" : "Toque para expandir turmas")
 
                 if isExpanded {
                     Divider()
                         .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
 
-                    if let note = curriculumInfo?.prereqNote, isBlocked || isCompleted {
+                    if let note = curriculumInfo?.prereqNote,
+                       isBlocked || isCompleted || unlockedByWaiver || exceedsPc || pcWaived || seatRequest != .none || effectiveRole == .waived {
+                        let noteColor: Color = {
+                            if isBlocked { return CampusSemanticColors.danger(for: colorScheme) }
+                            if unlockedByWaiver || exceedsPc { return accessibleWarning }
+                            if seatRequest != .none || pcWaived { return accessibleInfo }
+                            return CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
+                        }()
+                        let noteIcon: String = {
+                            if isBlocked { return "lock.fill" }
+                            if isCompleted { return "checkmark.seal.fill" }
+                            if unlockedByWaiver { return "key.fill" }
+                            if exceedsPc { return "exclamationmark.triangle.fill" }
+                            return "info.circle.fill"
+                        }()
                         HStack(alignment: .top, spacing: 6) {
-                            Image(systemName: isBlocked ? "lock.fill" : "checkmark.seal.fill")
+                            Image(systemName: noteIcon)
                                 .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                                .foregroundStyle(isBlocked ? CampusSemanticColors.danger(for: colorScheme) : CampusSemanticColors.neutral(for: colorScheme))
+                                .foregroundStyle(noteColor)
                                 .padding(.top, 2)
                                 .accessibilityHidden(true)
                             Text(note)
                                 .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                                .foregroundStyle(isBlocked ? CampusSemanticColors.danger(for: colorScheme) : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                .foregroundStyle(noteColor)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -497,6 +544,16 @@ public struct SemesterPlannerCatalogPaneView: View {
                 }
             }
         }
+    }
+
+    private func plannerTagPill(text: String, fg: Color, bg: Color) -> some View {
+        Text(text)
+            .font(CampusTheme.font(size: 9.5, weight: .bold, boldBoost: boldBoost))
+            .foregroundStyle(fg)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule(style: .continuous).fill(bg))
     }
 
     private func turmaOptionRow(
@@ -932,6 +989,10 @@ public struct PlannerOptionsSheetView: View {
     public let scenarioName: String
     public let plannedCount: Int
     public let canDeleteScenario: Bool
+    public let defaultWeeklyLimit: Int
+    public let effectiveWeeklyLimit: Int
+    public let courseCode: String
+    public let onUpdateWeeklyHoursLimit: ((Int) -> Void)?
     public let onApplyToStudies: () -> Void
     public let onOpenUpdateOfferings: () -> Void
     public let onCreateScenario: () -> Void
@@ -947,11 +1008,16 @@ public struct PlannerOptionsSheetView: View {
     private var boldBoost: Bool { appearance.accessibility.boldTextBoost }
     private var minTouch: CGFloat { appearance.accessibility.minTouchHeight }
     private var primaryAccent: Color { appearance.accentColor.primary(for: colorScheme) }
+    private var onPrimaryAccent: Color { appearance.accentColor.onPrimary(for: colorScheme) }
 
     public init(
         scenarioName: String,
         plannedCount: Int,
         canDeleteScenario: Bool,
+        defaultWeeklyLimit: Int = 32,
+        effectiveWeeklyLimit: Int = 32,
+        courseCode: String = "",
+        onUpdateWeeklyHoursLimit: ((Int) -> Void)? = nil,
         onApplyToStudies: @escaping () -> Void,
         onOpenUpdateOfferings: @escaping () -> Void,
         onCreateScenario: @escaping () -> Void,
@@ -963,6 +1029,10 @@ public struct PlannerOptionsSheetView: View {
         self.scenarioName = scenarioName
         self.plannedCount = plannedCount
         self.canDeleteScenario = canDeleteScenario
+        self.defaultWeeklyLimit = defaultWeeklyLimit
+        self.effectiveWeeklyLimit = effectiveWeeklyLimit
+        self.courseCode = courseCode
+        self.onUpdateWeeklyHoursLimit = onUpdateWeeklyHoursLimit
         self.onApplyToStudies = onApplyToStudies
         self.onOpenUpdateOfferings = onOpenUpdateOfferings
         self.onCreateScenario = onCreateScenario
@@ -973,6 +1043,9 @@ public struct PlannerOptionsSheetView: View {
     }
 
     public var body: some View {
+        let extraHours = max(0, effectiveWeeklyLimit - defaultWeeklyLimit)
+        let warningTone = CampusSemanticColors.warning(for: colorScheme)
+
         CampusSheetScaffold(
             title: "Opções do Planejador",
             subtitle: scenarioName,
@@ -980,6 +1053,107 @@ public struct PlannerOptionsSheetView: View {
         ) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: CampusSpacing.sm) {
+                    if let onUpdateWeeklyHoursLimit {
+                        CampusSurfaceCard(cornerRadius: CampusRadius.control, padding: CampusSpacing.md) {
+                            VStack(alignment: .leading, spacing: CampusSpacing.xs + 2) {
+                                HStack(spacing: CampusSpacing.xs) {
+                                    Text("LIMITE SEMANAL DE CARGA HORÁRIA")
+                                        .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                                        .accessibilityAddTraits(.isHeader)
+
+                                    Spacer(minLength: 4)
+
+                                    if extraHours > 0 {
+                                        Text("+\(extraHours)h Aumento")
+                                            .font(CampusTheme.tabularFont(size: 10, weight: .bold, boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
+                                    }
+                                }
+
+                                Stepper(
+                                    value: Binding(
+                                        get: { effectiveWeeklyLimit },
+                                        set: { onUpdateWeeklyHoursLimit($0) }
+                                    ),
+                                    in: 4...60,
+                                    step: 2
+                                ) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        let cleanCode = courseCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                                        Text("\(effectiveWeeklyLimit)h semanais")
+                                            .font(CampusTheme.tabularFont(size: 15, weight: .bold, boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                                        Text("Padrão UFOP\(cleanCode.isEmpty ? " do curso" : " (\(cleanCode))"): \(defaultWeeklyLimit)h/sem · sincronizado com a Grade Dinâmica.")
+                                            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                    }
+                                }
+
+                                let limitOptions = DynamicGridRuleSettings.weeklyLimitChipOptions(
+                                    defaultLimit: defaultWeeklyLimit,
+                                    currentLimit: effectiveWeeklyLimit
+                                )
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(limitOptions, id: \.self) { hours in
+                                            let isSelected = effectiveWeeklyLimit == hours
+                                            let chipLabel = hours == defaultWeeklyLimit ? "\(hours)h (padrão)" : "\(hours)h"
+                                            Button {
+                                                onUpdateWeeklyHoursLimit(hours)
+                                            } label: {
+                                                Text(chipLabel)
+                                                    .font(CampusTheme.tabularFont(size: 11.5, weight: .bold, boldBoost: boldBoost))
+                                                    .foregroundStyle(
+                                                        isSelected
+                                                            ? onPrimaryAccent
+                                                            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
+                                                    )
+                                                    .padding(.horizontal, 12)
+                                                    .padding(.vertical, 6)
+                                                    .background(
+                                                        Capsule(style: .continuous)
+                                                            .fill(
+                                                                isSelected
+                                                                    ? primaryAccent
+                                                                    : CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
+                                                            )
+                                                    )
+                                                    .overlay(
+                                                        Capsule(style: .continuous)
+                                                            .strokeBorder(
+                                                                isSelected ? primaryAccent : CampusTheme.cardBorder(for: colorScheme, highContrast: hc),
+                                                                lineWidth: 1
+                                                            )
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                            .minimumTouchTarget(minTouch)
+                                            .accessibilityLabel("Definir limite semanal para \(hours) horas\(hours == defaultWeeklyLimit ? ", padrão do curso" : "")")
+                                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                                        }
+                                    }
+                                }
+
+                                if effectiveWeeklyLimit != defaultWeeklyLimit {
+                                    Button {
+                                        onUpdateWeeklyHoursLimit(defaultWeeklyLimit)
+                                    } label: {
+                                        Text("Restaurar padrão (\(defaultWeeklyLimit)h)")
+                                            .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .minimumTouchTarget(minTouch)
+                                    .accessibilityLabel("Restaurar limite padrão de \(defaultWeeklyLimit) horas semanais")
+                                }
+                            }
+                        }
+                    }
+
                     optionButton(
                         icon: "checkmark.circle.badge.plus",
                         iconColor: CampusSemanticColors.success(for: colorScheme),

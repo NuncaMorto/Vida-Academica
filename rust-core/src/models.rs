@@ -1,5 +1,7 @@
 pub use crate::domain::curriculum_grid::{
-    CurriculumCourseNode, CurriculumCourseState, CurriculumCourseStatus, CurriculumGridSummary,
+    CurriculumConsecutiveWindowInfo, CurriculumCourseException, CurriculumCourseNode,
+    CurriculumCourseRoleOverride, CurriculumCourseState, CurriculumCourseStateV2,
+    CurriculumCourseStatus, CurriculumEvaluationOptions, CurriculumGridSummary,
     CurriculumMatrixSpec, CurriculumMatrixVersionMatch, CurriculumPeriodProgress,
     CurriculumSemesterTerm, CurriculumToggleAction, CurriculumToggleResult,
 };

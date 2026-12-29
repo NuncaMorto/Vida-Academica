@@ -10,14 +10,26 @@ public struct ReleaseNoteEntry: Identifiable, Sendable {
 }
 
 public enum CampusReleaseNotesData {
-    public static let currentVersionString = "1.9.37"
+    public static let currentVersionString = "1.9.38"
 
     public static let versions: [ReleaseNoteEntry] = [
         ReleaseNoteEntry(
-            version: "v1.9.37",
-            title: "Pesquisas da Comunidade & Aviso de Atualização Aprimorado",
+            version: "v1.9.38",
+            title: "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
             badge: "ATUAL",
             isLatest: true,
+            items: [
+                "Quebra de pré-requisito e de carga horária mínima: toque em disciplinas bloqueadas (ou use o menu de contexto na Grade Dinâmica) para liberar por quebra, marcar como concluída sem remoção em cascata e acompanhar quebra de período consecutivo (PC) e abertura de vaga/turma.",
+                "Adaptação de caráter curricular: reclassifique disciplinas entre Obrigatória, Eletiva, Facultativa ou Dispensada após mudanças de matriz, recalculando o progresso da grade automaticamente.",
+                "Regras do Semestre e Planejador integrado: limite semanal UFOP por curso (32h padrão, 24h AUT/PRO, 34h Medicina), aumento de hora-aula isolado por curso, alerta configurável de períodos consecutivos e Checklist do 1º Ajuste sincronizado com o Planejador.",
+                "Polimento visual Rodada 2, enriquecimento de salas em grades de amigos e correção de estabilidade e isolamento Swift 6/Xcode 26."
+            ]
+        ),
+        ReleaseNoteEntry(
+            version: "v1.9.37",
+            title: "Pesquisas da Comunidade & Aviso de Atualização Aprimorado",
+            badge: "ANTERIOR",
+            isLatest: false,
             items: [
                 "Pesquisas da Comunidade com voto anônimo por RA: novo pop-up heads-up flutuante no topo da tela e seção dedicada em Perfil → Pesquisas da Comunidade, usando o mesmo algoritmo SHA-256 local do Android para garantir 1 voto por estudante sem enviar sua matrícula.",
                 "Notificação de atualização no iOS via GitHub Releases: checagem automática ao abrir ou retomar o app, pop-up heads-up no topo com gesto para dispensar, badge persistente na aba Perfil e em Atualizações e botão direto para baixar o .ipa ou abrir a release.",

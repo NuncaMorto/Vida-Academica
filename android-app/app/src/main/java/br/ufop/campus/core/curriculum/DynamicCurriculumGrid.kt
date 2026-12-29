@@ -4,21 +4,32 @@ import br.ufop.campus.core.ffi.AcademicCreReport
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.InMemoryCampusRepository
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
+import br.ufop.campus.core.uniffi.CurriculumConsecutiveWindowInfo
+import br.ufop.campus.core.uniffi.CurriculumCourseException
 import br.ufop.campus.core.uniffi.CurriculumCourseNode
+import br.ufop.campus.core.uniffi.CurriculumCourseRoleOverride
+import br.ufop.campus.core.uniffi.CurriculumCourseStateV2
 import br.ufop.campus.core.uniffi.CurriculumCourseStatus
+import br.ufop.campus.core.uniffi.CurriculumEvaluationOptions
 import br.ufop.campus.core.uniffi.CurriculumGridSummary
 import br.ufop.campus.core.uniffi.CurriculumMatrixSpec
 import br.ufop.campus.core.uniffi.CurriculumSemesterTerm
 import br.ufop.campus.core.uniffi.CurriculumToggleAction
 import br.ufop.campus.core.uniffi.CurriculumToggleResult
+import br.ufop.campus.core.uniffi.curriculumConsecutiveWindowInfo
 import br.ufop.campus.core.uniffi.curriculumCourseStatus
 import br.ufop.campus.core.uniffi.curriculumEvaluateAllStatuses
+import br.ufop.campus.core.uniffi.curriculumEvaluateAllStatusesWithOptions
 import br.ufop.campus.core.uniffi.curriculumParseSemesterTerm
 import br.ufop.campus.core.uniffi.curriculumResolveMatrixVersion
 import br.ufop.campus.core.uniffi.curriculumSanitizeCompleted
+import br.ufop.campus.core.uniffi.curriculumSanitizeCompletedWithOptions
 import br.ufop.campus.core.uniffi.curriculumSearchMatrices
 import br.ufop.campus.core.uniffi.curriculumSummarizeProgress
+import br.ufop.campus.core.uniffi.curriculumSummarizeProgressWithOptions
 import br.ufop.campus.core.uniffi.curriculumToggleCourse
+import br.ufop.campus.core.uniffi.curriculumToggleCourseWithOptions
+import br.ufop.campus.core.uniffi.curriculumUfopDefaultWeeklyHoursLimit
 import br.ufop.campus.core.uniffi.stripDiacriticsLower
 
 /**
@@ -92,11 +103,144 @@ enum class DynamicCourseStatus {
     LOCKED
 }
 
+enum class DynamicCourseRoleOverride(val key: String, val label: String) {
+    MATRIX_DEFAULT("matrix_default", "Padrão"),
+    MANDATORY("mandatory", "Obrigatória"),
+    ELECTIVE("elective", "Eletiva"),
+    FACULTATIVE("facultative", "Facultativa"),
+    WAIVED("waived", "Dispensada");
+
+    companion object {
+        fun fromKey(raw: String?): DynamicCourseRoleOverride {
+            val clean = raw?.trim()?.lowercase() ?: return MATRIX_DEFAULT
+            return entries.firstOrNull { it.key == clean || it.name.lowercase() == clean } ?: MATRIX_DEFAULT
+        }
+    }
+}
+
+enum class DynamicSeatRequestType(val key: String, val label: String) {
+    NONE("none", "Nenhum"),
+    SEAT_OPENING("seat_opening", "Abertura de vaga"),
+    CLASS_OPENING("class_opening", "Abertura de turma");
+
+    companion object {
+        fun fromKey(raw: String?): DynamicSeatRequestType {
+            val clean = raw?.trim()?.lowercase() ?: return NONE
+            return entries.firstOrNull { it.key == clean || it.name.lowercase() == clean } ?: NONE
+        }
+    }
+}
+
+enum class DynamicEnrollmentRequestStatus(val key: String, val label: String) {
+    PLANNED("planned", "Planejado"),
+    SUBMITTED("submitted", "Protocolado"),
+    APPROVED("approved", "Deferido");
+
+    companion object {
+        fun fromKey(raw: String?): DynamicEnrollmentRequestStatus {
+            val clean = raw?.trim()?.lowercase() ?: return PLANNED
+            return entries.firstOrNull { it.key == clean || it.name.lowercase() == clean } ?: PLANNED
+        }
+    }
+}
+
+data class DynamicCourseOverride(
+    val code: String,
+    val prerequisiteWaived: Boolean = false,
+    val consecutivePeriodWaived: Boolean = false,
+    val seatOrClassRequest: DynamicSeatRequestType = DynamicSeatRequestType.NONE,
+    val requestStatus: DynamicEnrollmentRequestStatus = DynamicEnrollmentRequestStatus.PLANNED,
+    val roleOverride: DynamicCourseRoleOverride = DynamicCourseRoleOverride.MATRIX_DEFAULT,
+    val countsAsPrereqWhenWaived: Boolean = true,
+    val note: String = ""
+) {
+    val isDefault: Boolean
+        get() = !prerequisiteWaived &&
+            !consecutivePeriodWaived &&
+            seatOrClassRequest == DynamicSeatRequestType.NONE &&
+            requestStatus == DynamicEnrollmentRequestStatus.PLANNED &&
+            roleOverride == DynamicCourseRoleOverride.MATRIX_DEFAULT &&
+            countsAsPrereqWhenWaived &&
+            note.isBlank()
+
+    val hasActiveRequest: Boolean
+        get() = prerequisiteWaived ||
+            consecutivePeriodWaived ||
+            seatOrClassRequest != DynamicSeatRequestType.NONE
+}
+
+data class DynamicGridRuleSettings(
+    val weeklyHoursLimitOverride: Int? = null,
+    val weeklyHoursIncreaseRequested: Boolean = false,
+    val consecutivePeriodsWindow: Int = 4,
+    val showConsecutivePeriodsAlert: Boolean = true,
+    val weeklyHoursLimitByCourse: Map<String, Int> = emptyMap()
+) {
+    val effectiveConsecutiveWindow: Int
+        get() = if (showConsecutivePeriodsAlert) consecutivePeriodsWindow.coerceIn(1, 12) else 0
+
+    fun effectiveWeeklyLimitFor(courseCode: String, defaultLimit: Int): Int {
+        val key = courseCode.trim().uppercase()
+        if (key.isNotEmpty()) {
+            val saved = weeklyHoursLimitByCourse[key]
+                ?: weeklyHoursLimitByCourse.entries
+                    .firstOrNull { it.key.trim().uppercase() == key }
+                    ?.value
+            if (saved != null && saved > 0) {
+                return saved.coerceIn(8, 60)
+            }
+        }
+        val legacy = weeklyHoursLimitOverride
+        if (weeklyHoursLimitByCourse.isEmpty() && legacy != null && legacy > 0) {
+            return legacy.coerceIn(8, 60)
+        }
+        return defaultLimit
+    }
+
+    fun withWeeklyLimitFor(
+        courseCode: String,
+        limit: Int?,
+        defaultLimit: Int
+    ): DynamicGridRuleSettings {
+        val key = courseCode.trim().uppercase()
+        val nextMap = LinkedHashMap<String, Int>()
+        weeklyHoursLimitByCourse.forEach { (rawKey, rawValue) ->
+            val cleanKey = rawKey.trim().uppercase()
+            if (cleanKey.isNotEmpty() && rawValue > 0) {
+                nextMap[cleanKey] = rawValue.coerceIn(8, 60)
+            }
+        }
+        val normalizedLimit = limit?.coerceIn(8, 60)
+        if (key.isNotEmpty()) {
+            if (normalizedLimit == null || normalizedLimit == defaultLimit) {
+                nextMap.remove(key)
+            } else {
+                nextMap[key] = normalizedLimit
+            }
+        }
+        return copy(
+            weeklyHoursLimitOverride = null,
+            weeklyHoursIncreaseRequested = nextMap.isNotEmpty(),
+            weeklyHoursLimitByCourse = nextMap
+        )
+    }
+}
+
+data class DynamicConsecutiveWindowInfo(
+    val earliestPendingMandatoryPeriod: Int?,
+    val maxRegularPeriod: Int?,
+    val windowSize: Int
+)
+
 data class DynamicCourseEvaluation(
     val code: String,
     val status: DynamicCourseStatus,
     val missingPrerequisites: List<String> = emptyList(),
-    val missingHours: Int = 0
+    val missingHours: Int = 0,
+    val unlockedByWaiver: Boolean = false,
+    val exceedsConsecutivePeriods: Boolean = false,
+    val consecutivePeriodWaived: Boolean = false,
+    val effectiveRole: DynamicCourseRoleOverride = DynamicCourseRoleOverride.MATRIX_DEFAULT
 )
 
 enum class DynamicGridToggleAction {
@@ -1025,11 +1169,202 @@ object DynamicGridEngine {
             .sumOf { it.workloadHours }
     }
 
+    private fun buildEvaluationOptions(
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings
+    ): CurriculumEvaluationOptions {
+        val exceptions = overrides.values
+            .filter { !it.isDefault }
+            .map { ov ->
+                CurriculumCourseException(
+                    code = normalizeCode(ov.code),
+                    prerequisiteWaived = ov.prerequisiteWaived,
+                    consecutivePeriodWaived = ov.consecutivePeriodWaived,
+                    roleOverride = ov.roleOverride.toUniffi(),
+                    countsAsPrereqWhenWaived = ov.countsAsPrereqWhenWaived
+                )
+            }
+        return CurriculumEvaluationOptions(
+            exceptions = exceptions,
+            consecutivePeriodWindow = ruleSettings.effectiveConsecutiveWindow.coerceAtLeast(0).toUInt()
+        )
+    }
+
+    private fun normalizedOverridesMap(
+        overrides: Map<String, DynamicCourseOverride>
+    ): Map<String, DynamicCourseOverride> {
+        if (overrides.isEmpty()) return emptyMap()
+        val map = LinkedHashMap<String, DynamicCourseOverride>(overrides.size)
+        for ((k, v) in overrides) {
+            val key = normalizeCode(v.code.ifBlank { k })
+            if (key.isNotEmpty() && !v.isDefault) {
+                map[key] = v.copy(code = key)
+            }
+        }
+        return map
+    }
+
+    private fun effectiveRoleJvm(
+        course: DynamicCourseNode,
+        overrides: Map<String, DynamicCourseOverride>
+    ): DynamicCourseRoleOverride {
+        val explicit = overrides[normalizeCode(course.code)]?.roleOverride
+        return if (explicit == null || explicit == DynamicCourseRoleOverride.MATRIX_DEFAULT) {
+            if (course.isElective) DynamicCourseRoleOverride.ELECTIVE else DynamicCourseRoleOverride.MANDATORY
+        } else {
+            explicit
+        }
+    }
+
+    private fun isCountedInGridTotals(role: DynamicCourseRoleOverride): Boolean =
+        role != DynamicCourseRoleOverride.FACULTATIVE && role != DynamicCourseRoleOverride.WAIVED
+
+    private fun satisfiedPrereqsJvm(
+        matrix: DynamicCurriculumMatrix,
+        completedUpper: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>
+    ): Set<String> {
+        if (overrides.isEmpty()) return completedUpper
+        val satisfied = HashSet<String>(completedUpper)
+        for (course in matrix.courses) {
+            val codeUpper = normalizeCode(course.code)
+            val ov = overrides[codeUpper]
+            if (ov != null &&
+                ov.roleOverride == DynamicCourseRoleOverride.WAIVED &&
+                ov.countsAsPrereqWhenWaived
+            ) {
+                satisfied.add(codeUpper)
+            }
+        }
+        return satisfied
+    }
+
+    private fun sanitizeCompletedSetJvm(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>
+    ): Set<String> {
+        val normInput = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
+        val valid = LinkedHashSet<String>()
+        for (course in matrix.courses) {
+            val codeUpper = normalizeCode(course.code)
+            if (codeUpper in normInput) {
+                valid.add(codeUpper)
+            }
+        }
+        var didPrune = true
+        while (didPrune) {
+            didPrune = false
+            val currentHours = matrix.courses
+                .filter { normalizeCode(it.code) in valid }
+                .sumOf { it.workloadHours }
+            val satisfied = satisfiedPrereqsJvm(matrix, valid, overrides)
+            for (course in matrix.courses) {
+                val codeUpper = normalizeCode(course.code)
+                if (codeUpper !in valid) continue
+                if (overrides[codeUpper]?.prerequisiteWaived == true) continue
+                val hasMissingPrereq = course.prerequisites.any { normalizeCode(it) !in satisfied }
+                val hoursExcludingSelf = (currentHours - course.workloadHours).coerceAtLeast(0)
+                val lacksHours = course.minHoursRequired > hoursExcludingSelf
+                if (hasMissingPrereq || lacksHours) {
+                    valid.remove(codeUpper)
+                    didPrune = true
+                }
+            }
+        }
+        return valid
+    }
+
+    private fun orderedCodesFromSet(
+        matrix: DynamicCurriculumMatrix,
+        validUpper: Set<String>
+    ): Set<String> {
+        val ordered = LinkedHashSet<String>()
+        for (course in matrix.courses) {
+            if (normalizeCode(course.code) in validUpper) {
+                ordered.add(course.code)
+            }
+        }
+        return ordered
+    }
+
+    private fun earliestPendingMandatoryPeriodJvm(
+        matrix: DynamicCurriculumMatrix,
+        completedUpper: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>
+    ): Int? = matrix.courses
+        .filter { course ->
+            course.period > 0 &&
+                normalizeCode(course.code) !in completedUpper &&
+                effectiveRoleJvm(course, overrides) == DynamicCourseRoleOverride.MANDATORY
+        }
+        .minOfOrNull { it.period }
+
+    fun ufopDefaultWeeklyHoursLimit(courseCode: String, courseName: String): Int {
+        return try {
+            curriculumUfopDefaultWeeklyHoursLimit(courseCode, courseName).toInt()
+        } catch (_: LinkageError) {
+            ufopDefaultWeeklyHoursLimitJvm(courseCode, courseName)
+        }
+    }
+
+    private fun ufopDefaultWeeklyHoursLimitJvm(courseCode: String, courseName: String): Int {
+        val code = courseCode.trim().uppercase()
+        val normName = courseName.trim().lowercase()
+            .replace("ã", "a").replace("á", "a").replace("â", "a").replace("à", "a")
+            .replace("é", "e").replace("ê", "e").replace("í", "i")
+            .replace("ó", "o").replace("ô", "o").replace("õ", "o").replace("ú", "u")
+            .replace("ç", "c")
+            .replace("eng.", "engenharia")
+        if (code == "MED" || normName.trim() == "medicina") return 34
+        if (code == "AUT" ||
+            code == "PRO" ||
+            normName.contains("controle e automacao") ||
+            (normName.contains("engenharia de producao") &&
+                !normName.contains("monlevade") &&
+                !normName.contains("jm"))
+        ) {
+            return 24
+        }
+        return 32
+    }
+
+    fun consecutiveWindowInfo(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride> = emptyMap(),
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ): DynamicConsecutiveWindowInfo {
+        val normOverrides = normalizedOverridesMap(overrides)
+        return try {
+            val info = curriculumConsecutiveWindowInfo(
+                matrix = matrix.toUniffi(),
+                completedCodes = completedCodes.toList(),
+                options = buildEvaluationOptions(normOverrides, ruleSettings)
+            )
+            info.toDomain()
+        } catch (_: LinkageError) {
+            val sanitized = sanitizeCompletedSetJvm(matrix, completedCodes, normOverrides)
+            val earliest = earliestPendingMandatoryPeriodJvm(matrix, sanitized, normOverrides)
+            val window = ruleSettings.effectiveConsecutiveWindow
+            val maxRegular = if (window <= 0) null else earliest?.plus((window - 1).coerceAtLeast(0))
+            DynamicConsecutiveWindowInfo(
+                earliestPendingMandatoryPeriod = earliest,
+                maxRegularPeriod = maxRegular,
+                windowSize = window
+            )
+        }
+    }
+
     fun evaluateAll(
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>
     ): Map<String, DynamicCourseEvaluation> {
-        val states = curriculumEvaluateAllStatuses(matrix.toUniffi(), completedCodes.toList())
+        val states = try {
+            curriculumEvaluateAllStatuses(matrix.toUniffi(), completedCodes.toList())
+        } catch (_: LinkageError) {
+            return evaluateAllWithOptionsJvm(matrix, completedCodes, emptyMap(), DynamicGridRuleSettings(showConsecutivePeriodsAlert = false))
+        }
         val indexed = LinkedHashMap<String, DynamicCourseEvaluation>(states.size)
         for (state in states) {
             val key = normalizeCode(state.code)
@@ -1039,6 +1374,101 @@ object DynamicGridEngine {
                 missingPrerequisites = state.missingPrerequisites,
                 missingHours = state.missingHours.toInt()
             )
+        }
+        return indexed
+    }
+
+    fun evaluateAll(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ): Map<String, DynamicCourseEvaluation> {
+        val normOverrides = normalizedOverridesMap(overrides)
+        return try {
+            val states = curriculumEvaluateAllStatusesWithOptions(
+                matrix = matrix.toUniffi(),
+                completedCodes = completedCodes.toList(),
+                options = buildEvaluationOptions(normOverrides, ruleSettings)
+            )
+            val indexed = LinkedHashMap<String, DynamicCourseEvaluation>(states.size)
+            for (state in states) {
+                val key = normalizeCode(state.code)
+                indexed[key] = state.toDomain()
+            }
+            indexed
+        } catch (_: LinkageError) {
+            evaluateAllWithOptionsJvm(matrix, completedCodes, normOverrides, ruleSettings)
+        }
+    }
+
+    private fun evaluateAllWithOptionsJvm(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings
+    ): Map<String, DynamicCourseEvaluation> {
+        val sanitized = sanitizeCompletedSetJvm(matrix, completedCodes, overrides)
+        val currentHours = matrix.courses
+            .filter { normalizeCode(it.code) in sanitized }
+            .sumOf { it.workloadHours }
+        val satisfied = satisfiedPrereqsJvm(matrix, sanitized, overrides)
+        val earliest = earliestPendingMandatoryPeriodJvm(matrix, sanitized, overrides)
+        val window = ruleSettings.effectiveConsecutiveWindow
+
+        val indexed = LinkedHashMap<String, DynamicCourseEvaluation>(matrix.courses.size)
+        for (course in matrix.courses) {
+            val codeUpper = normalizeCode(course.code)
+            val ov = overrides[codeUpper]
+            val role = effectiveRoleJvm(course, overrides)
+            val prereqWaived = ov?.prerequisiteWaived == true
+            val pcWaived = ov?.consecutivePeriodWaived == true
+            val isCompleted = codeUpper in sanitized
+            val missingPrereqs = course.prerequisites.filter { normalizeCode(it) !in satisfied }
+            val hoursForCheck = if (isCompleted) (currentHours - course.workloadHours).coerceAtLeast(0) else currentHours
+            val missingHours = (course.minHoursRequired - hoursForCheck).coerceAtLeast(0)
+            val hasUnmet = missingPrereqs.isNotEmpty() || missingHours > 0
+            val exceedsPc = window > 0 &&
+                course.period > 0 &&
+                !isCompleted &&
+                role != DynamicCourseRoleOverride.WAIVED &&
+                !pcWaived &&
+                earliest != null &&
+                course.period >= earliest + window
+
+            val eval = when {
+                isCompleted -> DynamicCourseEvaluation(
+                    code = course.code,
+                    status = DynamicCourseStatus.COMPLETED,
+                    missingPrerequisites = missingPrereqs,
+                    missingHours = missingHours,
+                    unlockedByWaiver = prereqWaived && hasUnmet,
+                    exceedsConsecutivePeriods = false,
+                    consecutivePeriodWaived = pcWaived,
+                    effectiveRole = role
+                )
+                role == DynamicCourseRoleOverride.WAIVED -> DynamicCourseEvaluation(
+                    code = course.code,
+                    status = DynamicCourseStatus.AVAILABLE,
+                    missingPrerequisites = missingPrereqs,
+                    missingHours = missingHours,
+                    unlockedByWaiver = false,
+                    exceedsConsecutivePeriods = false,
+                    consecutivePeriodWaived = pcWaived,
+                    effectiveRole = role
+                )
+                else -> DynamicCourseEvaluation(
+                    code = course.code,
+                    status = if (!hasUnmet || prereqWaived) DynamicCourseStatus.AVAILABLE else DynamicCourseStatus.LOCKED,
+                    missingPrerequisites = missingPrereqs,
+                    missingHours = missingHours,
+                    unlockedByWaiver = prereqWaived && hasUnmet,
+                    exceedsConsecutivePeriods = exceedsPc,
+                    consecutivePeriodWaived = pcWaived,
+                    effectiveRole = role
+                )
+            }
+            indexed[codeUpper] = eval
         }
         return indexed
     }
@@ -1056,36 +1486,171 @@ object DynamicGridEngine {
         matrix: DynamicCurriculumMatrix,
         courseCode: String,
         completedCodes: Set<String>
-    ): DynamicCourseStatus = curriculumCourseStatus(
-        matrix = matrix.toUniffi(),
-        courseCode = courseCode,
-        completedCodes = completedCodes.toList()
-    ).toDomain()
+    ): DynamicCourseStatus = try {
+        curriculumCourseStatus(
+            matrix = matrix.toUniffi(),
+            courseCode = courseCode,
+            completedCodes = completedCodes.toList()
+        ).toDomain()
+    } catch (_: LinkageError) {
+        evaluateAll(matrix, completedCodes)[normalizeCode(courseCode)]?.status ?: DynamicCourseStatus.LOCKED
+    }
 
     fun sanitizeCompleted(
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>
-    ): Set<String> = curriculumSanitizeCompleted(
-        matrix = matrix.toUniffi(),
-        completedCodes = completedCodes.toList()
-    ).toCollection(LinkedHashSet())
+    ): Set<String> = try {
+        curriculumSanitizeCompleted(
+            matrix = matrix.toUniffi(),
+            completedCodes = completedCodes.toList()
+        ).toCollection(LinkedHashSet())
+    } catch (_: LinkageError) {
+        orderedCodesFromSet(matrix, sanitizeCompletedSetJvm(matrix, completedCodes, emptyMap()))
+    }
+
+    fun sanitizeCompleted(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ): Set<String> {
+        val normOverrides = normalizedOverridesMap(overrides)
+        return try {
+            curriculumSanitizeCompletedWithOptions(
+                matrix = matrix.toUniffi(),
+                completedCodes = completedCodes.toList(),
+                options = buildEvaluationOptions(normOverrides, ruleSettings)
+            ).toCollection(LinkedHashSet())
+        } catch (_: LinkageError) {
+            orderedCodesFromSet(matrix, sanitizeCompletedSetJvm(matrix, completedCodes, normOverrides))
+        }
+    }
 
     fun toggleCourse(
         matrix: DynamicCurriculumMatrix,
         courseCode: String,
         currentCompleted: Set<String>
-    ): DynamicGridToggleResult = curriculumToggleCourse(
-        matrix = matrix.toUniffi(),
-        courseCode = courseCode,
-        completedCodes = currentCompleted.toList()
-    ).toDomain()
+    ): DynamicGridToggleResult = try {
+        curriculumToggleCourse(
+            matrix = matrix.toUniffi(),
+            courseCode = courseCode,
+            completedCodes = currentCompleted.toList()
+        ).toDomain()
+    } catch (_: LinkageError) {
+        toggleCourseWithOptionsJvm(matrix, courseCode, currentCompleted, emptyMap())
+    }
+
+    fun toggleCourse(
+        matrix: DynamicCurriculumMatrix,
+        courseCode: String,
+        currentCompleted: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ): DynamicGridToggleResult {
+        val normOverrides = normalizedOverridesMap(overrides)
+        return try {
+            curriculumToggleCourseWithOptions(
+                matrix = matrix.toUniffi(),
+                courseCode = courseCode,
+                completedCodes = currentCompleted.toList(),
+                options = buildEvaluationOptions(normOverrides, ruleSettings)
+            ).toDomain()
+        } catch (_: LinkageError) {
+            toggleCourseWithOptionsJvm(matrix, courseCode, currentCompleted, normOverrides)
+        }
+    }
+
+    private fun toggleCourseWithOptionsJvm(
+        matrix: DynamicCurriculumMatrix,
+        courseCode: String,
+        currentCompleted: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>
+    ): DynamicGridToggleResult {
+        val cleanCode = normalizeCode(courseCode)
+        val sanitized = sanitizeCompletedSetJvm(matrix, currentCompleted, overrides)
+        val course = matrix.courses.firstOrNull { normalizeCode(it.code) == cleanCode }
+            ?: return DynamicGridToggleResult(
+                updatedCompletedCodes = orderedCodesFromSet(matrix, sanitized),
+                action = DynamicGridToggleAction.NO_CHANGE,
+                affectedCode = cleanCode
+            )
+        val courseUpper = normalizeCode(course.code)
+        if (courseUpper in sanitized) {
+            val remaining = LinkedHashSet(sanitized)
+            remaining.remove(courseUpper)
+            val cascade = HashSet<String>()
+            var didRemove = true
+            while (didRemove) {
+                didRemove = false
+                val currentHours = matrix.courses
+                    .filter { normalizeCode(it.code) in remaining }
+                    .sumOf { it.workloadHours }
+                val satisfied = satisfiedPrereqsJvm(matrix, remaining, overrides)
+                for (candidate in matrix.courses) {
+                    val candUpper = normalizeCode(candidate.code)
+                    if (candUpper !in remaining || overrides[candUpper]?.prerequisiteWaived == true) continue
+                    val missingPrereq = candidate.prerequisites.any { normalizeCode(it) !in satisfied }
+                    val hoursExcludingSelf = (currentHours - candidate.workloadHours).coerceAtLeast(0)
+                    val lacksHours = candidate.minHoursRequired > hoursExcludingSelf
+                    if (missingPrereq || lacksHours) {
+                        remaining.remove(candUpper)
+                        cascade.add(candUpper)
+                        didRemove = true
+                    }
+                }
+            }
+            val orderedCascade = matrix.courses
+                .filter { normalizeCode(it.code) in cascade }
+                .map { it.code }
+                .sorted()
+            return DynamicGridToggleResult(
+                updatedCompletedCodes = orderedCodesFromSet(matrix, remaining),
+                action = DynamicGridToggleAction.UNMARKED_WITH_CASCADE,
+                affectedCode = course.code,
+                cascadeRemovedCodes = orderedCascade
+            )
+        }
+
+        val satisfied = satisfiedPrereqsJvm(matrix, sanitized, overrides)
+        val missingPrereqs = course.prerequisites.filter { normalizeCode(it) !in satisfied }
+        val currentHours = matrix.courses
+            .filter { normalizeCode(it.code) in sanitized }
+            .sumOf { it.workloadHours }
+        val missingHours = (course.minHoursRequired - currentHours).coerceAtLeast(0)
+        val waived = overrides[courseUpper]?.prerequisiteWaived == true
+
+        if ((missingPrereqs.isNotEmpty() || missingHours > 0) && !waived) {
+            return DynamicGridToggleResult(
+                updatedCompletedCodes = orderedCodesFromSet(matrix, sanitized),
+                action = DynamicGridToggleAction.BLOCKED_BY_PREREQUISITES,
+                affectedCode = course.code,
+                missingPrerequisites = missingPrereqs,
+                missingHours = missingHours
+            )
+        }
+
+        val updated = LinkedHashSet(sanitized)
+        updated.add(courseUpper)
+        return DynamicGridToggleResult(
+            updatedCompletedCodes = orderedCodesFromSet(matrix, updated),
+            action = DynamicGridToggleAction.MARKED_COMPLETED,
+            affectedCode = course.code
+        )
+    }
 
     fun completePeriod(
         matrix: DynamicCurriculumMatrix,
         period: Int,
-        currentCompleted: Set<String>
+        currentCompleted: Set<String>,
+        overrides: Map<String, DynamicCourseOverride> = emptyMap(),
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
     ): DynamicGridPeriodCompletionResult {
-        val sanitizedInitial = sanitizeCompleted(matrix, currentCompleted)
+        val normOverrides = normalizedOverridesMap(overrides)
+        val sanitizedInitial = if (normOverrides.isEmpty()) {
+            sanitizeCompleted(matrix, currentCompleted)
+        } else {
+            sanitizeCompleted(matrix, currentCompleted, normOverrides, ruleSettings)
+        }
         val periodCourses = matrix.courses.filter { it.period == period }
         if (periodCourses.isEmpty()) {
             return DynamicGridPeriodCompletionResult(
@@ -1106,12 +1671,16 @@ object DynamicGridEngine {
         while (progressed) {
             progressed = false
             val currentHours = completedHours(matrix, workingCompleted)
+            val satisfied = satisfiedPrereqsJvm(matrix, workingNormalized, normOverrides)
             for (course in periodCourses) {
                 val normalizedCode = normalizeCode(course.code)
                 if (normalizedCode in workingNormalized) continue
-                val prereqsSatisfied = course.prerequisites.all { normalizeCode(it) in workingNormalized }
+                val ov = normOverrides[normalizedCode]
+                if (ov?.roleOverride == DynamicCourseRoleOverride.WAIVED) continue
+                val waived = ov?.prerequisiteWaived == true
+                val prereqsSatisfied = course.prerequisites.all { normalizeCode(it) in satisfied }
                 val hoursSatisfied = currentHours >= course.minHoursRequired
-                if (prereqsSatisfied && hoursSatisfied) {
+                if (waived || (prereqsSatisfied && hoursSatisfied)) {
                     workingCompleted.add(normalizedCode)
                     workingNormalized.add(normalizedCode)
                     newlyCompletedNormalized.add(normalizedCode)
@@ -1127,7 +1696,10 @@ object DynamicGridEngine {
             .filter { normalizeCode(it.code) in newlyCompletedNormalized }
             .map { normalizeCode(it.code) }
         val blockedCodes = periodCourses
-            .filter { normalizeCode(it.code) !in workingNormalized }
+            .filter {
+                val code = normalizeCode(it.code)
+                code !in workingNormalized && normOverrides[code]?.roleOverride != DynamicCourseRoleOverride.WAIVED
+            }
             .map { normalizeCode(it.code) }
 
         return DynamicGridPeriodCompletionResult(
@@ -1143,11 +1715,73 @@ object DynamicGridEngine {
         matrix: DynamicCurriculumMatrix,
         completedCodes: Set<String>,
         alreadySanitized: Boolean = false
-    ): DynamicGridSummary = curriculumSummarizeProgress(
-        matrix = matrix.toUniffi(),
-        completedCodes = completedCodes.toList(),
-        alreadySanitized = alreadySanitized
-    ).toDomain()
+    ): DynamicGridSummary = try {
+        curriculumSummarizeProgress(
+            matrix = matrix.toUniffi(),
+            completedCodes = completedCodes.toList(),
+            alreadySanitized = alreadySanitized
+        ).toDomain()
+    } catch (_: LinkageError) {
+        summarizeWithOptionsJvm(matrix, completedCodes, emptyMap(), alreadySanitized)
+    }
+
+    fun summarize(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings(),
+        alreadySanitized: Boolean = false
+    ): DynamicGridSummary {
+        val normOverrides = normalizedOverridesMap(overrides)
+        return try {
+            curriculumSummarizeProgressWithOptions(
+                matrix = matrix.toUniffi(),
+                completedCodes = completedCodes.toList(),
+                options = buildEvaluationOptions(normOverrides, ruleSettings),
+                alreadySanitized = alreadySanitized
+            ).toDomain()
+        } catch (_: LinkageError) {
+            summarizeWithOptionsJvm(matrix, completedCodes, normOverrides, alreadySanitized)
+        }
+    }
+
+    private fun summarizeWithOptionsJvm(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: Map<String, DynamicCourseOverride>,
+        alreadySanitized: Boolean
+    ): DynamicGridSummary {
+        val validUpper = if (alreadySanitized) {
+            val norm = completedCodes.mapTo(HashSet()) { normalizeCode(it) }
+            matrix.courses.map { normalizeCode(it.code) }.filter { it in norm }.toSet()
+        } else {
+            sanitizeCompletedSetJvm(matrix, completedCodes, overrides)
+        }
+        var completedHours = 0
+        var totalGridHours = 0
+        var completedCount = 0
+        var totalCount = 0
+        for (course in matrix.courses) {
+            val role = effectiveRoleJvm(course, overrides)
+            if (!isCountedInGridTotals(role)) continue
+            totalGridHours += course.workloadHours
+            totalCount += 1
+            if (normalizeCode(course.code) in validUpper) {
+                completedHours += course.workloadHours
+                completedCount += 1
+            }
+        }
+        val pct = if (totalGridHours == 0) 0 else {
+            Math.round((completedHours * 100.0) / totalGridHours.toDouble()).toInt().coerceIn(0, 100)
+        }
+        return DynamicGridSummary(
+            completedHours = completedHours,
+            totalGridHours = totalGridHours,
+            completionPercent = pct,
+            completedCount = completedCount,
+            totalCount = totalCount
+        )
+    }
 }
 
 private fun DynamicSemesterTerm.toUniffi(): CurriculumSemesterTerm = CurriculumSemesterTerm(
@@ -1214,4 +1848,37 @@ private fun CurriculumGridSummary.toDomain(): DynamicGridSummary = DynamicGridSu
     completionPercent = completionPercent.toInt(),
     completedCount = completedCount.toInt(),
     totalCount = totalCount.toInt()
+)
+
+private fun DynamicCourseRoleOverride.toUniffi(): CurriculumCourseRoleOverride = when (this) {
+    DynamicCourseRoleOverride.MATRIX_DEFAULT -> CurriculumCourseRoleOverride.MATRIX_DEFAULT
+    DynamicCourseRoleOverride.MANDATORY -> CurriculumCourseRoleOverride.MANDATORY
+    DynamicCourseRoleOverride.ELECTIVE -> CurriculumCourseRoleOverride.ELECTIVE
+    DynamicCourseRoleOverride.FACULTATIVE -> CurriculumCourseRoleOverride.FACULTATIVE
+    DynamicCourseRoleOverride.WAIVED -> CurriculumCourseRoleOverride.WAIVED
+}
+
+private fun CurriculumCourseRoleOverride.toDomain(): DynamicCourseRoleOverride = when (this) {
+    CurriculumCourseRoleOverride.MATRIX_DEFAULT -> DynamicCourseRoleOverride.MATRIX_DEFAULT
+    CurriculumCourseRoleOverride.MANDATORY -> DynamicCourseRoleOverride.MANDATORY
+    CurriculumCourseRoleOverride.ELECTIVE -> DynamicCourseRoleOverride.ELECTIVE
+    CurriculumCourseRoleOverride.FACULTATIVE -> DynamicCourseRoleOverride.FACULTATIVE
+    CurriculumCourseRoleOverride.WAIVED -> DynamicCourseRoleOverride.WAIVED
+}
+
+private fun CurriculumCourseStateV2.toDomain(): DynamicCourseEvaluation = DynamicCourseEvaluation(
+    code = code,
+    status = status.toDomain(),
+    missingPrerequisites = missingPrerequisites,
+    missingHours = missingHours.toInt(),
+    unlockedByWaiver = unlockedByWaiver,
+    exceedsConsecutivePeriods = exceedsConsecutivePeriods,
+    consecutivePeriodWaived = consecutivePeriodWaived,
+    effectiveRole = effectiveRole.toDomain()
+)
+
+private fun CurriculumConsecutiveWindowInfo.toDomain(): DynamicConsecutiveWindowInfo = DynamicConsecutiveWindowInfo(
+    earliestPendingMandatoryPeriod = earliestPendingMandatoryPeriod?.toInt(),
+    maxRegularPeriod = maxRegularPeriod?.toInt(),
+    windowSize = windowSize.toInt()
 )

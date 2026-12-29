@@ -1,5 +1,7 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -336,6 +338,89 @@ internal fun InMemoryCampusRepository.getDynamicGridAllCompletedImpl(): Map<Stri
         snapshot
     }
 
+internal fun InMemoryCampusRepository.getDynamicGridCourseOverridesImpl(
+    matrixId: String
+): Map<String, DynamicCourseOverride> = synchronized(lock) {
+    val cleanMatrixId = matrixId.trim()
+    if (cleanMatrixId.isEmpty()) return@synchronized emptyMap()
+    val exact = dynamicGridOverridesByMatrix[cleanMatrixId]
+        ?: dynamicGridOverridesByMatrix.entries
+            .firstOrNull { it.key.trim().equals(cleanMatrixId, ignoreCase = true) }
+            ?.value
+        ?: return@synchronized emptyMap()
+    LinkedHashMap(exact)
+}
+
+internal fun InMemoryCampusRepository.saveDynamicGridCourseOverrideImpl(
+    matrixId: String,
+    override: DynamicCourseOverride
+) = synchronized(lock) {
+    val cleanMatrixId = matrixId.trim()
+    val cleanCode = override.code.trim().uppercase()
+    if (cleanMatrixId.isEmpty() || cleanCode.isEmpty()) return@synchronized
+    val normalizedOverride = override.copy(
+        code = cleanCode,
+        note = override.note.trim()
+    )
+    var mutated = false
+    if (normalizedOverride.isDefault) {
+        val existingMap = dynamicGridOverridesByMatrix[cleanMatrixId]
+        if (existingMap != null && existingMap.remove(cleanCode) != null) {
+            mutated = true
+            if (existingMap.isEmpty()) {
+                dynamicGridOverridesByMatrix.remove(cleanMatrixId)
+            }
+        }
+    } else {
+        val map = dynamicGridOverridesByMatrix.getOrPut(cleanMatrixId) { linkedMapOf() }
+        if (map[cleanCode] != normalizedOverride) {
+            map[cleanCode] = normalizedOverride
+            mutated = true
+        }
+    }
+    if (!mutated) return@synchronized
+    persistStateLocked()
+    onMutation?.invoke()
+}
+
+internal fun InMemoryCampusRepository.clearDynamicGridCourseOverridesImpl(
+    matrixId: String
+) = synchronized(lock) {
+    val cleanMatrixId = matrixId.trim()
+    if (cleanMatrixId.isEmpty()) return@synchronized
+    val keysToRemove = dynamicGridOverridesByMatrix.keys.filter {
+        it.trim().equals(cleanMatrixId, ignoreCase = true)
+    }
+    if (keysToRemove.isEmpty()) return@synchronized
+    keysToRemove.forEach { dynamicGridOverridesByMatrix.remove(it) }
+    persistStateLocked()
+    onMutation?.invoke()
+}
+
+internal fun InMemoryCampusRepository.getDynamicGridRuleSettingsImpl(): DynamicGridRuleSettings =
+    synchronized(lock) { dynamicGridRuleSettings }
+
+internal fun InMemoryCampusRepository.saveDynamicGridRuleSettingsImpl(
+    settings: DynamicGridRuleSettings
+) = synchronized(lock) {
+    val normalizedByCourse = linkedMapOf<String, Int>()
+    settings.weeklyHoursLimitByCourse.forEach { (rawCode, rawLimit) ->
+        val cleanCode = rawCode.trim().uppercase()
+        if (cleanCode.isNotEmpty() && rawLimit > 0) {
+            normalizedByCourse[cleanCode] = rawLimit.coerceIn(8, 60)
+        }
+    }
+    val normalized = settings.copy(
+        weeklyHoursLimitOverride = settings.weeklyHoursLimitOverride?.coerceIn(8, 60),
+        consecutivePeriodsWindow = settings.consecutivePeriodsWindow.coerceIn(1, 12),
+        weeklyHoursLimitByCourse = normalizedByCourse
+    )
+    if (dynamicGridRuleSettings == normalized) return@synchronized
+    dynamicGridRuleSettings = normalized
+    persistStateLocked()
+    onMutation?.invoke()
+}
+
 internal fun InMemoryCampusRepository.getExportFolderConfigImpl(): ExportFolderConfig =
     synchronized(lock) {
         ExportFolderConfig(
@@ -479,7 +564,7 @@ internal fun InMemoryCampusRepository.importFriendScheduleJsonImpl(
         it.friendName.equals(cleanName, ignoreCase = true) && it.semester == semester
     }
     generatedIdCounter += 1L
-    val entry = InMemoryCampusRepository.FriendScheduleEntry(
+    val rawEntry = InMemoryCampusRepository.FriendScheduleEntry(
         id = "friend_$generatedIdCounter",
         friendName = cleanName,
         courseName = courseName,
@@ -488,6 +573,12 @@ internal fun InMemoryCampusRepository.importFriendScheduleJsonImpl(
         courses = parsedCourses,
         slots = parsedSlots
     )
+    val activeAllocIndex = roomAllocationIndex?.takeIf { it.semester == semester }
+    val entry = if (activeAllocIndex != null) {
+        enrichFriendScheduleEntry(rawEntry, activeAllocIndex).first
+    } else {
+        rawEntry
+    }
     friendSchedules.add(entry)
     persistStateLocked()
     toFriendScheduleInfoLocked(entry)

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.curriculum.DynamicCourseEvaluation
 import br.ufop.campus.core.curriculum.DynamicCourseNode
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
 import br.ufop.campus.core.curriculum.DynamicCourseStatus
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.ui.theme.CampusCardRadius
@@ -69,12 +70,14 @@ internal fun DynamicGridScrollableBoard(
     completedCodes: Set<String>,
     enrolledCodes: Set<String> = emptySet(),
     courseEvaluations: Map<String, DynamicCourseEvaluation>,
+    courseOverrides: Map<String, DynamicCourseOverride> = emptyMap(),
     isHorizontal: Boolean,
     isDark: Boolean,
     highContrast: Boolean,
     fontScaleMultiplier: Float,
     bottomContentPadding: Dp,
     onCourseClick: (DynamicCourseNode) -> Unit,
+    onCourseLongClick: (DynamicCourseNode) -> Unit = {},
     onPeriodClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -227,6 +230,7 @@ internal fun DynamicGridScrollableBoard(
                                         ""
                                     }
                                     val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
+                                    val courseLongClick = remember(course.code, onCourseLongClick) { { onCourseLongClick(course) } }
                                     DynamicCourseCard(
                                         course = course,
                                         status = status,
@@ -235,6 +239,10 @@ internal fun DynamicGridScrollableBoard(
                                         highContrast = highContrast,
                                         fontScaleMultiplier = fontScaleMultiplier,
                                         isEnrolled = upperCode in enrolledCodes,
+                                        unlockedByWaiver = evaluation?.unlockedByWaiver ?: false,
+                                        exceedsConsecutivePeriods = evaluation?.exceedsConsecutivePeriods ?: false,
+                                        consecutivePeriodWaived = evaluation?.consecutivePeriodWaived ?: false,
+                                        courseOverride = courseOverrides[upperCode],
                                         modifier = Modifier.onGloballyPositioned { coords ->
                                             val root = boardCoordinates
                                             if (root != null && root.isAttached && coords.isAttached) {
@@ -250,6 +258,7 @@ internal fun DynamicGridScrollableBoard(
                                                 }
                                             }
                                         },
+                                        onLongClick = courseLongClick,
                                         onClick = courseClick
                                     )
                                 }
@@ -317,6 +326,7 @@ internal fun DynamicGridScrollableBoard(
                                             ""
                                         }
                                         val courseClick = remember(course.code, onCourseClick) { { onCourseClick(course) } }
+                                        val courseLongClick = remember(course.code, onCourseLongClick) { { onCourseLongClick(course) } }
                                         DynamicCourseCard(
                                             course = course,
                                             status = status,
@@ -325,6 +335,11 @@ internal fun DynamicGridScrollableBoard(
                                             highContrast = highContrast,
                                             fontScaleMultiplier = fontScaleMultiplier,
                                             isEnrolled = upperCode in enrolledCodes,
+                                            unlockedByWaiver = evaluation?.unlockedByWaiver ?: false,
+                                            exceedsConsecutivePeriods = evaluation?.exceedsConsecutivePeriods ?: false,
+                                            consecutivePeriodWaived = evaluation?.consecutivePeriodWaived ?: false,
+                                            courseOverride = courseOverrides[upperCode],
+                                            onLongClick = courseLongClick,
                                             onClick = courseClick
                                         )
                                     }

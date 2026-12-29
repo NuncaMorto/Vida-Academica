@@ -65,6 +65,8 @@ public final class CampusStore {
     public var isEadByCourseId: [String: Bool] = [:]
     public var turmaByCourseId: [String: String] = [:]
     public var dynamicGridCompletedByMatrix: [String: [String]] = [:]
+    public var dynamicGridOverridesByMatrix: [String: [String: DynamicCourseOverride]] = [:]
+    public var dynamicGridRuleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
     public var selectedCurriculumVersionsByCourse: [String: String] = [:]
     public var attendanceIndicatorStyle: String = "BADGE"
     public var notificationPreferences: NotificationPreferences = NotificationPreferences()

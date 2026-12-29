@@ -6,8 +6,9 @@ import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,11 +38,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -49,7 +56,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.curriculum.DynamicCourseNode
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicCourseRoleOverride
 import br.ufop.campus.core.curriculum.DynamicCourseStatus
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.ui.theme.DarkDepartmentBlueText
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
 import br.ufop.campus.ui.theme.DarkTextPrimary
@@ -252,6 +262,7 @@ internal fun resolveDynamicCourseA11yCopy(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DynamicCourseCard(
     course: DynamicCourseNode,
@@ -261,15 +272,52 @@ internal fun DynamicCourseCard(
     highContrast: Boolean,
     fontScaleMultiplier: Float,
     isEnrolled: Boolean = false,
+    unlockedByWaiver: Boolean = false,
+    exceedsConsecutivePeriods: Boolean = false,
+    consecutivePeriodWaived: Boolean = false,
+    courseOverride: DynamicCourseOverride? = null,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val palette = dynamicCardPaletteFor(
-        status = status,
-        isEnrolled = isEnrolled,
+    val isWaivedRole = courseOverride?.roleOverride == DynamicCourseRoleOverride.WAIVED
+    val basePalette = dynamicCardPaletteFor(
+        status = if (isWaivedRole && status != DynamicCourseStatus.COMPLETED) DynamicCourseStatus.AVAILABLE else status,
+        isEnrolled = isEnrolled && !isWaivedRole,
         isDark = isDark,
         highContrast = highContrast
     )
+    val palette = if (isWaivedRole && status != DynamicCourseStatus.COMPLETED) {
+        basePalette.copy(
+            container = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (isDark) 0.72f else 0.82f),
+            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+            titleColor = basePalette.titleColor.copy(alpha = 0.82f)
+        )
+    } else {
+        basePalette
+    }
+    val (amberText, amberBg) = amberBadgeColors(isDark)
+    val (slateText, slateBg) = slateBlueBadgeColors(isDark)
+
+    val showWaiverBadge = unlockedByWaiver || courseOverride?.prerequisiteWaived == true
+    val waiverLabel = if (course.minHoursRequired > 0) "Quebra CH" else "Quebra"
+    val showPcBadge = exceedsConsecutivePeriods || consecutivePeriodWaived || courseOverride?.consecutivePeriodWaived == true
+    val pcLabel = if (consecutivePeriodWaived || courseOverride?.consecutivePeriodWaived == true) "Quebra PC" else "PC"
+    val seatRequest = courseOverride?.seatOrClassRequest ?: DynamicSeatRequestType.NONE
+    val seatLabel = when (seatRequest) {
+        DynamicSeatRequestType.SEAT_OPENING -> "Vaga"
+        DynamicSeatRequestType.CLASS_OPENING -> "Turma"
+        DynamicSeatRequestType.NONE -> null
+    }
+    val roleBadgeLabel = when (courseOverride?.roleOverride) {
+        DynamicCourseRoleOverride.MANDATORY -> "Obrig.*"
+        DynamicCourseRoleOverride.ELECTIVE -> "Eletiva*"
+        DynamicCourseRoleOverride.FACULTATIVE -> "Facultativa"
+        DynamicCourseRoleOverride.WAIVED -> "Dispensada"
+        else -> null
+    }
+    val hasExtraBadges = showWaiverBadge || showPcBadge || seatLabel != null || roleBadgeLabel != null
+
     val a11yCopy = resolveDynamicCourseA11yCopy(
         code = course.code,
         status = status,
@@ -277,13 +325,19 @@ internal fun DynamicCourseCard(
         missingPrerequisitesText = missingPrerequisitesText
     )
     val electiveText = if (course.isElective) ", eletiva" else ""
+    val badgeSummaryText = buildList {
+        if (showWaiverBadge) add(waiverLabel)
+        if (showPcBadge) add(pcLabel)
+        if (seatLabel != null) add("Pedido de $seatLabel")
+        if (roleBadgeLabel != null) add(roleBadgeLabel)
+    }.joinToString(", ").let { if (it.isNotEmpty()) ". $it" else "" }
     val a11yDescription =
-        "${course.code}, ${course.name}, ${course.workloadHours} horas, ${course.period}º período$electiveText. ${a11yCopy.statusDescription}"
+        "${course.code}, ${course.name}, ${course.workloadHours} horas, ${course.period}º período$electiveText$badgeSummaryText. ${a11yCopy.statusDescription}"
     val clickActionLabel = a11yCopy.clickActionLabel
 
     val cardShape = RoundedCornerShape(14.dp)
     val systemFontScale = LocalDensity.current.fontScale
-    val sizeModifier = if (shouldRelaxDynamicCardHeight(fontScaleMultiplier, systemFontScale)) {
+    val sizeModifier = if (hasExtraBadges || shouldRelaxDynamicCardHeight(fontScaleMultiplier, systemFontScale)) {
         Modifier
             .width(176.dp)
             .heightIn(min = 74.dp)
@@ -304,13 +358,35 @@ internal fun DynamicCourseCard(
         animationSpec = CampusMotion.standardTween(reduceMotion),
         label = "DynamicCourseCardBorder"
     )
+    val dashedBorderModifier = if (isWaivedRole && status != DynamicCourseStatus.COMPLETED) {
+        val dashColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        Modifier.drawWithContent {
+            drawContent()
+            drawRoundRect(
+                color = dashColor,
+                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                style = Stroke(
+                    width = 1.2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f)
+                )
+            )
+        }
+    } else {
+        Modifier
+    }
 
     Surface(
         modifier = modifier
             .then(sizeModifier)
             .minimumInteractiveComponentSize()
             .clip(cardShape)
-            .clickable(onClickLabel = clickActionLabel, onClick = onClick)
+            .then(dashedBorderModifier)
+            .combinedClickable(
+                onClickLabel = clickActionLabel,
+                onClick = onClick,
+                onLongClickLabel = "Detalhes e requerimentos de ${course.code}",
+                onLongClick = onLongClick
+            )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = a11yDescription
@@ -318,19 +394,29 @@ internal fun DynamicCourseCard(
                     onClick()
                     true
                 }
+                if (onLongClick != null) {
+                    onLongClick(label = "Detalhes e requerimentos de ${course.code}") {
+                        onLongClick()
+                        true
+                    }
+                }
             },
         shape = cardShape,
         color = animatedContainer,
-        border = BorderStroke(
-            width = if (isEnrolled || status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp,
-            color = animatedBorder
-        )
+        border = if (isWaivedRole && status != DynamicCourseStatus.COMPLETED) {
+            null
+        } else {
+            BorderStroke(
+                width = if (isEnrolled || status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp,
+                color = animatedBorder
+            )
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 13.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(if (hasExtraBadges) 5.dp else 2.dp, Alignment.CenterVertically)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -356,7 +442,7 @@ internal fun DynamicCourseCard(
                         maxLines = 1,
                         softWrap = false
                     )
-                    if (status == DynamicCourseStatus.LOCKED) {
+                    if (status == DynamicCourseStatus.LOCKED && !showWaiverBadge) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
@@ -366,7 +452,14 @@ internal fun DynamicCourseCard(
                     }
                 }
                 Text(
-                    text = formatDynamicCourseWorkloadLabel(course.workloadHours, course.isElective),
+                    text = formatDynamicCourseWorkloadLabel(
+                        course.workloadHours,
+                        isElective = if (courseOverride?.roleOverride == DynamicCourseRoleOverride.MATRIX_DEFAULT || courseOverride == null) {
+                            course.isElective
+                        } else {
+                            false
+                        }
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -385,6 +478,79 @@ internal fun DynamicCourseCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
+            )
+
+            if (hasExtraBadges) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (showWaiverBadge) {
+                        DynamicMicroBadge(
+                            label = waiverLabel,
+                            textColor = amberText,
+                            bgColor = amberBg,
+                            icon = Icons.Rounded.VpnKey
+                        )
+                    }
+                    if (showPcBadge) {
+                        DynamicMicroBadge(
+                            label = pcLabel,
+                            textColor = amberText,
+                            bgColor = amberBg.copy(alpha = 0.85f)
+                        )
+                    }
+                    if (seatLabel != null) {
+                        DynamicMicroBadge(
+                            label = seatLabel,
+                            textColor = slateText,
+                            bgColor = slateBg
+                        )
+                    }
+                    if (roleBadgeLabel != null) {
+                        DynamicMicroBadge(
+                            label = roleBadgeLabel,
+                            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            bgColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicMicroBadge(
+    label: String,
+    textColor: Color,
+    bgColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = bgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(10.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

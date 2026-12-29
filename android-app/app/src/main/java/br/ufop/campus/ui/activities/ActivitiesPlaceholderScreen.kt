@@ -80,6 +80,7 @@ fun ActivitiesPlaceholderScreen(
     modifier: Modifier = Modifier,
     embeddedInStudies: Boolean = false,
     addDeadlineNonce: Int = 0,
+    onAddDeadlineConsumed: () -> Unit = {},
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
     val isDark = LocalCampusThemeController.current.isDark
@@ -160,6 +161,7 @@ fun ActivitiesPlaceholderScreen(
                 emptyCoursesNotice = false
                 showCreateAssessmentSheet = true
             }
+            onAddDeadlineConsumed()
         }
     }
     val courseCodeById = remember(disciplines) {

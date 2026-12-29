@@ -44,6 +44,13 @@ private enum PlannerSheetRoute: Identifiable {
     }
 }
 
+private enum PendingOptionsAction {
+    case applyToStudies
+    case updateOfferings
+    case importJson
+    case clearPlan
+}
+
 public struct SemesterPlannerView: View {
     public let store: CampusStore
     public let onClose: () -> Void
@@ -51,6 +58,7 @@ public struct SemesterPlannerView: View {
     @Environment(CampusAppearanceController.self) private var appearance
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     // Catálogo & Dados
     @State private var catalogData: UfopOfferingsCatalogData = UfopOfferingsCatalogData()
@@ -76,6 +84,7 @@ public struct SemesterPlannerView: View {
 
     // Sheets, alertas e atualização online
     @State private var activeSheet: PlannerSheetRoute? = nil
+    @State private var pendingPostOptionsAction: PendingOptionsAction? = nil
     @State private var showApplyConfirmation: Bool = false
     @State private var showClearPlanConfirmation: Bool = false
     @State private var pendingApplyPreview: [PlannerApplyPreviewItem] = []
@@ -116,6 +125,18 @@ public struct SemesterPlannerView: View {
         )
     }
 
+    private var defaultWeeklyLimit: Int {
+        SemesterPlannerEngine.defaultWeeklyHoursLimit(for: store)
+    }
+
+    private var effectiveWeeklyLimit: Int {
+        SemesterPlannerEngine.effectiveWeeklyHoursLimit(for: store)
+    }
+
+    private var extraWeeklyHoursDelta: Int {
+        max(0, effectiveWeeklyLimit - defaultWeeklyLimit)
+    }
+
     private var activeScenario: PlannerScenario {
         if let found = scenarios.first(where: { $0.id == activeScenarioId }) {
             return found
@@ -123,7 +144,7 @@ public struct SemesterPlannerView: View {
         return scenarios.first ?? PlannerScenario(
             id: "plan-principal",
             name: "Plano \(catalogData.semester) · Principal",
-            maxHours: 24,
+            maxHours: effectiveWeeklyLimit,
             items: [],
             blockedSlots: []
         )
@@ -142,7 +163,7 @@ public struct SemesterPlannerView: View {
         let plannedCount = scenario.items.filter { $0.status == .planned }.count
 
         GeometryReader { geo in
-            let isSplitLayout = horizontalSizeClass == .regular || geo.size.width >= 760
+            let isSplitLayout = geo.size.width >= 760 && (verticalSizeClass == .regular || geo.size.height >= 500)
 
             ZStack(alignment: .bottom) {
                 LiquidGlassBackdrop(accent: appearance.accentColor, highContrast: hc)
@@ -292,7 +313,25 @@ public struct SemesterPlannerView: View {
                 hasLoadedInitialData = true
             }
         }
-        .sheet(item: $activeSheet) { route in
+        .onAppear {
+            if hasLoadedInitialData {
+                curriculumMap = SemesterPlannerEngine.buildCurriculumInfoMap(for: store)
+            }
+        }
+        .sheet(item: $activeSheet, onDismiss: {
+            guard let action = pendingPostOptionsAction else { return }
+            pendingPostOptionsAction = nil
+            switch action {
+            case .applyToStudies:
+                requestApplyPlannedToStudies()
+            case .updateOfferings:
+                openUpdateOfferingsSheet()
+            case .importJson:
+                activeSheet = .importJson
+            case .clearPlan:
+                showClearPlanConfirmation = true
+            }
+        }) { route in
             sheetContent(for: route, scenario: scenario, byCode: byCode, occupancy: occupancy)
                 .presentationCornerRadius(CampusRadius.sheet)
         }
@@ -355,7 +394,8 @@ public struct SemesterPlannerView: View {
                 Spacer(minLength: CampusSpacing.sm)
                 inlineStatsBar(
                     totalHours: totalHours,
-                    maxHours: scenario.maxHours,
+                    maxHours: effectiveWeeklyLimit,
+                    extraHoursDelta: extraWeeklyHoursDelta,
                     totalItems: scenario.items.count,
                     plannedCount: plannedCount,
                     enrolledCount: enrolledCount,
@@ -459,6 +499,7 @@ public struct SemesterPlannerView: View {
             }
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget(minTouch)
         .accessibilityLabel("Selecionar cenário, atual \(scenario.name)")
     }
 
@@ -530,7 +571,12 @@ public struct SemesterPlannerView: View {
             if !headerCollapsed {
                 CampusSurfaceCard(cornerRadius: CampusRadius.control, padding: CampusSpacing.md) {
                     VStack(alignment: .leading, spacing: CampusSpacing.sm) {
-                        workloadBar(totalHours: totalHours, maxHours: scenario.maxHours, totalItems: scenario.items.count)
+                        workloadBar(
+                            totalHours: totalHours,
+                            maxHours: effectiveWeeklyLimit,
+                            extraHoursDelta: extraWeeklyHoursDelta,
+                            totalItems: scenario.items.count
+                        )
 
                         HStack(spacing: CampusSpacing.xs + 2) {
                             legendStatPill(
@@ -639,24 +685,34 @@ public struct SemesterPlannerView: View {
     private func inlineStatsBar(
         totalHours: Int,
         maxHours: Int,
+        extraHoursDelta: Int,
         totalItems: Int,
         plannedCount: Int,
         enrolledCount: Int,
         conflictCount: Int
     ) -> some View {
         let pct = maxHours > 0 ? min(1.0, Double(totalHours) / Double(maxHours)) : 0
+        let warningTone = CampusSemanticColors.warning(for: colorScheme)
         let barTone: Color = {
             if totalHours > maxHours { return CampusSemanticColors.danger(for: colorScheme) }
-            if pct >= 0.90 { return CampusSemanticColors.warning(for: colorScheme) }
+            if pct >= 0.90 { return warningTone }
             return CampusSemanticColors.success(for: colorScheme)
         }()
 
         return HStack(spacing: CampusSpacing.sm) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Text("\(totalHours)/\(maxHours)h")
                         .font(CampusTheme.tabularFont(size: 12, weight: .bold, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                    if extraHoursDelta > 0 {
+                        Text("+\(extraHoursDelta)h Aumento")
+                            .font(CampusTheme.tabularFont(size: 9.5, weight: .bold, boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
+                    }
                     Text("· \(totalItems) \(totalItems == 1 ? "turma" : "turmas")")
                         .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
@@ -676,19 +732,34 @@ public struct SemesterPlannerView: View {
         }
     }
 
-    private func workloadBar(totalHours: Int, maxHours: Int, totalItems: Int) -> some View {
+    private func workloadBar(totalHours: Int, maxHours: Int, extraHoursDelta: Int, totalItems: Int) -> some View {
         let pctInt = maxHours > 0 ? Int((Double(totalHours) * 100.0 / Double(maxHours)).rounded()) : 0
         let clampedFraction = min(1.0, max(0.0, Double(totalHours) / Double(max(1, maxHours))))
+        let warningTone = CampusSemanticColors.warning(for: colorScheme)
         let barTone: Color = {
             if totalHours > maxHours { return CampusSemanticColors.danger(for: colorScheme) }
-            if pctInt >= 90 { return CampusSemanticColors.warning(for: colorScheme) }
+            if pctInt >= 90 { return warningTone }
             return CampusSemanticColors.success(for: colorScheme)
         }()
 
         return VStack(alignment: .leading, spacing: 5) {
-            Text("\(totalHours)/\(maxHours)h semanais (\(pctInt)%) · \(totalItems) \(totalItems == 1 ? "turma" : "turmas")")
-                .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+            HStack(spacing: 6) {
+                Text("\(totalHours)/\(maxHours)h semanais (\(pctInt)%) · \(totalItems) \(totalItems == 1 ? "turma" : "turmas")")
+                    .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                if extraHoursDelta > 0 {
+                    Text("+\(extraHoursDelta)h Aumento")
+                        .font(CampusTheme.tabularFont(size: 10, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
+                }
+            }
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
@@ -746,6 +817,7 @@ public struct SemesterPlannerView: View {
             )
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget(minTouch)
         .accessibilityLabel("\(label): \(count)")
         .accessibilityHint("Toque para destacar na grade")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -832,62 +904,94 @@ public struct SemesterPlannerView: View {
         case .conflict(let day, let time):
             let key = SemesterPlannerEngine.slotKey(day: day, time: time)
             let entries = occupancy[key] ?? []
-            PlannerConflictResolutionSheetView(
-                dayCode: day,
-                time: time,
-                entries: entries,
-                scenario: scenario,
-                occupancy: occupancy,
-                onSwitchTurma: { code, newTurmaId in
-                    toggleTurmaInPlan(code: code, turmaId: newTurmaId)
+            if entries.isEmpty {
+                CampusSheetScaffold(title: "Conflito resolvido", onClose: { activeSheet = nil }) {
+                    CampusEmptyState(
+                        systemImage: "checkmark.circle",
+                        title: "Sem conflito neste horário",
+                        description: "As turmas deste horário já não estão em conflito."
+                    )
+                }
+                .onAppear {
                     activeSheet = nil
-                },
-                onRemoveCourse: { code in
-                    removeCourseFromPlan(code: code)
-                    activeSheet = nil
-                },
-                onClose: { activeSheet = nil }
-            )
+                }
+            } else {
+                PlannerConflictResolutionSheetView(
+                    dayCode: day,
+                    time: time,
+                    entries: entries,
+                    scenario: scenario,
+                    occupancy: occupancy,
+                    onSwitchTurma: { code, newTurmaId in
+                        toggleTurmaInPlan(code: code, turmaId: newTurmaId)
+                        activeSheet = nil
+                    },
+                    onRemoveCourse: { code in
+                        removeCourseFromPlan(code: code)
+                        activeSheet = nil
+                    },
+                    onClose: { activeSheet = nil }
+                )
+            }
 
         case .options:
             let plannedCount = scenario.items.filter { $0.status == .planned }.count
+            let activeCourseCode = SemesterPlannerEngine.resolveStudentMatrix(for: store).matrix.courseCode
             PlannerOptionsSheetView(
                 scenarioName: scenario.name,
                 plannedCount: plannedCount,
                 canDeleteScenario: scenarios.count > 1,
-                onApplyToStudies: {
-                    activeSheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        requestApplyPlannedToStudies()
+                defaultWeeklyLimit: defaultWeeklyLimit,
+                effectiveWeeklyLimit: effectiveWeeklyLimit,
+                courseCode: activeCourseCode,
+                onUpdateWeeklyHoursLimit: { newLimit in
+                    let sanitizedLimit = DynamicGridRuleSettings.sanitizeWeeklyLimit(newLimit)
+                    let updatedSettings = store.dynamicGridRuleSettings.updatingWeeklyLimit(
+                        sanitizedLimit,
+                        forCourseCode: activeCourseCode,
+                        defaultLimit: defaultWeeklyLimit
+                    )
+                    store.updateDynamicGridRuleSettings(updatedSettings)
+                    mutateActiveScenario { plan in
+                        plan.maxHours = sanitizedLimit
                     }
+                    let delta = max(0, sanitizedLimit - defaultWeeklyLimit)
+                    showToast(
+                        delta > 0
+                            ? "Limite semanal: \(sanitizedLimit)h (+\(delta)h aumento)"
+                            : "Limite semanal restaurado (\(defaultWeeklyLimit)h)"
+                    )
+                },
+                onApplyToStudies: {
+                    pendingPostOptionsAction = .applyToStudies
+                    activeSheet = nil
                 },
                 onOpenUpdateOfferings: {
+                    pendingPostOptionsAction = .updateOfferings
                     activeSheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        openUpdateOfferingsSheet()
-                    }
                 },
                 onCreateScenario: {
+                    pendingPostOptionsAction = nil
                     createNewScenario()
                     activeSheet = nil
                 },
                 onOpenImportJson: {
+                    pendingPostOptionsAction = .importJson
                     activeSheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        activeSheet = .importJson
-                    }
                 },
                 onClearPlan: {
+                    pendingPostOptionsAction = .clearPlan
                     activeSheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        showClearPlanConfirmation = true
-                    }
                 },
                 onDeleteScenario: {
+                    pendingPostOptionsAction = nil
                     deleteActiveScenario()
                     activeSheet = nil
                 },
-                onClose: { activeSheet = nil }
+                onClose: {
+                    pendingPostOptionsAction = nil
+                    activeSheet = nil
+                }
             )
 
         case .updateOfferings:
@@ -1062,7 +1166,7 @@ public struct SemesterPlannerView: View {
         let created = PlannerScenario(
             id: "plan-\(UUID().uuidString.prefix(8).lowercased())",
             name: "Plano \(sem) · Opção \(nextNum)",
-            maxHours: 24,
+            maxHours: effectiveWeeklyLimit,
             items: activeScenario.items.filter { $0.status == .enrolled },
             blockedSlots: activeScenario.blockedSlots
         )

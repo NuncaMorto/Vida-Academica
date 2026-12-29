@@ -2,6 +2,8 @@ package br.ufop.campus.core.ffi
 
 import android.util.Base64
 import br.ufop.campus.core.curriculum.UfopRoomAllocationIndex
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import kotlinx.coroutines.flow.StateFlow
 
@@ -341,6 +343,11 @@ interface CampusCoreRepository {
         legacyIdsToClear: Collection<String> = emptyList()
     )
     fun getDynamicGridAllCompleted(): Map<String, Set<String>>
+    fun getDynamicGridCourseOverrides(matrixId: String): Map<String, DynamicCourseOverride>
+    fun saveDynamicGridCourseOverride(matrixId: String, override: DynamicCourseOverride)
+    fun clearDynamicGridCourseOverrides(matrixId: String)
+    fun getDynamicGridRuleSettings(): DynamicGridRuleSettings
+    fun saveDynamicGridRuleSettings(settings: DynamicGridRuleSettings)
 
     // v1.9.21: Estilo de indicador de presença na Agenda & versão de currículo persistida por curso
     fun getAttendanceIndicatorStyle(): String

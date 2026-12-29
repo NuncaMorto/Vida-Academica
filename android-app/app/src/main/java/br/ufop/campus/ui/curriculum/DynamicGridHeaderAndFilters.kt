@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -127,6 +129,9 @@ internal fun DynamicGridLandscapeToolbar(
     reduceMotion: Boolean,
     autoMatchNote: String?,
     isAutoCourseMatched: Boolean,
+    activeRequestsCount: Int = 0,
+    weeklyHoursLimit: Int = 32,
+    onOpenRulesSheet: () -> Unit = {},
     backContentDescription: String = "Voltar",
     onBack: () -> Unit,
     onToggleCollapsed: () -> Unit,
@@ -164,133 +169,147 @@ internal fun DynamicGridLandscapeToolbar(
                 .padding(horizontal = 12.dp, vertical = if (isCollapsed) 4.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (isCollapsed) 0.dp else 6.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(CircleShape)
-                        .clickable(onClickLabel = backContentDescription, onClick = onBack)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = backContentDescription
-                        },
-                    contentAlignment = Alignment.Center
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val showInlineCollapsedLegend = isCollapsed && maxWidth >= 900.dp
+                val compactLandscapeHeader = maxWidth < 720.dp
+                val showSemesterPillInHeader = maxWidth >= 680.dp || !isCollapsed
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compactLandscapeHeader) 6.dp else 8.dp)
                 ) {
-                    Surface(
-                        modifier = Modifier.size(34.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = backContentDescription, onClick = onBack)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = backContentDescription
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Título limpo clicável para trocar matriz + % conclusão + pílula de semestre
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Selecionar matriz curricular",
+                                onClick = onOpenMatrixPicker
+                            )
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                contentDescription = "Selecionar matriz curricular. Atual: ${matrix.courseName}, ${summary.completionPercent}% concluído, semestre $semesterDisplay"
+                            }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (compactLandscapeHeader) matrix.courseName else "Grade Dinâmica · ${matrix.courseName}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = "${summary.completionPercent}%",
+                            style = MaterialTheme.typography.labelMedium.tabularNums(),
+                            fontWeight = FontWeight.Bold,
+                            color = progressColor,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (showSemesterPillInHeader) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = semesterDisplay,
+                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    if (showInlineCollapsedLegend) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CompactLegendDot(
+                                color = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
+                                label = "Concluída"
+                            )
+                            CompactLegendDot(
+                                color = MaterialTheme.colorScheme.primary,
+                                label = "Cursando"
+                            )
+                            CompactLegendDot(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                label = "Disponível"
+                            )
+                            CompactLegendDot(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                label = "Bloqueada"
                             )
                         }
                     }
-                }
 
-                // Título limpo clicável para trocar matriz + % conclusão + pílula de semestre
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = "Selecionar matriz curricular",
-                            onClick = onOpenMatrixPicker
-                        )
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Button
-                            contentDescription = "Selecionar matriz curricular. Atual: ${matrix.courseName}, ${summary.completionPercent}% concluído, semestre $semesterDisplay"
-                        }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Grade Dinâmica · ${matrix.courseName}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                    CollapseArrowIconButton(
+                        isCollapsed = isCollapsed,
+                        size = 34.dp,
+                        onClick = onToggleCollapsed
                     )
-                    Text(
-                        text = "${summary.completionPercent}%",
-                        style = MaterialTheme.typography.labelMedium.tabularNums(),
-                        fontWeight = FontWeight.Bold,
-                        color = progressColor,
-                        maxLines = 1,
-                        softWrap = false
+
+                    DynamicGridRulesPill(
+                        activeRequestsCount = activeRequestsCount,
+                        weeklyHoursLimit = weeklyHoursLimit,
+                        isDark = isDark,
+                        onClick = onOpenRulesSheet
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = semesterDisplay,
-                            style = MaterialTheme.typography.labelSmall.tabularNums(),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+
+                    DynamicGridOverflowMenu(
+                        isHorizontal = isHorizontal,
+                        completedCount = summary.completedCount,
+                        onSelectOrientation = onSelectOrientation,
+                        onRequestClear = onRequestClear
                     )
                 }
-
-                if (isCollapsed) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CompactLegendDot(
-                            color = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
-                            label = "Concluída"
-                        )
-                        CompactLegendDot(
-                            color = MaterialTheme.colorScheme.primary,
-                            label = "Cursando"
-                        )
-                        CompactLegendDot(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            label = "Disponível"
-                        )
-                        CompactLegendDot(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            label = "Bloqueada"
-                        )
-                    }
-                }
-
-                CollapseArrowIconButton(
-                    isCollapsed = isCollapsed,
-                    size = 34.dp,
-                    onClick = onToggleCollapsed
-                )
-
-                DynamicGridOverflowMenu(
-                    isHorizontal = isHorizontal,
-                    completedCount = summary.completedCount,
-                    onSelectOrientation = onSelectOrientation,
-                    onRequestClear = onRequestClear
-                )
             }
 
             AnimatedVisibility(
@@ -365,6 +384,56 @@ internal fun DynamicGridLandscapeToolbar(
 }
 
 @Composable
+internal fun DynamicGridRulesPill(
+    activeRequestsCount: Int,
+    weeklyHoursLimit: Int,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hasRequests = activeRequestsCount > 0
+    val (amberText, amberBg) = amberBadgeColors(isDark)
+    val bgColor = if (hasRequests) amberBg else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fgColor = if (hasRequests) amberText else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (hasRequests) amberText.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
+    val label = if (hasRequests) "Requerimentos · $activeRequestsCount" else "Regras · ${weeklyHoursLimit}h"
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Tune,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                fontWeight = FontWeight.Bold,
+                color = fgColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
 private fun CompactLegendDot(
     color: androidx.compose.ui.graphics.Color,
     label: String
@@ -406,6 +475,9 @@ internal fun DynamicGridSummaryCard(
     largeTouchTargets: Boolean,
     highContrast: Boolean,
     reduceMotion: Boolean,
+    activeRequestsCount: Int = 0,
+    weeklyHoursLimit: Int = 32,
+    onOpenRulesSheet: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     @Suppress("UNUSED_VARIABLE")
@@ -556,10 +628,25 @@ internal fun DynamicGridSummaryCard(
                         }
                     }
 
-                    DynamicGridLegendRow(
-                        isDark = isDark,
-                        highContrast = highContrast
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            DynamicGridLegendRow(
+                                isDark = isDark,
+                                highContrast = highContrast
+                            )
+                        }
+                        DynamicGridRulesPill(
+                            activeRequestsCount = activeRequestsCount,
+                            weeklyHoursLimit = weeklyHoursLimit,
+                            isDark = isDark,
+                            onClick = onOpenRulesSheet,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
                 }
             }
         }

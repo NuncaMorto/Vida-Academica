@@ -65,6 +65,7 @@ fun DisciplinesScreen(
     modifier: Modifier = Modifier,
     embeddedInStudies: Boolean = false,
     addCourseNonce: Int = 0,
+    onAddCourseConsumed: () -> Unit = {},
     onOpenTimetable: () -> Unit = {},
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
@@ -86,6 +87,7 @@ fun DisciplinesScreen(
     LaunchedEffect(addCourseNonce) {
         if (addCourseNonce > 0) {
             viewModel.openAddCourseSheet()
+            onAddCourseConsumed()
         }
     }
     val activeFilterCount = countActiveDisciplineFilters(

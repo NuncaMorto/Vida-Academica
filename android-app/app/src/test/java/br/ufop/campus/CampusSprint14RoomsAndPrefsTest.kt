@@ -9,9 +9,14 @@ import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.CampusEngineBridgeRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.InMemoryCampusRepository
+import br.ufop.campus.core.ffi.TimetableCell
+import br.ufop.campus.core.ffi.TimetableRow
 import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.ui.activities.filterActivityEntries
 import br.ufop.campus.ui.activities.formatActivityTypeFilterLabel
+import br.ufop.campus.ui.timetable.FIVE_WEEK_DAYS
+import br.ufop.campus.ui.timetable.FULL_WEEK_DAYS
+import br.ufop.campus.ui.timetable.resolveDisplayedWeekDays
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -489,6 +494,128 @@ class CampusSprint14RoomsAndPrefsTest {
                 onlyCompleted = true,
                 selectedCourseId = "mtm124_2026_2"
             )
+        )
+    }
+
+    // ── g) Regressão: Horários livres sem Sábado, salas de amigos e nonces em Estudos ────────
+
+    @Test
+    fun resolveDisplayedWeekDays_keepsFiveDaysWhenShowFullDayGridEnabledWithoutSaturday() {
+        val sampleCell = TimetableCell(
+            slotId = "s1",
+            courseId = "mtm124_2026_2",
+            courseName = "Álgebra Linear",
+            shortLocation = "ICEB · 19",
+            departmentId = "demat",
+            departmentName = "DEMAT",
+            colorHex = "#7A1C1C",
+            code = "MTM124"
+        )
+        val weekdayOnlyRows = listOf(
+            TimetableRow(
+                startTime = "15:20",
+                endTime = "16:10",
+                cellsByDay = mapOf(1 to sampleCell, 3 to sampleCell)
+            )
+        )
+        assertEquals(FIVE_WEEK_DAYS, resolveDisplayedWeekDays(weekdayOnlyRows, showFullDayGrid = false))
+        assertEquals(FIVE_WEEK_DAYS, resolveDisplayedWeekDays(weekdayOnlyRows, showFullDayGrid = true))
+
+        val withSaturdayRows = listOf(
+            TimetableRow(
+                startTime = "08:00",
+                endTime = "09:40",
+                cellsByDay = mapOf(6 to sampleCell)
+            )
+        )
+        assertEquals(FULL_WEEK_DAYS, resolveDisplayedWeekDays(withSaturdayRows, showFullDayGrid = false))
+        assertEquals(FULL_WEEK_DAYS, resolveDisplayedWeekDays(withSaturdayRows, showFullDayGrid = true))
+    }
+
+    @Test
+    fun friendScheduleRoomEnrichment_updatesLegacyGenericSlotsAndEnrichesOnImport() {
+        val index = loadRealRoomAllocationIndex()
+        val legacyFriendJson = """
+            {
+              "friendName": "Ana Silva",
+              "courseName": "Ciência da Computação",
+              "semester": "2026.2",
+              "courses": [
+                {"courseId": "mtm124_2026_2", "code": "MTM124", "name": "Álgebra Linear", "departmentId": "demat"},
+                {"courseId": "bcc721_2026_2", "code": "BCC721", "name": "Introdução à Ciência de Dados", "departmentId": "decom"},
+                {"courseId": "ead100_2026_2", "code": "EAD100", "name": "Optativa EAD", "departmentId": "decom"}
+              ],
+              "slots": [
+                {"slotId": "f1", "courseId": "mtm124_2026_2", "dayOfWeek": 1, "startTime": "15:20", "endTime": "17:00", "shortLocation": "T"},
+                {"slotId": "f2", "courseId": "bcc721_2026_2", "dayOfWeek": 2, "startTime": "15:20", "endTime": "17:00", "shortLocation": "F"},
+                {"slotId": "f3", "courseId": "bcc721_2026_2", "dayOfWeek": 4, "startTime": "15:20", "endTime": "17:00", "shortLocation": "Sala Custom 99"},
+                {"slotId": "f4", "courseId": "ead100_2026_2", "dayOfWeek": 5, "startTime": "10:00", "endTime": "11:40", "shortLocation": "EAD"}
+              ]
+            }
+        """.trimIndent()
+
+        // 1) Retroativo: importa antes de carregar o índice (simula grade salva de versão antiga)
+        val legacyRepo = InMemoryCampusRepository(stateFile = File(tempFolder.root, "friend_legacy.json"))
+        legacyRepo.importFriendScheduleJson("Ana Silva", legacyFriendJson)
+
+        val enrichedCount = legacyRepo.applyRoomAllocationIndex(index, enrichExisting = true)
+        assertEquals(2, enrichedCount)
+
+        val updatedFriend = legacyRepo.listFriendSchedules().single()
+        val cellsBySlotId = updatedFriend.timetable.rows
+            .flatMap { it.cellsByDay.values }
+            .filterNotNull()
+            .associateBy { it.slotId }
+        assertEquals("ICEB · Sala 19", cellsBySlotId["f1"]?.shortLocation)
+        assertEquals("Bloco · Sala 205", cellsBySlotId["f2"]?.shortLocation)
+        assertEquals("Sala Custom 99", cellsBySlotId["f3"]?.shortLocation)
+        assertEquals("EAD", cellsBySlotId["f4"]?.shortLocation)
+
+        // 2) Importação direta com índice já carregado no repositório
+        val freshRepo = InMemoryCampusRepository(stateFile = File(tempFolder.root, "friend_fresh.json"))
+        freshRepo.applyRoomAllocationIndex(index, enrichExisting = false)
+        val imported = freshRepo.importFriendScheduleJson("Ana Silva", legacyFriendJson)
+        val freshCells = imported.timetable.rows
+            .flatMap { it.cellsByDay.values }
+            .filterNotNull()
+            .associateBy { it.slotId }
+        assertEquals("ICEB · Sala 19", freshCells["f1"]?.shortLocation)
+        assertEquals("Bloco · Sala 205", freshCells["f2"]?.shortLocation)
+        assertEquals("Sala Custom 99", freshCells["f3"]?.shortLocation)
+        assertEquals("EAD", freshCells["f4"]?.shortLocation)
+    }
+
+    @Test
+    fun studiesScreenNonceConsumption_resetsAddDeadlineAndAddCourseNonces() {
+        fun resolveMainSource(relativePath: String): File {
+            val candidates = listOf(
+                File("src/main/java/br/ufop/campus/$relativePath"),
+                File("app/src/main/java/br/ufop/campus/$relativePath"),
+                File("android-app/app/src/main/java/br/ufop/campus/$relativePath")
+            )
+            return candidates.first { it.exists() }
+        }
+
+        val studiesSrc = resolveMainSource("ui/studies/StudiesScreen.kt").readText(Charsets.UTF_8)
+        assertTrue(
+            "StudiesScreen deve zerar addCourseNonce após consumo",
+            studiesSrc.contains("onAddCourseConsumed = { addCourseNonce = 0 }")
+        )
+        assertTrue(
+            "StudiesScreen deve zerar addDeadlineNonce após consumo",
+            studiesSrc.contains("onAddDeadlineConsumed = { addDeadlineNonce = 0 }")
+        )
+
+        val activitiesSrc = resolveMainSource("ui/activities/ActivitiesPlaceholderScreen.kt").readText(Charsets.UTF_8)
+        assertTrue(
+            "ActivitiesPlaceholderScreen deve invocar onAddDeadlineConsumed()",
+            activitiesSrc.contains("onAddDeadlineConsumed()")
+        )
+
+        val disciplinesSrc = resolveMainSource("ui/disciplines/DisciplinesScreen.kt").readText(Charsets.UTF_8)
+        assertTrue(
+            "DisciplinesScreen deve invocar onAddCourseConsumed()",
+            disciplinesSrc.contains("onAddCourseConsumed()")
         )
     }
 

@@ -22,6 +22,8 @@ internal struct PersistedCampusState: Codable {
     var isEadByCourseId: [String: Bool]
     var turmaByCourseId: [String: String]
     var dynamicGridCompletedByMatrix: [String: [String]]?
+    var dynamicGridOverridesByMatrix: [String: [String: DynamicCourseOverride]]?
+    var dynamicGridRuleSettings: DynamicGridRuleSettings?
     var friendSchedules: [FriendSchedule]?
     var attendanceIndicatorStyle: String?
     var selectedCurriculumVersionsByCourse: [String: String]?
@@ -44,6 +46,8 @@ internal struct PersistedCampusState: Codable {
         case isEadByCourseId
         case turmaByCourseId
         case dynamicGridCompletedByMatrix
+        case dynamicGridOverridesByMatrix
+        case dynamicGridRuleSettings
         case friendSchedules
         case attendanceIndicatorStyle
         case selectedCurriculumVersionsByCourse
@@ -67,6 +71,8 @@ internal struct PersistedCampusState: Codable {
         isEadByCourseId: [String: Bool],
         turmaByCourseId: [String: String],
         dynamicGridCompletedByMatrix: [String: [String]]?,
+        dynamicGridOverridesByMatrix: [String: [String: DynamicCourseOverride]]? = nil,
+        dynamicGridRuleSettings: DynamicGridRuleSettings? = nil,
         friendSchedules: [FriendSchedule]?,
         attendanceIndicatorStyle: String? = "BADGE",
         selectedCurriculumVersionsByCourse: [String: String]? = nil,
@@ -88,6 +94,8 @@ internal struct PersistedCampusState: Codable {
         self.isEadByCourseId = isEadByCourseId
         self.turmaByCourseId = turmaByCourseId
         self.dynamicGridCompletedByMatrix = dynamicGridCompletedByMatrix
+        self.dynamicGridOverridesByMatrix = dynamicGridOverridesByMatrix
+        self.dynamicGridRuleSettings = dynamicGridRuleSettings
         self.friendSchedules = friendSchedules
         self.attendanceIndicatorStyle = attendanceIndicatorStyle
         self.selectedCurriculumVersionsByCourse = selectedCurriculumVersionsByCourse
@@ -112,6 +120,8 @@ internal struct PersistedCampusState: Codable {
         self.isEadByCourseId = try container.decodeIfPresent([String: Bool].self, forKey: .isEadByCourseId) ?? [:]
         self.turmaByCourseId = try container.decodeIfPresent([String: String].self, forKey: .turmaByCourseId) ?? [:]
         self.dynamicGridCompletedByMatrix = try container.decodeIfPresent([String: [String]].self, forKey: .dynamicGridCompletedByMatrix)
+        self.dynamicGridOverridesByMatrix = try container.decodeIfPresent([String: [String: DynamicCourseOverride]].self, forKey: .dynamicGridOverridesByMatrix)
+        self.dynamicGridRuleSettings = try container.decodeIfPresent(DynamicGridRuleSettings.self, forKey: .dynamicGridRuleSettings)
         self.friendSchedules = try container.decodeIfPresent([FriendSchedule].self, forKey: .friendSchedules)
         self.attendanceIndicatorStyle = try container.decodeIfPresent(String.self, forKey: .attendanceIndicatorStyle)
         self.selectedCurriculumVersionsByCourse = try container.decodeIfPresent([String: String].self, forKey: .selectedCurriculumVersionsByCourse)
@@ -169,6 +179,8 @@ public extension CampusStore {
             isEadByCourseId: isEadByCourseId,
             turmaByCourseId: turmaByCourseId,
             dynamicGridCompletedByMatrix: dynamicGridCompletedByMatrix,
+            dynamicGridOverridesByMatrix: dynamicGridOverridesByMatrix,
+            dynamicGridRuleSettings: dynamicGridRuleSettings,
             friendSchedules: friendSchedules,
             attendanceIndicatorStyle: attendanceIndicatorStyle,
             selectedCurriculumVersionsByCourse: selectedCurriculumVersionsByCourse,

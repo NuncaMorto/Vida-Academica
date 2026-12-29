@@ -7,11 +7,12 @@
 use crate::CampusError;
 use crate::domain::{curriculum_grid, grade_codec, parsers, text_normalizer};
 use crate::models::{
-    CurriculumCourseState, CurriculumCourseStatus, CurriculumGridSummary, CurriculumMatrixSpec,
-    CurriculumMatrixVersionMatch, CurriculumSemesterTerm, CurriculumToggleResult,
-    GradeBundlePreview, ParsedCalendarEvent, ParsedEnrollmentCertificate, ParsedSyllabusReport,
-    ParsedTranscriptDocument, ParsedTranscriptEntry, SyllabusCourseCandidate, TranscriptCreReport,
-    TranscriptSimulationCourse,
+    CurriculumConsecutiveWindowInfo, CurriculumCourseState, CurriculumCourseStateV2,
+    CurriculumCourseStatus, CurriculumEvaluationOptions, CurriculumGridSummary,
+    CurriculumMatrixSpec, CurriculumMatrixVersionMatch, CurriculumSemesterTerm,
+    CurriculumToggleResult, GradeBundlePreview, ParsedCalendarEvent, ParsedEnrollmentCertificate,
+    ParsedSyllabusReport, ParsedTranscriptDocument, ParsedTranscriptEntry, SyllabusCourseCandidate,
+    TranscriptCreReport, TranscriptSimulationCourse,
 };
 
 // ── 1. Grade Codec (.ufopgrade + QR UFOPG1:) ───────────────────────────────────────────────────
@@ -124,6 +125,72 @@ pub fn curriculum_summarize_progress(
     already_sanitized: bool,
 ) -> CurriculumGridSummary {
     curriculum_grid::curriculum_summarize_progress(&matrix, &completed_codes, already_sanitized)
+}
+
+#[uniffi::export]
+pub fn curriculum_sanitize_completed_with_options(
+    matrix: CurriculumMatrixSpec,
+    completed_codes: Vec<String>,
+    options: CurriculumEvaluationOptions,
+) -> Vec<String> {
+    curriculum_grid::curriculum_sanitize_completed_with_options(&matrix, &completed_codes, &options)
+}
+
+#[uniffi::export]
+pub fn curriculum_evaluate_all_statuses_with_options(
+    matrix: CurriculumMatrixSpec,
+    completed_codes: Vec<String>,
+    options: CurriculumEvaluationOptions,
+) -> Vec<CurriculumCourseStateV2> {
+    curriculum_grid::curriculum_evaluate_all_statuses_with_options(
+        &matrix,
+        &completed_codes,
+        &options,
+    )
+}
+
+#[uniffi::export]
+pub fn curriculum_toggle_course_with_options(
+    matrix: CurriculumMatrixSpec,
+    course_code: String,
+    completed_codes: Vec<String>,
+    options: CurriculumEvaluationOptions,
+) -> CurriculumToggleResult {
+    curriculum_grid::curriculum_toggle_course_with_options(
+        &matrix,
+        &course_code,
+        &completed_codes,
+        &options,
+    )
+}
+
+#[uniffi::export]
+pub fn curriculum_summarize_progress_with_options(
+    matrix: CurriculumMatrixSpec,
+    completed_codes: Vec<String>,
+    options: CurriculumEvaluationOptions,
+    already_sanitized: bool,
+) -> CurriculumGridSummary {
+    curriculum_grid::curriculum_summarize_progress_with_options(
+        &matrix,
+        &completed_codes,
+        &options,
+        already_sanitized,
+    )
+}
+
+#[uniffi::export]
+pub fn curriculum_consecutive_window_info(
+    matrix: CurriculumMatrixSpec,
+    completed_codes: Vec<String>,
+    options: CurriculumEvaluationOptions,
+) -> CurriculumConsecutiveWindowInfo {
+    curriculum_grid::curriculum_consecutive_window_info(&matrix, &completed_codes, &options)
+}
+
+#[uniffi::export]
+pub fn curriculum_ufop_default_weekly_hours_limit(course_code: String, course_name: String) -> u32 {
+    curriculum_grid::curriculum_ufop_default_weekly_hours_limit(&course_code, &course_name)
 }
 
 #[uniffi::export]

@@ -1,5 +1,10 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicCourseRoleOverride
+import br.ufop.campus.core.curriculum.DynamicEnrollmentRequestStatus
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import org.json.JSONObject
 
@@ -111,6 +116,8 @@ internal fun InMemoryCampusRepository.restoreStateFromJsonLocked(root: JSONObjec
     }.getOrDefault("")
     val loadedAccessibilitySettings = restoreAccessibilitySettingsFromJson(root)
     val loadedDynamicGrid = restoreDynamicGridFromJson(root)
+    val loadedDynamicGridOverrides = restoreDynamicGridOverridesFromJson(root)
+    val loadedDynamicGridRuleSettings = restoreDynamicGridRuleSettingsFromJson(root)
     val loadedCurriculumVersions = restoreSelectedCurriculumVersionsFromJson(root)
     val loadedNotificationPreferences = restoreNotificationPreferencesFromJson(root)
 
@@ -158,6 +165,9 @@ internal fun InMemoryCampusRepository.restoreStateFromJsonLocked(root: JSONObjec
     lastSeenReleaseVersion = loadedLastSeenReleaseVersion
     dynamicGridCompletedByMatrix.clear()
     dynamicGridCompletedByMatrix.putAll(loadedDynamicGrid)
+    dynamicGridOverridesByMatrix.clear()
+    dynamicGridOverridesByMatrix.putAll(loadedDynamicGridOverrides)
+    dynamicGridRuleSettings = loadedDynamicGridRuleSettings
     selectedCurriculumVersionsByCourse.clear()
     selectedCurriculumVersionsByCourse.putAll(loadedCurriculumVersions)
     notificationPreferences = loadedNotificationPreferences
@@ -602,6 +612,82 @@ private fun restoreDynamicGridFromJson(root: JSONObject): LinkedHashMap<String, 
     }
     return loadedDynamicGrid
 }
+
+private fun restoreDynamicGridOverridesFromJson(
+    root: JSONObject
+): LinkedHashMap<String, MutableMap<String, DynamicCourseOverride>> {
+    val loaded = linkedMapOf<String, MutableMap<String, DynamicCourseOverride>>()
+    runCatching {
+        val obj = root.optJSONObject("dynamicGridOverridesByMatrix") ?: return@runCatching
+        val matrixKeys = obj.keys()
+        while (matrixKeys.hasNext()) {
+            runCatching {
+                val matrixId = matrixKeys.next().trim()
+                if (matrixId.isEmpty()) return@runCatching
+                val matrixObj = obj.optJSONObject(matrixId) ?: return@runCatching
+                val map = linkedMapOf<String, DynamicCourseOverride>()
+                val codeKeys = matrixObj.keys()
+                while (codeKeys.hasNext()) {
+                    runCatching {
+                        val rawCodeKey = codeKeys.next()
+                        val ovObj = matrixObj.optJSONObject(rawCodeKey) ?: return@runCatching
+                        val code = ovObj.optNonNullString("code", rawCodeKey).trim().uppercase()
+                        if (code.isEmpty()) return@runCatching
+                        val parsed = DynamicCourseOverride(
+                            code = code,
+                            prerequisiteWaived = ovObj.optBoolean("prerequisiteWaived", false),
+                            consecutivePeriodWaived = ovObj.optBoolean("consecutivePeriodWaived", false),
+                            seatOrClassRequest = DynamicSeatRequestType.fromKey(ovObj.optNonNullString("seatOrClassRequest")),
+                            requestStatus = DynamicEnrollmentRequestStatus.fromKey(ovObj.optNonNullString("requestStatus")),
+                            roleOverride = DynamicCourseRoleOverride.fromKey(ovObj.optNonNullString("roleOverride")),
+                            countsAsPrereqWhenWaived = ovObj.optBoolean("countsAsPrereqWhenWaived", true),
+                            note = ovObj.optNonNullString("note", "").trim()
+                        )
+                        if (!parsed.isDefault) {
+                            map[code] = parsed
+                        }
+                    }
+                }
+                if (map.isNotEmpty()) {
+                    loaded[matrixId] = map
+                }
+            }
+        }
+    }
+    return loaded
+}
+
+private fun restoreDynamicGridRuleSettingsFromJson(root: JSONObject): DynamicGridRuleSettings =
+    runCatching {
+        val obj = root.optJSONObject("dynamicGridRuleSettings") ?: return@runCatching DynamicGridRuleSettings()
+        val limitOverride = if (!obj.has("weeklyHoursLimitOverride") || obj.isNull("weeklyHoursLimitOverride")) {
+            null
+        } else {
+            obj.optInt("weeklyHoursLimitOverride", -1).takeIf { it > 0 }?.coerceIn(8, 60)
+        }
+        val window = obj.optInt("consecutivePeriodsWindow", 4).coerceIn(1, 12)
+        val byCourse = linkedMapOf<String, Int>()
+        obj.optJSONObject("weeklyHoursLimitByCourse")?.let { mapObj ->
+            val keys = mapObj.keys()
+            while (keys.hasNext()) {
+                val rawKey = keys.next()
+                val cleanKey = rawKey.trim().uppercase()
+                if (cleanKey.isNotEmpty() && !mapObj.isNull(rawKey)) {
+                    val value = mapObj.optInt(rawKey, -1)
+                    if (value > 0) {
+                        byCourse[cleanKey] = value.coerceIn(8, 60)
+                    }
+                }
+            }
+        }
+        DynamicGridRuleSettings(
+            weeklyHoursLimitOverride = limitOverride,
+            weeklyHoursIncreaseRequested = obj.optBoolean("weeklyHoursIncreaseRequested", false),
+            consecutivePeriodsWindow = window,
+            showConsecutivePeriodsAlert = obj.optBoolean("showConsecutivePeriodsAlert", true),
+            weeklyHoursLimitByCourse = byCourse
+        )
+    }.getOrDefault(DynamicGridRuleSettings())
 
 private fun restoreSelectedCurriculumVersionsFromJson(root: JSONObject): LinkedHashMap<String, String> {
     val loaded = linkedMapOf<String, String>()

@@ -63,10 +63,22 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.37",
-            title = "Pesquisas da Comunidade, Aviso de Atualização Aprimorado & Diagnóstico de Erros",
+            version = "v1.9.38",
+            title = "Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Quebra de pré-requisito e de carga horária mínima: toque em disciplinas bloqueadas (ou segure em qualquer card da Grade Dinâmica) para liberar por quebra, marcar como concluída sem remoção em cascata e registrar quebra de período consecutivo (PC) ou pedido de abertura de vaga/turma.",
+                "Adaptação de caráter curricular: altere individualmente o caráter de disciplinas entre Obrigatória, Eletiva, Facultativa ou Dispensada após reformas de matriz, com recálculo automático do progresso.",
+                "Regras do Semestre e Planejador integrado: teto semanal regulamentar da UFOP por curso (32h padrão, 24h AUT/PRO, 34h Medicina) com aumento de carga horária isolado por curso, alerta configurável de períodos consecutivos e Checklist do 1º Ajuste sincronizado com o Planejador Semestral.",
+                "Polimento visual e estabilidade: refinamentos de interface em todas as abas, enriquecimento de salas em grades de amigos, Grade Semanal limpa em 5 dias sem sábado e blindagem de cliques, sheets e modais."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.37",
+            title = "Pesquisas da Comunidade, Aviso de Atualização Aprimorado & Diagnóstico de Erros",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Pesquisas da Comunidade (voto anônimo por RA): participe de consultas da comunidade UFOP pelo pop-up flutuante no topo ou em Perfil → Pesquisas da Comunidade. Seu RA é convertido localmente em código anônimo apenas para garantir 1 voto por estudante.",
                 "Aviso de nova atualização mais visível e confiável: novo pop-up heads-up no topo com comparação de versões e gesto para dispensar sem repetir alertas da mesma versão, badge persistente na aba Perfil/Atualizações e checagem automática confiável ao reabrir o app.",

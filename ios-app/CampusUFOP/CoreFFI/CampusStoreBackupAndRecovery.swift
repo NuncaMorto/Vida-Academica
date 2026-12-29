@@ -93,6 +93,8 @@ public extension CampusStore {
         isEadByCourseId = [:]
         turmaByCourseId = [:]
         dynamicGridCompletedByMatrix = [:]
+        dynamicGridOverridesByMatrix = [:]
+        dynamicGridRuleSettings = DynamicGridRuleSettings()
         selectedCurriculumVersionsByCourse = [:]
         attendanceIndicatorStyle = "BADGE"
         notificationPreferences = NotificationPreferences()
@@ -189,6 +191,8 @@ public extension CampusStore {
         isEadByCourseId = [:]
         turmaByCourseId = [:]
         dynamicGridCompletedByMatrix = [:]
+        dynamicGridOverridesByMatrix = [:]
+        dynamicGridRuleSettings = DynamicGridRuleSettings()
         selectedCurriculumVersionsByCourse = [:]
         attendanceIndicatorStyle = "BADGE"
         notificationPreferences = NotificationPreferences()
@@ -238,6 +242,8 @@ public extension CampusStore {
         self.isEadByCourseId = snapshot.isEadByCourseId
         self.turmaByCourseId = snapshot.turmaByCourseId
         self.dynamicGridCompletedByMatrix = snapshot.dynamicGridCompletedByMatrix ?? [:]
+        self.dynamicGridOverridesByMatrix = snapshot.dynamicGridOverridesByMatrix ?? [:]
+        self.dynamicGridRuleSettings = snapshot.dynamicGridRuleSettings ?? DynamicGridRuleSettings()
         self.friendSchedules = snapshot.friendSchedules ?? []
         if let restoredStyle = snapshot.attendanceIndicatorStyle {
             let normalized = Self.normalizeAttendanceIndicatorStyle(restoredStyle)

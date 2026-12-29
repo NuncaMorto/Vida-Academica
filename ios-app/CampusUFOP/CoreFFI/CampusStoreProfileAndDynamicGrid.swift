@@ -160,7 +160,13 @@ public extension CampusStore {
             let raw = DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix: matrix) { id in
                 Set(dynamicGridRawCodes(forKeyCaseInsensitive: id))
             }
-            return DynamicGridEngine.sanitizeCompleted(matrix: matrix, completedCodes: raw)
+            let overrides = dynamicGridCourseOverrides(for: matrix.id)
+            return DynamicGridEngine.sanitizeCompleted(
+                matrix: matrix,
+                completedCodes: raw,
+                overrides: overrides,
+                ruleSettings: dynamicGridRuleSettings
+            )
         }
         return Set(
             dynamicGridRawCodes(forKeyCaseInsensitive: matrixId)
@@ -183,11 +189,14 @@ public extension CampusStore {
             )
         }
 
+        let overrides = dynamicGridCourseOverrides(for: matrix.id)
         let current = dynamicGridCompletedSet(for: matrix.id)
         let result = DynamicGridEngine.toggleCourse(
             matrix: matrix,
             courseCode: courseCode,
-            completedCodes: current
+            completedCodes: current,
+            overrides: overrides,
+            ruleSettings: dynamicGridRuleSettings
         )
 
         if result.action == .markedCompleted || result.action == .unmarkedWithCascade {
@@ -217,11 +226,14 @@ public extension CampusStore {
             )
         }
 
+        let overrides = dynamicGridCourseOverrides(for: matrix.id)
         let current = dynamicGridCompletedSet(for: matrix.id)
         let result = DynamicGridEngine.completePeriod(
             matrix: matrix,
             period: period,
-            currentCompleted: current
+            currentCompleted: current,
+            overrides: overrides,
+            ruleSettings: dynamicGridRuleSettings
         )
 
         if !result.newlyCompletedCodes.isEmpty {
@@ -246,6 +258,181 @@ public extension CampusStore {
         if mutated {
             persistEncryptedState()
         }
+    }
+
+    // MARK: - Requerimentos, Quebras e Regras da Grade Dinâmica
+
+    private func dynamicGridRawOverrides(forKeyCaseInsensitive rawKey: String) -> [String: DynamicCourseOverride] {
+        let clean = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return [:] }
+        if let exact = dynamicGridOverridesByMatrix[clean] {
+            return exact
+        }
+        let lower = clean.lowercased()
+        if let matched = dynamicGridOverridesByMatrix.first(where: {
+            $0.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == lower
+        }) {
+            return matched.value
+        }
+        return [:]
+    }
+
+    @discardableResult
+    private func removeDynamicGridOverrideKeysCaseInsensitive(
+        _ rawKeys: [String],
+        excluding excludedKey: String? = nil
+    ) -> Bool {
+        let targets = Set(
+            rawKeys
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        )
+        guard !targets.isEmpty else { return false }
+        let excludedTrimmed = excludedKey?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keysToRemove = dynamicGridOverridesByMatrix.keys.filter { key in
+            if let excludedTrimmed, key == excludedTrimmed {
+                return false
+            }
+            return targets.contains(key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        }
+        var removedAny = false
+        for key in keysToRemove {
+            if dynamicGridOverridesByMatrix.removeValue(forKey: key) != nil {
+                removedAny = true
+            }
+        }
+        return removedAny
+    }
+
+    public func dynamicGridCourseOverrides(for matrixId: String) -> [String: DynamicCourseOverride] {
+        let rawMap: [String: DynamicCourseOverride]
+        if let matrix = DynamicCurriculumCatalog.find(byId: matrixId) {
+            let primary = dynamicGridRawOverrides(forKeyCaseInsensitive: matrix.id)
+            if !primary.isEmpty {
+                rawMap = primary
+            } else {
+                var fallback: [String: DynamicCourseOverride] = [:]
+                for legacyId in matrix.legacyIds {
+                    let candidate = dynamicGridRawOverrides(forKeyCaseInsensitive: legacyId)
+                    if !candidate.isEmpty {
+                        fallback = candidate
+                        break
+                    }
+                }
+                rawMap = fallback
+            }
+        } else {
+            rawMap = dynamicGridRawOverrides(forKeyCaseInsensitive: matrixId)
+        }
+
+        var normalized: [String: DynamicCourseOverride] = [:]
+        for (rawKey, rawValue) in rawMap where !rawValue.isEmpty {
+            let cleanCode = (rawValue.code.isEmpty ? rawKey : rawValue.code)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .uppercased()
+            guard !cleanCode.isEmpty else { continue }
+            var copy = rawValue
+            copy.code = cleanCode
+            normalized[cleanCode] = copy
+        }
+        return normalized
+    }
+
+    @discardableResult
+    public func saveDynamicGridCourseOverride(_ override: DynamicCourseOverride, for matrixId: String) -> [String] {
+        let cleanCode = override.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !cleanCode.isEmpty else { return [] }
+
+        let canonicalMatrix = DynamicCurriculumCatalog.find(byId: matrixId)
+        let targetKey = canonicalMatrix?.id ?? matrixId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !targetKey.isEmpty else { return [] }
+
+        let previousCompleted: Set<String> = canonicalMatrix.map { matrix in
+            Set(
+                DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix: matrix) { id in
+                    Set(dynamicGridRawCodes(forKeyCaseInsensitive: id))
+                }
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+                .filter { !$0.isEmpty }
+            )
+        } ?? []
+
+        var map = dynamicGridCourseOverrides(for: targetKey)
+        if override.isEmpty {
+            map.removeValue(forKey: cleanCode)
+        } else {
+            var sanitized = override
+            sanitized.code = cleanCode
+            map[cleanCode] = sanitized
+        }
+
+        let cleanupCandidates = [targetKey, matrixId] + (canonicalMatrix?.legacyIds ?? [])
+        if map.isEmpty {
+            _ = removeDynamicGridOverrideKeysCaseInsensitive(cleanupCandidates)
+        } else {
+            dynamicGridOverridesByMatrix[targetKey] = map
+            _ = removeDynamicGridOverrideKeysCaseInsensitive(cleanupCandidates, excluding: targetKey)
+        }
+
+        var cascadeRemoved: [String] = []
+        if let canonicalMatrix {
+            let matrixCodes = Set(
+                canonicalMatrix.courses.map { $0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+            )
+            let sanitizedCompleted = dynamicGridCompletedSet(for: canonicalMatrix.id)
+            cascadeRemoved = Array(previousCompleted.intersection(matrixCodes).subtracting(sanitizedCompleted)).sorted()
+            persistDynamicGridCompleted(sanitizedCompleted, for: canonicalMatrix, requestedMatrixId: matrixId)
+        }
+        persistEncryptedState()
+        return cascadeRemoved
+    }
+
+    @discardableResult
+    public func clearDynamicGridCourseOverrides(for matrixId: String) -> [String] {
+        let canonicalMatrix = DynamicCurriculumCatalog.find(byId: matrixId)
+        let candidates: [String]
+        if let canonicalMatrix {
+            candidates = [canonicalMatrix.id, matrixId] + canonicalMatrix.legacyIds
+        } else {
+            candidates = [matrixId]
+        }
+
+        let previousCompleted: Set<String> = canonicalMatrix.map { matrix in
+            Set(
+                DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(matrix: matrix) { id in
+                    Set(dynamicGridRawCodes(forKeyCaseInsensitive: id))
+                }
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+                .filter { !$0.isEmpty }
+            )
+        } ?? []
+
+        var cascadeRemoved: [String] = []
+        if removeDynamicGridOverrideKeysCaseInsensitive(candidates) {
+            if let canonicalMatrix {
+                let matrixCodes = Set(
+                    canonicalMatrix.courses.map { $0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+                )
+                let sanitizedCompleted = dynamicGridCompletedSet(for: canonicalMatrix.id)
+                cascadeRemoved = Array(previousCompleted.intersection(matrixCodes).subtracting(sanitizedCompleted)).sorted()
+                persistDynamicGridCompleted(sanitizedCompleted, for: canonicalMatrix, requestedMatrixId: matrixId)
+            }
+            persistEncryptedState()
+        }
+        return cascadeRemoved
+    }
+
+    public func updateDynamicGridRuleSettings(_ settings: DynamicGridRuleSettings) {
+        let sanitized = DynamicGridRuleSettings(
+            consecutivePeriodWindow: settings.consecutivePeriodWindow,
+            weeklyHoursLimitOverride: settings.weeklyHoursLimitOverride,
+            weeklyHoursLimitByCourse: settings.weeklyHoursLimitByCourse,
+            extraWeeklyHoursRequestStatus: settings.extraWeeklyHoursRequestStatus,
+            extraWeeklyHoursNote: settings.extraWeeklyHoursNote
+        )
+        guard dynamicGridRuleSettings != sanitized else { return }
+        dynamicGridRuleSettings = sanitized
+        persistEncryptedState()
     }
 
     // MARK: - Helpers de Departamento & Exportação / Importação (.ufopgrade / QR UFOPG1)
@@ -600,12 +787,19 @@ public extension CampusStore {
             : (!bundleSemester.isEmpty ? bundleSemester : "2026.2")
         let resolvedAvatar = preview.avatarBase64 ?? bundle.avatarBase64
 
+        let enrichedFriendSlots = Self.enrichFriendSlots(
+            courses: friendCourses,
+            slots: friendSlots,
+            semester: resolvedSemester,
+            with: UfopRoomAllocationCatalog.shared
+        ).0
+
         // Reimportação idempotente da mesma grade (mesmo nome, semestre, disciplinas e horários)
         if let identicalIndex = friendSchedules.firstIndex(where: { existing in
             existing.friendName.localizedCaseInsensitiveCompare(resolvedName) == .orderedSame
                 && existing.semester == resolvedSemester
                 && existing.courses == friendCourses
-                && existing.slots == friendSlots
+                && existing.slots == enrichedFriendSlots
         }) {
             let existing = friendSchedules[identicalIndex]
             let updated = FriendSchedule(
@@ -615,7 +809,7 @@ public extension CampusStore {
                 semester: resolvedSemester,
                 avatarBase64: resolvedAvatar ?? existing.avatarBase64,
                 courses: friendCourses,
-                slots: friendSlots
+                slots: enrichedFriendSlots
             )
             friendSchedules[identicalIndex] = updated
             persistEncryptedState()
@@ -644,7 +838,7 @@ public extension CampusStore {
             semester: resolvedSemester,
             avatarBase64: resolvedAvatar,
             courses: friendCourses,
-            slots: friendSlots
+            slots: enrichedFriendSlots
         )
         friendSchedules.append(created)
         persistEncryptedState()

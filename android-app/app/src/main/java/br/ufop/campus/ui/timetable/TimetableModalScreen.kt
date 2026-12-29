@@ -237,8 +237,8 @@ fun TimetableModalScreen(
         }
     }
 
-    val displayDays = remember(timetable.rows, showFullDayGrid) {
-        resolveDisplayedWeekDays(timetable.rows, showFullDayGrid)
+    val displayDays = remember(timetable.rows) {
+        resolveDisplayedWeekDays(timetable.rows)
     }
     LaunchedEffect(timetable.semester, displayDays.size, activeFriend?.friendName) {
         onDisplayedHeaderChanged?.invoke(

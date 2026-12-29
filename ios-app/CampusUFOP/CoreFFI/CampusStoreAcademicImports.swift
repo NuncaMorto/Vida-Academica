@@ -309,7 +309,120 @@ public extension CampusStore {
                 updatedCount += 1
             }
         }
+
+        var friendUpdatedCount = 0
+        for idx in friendSchedules.indices {
+            let friend = friendSchedules[idx]
+            guard friend.semester == index.semester else { continue }
+            let (enrichedFriend, enrichedSlots) = Self.enrichFriendSchedule(friend, with: index)
+            if enrichedSlots > 0 {
+                friendSchedules[idx] = enrichedFriend
+                friendUpdatedCount += enrichedSlots
+                updatedCount += enrichedSlots
+            }
+        }
+        if friendUpdatedCount > 0 {
+            persistEncryptedState()
+        }
         return updatedCount
+    }
+
+    static func isGenericFriendShortLocation(_ shortLocation: String) -> Bool {
+        let trimmed = shortLocation.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return true }
+        let lower = trimmed.lowercased()
+        if lower == "ead" || lower.contains("distância") || lower.contains("distancia") {
+            return false
+        }
+        if trimmed.count <= 1 { return true }
+        let genericValues: Set<String> = [
+            "t", "p", "f",
+            "teórica", "teorica",
+            "prática", "pratica",
+            "aula teórica", "aula teorica",
+            "aula prática", "aula pratica",
+            "ufop", "campus ufop",
+            "sala a definir", "a definir", "sem sala"
+        ]
+        return genericValues.contains(lower)
+    }
+
+    static func friendSlotKindHint(for shortLocation: String) -> String? {
+        switch shortLocation.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "p", "prática", "pratica", "aula prática", "aula pratica":
+            return "P"
+        case "t", "teórica", "teorica", "aula teórica", "aula teorica":
+            return "T"
+        default:
+            return nil
+        }
+    }
+
+    static func enrichFriendSlots(
+        courses: [FriendCourseEntry],
+        slots: [FriendSlotEntry],
+        semester: String,
+        with index: UfopRoomAllocationIndex
+    ) -> ([FriendSlotEntry], Int) {
+        guard semester == index.semester, !slots.isEmpty, !index.entries.isEmpty else {
+            return (slots, 0)
+        }
+        let courseById = Dictionary(uniqueKeysWithValues: courses.map { ($0.courseId, $0) })
+        var enrichedCount = 0
+        let updatedSlots: [FriendSlotEntry] = slots.map { slot in
+            guard isGenericFriendShortLocation(slot.shortLocation) else {
+                return slot
+            }
+            let courseCode = courseById[slot.courseId]?.code
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !courseCode.isEmpty else { return slot }
+            guard let hit = index.lookup(
+                courseCode: courseCode,
+                turma: nil,
+                dayOfWeek: slot.dayOfWeek,
+                startTime: slot.startTime,
+                kind: friendSlotKindHint(for: slot.shortLocation)
+            ) else {
+                return slot
+            }
+            let shortLoc = "\(hit.building) · \(hit.room.replacingOccurrences(of: "Sala ", with: ""))"
+            guard !shortLoc.isEmpty, shortLoc != slot.shortLocation else {
+                return slot
+            }
+            enrichedCount += 1
+            return FriendSlotEntry(
+                slotId: slot.slotId,
+                courseId: slot.courseId,
+                dayOfWeek: slot.dayOfWeek,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                shortLocation: shortLoc
+            )
+        }
+        return (enrichedCount > 0 ? updatedSlots : slots, enrichedCount)
+    }
+
+    static func enrichFriendSchedule(
+        _ friend: FriendSchedule,
+        with index: UfopRoomAllocationIndex
+    ) -> (FriendSchedule, Int) {
+        let (updatedSlots, enrichedCount) = enrichFriendSlots(
+            courses: friend.courses,
+            slots: friend.slots,
+            semester: friend.semester,
+            with: index
+        )
+        guard enrichedCount > 0 else { return (friend, 0) }
+        let updated = FriendSchedule(
+            id: friend.id,
+            friendName: friend.friendName,
+            courseName: friend.courseName,
+            semester: friend.semester,
+            avatarBase64: friend.avatarBase64,
+            courses: friend.courses,
+            slots: updatedSlots
+        )
+        return (updated, enrichedCount)
     }
 
     // MARK: Date Input Helpers

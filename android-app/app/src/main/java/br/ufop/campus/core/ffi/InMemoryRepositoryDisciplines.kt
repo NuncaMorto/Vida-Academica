@@ -578,5 +578,92 @@ internal fun InMemoryCampusRepository.enrichExistingRoomAllocationsLocked(
         }
     }
 
+    for (i in friendSchedules.indices) {
+        val friendEntry = friendSchedules[i]
+        if (friendEntry.semester != index.semester) {
+            continue
+        }
+        val (enrichedEntry, enrichedSlots) = enrichFriendScheduleEntry(friendEntry, index)
+        if (enrichedSlots > 0) {
+            friendSchedules[i] = enrichedEntry
+            updatedCount += enrichedSlots
+        }
+    }
+
     return updatedCount
+}
+
+private val GENERIC_FRIEND_SHORT_LOCATIONS = setOf(
+    "t",
+    "p",
+    "f",
+    "teórica",
+    "teorica",
+    "prática",
+    "pratica",
+    "ufop",
+    "campus ufop"
+)
+
+internal fun isGenericFriendShortLocation(shortLocation: String): Boolean {
+    val trimmed = shortLocation.trim()
+    if (trimmed.isEmpty()) return true
+    if (isEadIndicatorText(trimmed)) return false
+    if (trimmed.length <= 1) return true
+    val lower = trimmed.lowercase()
+    return lower in GENERIC_FRIEND_SHORT_LOCATIONS || lower in GENERIC_REPLACEABLE_ROOMS
+}
+
+private fun resolveFriendSlotKindHint(shortLocation: String): String? =
+    when (shortLocation.trim().lowercase()) {
+        "p", "prática", "pratica", "aula prática", "aula pratica" -> "P"
+        "t", "teórica", "teorica", "aula teórica", "aula teorica" -> "T"
+        else -> null
+    }
+
+internal fun enrichFriendScheduleEntry(
+    entry: InMemoryCampusRepository.FriendScheduleEntry,
+    index: UfopRoomAllocationIndex
+): Pair<InMemoryCampusRepository.FriendScheduleEntry, Int> {
+    if (entry.semester != index.semester || entry.slots.isEmpty()) {
+        return entry to 0
+    }
+    val courseById = entry.courses.associateBy { it.courseId }
+    var enrichedCount = 0
+    val updatedSlots = entry.slots.map { slot ->
+        if (!isGenericFriendShortLocation(slot.shortLocation)) {
+            slot
+        } else {
+            val fc = courseById[slot.courseId]
+            val courseCode = deriveCourseCodeFallback(
+                explicitCode = fc?.code,
+                notes = "",
+                courseId = slot.courseId,
+                courseName = fc?.name.orEmpty()
+            )
+            val match = index.lookup(
+                courseCode = courseCode,
+                turma = null,
+                dayOfWeek = slot.dayOfWeek,
+                startTime = slot.startTime,
+                kind = resolveFriendSlotKindHint(slot.shortLocation)
+            )
+            if (match != null) {
+                val newShort = buildRoomShortLocation(match.building, match.room)
+                if (newShort.isNotBlank() && newShort != slot.shortLocation) {
+                    enrichedCount += 1
+                    slot.copy(shortLocation = newShort)
+                } else {
+                    slot
+                }
+            } else {
+                slot
+            }
+        }
+    }
+    return if (enrichedCount > 0) {
+        entry.copy(slots = updatedSlots) to enrichedCount
+    } else {
+        entry to 0
+    }
 }

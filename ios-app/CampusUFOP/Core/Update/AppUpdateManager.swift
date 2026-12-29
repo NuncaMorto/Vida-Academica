@@ -186,7 +186,7 @@ public final class AppUpdateManager {
         Int64(Date().timeIntervalSince1970 * 1000.0)
     }
 
-    public static func bundleVersionName() -> String {
+    public nonisolated static func bundleVersionName() -> String {
         if let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
            !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -194,7 +194,7 @@ public final class AppUpdateManager {
         return CampusReleaseNotesData.currentVersionString
     }
 
-    public static func bundleVersionCode() -> Int {
+    public nonisolated static func bundleVersionCode() -> Int {
         if let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            let parsed = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
             return parsed
@@ -202,7 +202,7 @@ public final class AppUpdateManager {
         return 1
     }
 
-    public static let defaultFetchTrustedHttpsText: AppUpdateHttpFetch = { urlString in
+    public nonisolated static let defaultFetchTrustedHttpsText: AppUpdateHttpFetch = { urlString in
         guard GitHubReleaseParser.isTrustedGitHubUrl(urlString),
               let url = URL(string: urlString) else {
             throw URLError(.unsupportedURL)

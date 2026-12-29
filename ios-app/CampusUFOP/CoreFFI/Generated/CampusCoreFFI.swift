@@ -1000,6 +1000,170 @@ public func FfiConverterTypeCampusMapSummary_lower(_ value: CampusMapSummary) ->
 }
 
 
+public struct CurriculumConsecutiveWindowInfo {
+    public var earliestPendingMandatoryPeriod: UInt32?
+    public var maxRegularPeriod: UInt32?
+    public var windowSize: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(earliestPendingMandatoryPeriod: UInt32?, maxRegularPeriod: UInt32?, windowSize: UInt32) {
+        self.earliestPendingMandatoryPeriod = earliestPendingMandatoryPeriod
+        self.maxRegularPeriod = maxRegularPeriod
+        self.windowSize = windowSize
+    }
+}
+
+
+
+extension CurriculumConsecutiveWindowInfo: Equatable, Hashable {
+    public static func ==(lhs: CurriculumConsecutiveWindowInfo, rhs: CurriculumConsecutiveWindowInfo) -> Bool {
+        if lhs.earliestPendingMandatoryPeriod != rhs.earliestPendingMandatoryPeriod {
+            return false
+        }
+        if lhs.maxRegularPeriod != rhs.maxRegularPeriod {
+            return false
+        }
+        if lhs.windowSize != rhs.windowSize {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(earliestPendingMandatoryPeriod)
+        hasher.combine(maxRegularPeriod)
+        hasher.combine(windowSize)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumConsecutiveWindowInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumConsecutiveWindowInfo {
+        return
+            try CurriculumConsecutiveWindowInfo(
+                earliestPendingMandatoryPeriod: FfiConverterOptionUInt32.read(from: &buf), 
+                maxRegularPeriod: FfiConverterOptionUInt32.read(from: &buf), 
+                windowSize: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumConsecutiveWindowInfo, into buf: inout [UInt8]) {
+        FfiConverterOptionUInt32.write(value.earliestPendingMandatoryPeriod, into: &buf)
+        FfiConverterOptionUInt32.write(value.maxRegularPeriod, into: &buf)
+        FfiConverterUInt32.write(value.windowSize, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumConsecutiveWindowInfo_lift(_ buf: RustBuffer) throws -> CurriculumConsecutiveWindowInfo {
+    return try FfiConverterTypeCurriculumConsecutiveWindowInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumConsecutiveWindowInfo_lower(_ value: CurriculumConsecutiveWindowInfo) -> RustBuffer {
+    return FfiConverterTypeCurriculumConsecutiveWindowInfo.lower(value)
+}
+
+
+public struct CurriculumCourseException {
+    public var code: String
+    public var prerequisiteWaived: Bool
+    public var consecutivePeriodWaived: Bool
+    public var roleOverride: CurriculumCourseRoleOverride
+    public var countsAsPrereqWhenWaived: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(code: String, prerequisiteWaived: Bool, consecutivePeriodWaived: Bool, roleOverride: CurriculumCourseRoleOverride, countsAsPrereqWhenWaived: Bool) {
+        self.code = code
+        self.prerequisiteWaived = prerequisiteWaived
+        self.consecutivePeriodWaived = consecutivePeriodWaived
+        self.roleOverride = roleOverride
+        self.countsAsPrereqWhenWaived = countsAsPrereqWhenWaived
+    }
+}
+
+
+
+extension CurriculumCourseException: Equatable, Hashable {
+    public static func ==(lhs: CurriculumCourseException, rhs: CurriculumCourseException) -> Bool {
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.prerequisiteWaived != rhs.prerequisiteWaived {
+            return false
+        }
+        if lhs.consecutivePeriodWaived != rhs.consecutivePeriodWaived {
+            return false
+        }
+        if lhs.roleOverride != rhs.roleOverride {
+            return false
+        }
+        if lhs.countsAsPrereqWhenWaived != rhs.countsAsPrereqWhenWaived {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(prerequisiteWaived)
+        hasher.combine(consecutivePeriodWaived)
+        hasher.combine(roleOverride)
+        hasher.combine(countsAsPrereqWhenWaived)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseException: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseException {
+        return
+            try CurriculumCourseException(
+                code: FfiConverterString.read(from: &buf), 
+                prerequisiteWaived: FfiConverterBool.read(from: &buf), 
+                consecutivePeriodWaived: FfiConverterBool.read(from: &buf), 
+                roleOverride: FfiConverterTypeCurriculumCourseRoleOverride.read(from: &buf), 
+                countsAsPrereqWhenWaived: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumCourseException, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterBool.write(value.prerequisiteWaived, into: &buf)
+        FfiConverterBool.write(value.consecutivePeriodWaived, into: &buf)
+        FfiConverterTypeCurriculumCourseRoleOverride.write(value.roleOverride, into: &buf)
+        FfiConverterBool.write(value.countsAsPrereqWhenWaived, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseException_lift(_ buf: RustBuffer) throws -> CurriculumCourseException {
+    return try FfiConverterTypeCurriculumCourseException.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseException_lower(_ value: CurriculumCourseException) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseException.lower(value)
+}
+
+
 public struct CurriculumCourseNode {
     public var code: String
     public var name: String
@@ -1185,6 +1349,192 @@ public func FfiConverterTypeCurriculumCourseState_lift(_ buf: RustBuffer) throws
 #endif
 public func FfiConverterTypeCurriculumCourseState_lower(_ value: CurriculumCourseState) -> RustBuffer {
     return FfiConverterTypeCurriculumCourseState.lower(value)
+}
+
+
+public struct CurriculumCourseStateV2 {
+    public var code: String
+    public var status: CurriculumCourseStatus
+    public var missingPrerequisites: [String]
+    public var missingHours: UInt32
+    public var unlockedByWaiver: Bool
+    public var exceedsConsecutivePeriods: Bool
+    public var consecutivePeriodWaived: Bool
+    public var effectiveRole: CurriculumCourseRoleOverride
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(code: String, status: CurriculumCourseStatus, missingPrerequisites: [String], missingHours: UInt32, unlockedByWaiver: Bool, exceedsConsecutivePeriods: Bool, consecutivePeriodWaived: Bool, effectiveRole: CurriculumCourseRoleOverride) {
+        self.code = code
+        self.status = status
+        self.missingPrerequisites = missingPrerequisites
+        self.missingHours = missingHours
+        self.unlockedByWaiver = unlockedByWaiver
+        self.exceedsConsecutivePeriods = exceedsConsecutivePeriods
+        self.consecutivePeriodWaived = consecutivePeriodWaived
+        self.effectiveRole = effectiveRole
+    }
+}
+
+
+
+extension CurriculumCourseStateV2: Equatable, Hashable {
+    public static func ==(lhs: CurriculumCourseStateV2, rhs: CurriculumCourseStateV2) -> Bool {
+        if lhs.code != rhs.code {
+            return false
+        }
+        if lhs.status != rhs.status {
+            return false
+        }
+        if lhs.missingPrerequisites != rhs.missingPrerequisites {
+            return false
+        }
+        if lhs.missingHours != rhs.missingHours {
+            return false
+        }
+        if lhs.unlockedByWaiver != rhs.unlockedByWaiver {
+            return false
+        }
+        if lhs.exceedsConsecutivePeriods != rhs.exceedsConsecutivePeriods {
+            return false
+        }
+        if lhs.consecutivePeriodWaived != rhs.consecutivePeriodWaived {
+            return false
+        }
+        if lhs.effectiveRole != rhs.effectiveRole {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(code)
+        hasher.combine(status)
+        hasher.combine(missingPrerequisites)
+        hasher.combine(missingHours)
+        hasher.combine(unlockedByWaiver)
+        hasher.combine(exceedsConsecutivePeriods)
+        hasher.combine(consecutivePeriodWaived)
+        hasher.combine(effectiveRole)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseStateV2: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseStateV2 {
+        return
+            try CurriculumCourseStateV2(
+                code: FfiConverterString.read(from: &buf), 
+                status: FfiConverterTypeCurriculumCourseStatus.read(from: &buf), 
+                missingPrerequisites: FfiConverterSequenceString.read(from: &buf), 
+                missingHours: FfiConverterUInt32.read(from: &buf), 
+                unlockedByWaiver: FfiConverterBool.read(from: &buf), 
+                exceedsConsecutivePeriods: FfiConverterBool.read(from: &buf), 
+                consecutivePeriodWaived: FfiConverterBool.read(from: &buf), 
+                effectiveRole: FfiConverterTypeCurriculumCourseRoleOverride.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumCourseStateV2, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterTypeCurriculumCourseStatus.write(value.status, into: &buf)
+        FfiConverterSequenceString.write(value.missingPrerequisites, into: &buf)
+        FfiConverterUInt32.write(value.missingHours, into: &buf)
+        FfiConverterBool.write(value.unlockedByWaiver, into: &buf)
+        FfiConverterBool.write(value.exceedsConsecutivePeriods, into: &buf)
+        FfiConverterBool.write(value.consecutivePeriodWaived, into: &buf)
+        FfiConverterTypeCurriculumCourseRoleOverride.write(value.effectiveRole, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseStateV2_lift(_ buf: RustBuffer) throws -> CurriculumCourseStateV2 {
+    return try FfiConverterTypeCurriculumCourseStateV2.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseStateV2_lower(_ value: CurriculumCourseStateV2) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseStateV2.lower(value)
+}
+
+
+public struct CurriculumEvaluationOptions {
+    public var exceptions: [CurriculumCourseException]
+    /**
+     * Largura da janela de períodos consecutivos (ex.: 4 -> [menor, menor + 3]). 0 desativa o alerta.
+     */
+    public var consecutivePeriodWindow: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(exceptions: [CurriculumCourseException], 
+        /**
+         * Largura da janela de períodos consecutivos (ex.: 4 -> [menor, menor + 3]). 0 desativa o alerta.
+         */consecutivePeriodWindow: UInt32) {
+        self.exceptions = exceptions
+        self.consecutivePeriodWindow = consecutivePeriodWindow
+    }
+}
+
+
+
+extension CurriculumEvaluationOptions: Equatable, Hashable {
+    public static func ==(lhs: CurriculumEvaluationOptions, rhs: CurriculumEvaluationOptions) -> Bool {
+        if lhs.exceptions != rhs.exceptions {
+            return false
+        }
+        if lhs.consecutivePeriodWindow != rhs.consecutivePeriodWindow {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(exceptions)
+        hasher.combine(consecutivePeriodWindow)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumEvaluationOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumEvaluationOptions {
+        return
+            try CurriculumEvaluationOptions(
+                exceptions: FfiConverterSequenceTypeCurriculumCourseException.read(from: &buf), 
+                consecutivePeriodWindow: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CurriculumEvaluationOptions, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeCurriculumCourseException.write(value.exceptions, into: &buf)
+        FfiConverterUInt32.write(value.consecutivePeriodWindow, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumEvaluationOptions_lift(_ buf: RustBuffer) throws -> CurriculumEvaluationOptions {
+    return try FfiConverterTypeCurriculumEvaluationOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumEvaluationOptions_lower(_ value: CurriculumEvaluationOptions) -> RustBuffer {
+    return FfiConverterTypeCurriculumEvaluationOptions.lower(value)
 }
 
 
@@ -4867,6 +5217,91 @@ extension CampusError: Foundation.LocalizedError {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
+public enum CurriculumCourseRoleOverride {
+    
+    case matrixDefault
+    case mandatory
+    case elective
+    case facultative
+    case waived
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCurriculumCourseRoleOverride: FfiConverterRustBuffer {
+    typealias SwiftType = CurriculumCourseRoleOverride
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CurriculumCourseRoleOverride {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .matrixDefault
+        
+        case 2: return .mandatory
+        
+        case 3: return .elective
+        
+        case 4: return .facultative
+        
+        case 5: return .waived
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CurriculumCourseRoleOverride, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .matrixDefault:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .mandatory:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .elective:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .facultative:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .waived:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseRoleOverride_lift(_ buf: RustBuffer) throws -> CurriculumCourseRoleOverride {
+    return try FfiConverterTypeCurriculumCourseRoleOverride.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCurriculumCourseRoleOverride_lower(_ value: CurriculumCourseRoleOverride) -> RustBuffer {
+    return FfiConverterTypeCurriculumCourseRoleOverride.lower(value)
+}
+
+
+
+extension CurriculumCourseRoleOverride: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 public enum CurriculumCourseStatus {
     
     case completed
@@ -6026,6 +6461,31 @@ fileprivate struct FfiConverterSequenceTypeCampusMapSummary: FfiConverterRustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeCurriculumCourseException: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumCourseException]
+
+    public static func write(_ value: [CurriculumCourseException], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCurriculumCourseException.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumCourseException] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CurriculumCourseException]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCurriculumCourseException.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeCurriculumCourseNode: FfiConverterRustBuffer {
     typealias SwiftType = [CurriculumCourseNode]
 
@@ -6068,6 +6528,31 @@ fileprivate struct FfiConverterSequenceTypeCurriculumCourseState: FfiConverterRu
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCurriculumCourseState.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeCurriculumCourseStateV2: FfiConverterRustBuffer {
+    typealias SwiftType = [CurriculumCourseStateV2]
+
+    public static func write(_ value: [CurriculumCourseStateV2], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCurriculumCourseStateV2.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CurriculumCourseStateV2] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CurriculumCourseStateV2]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCurriculumCourseStateV2.read(from: &buf))
         }
         return seq
     }
@@ -6516,6 +7001,15 @@ public func computeTranscriptCreReport(entries: [ParsedTranscriptEntry], totalRe
     )
 })
 }
+public func curriculumConsecutiveWindowInfo(matrix: CurriculumMatrixSpec, completedCodes: [String], options: CurriculumEvaluationOptions) -> CurriculumConsecutiveWindowInfo {
+    return try!  FfiConverterTypeCurriculumConsecutiveWindowInfo.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_consecutive_window_info(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterTypeCurriculumEvaluationOptions.lower(options),$0
+    )
+})
+}
 public func curriculumCourseStatus(matrix: CurriculumMatrixSpec, courseCode: String, completedCodes: [String]) -> CurriculumCourseStatus {
     return try!  FfiConverterTypeCurriculumCourseStatus.lift(try! rustCall() {
     uniffi_campus_core_fn_func_curriculum_course_status(
@@ -6530,6 +7024,15 @@ public func curriculumEvaluateAllStatuses(matrix: CurriculumMatrixSpec, complete
     uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses(
         FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
         FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func curriculumEvaluateAllStatusesWithOptions(matrix: CurriculumMatrixSpec, completedCodes: [String], options: CurriculumEvaluationOptions) -> [CurriculumCourseStateV2] {
+    return try!  FfiConverterSequenceTypeCurriculumCourseStateV2.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_evaluate_all_statuses_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterTypeCurriculumEvaluationOptions.lower(options),$0
     )
 })
 }
@@ -6558,6 +7061,15 @@ public func curriculumSanitizeCompleted(matrix: CurriculumMatrixSpec, completedC
     )
 })
 }
+public func curriculumSanitizeCompletedWithOptions(matrix: CurriculumMatrixSpec, completedCodes: [String], options: CurriculumEvaluationOptions) -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_sanitize_completed_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterTypeCurriculumEvaluationOptions.lower(options),$0
+    )
+})
+}
 public func curriculumSearchMatrices(matrices: [CurriculumMatrixSpec], query: String) -> [String] {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_campus_core_fn_func_curriculum_search_matrices(
@@ -6575,12 +7087,40 @@ public func curriculumSummarizeProgress(matrix: CurriculumMatrixSpec, completedC
     )
 })
 }
+public func curriculumSummarizeProgressWithOptions(matrix: CurriculumMatrixSpec, completedCodes: [String], options: CurriculumEvaluationOptions, alreadySanitized: Bool) -> CurriculumGridSummary {
+    return try!  FfiConverterTypeCurriculumGridSummary.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_summarize_progress_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterTypeCurriculumEvaluationOptions.lower(options),
+        FfiConverterBool.lower(alreadySanitized),$0
+    )
+})
+}
 public func curriculumToggleCourse(matrix: CurriculumMatrixSpec, courseCode: String, completedCodes: [String]) -> CurriculumToggleResult {
     return try!  FfiConverterTypeCurriculumToggleResult.lift(try! rustCall() {
     uniffi_campus_core_fn_func_curriculum_toggle_course(
         FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
         FfiConverterString.lower(courseCode),
         FfiConverterSequenceString.lower(completedCodes),$0
+    )
+})
+}
+public func curriculumToggleCourseWithOptions(matrix: CurriculumMatrixSpec, courseCode: String, completedCodes: [String], options: CurriculumEvaluationOptions) -> CurriculumToggleResult {
+    return try!  FfiConverterTypeCurriculumToggleResult.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_toggle_course_with_options(
+        FfiConverterTypeCurriculumMatrixSpec.lower(matrix),
+        FfiConverterString.lower(courseCode),
+        FfiConverterSequenceString.lower(completedCodes),
+        FfiConverterTypeCurriculumEvaluationOptions.lower(options),$0
+    )
+})
+}
+public func curriculumUfopDefaultWeeklyHoursLimit(courseCode: String, courseName: String) -> UInt32 {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_campus_core_fn_func_curriculum_ufop_default_weekly_hours_limit(
+        FfiConverterString.lower(courseCode),
+        FfiConverterString.lower(courseName),$0
     )
 })
 }
@@ -6734,10 +7274,16 @@ private var initializationResult: InitializationResult = {
     if (uniffi_campus_core_checksum_func_compute_transcript_cre_report() != 46293) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_campus_core_checksum_func_curriculum_consecutive_window_info() != 50782) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_campus_core_checksum_func_curriculum_course_status() != 55067) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses() != 7644) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_evaluate_all_statuses_with_options() != 36104) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_func_curriculum_parse_semester_term() != 25459) {
@@ -6749,13 +7295,25 @@ private var initializationResult: InitializationResult = {
     if (uniffi_campus_core_checksum_func_curriculum_sanitize_completed() != 5219) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_campus_core_checksum_func_curriculum_sanitize_completed_with_options() != 11484) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_campus_core_checksum_func_curriculum_search_matrices() != 25816) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_func_curriculum_summarize_progress() != 22670) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_campus_core_checksum_func_curriculum_summarize_progress_with_options() != 25667) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_campus_core_checksum_func_curriculum_toggle_course() != 65516) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_toggle_course_with_options() != 59700) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_campus_core_checksum_func_curriculum_ufop_default_weekly_hours_limit() != 11791) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_campus_core_checksum_func_decode_ufop_grade_qr() != 917) {

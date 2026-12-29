@@ -380,7 +380,9 @@ internal fun InMemoryCampusRepository.restoreFullAccountSnapshotJsonImpl(rawJson
             root.has("courses") ||
             root.has("studentProfile") ||
             root.has("transcriptEntries") ||
-            root.has("dynamicGridCompletedByMatrix")
+            root.has("dynamicGridCompletedByMatrix") ||
+            root.has("dynamicGridOverridesByMatrix") ||
+            root.has("dynamicGridRuleSettings")
         if (!hasValidData) return@synchronized false
 
         val wasBlocked = persistenceBlockedDueToLoadError
@@ -536,7 +538,9 @@ internal fun InMemoryCampusRepository.loadPersistedStateOrFallbackLocked(
             root.has("courses") ||
             root.has("studentProfile") ||
             root.has("transcriptEntries") ||
-            root.has("dynamicGridCompletedByMatrix")
+            root.has("dynamicGridCompletedByMatrix") ||
+            root.has("dynamicGridOverridesByMatrix") ||
+            root.has("dynamicGridRuleSettings")
         if (!hasValidData) {
             sawInvalidOrCorruptFormat = true
             continue

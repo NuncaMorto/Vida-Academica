@@ -45,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,8 +53,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,6 +165,7 @@ internal fun SemesterPlannerCatalogPane(
     expandedDisciplineCode: String?,
     onToggleExpand: (String) -> Unit,
     onToggleTurma: (code: String, turmaId: String) -> Unit,
+    onSetSeatOrClassRequest: (code: String, requestType: DynamicSeatRequestType) -> Unit = { _, _ -> },
     onOpenRefreshSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -373,8 +380,7 @@ internal fun SemesterPlannerCatalogPane(
                         ?: PlannerCurriculumEvaluation(status = PlannerAvailabilityStatus.AVAILABLE)
                     val inConflict = selectedItem != null &&
                         SemesterPlannerEngine.isDisciplineInConflict(offering.code, occupancy)
-                    val isExpanded = expandedDisciplineCode.equals(offering.code, ignoreCase = true) ||
-                        slotFilter != null
+                    val isExpanded = expandedDisciplineCode.equals(offering.code, ignoreCase = true)
 
                     CatalogOfferingCard(
                         offering = offering,
@@ -386,7 +392,8 @@ internal fun SemesterPlannerCatalogPane(
                         blockedSlots = scenario.blockedSlots,
                         isDark = isDark,
                         onToggleExpand = { onToggleExpand(offering.code) },
-                        onToggleTurma = { turmaId -> onToggleTurma(offering.code, turmaId) }
+                        onToggleTurma = { turmaId -> onToggleTurma(offering.code, turmaId) },
+                        onSetSeatOrClassRequest = { nextType -> onSetSeatOrClassRequest(offering.code, nextType) }
                     )
                 }
             }
@@ -558,6 +565,7 @@ private fun CompactSelectorPill(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CatalogOfferingCard(
     offering: PlannerOffering,
@@ -569,12 +577,17 @@ private fun CatalogOfferingCard(
     blockedSlots: Set<String>,
     isDark: Boolean,
     onToggleExpand: () -> Unit,
-    onToggleTurma: (String) -> Unit
+    onToggleTurma: (String) -> Unit,
+    onSetSeatOrClassRequest: (DynamicSeatRequestType) -> Unit = {}
 ) {
     val deptColor = departmentAccentColor(offering.department)
     val deptText = accessibleTextColor(deptColor, isDark, MaterialTheme.colorScheme.surface)
     val isBlocked = evaluation.status == PlannerAvailabilityStatus.BLOCKED
     val isCompleted = evaluation.status == PlannerAvailabilityStatus.COMPLETED
+    val amberText = if (isDark) Color(0xFFF5C26B) else Color(0xFF8A5608)
+    val amberBg = if (isDark) Color(0xFF3A2B14) else Color(0xFFFEF5E7)
+    val slateText = if (isDark) Color(0xFF9CC8F2) else Color(0xFF1E4D7B)
+    val slateBg = if (isDark) Color(0xFF18293A) else Color(0xFFE9F2FA)
 
     val (badgeLabel, badgeColor) = when {
         isBlocked -> "Bloqueada" to plannerConflictColor(isDark)
@@ -584,6 +597,7 @@ private fun CatalogOfferingCard(
         selectedItem != null ->
             "Inclusão · T${selectedItem.turmaId}" to plannerPlannedColor(isDark)
         isCompleted -> "Concluída" to MaterialTheme.colorScheme.onSurfaceVariant
+        evaluation.unlockedByWaiver -> "Liberada · Quebra" to amberText
         else -> "Disponível" to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -696,6 +710,51 @@ private fun CatalogOfferingCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+
+                        if (evaluation.unlockedByWaiver ||
+                            evaluation.exceedsConsecutivePeriods ||
+                            evaluation.consecutivePeriodWaived ||
+                            evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (evaluation.unlockedByWaiver && selectedItem != null) {
+                                    Surface(shape = CampusRadius.ChipShape, color = amberBg) {
+                                        Text(
+                                            text = "Liberada · Quebra",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = amberText,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (evaluation.consecutivePeriodWaived || evaluation.exceedsConsecutivePeriods) {
+                                    Surface(shape = CampusRadius.ChipShape, color = amberBg) {
+                                        Text(
+                                            text = if (evaluation.consecutivePeriodWaived) "Quebra PC" else "Além PC",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = amberText,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE) {
+                                    Surface(shape = CampusRadius.ChipShape, color = slateBg) {
+                                        Text(
+                                            text = evaluation.seatOrClassRequest.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = slateText,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(4.dp))
@@ -720,12 +779,54 @@ private fun CatalogOfferingCard(
                             color = plannerConflictColor(isDark),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
+                    } else if (evaluation.unlockedByWaiver && !evaluation.note.isNullOrBlank()) {
+                        Text(
+                            text = evaluation.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = amberText,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
                     } else if (isCompleted) {
                         Text(
                             text = evaluation.note ?: "Disciplina já concluída na Grade Dinâmica.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
+
+                    // Ação rápida para marcar/desmarcar pedido de abertura de vaga ou turma
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    ) {
+                        FilterChip(
+                            selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING,
+                            onClick = {
+                                val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING) {
+                                    DynamicSeatRequestType.NONE
+                                } else {
+                                    DynamicSeatRequestType.SEAT_OPENING
+                                }
+                                onSetSeatOrClassRequest(next)
+                            },
+                            label = { Text("Abertura de vaga", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                        FilterChip(
+                            selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING,
+                            onClick = {
+                                val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING) {
+                                    DynamicSeatRequestType.NONE
+                                } else {
+                                    DynamicSeatRequestType.CLASS_OPENING
+                                }
+                                onSetSeatOrClassRequest(next)
+                            },
+                            label = { Text("Abertura de turma", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         )
                     }
 
@@ -1113,11 +1214,15 @@ internal fun PlannerConflictResolutionSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PlannerOptionsSheet(
     plannedCount: Int,
     canDeleteScenario: Boolean,
+    courseCode: String = "",
+    defaultWeeklyHoursLimit: Int = 32,
+    ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings(),
+    onSaveRuleSettings: (DynamicGridRuleSettings) -> Unit = {},
     onCreateNewScenario: () -> Unit,
     onApplyToStudies: () -> Unit,
     onOpenRefresh: () -> Unit,
@@ -1127,6 +1232,19 @@ internal fun PlannerOptionsSheet(
     onDismiss: () -> Unit
 ) {
     val isDark = LocalCampusThemeController.current.isDark
+    val effectiveLimit = ruleSettings.effectiveWeeklyLimitFor(courseCode, defaultWeeklyHoursLimit)
+    val isIncreaseActive = effectiveLimit > defaultWeeklyHoursLimit
+    val limitOptions = remember(defaultWeeklyHoursLimit, effectiveLimit) {
+        val maxOption = maxOf(defaultWeeklyHoursLimit + 10, effectiveLimit)
+        buildSet {
+            var h = defaultWeeklyHoursLimit
+            while (h <= maxOption) {
+                add(h)
+                h += 2
+            }
+            add(effectiveLimit)
+        }.sorted()
+    }
 
     CampusSheetScaffold(
         title = "Opções do Planejador",
@@ -1138,6 +1256,75 @@ internal fun PlannerOptionsSheet(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
         ) {
+            CampusSurfaceCard(useSurface2 = true, contentPadding = PaddingValues(CampusSpacing.Md)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Limite semanal (CEPE UFOP)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Padrão: ${defaultWeeklyHoursLimit}h/sem · Atual: ${effectiveLimit}h/sem",
+                                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = isIncreaseActive,
+                            onCheckedChange = { checked ->
+                                val nextLimit = if (checked && effectiveLimit <= defaultWeeklyHoursLimit) {
+                                    defaultWeeklyHoursLimit + 4
+                                } else if (!checked) {
+                                    null
+                                } else {
+                                    effectiveLimit
+                                }
+                                onSaveRuleSettings(
+                                    ruleSettings.withWeeklyLimitFor(
+                                        courseCode = courseCode,
+                                        limit = nextLimit,
+                                        defaultLimit = defaultWeeklyHoursLimit
+                                    )
+                                )
+                            }
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        limitOptions.forEach { hours ->
+                            FilterChip(
+                                selected = effectiveLimit == hours,
+                                onClick = {
+                                    onSaveRuleSettings(
+                                        ruleSettings.withWeeklyLimitFor(
+                                            courseCode = courseCode,
+                                            limit = if (hours == defaultWeeklyHoursLimit) null else hours,
+                                            defaultLimit = defaultWeeklyHoursLimit
+                                        )
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = if (hours == defaultWeeklyHoursLimit) "${hours}h (padrão)" else "${hours}h",
+                                        style = MaterialTheme.typography.labelSmall.tabularNums()
+                                    )
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            )
+                        }
+                    }
+                }
+            }
+
             SheetActionRow(
                 icon = Icons.AutoMirrored.Outlined.PlaylistAddCheck,
                 iconTint = plannerPlannedColor(isDark),

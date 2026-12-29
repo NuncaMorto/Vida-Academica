@@ -203,3 +203,312 @@ public struct DynamicGridSummary: Equatable, Sendable {
         self.totalCount = totalCount
     }
 }
+
+// MARK: - Requerimentos, Quebras e Regras de Ajuste (Paridade Android / Rust Core)
+
+public enum DynamicCourseRoleOverride: String, CaseIterable, Codable, Hashable, Sendable {
+    case matrixDefault = "MATRIX_DEFAULT"
+    case mandatory = "MANDATORY"
+    case elective = "ELECTIVE"
+    case facultative = "FACULTATIVE"
+    case waived = "WAIVED"
+
+    public var label: String {
+        switch self {
+        case .matrixDefault: return "Padrão da matriz"
+        case .mandatory: return "Obrigatória"
+        case .elective: return "Eletiva"
+        case .facultative: return "Facultativa"
+        case .waived: return "Dispensada"
+        }
+    }
+
+    public var shortBadge: String? {
+        switch self {
+        case .matrixDefault: return nil
+        case .mandatory: return "Obrig*"
+        case .elective: return "Eletiva*"
+        case .facultative: return "Facultativa"
+        case .waived: return "Dispensada"
+        }
+    }
+}
+
+public enum DynamicSeatRequestType: String, CaseIterable, Codable, Hashable, Sendable {
+    case none = "NONE"
+    case openSeats = "OPEN_SEATS"
+    case newClass = "NEW_CLASS"
+
+    public var label: String {
+        switch self {
+        case .none: return "Nenhum"
+        case .openSeats: return "Abertura de vaga"
+        case .newClass: return "Abertura de turma"
+        }
+    }
+
+    public var shortBadge: String? {
+        switch self {
+        case .none: return nil
+        case .openSeats: return "Vaga"
+        case .newClass: return "Turma"
+        }
+    }
+}
+
+public enum DynamicEnrollmentRequestStatus: String, CaseIterable, Codable, Hashable, Sendable {
+    case draft = "DRAFT"
+    case requested = "REQUESTED"
+    case approved = "APPROVED"
+    case denied = "DENIED"
+
+    public var label: String {
+        switch self {
+        case .draft: return "Planejado"
+        case .requested: return "Solicitado"
+        case .approved: return "Aprovado"
+        case .denied: return "Negado"
+        }
+    }
+}
+
+public struct DynamicCourseOverride: Codable, Hashable, Identifiable, Sendable {
+    public var code: String
+    public var prerequisiteWaived: Bool
+    public var consecutivePeriodWaived: Bool
+    public var roleOverride: DynamicCourseRoleOverride
+    public var countsAsPrereqWhenWaived: Bool
+    public var seatRequest: DynamicSeatRequestType
+    public var status: DynamicEnrollmentRequestStatus
+    public var note: String
+
+    public var id: String { code }
+
+    public var isEmpty: Bool {
+        !prerequisiteWaived
+            && !consecutivePeriodWaived
+            && roleOverride == .matrixDefault
+            && seatRequest == .none
+            && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public var hasProtocolRequest: Bool {
+        prerequisiteWaived || consecutivePeriodWaived || seatRequest != .none
+    }
+
+    public var isRoleCustomized: Bool {
+        roleOverride != .matrixDefault
+    }
+
+    public init(
+        code: String,
+        prerequisiteWaived: Bool = false,
+        consecutivePeriodWaived: Bool = false,
+        roleOverride: DynamicCourseRoleOverride = .matrixDefault,
+        countsAsPrereqWhenWaived: Bool = true,
+        seatRequest: DynamicSeatRequestType = .none,
+        status: DynamicEnrollmentRequestStatus = .draft,
+        note: String = ""
+    ) {
+        self.code = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        self.prerequisiteWaived = prerequisiteWaived
+        self.consecutivePeriodWaived = consecutivePeriodWaived
+        self.roleOverride = roleOverride
+        self.countsAsPrereqWhenWaived = countsAsPrereqWhenWaived
+        self.seatRequest = seatRequest
+        self.status = status
+        self.note = note
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case code
+        case prerequisiteWaived
+        case consecutivePeriodWaived
+        case roleOverride
+        case countsAsPrereqWhenWaived
+        case seatRequest
+        case status
+        case note
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawCode = try container.decodeIfPresent(String.self, forKey: .code) ?? ""
+        self.code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        self.prerequisiteWaived = try container.decodeIfPresent(Bool.self, forKey: .prerequisiteWaived) ?? false
+        self.consecutivePeriodWaived = try container.decodeIfPresent(Bool.self, forKey: .consecutivePeriodWaived) ?? false
+        self.roleOverride = try container.decodeIfPresent(DynamicCourseRoleOverride.self, forKey: .roleOverride) ?? .matrixDefault
+        self.countsAsPrereqWhenWaived = try container.decodeIfPresent(Bool.self, forKey: .countsAsPrereqWhenWaived) ?? true
+        self.seatRequest = try container.decodeIfPresent(DynamicSeatRequestType.self, forKey: .seatRequest) ?? .none
+        self.status = try container.decodeIfPresent(DynamicEnrollmentRequestStatus.self, forKey: .status) ?? .draft
+        self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+    }
+}
+
+public struct DynamicGridRuleSettings: Codable, Equatable, Sendable {
+    public var consecutivePeriodWindow: Int
+    public var weeklyHoursLimitOverride: Int?
+    public var weeklyHoursLimitByCourse: [String: Int]
+    public var extraWeeklyHoursRequestStatus: DynamicEnrollmentRequestStatus
+    public var extraWeeklyHoursNote: String
+
+    public init(
+        consecutivePeriodWindow: Int = 4,
+        weeklyHoursLimitOverride: Int? = nil,
+        weeklyHoursLimitByCourse: [String: Int] = [:],
+        extraWeeklyHoursRequestStatus: DynamicEnrollmentRequestStatus = .draft,
+        extraWeeklyHoursNote: String = ""
+    ) {
+        self.consecutivePeriodWindow = Self.sanitizeWindow(consecutivePeriodWindow)
+        self.weeklyHoursLimitOverride = weeklyHoursLimitOverride.map { Self.sanitizeWeeklyLimit($0) }
+        self.weeklyHoursLimitByCourse = Self.sanitizeByCourse(weeklyHoursLimitByCourse)
+        self.extraWeeklyHoursRequestStatus = extraWeeklyHoursRequestStatus
+        self.extraWeeklyHoursNote = extraWeeklyHoursNote
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case consecutivePeriodWindow
+        case weeklyHoursLimitOverride
+        case weeklyHoursLimitByCourse
+        case extraWeeklyHoursRequestStatus
+        case extraWeeklyHoursNote
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawWindow = try container.decodeIfPresent(Int.self, forKey: .consecutivePeriodWindow) ?? 4
+        self.consecutivePeriodWindow = Self.sanitizeWindow(rawWindow)
+        let rawLimit = try container.decodeIfPresent(Int.self, forKey: .weeklyHoursLimitOverride)
+        self.weeklyHoursLimitOverride = rawLimit.map { Self.sanitizeWeeklyLimit($0) }
+        let rawByCourse = try container.decodeIfPresent([String: Int].self, forKey: .weeklyHoursLimitByCourse) ?? [:]
+        self.weeklyHoursLimitByCourse = Self.sanitizeByCourse(rawByCourse)
+        self.extraWeeklyHoursRequestStatus = try container.decodeIfPresent(DynamicEnrollmentRequestStatus.self, forKey: .extraWeeklyHoursRequestStatus) ?? .draft
+        self.extraWeeklyHoursNote = try container.decodeIfPresent(String.self, forKey: .extraWeeklyHoursNote) ?? ""
+    }
+
+    public static func sanitizeWindow(_ raw: Int) -> Int {
+        if raw <= 0 { return 0 }
+        return min(6, max(3, raw))
+    }
+
+    public static func sanitizeWeeklyLimit(_ raw: Int) -> Int {
+        min(60, max(4, raw))
+    }
+
+    private static func sanitizeCourseKey(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    private static func sanitizeByCourse(_ raw: [String: Int]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for (key, value) in raw {
+            let cleanKey = sanitizeCourseKey(key)
+            guard !cleanKey.isEmpty else { continue }
+            result[cleanKey] = sanitizeWeeklyLimit(value)
+        }
+        return result
+    }
+
+    public static func weeklyLimitChipOptions(defaultLimit: Int, currentLimit: Int) -> [Int] {
+        let clampedDefault = sanitizeWeeklyLimit(defaultLimit)
+        let clampedCurrent = sanitizeWeeklyLimit(currentLimit)
+        var options = Set<Int>([clampedDefault])
+        for extra in [2, 4, 6, 8, 12] {
+            let candidate = clampedDefault + extra
+            if candidate <= 60 {
+                options.insert(candidate)
+            }
+        }
+        if clampedDefault < 32 {
+            for candidate in [32, 34, 36, 38, 40] {
+                options.insert(candidate)
+            }
+        }
+        var sorted = Array(options.sorted().prefix(6))
+        if !sorted.contains(clampedCurrent) {
+            sorted.append(clampedCurrent)
+            sorted.sort()
+        }
+        return sorted
+    }
+
+    public func effectiveWeeklyLimit(forCourseCode courseCode: String, defaultLimit: Int) -> Int {
+        let cleanKey = Self.sanitizeCourseKey(courseCode)
+        if !cleanKey.isEmpty, let courseLimit = weeklyHoursLimitByCourse[cleanKey] {
+            return Self.sanitizeWeeklyLimit(courseLimit)
+        }
+        if let legacyOverride = weeklyHoursLimitOverride {
+            return Self.sanitizeWeeklyLimit(legacyOverride)
+        }
+        return defaultLimit
+    }
+
+    public func updatingWeeklyLimit(
+        _ newLimit: Int?,
+        forCourseCode courseCode: String,
+        defaultLimit: Int
+    ) -> DynamicGridRuleSettings {
+        let cleanKey = Self.sanitizeCourseKey(courseCode)
+        var updatedMap = weeklyHoursLimitByCourse
+        var updatedLegacy: Int? = nil
+        let normalized = newLimit.map { Self.sanitizeWeeklyLimit($0) }
+
+        if let normalized, normalized != defaultLimit {
+            if !cleanKey.isEmpty {
+                updatedMap[cleanKey] = normalized
+            } else {
+                updatedLegacy = normalized
+            }
+        } else if !cleanKey.isEmpty {
+            updatedMap.removeValue(forKey: cleanKey)
+        }
+
+        return DynamicGridRuleSettings(
+            consecutivePeriodWindow: consecutivePeriodWindow,
+            weeklyHoursLimitOverride: updatedLegacy,
+            weeklyHoursLimitByCourse: updatedMap,
+            extraWeeklyHoursRequestStatus: extraWeeklyHoursRequestStatus,
+            extraWeeklyHoursNote: extraWeeklyHoursNote
+        )
+    }
+
+    public func effectiveWeeklyHoursLimit(courseCode: String, courseName: String) -> Int {
+        let defaultLimit = DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+            courseCode: courseCode,
+            courseName: courseName
+        )
+        return effectiveWeeklyLimit(forCourseCode: courseCode, defaultLimit: defaultLimit)
+    }
+
+    public func extraWeeklyHoursDelta(courseCode: String, courseName: String) -> Int {
+        let defaultLimit = DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+            courseCode: courseCode,
+            courseName: courseName
+        )
+        let effective = effectiveWeeklyLimit(forCourseCode: courseCode, defaultLimit: defaultLimit)
+        return max(0, effective - defaultLimit)
+    }
+}
+
+public struct DynamicConsecutiveWindowInfo: Equatable, Sendable {
+    public let earliestPendingMandatoryPeriod: Int?
+    public let maxRegularPeriod: Int?
+    public let windowSize: Int
+
+    public init(
+        earliestPendingMandatoryPeriod: Int?,
+        maxRegularPeriod: Int?,
+        windowSize: Int
+    ) {
+        self.earliestPendingMandatoryPeriod = earliestPendingMandatoryPeriod
+        self.maxRegularPeriod = maxRegularPeriod
+        self.windowSize = windowSize
+    }
+
+    public var rangeLabel: String? {
+        guard windowSize > 0, let earliest = earliestPendingMandatoryPeriod, let maxP = maxRegularPeriod else {
+            return nil
+        }
+        return "\(earliest)º ao \(maxP)º período"
+    }
+}

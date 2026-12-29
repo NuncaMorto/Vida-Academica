@@ -1,5 +1,7 @@
 package br.ufop.campus.core.ffi
 
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,6 +65,8 @@ internal data class PersistedStateSnapshot(
     val lastSeenReleaseVersion: String,
     val accessibilitySettings: CampusAccessibilitySettings,
     val dynamicGridCompletedByMatrix: Map<String, List<String>>,
+    val dynamicGridOverridesByMatrix: Map<String, Map<String, DynamicCourseOverride>>,
+    val dynamicGridRuleSettings: DynamicGridRuleSettings,
     val selectedCurriculumVersionsByCourse: Map<String, String>,
     val notificationPreferences: NotificationPreferences
 )
@@ -132,6 +136,13 @@ internal fun InMemoryCampusRepository.capturePersistedStateSnapshotLocked(): Per
         dynamicGridSnapshots[matrixId] = codes.toList()
     }
 
+    val dynamicGridOverridesSnapshots = LinkedHashMap<String, Map<String, DynamicCourseOverride>>(dynamicGridOverridesByMatrix.size)
+    dynamicGridOverridesByMatrix.forEach { (matrixId, overridesMap) ->
+        if (overridesMap.isNotEmpty()) {
+            dynamicGridOverridesSnapshots[matrixId] = LinkedHashMap(overridesMap)
+        }
+    }
+
     return PersistedStateSnapshot(
         activeCampusId = activeCampusId,
         generatedIdCounter = generatedIdCounter,
@@ -161,6 +172,8 @@ internal fun InMemoryCampusRepository.capturePersistedStateSnapshotLocked(): Per
         lastSeenReleaseVersion = lastSeenReleaseVersion,
         accessibilitySettings = accessibilitySettings,
         dynamicGridCompletedByMatrix = dynamicGridSnapshots,
+        dynamicGridOverridesByMatrix = dynamicGridOverridesSnapshots,
+        dynamicGridRuleSettings = dynamicGridRuleSettings,
         selectedCurriculumVersionsByCourse = LinkedHashMap(selectedCurriculumVersionsByCourse),
         notificationPreferences = notificationPreferences
     )
@@ -404,6 +417,56 @@ internal fun PersistedStateSnapshot.toJsonObject(): JSONObject {
         dynamicGridJson.put(matrixId, arr)
     }
     root.put("dynamicGridCompletedByMatrix", dynamicGridJson)
+
+    val dynamicGridOverridesJson = JSONObject()
+    dynamicGridOverridesByMatrix.forEach { (matrixId, overridesMap) ->
+        val matrixObj = JSONObject()
+        overridesMap.forEach { (code, ov) ->
+            if (!ov.isDefault) {
+                matrixObj.put(
+                    code,
+                    JSONObject().apply {
+                        put("code", ov.code)
+                        put("prerequisiteWaived", ov.prerequisiteWaived)
+                        put("consecutivePeriodWaived", ov.consecutivePeriodWaived)
+                        put("seatOrClassRequest", ov.seatOrClassRequest.key)
+                        put("requestStatus", ov.requestStatus.key)
+                        put("roleOverride", ov.roleOverride.key)
+                        put("countsAsPrereqWhenWaived", ov.countsAsPrereqWhenWaived)
+                        put("note", ov.note)
+                    }
+                )
+            }
+        }
+        if (matrixObj.length() > 0) {
+            dynamicGridOverridesJson.put(matrixId, matrixObj)
+        }
+    }
+    root.put("dynamicGridOverridesByMatrix", dynamicGridOverridesJson)
+
+    root.put(
+        "dynamicGridRuleSettings",
+        JSONObject().apply {
+            if (dynamicGridRuleSettings.weeklyHoursLimitOverride != null) {
+                put("weeklyHoursLimitOverride", dynamicGridRuleSettings.weeklyHoursLimitOverride)
+            } else {
+                put("weeklyHoursLimitOverride", JSONObject.NULL)
+            }
+            put("weeklyHoursIncreaseRequested", dynamicGridRuleSettings.weeklyHoursIncreaseRequested)
+            put("consecutivePeriodsWindow", dynamicGridRuleSettings.consecutivePeriodsWindow)
+            put("showConsecutivePeriodsAlert", dynamicGridRuleSettings.showConsecutivePeriodsAlert)
+            if (dynamicGridRuleSettings.weeklyHoursLimitByCourse.isNotEmpty()) {
+                val byCourseJson = JSONObject()
+                dynamicGridRuleSettings.weeklyHoursLimitByCourse.forEach { (rawCode, rawLimit) ->
+                    val cleanCode = rawCode.trim().uppercase()
+                    if (cleanCode.isNotEmpty() && rawLimit > 0) {
+                        byCourseJson.put(cleanCode, rawLimit.coerceIn(8, 60))
+                    }
+                }
+                put("weeklyHoursLimitByCourse", byCourseJson)
+            }
+        }
+    )
 
     val curriculumVersionsJson = JSONObject()
     selectedCurriculumVersionsByCourse.forEach { (courseCode, version) ->

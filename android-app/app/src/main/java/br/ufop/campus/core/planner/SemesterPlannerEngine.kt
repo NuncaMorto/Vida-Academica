@@ -1,7 +1,11 @@
 package br.ufop.campus.core.planner
 
 import br.ufop.campus.core.curriculum.DynamicCourseNode
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicCourseRoleOverride
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
@@ -90,7 +94,11 @@ data class PlannerCurriculumEvaluation(
     val period: Int? = null,
     val missingPrerequisites: List<String> = emptyList(),
     val missingHours: Int = 0,
-    val note: String? = null
+    val note: String? = null,
+    val unlockedByWaiver: Boolean = false,
+    val exceedsConsecutivePeriods: Boolean = false,
+    val consecutivePeriodWaived: Boolean = false,
+    val seatOrClassRequest: DynamicSeatRequestType = DynamicSeatRequestType.NONE
 )
 
 data class PlannerCombinationAssignment(
@@ -300,10 +308,14 @@ object SemesterPlannerEngine {
         code: String,
         matrix: DynamicCurriculumMatrix?,
         completedCodes: Set<String>,
-        planItems: List<PlannerItem>
+        planItems: List<PlannerItem>,
+        courseOverrides: Map<String, DynamicCourseOverride> = emptyMap(),
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
     ): PlannerCurriculumEvaluation {
         val cleanCode = normalizeCode(code)
         val normalizedCompleted = completedCodes.mapTo(HashSet(completedCodes.size * 2)) { normalizeCode(it) }
+        val normalizedOverrides = normalizeOverridesMap(courseOverrides)
+        val satisfiedPrereqs = buildSatisfiedPrereqs(matrix, normalizedCompleted, normalizedOverrides)
         val planStatusByCode = HashMap<String, PlannerItemStatus>(planItems.size * 2).apply {
             for (item in planItems) {
                 val key = normalizeCode(item.code)
@@ -332,12 +344,17 @@ object SemesterPlannerEngine {
         } else {
             0
         }
+        val earliestPendingMandatory = findEarliestPendingMandatoryPeriod(matrix, normalizedCompleted, normalizedOverrides)
         return evaluateCurriculumStatusIndexed(
             cleanCode = cleanCode,
             coursesByCode = coursesByCode,
             normalizedCompleted = normalizedCompleted,
+            satisfiedPrereqs = satisfiedPrereqs,
             completedHours = completedHours,
-            planStatusByCode = planStatusByCode
+            planStatusByCode = planStatusByCode,
+            normalizedOverrides = normalizedOverrides,
+            consecutiveWindow = ruleSettings.effectiveConsecutiveWindow,
+            earliestPendingMandatoryPeriod = earliestPendingMandatory
         )
     }
 
@@ -349,9 +366,13 @@ object SemesterPlannerEngine {
         offerings: List<PlannerOffering>,
         matrix: DynamicCurriculumMatrix?,
         completedCodes: Set<String>,
-        planItems: List<PlannerItem>
+        planItems: List<PlannerItem>,
+        courseOverrides: Map<String, DynamicCourseOverride> = emptyMap(),
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
     ): Map<String, PlannerCurriculumEvaluation> {
         val normalizedCompleted = completedCodes.mapTo(HashSet(completedCodes.size * 2)) { normalizeCode(it) }
+        val normalizedOverrides = normalizeOverridesMap(courseOverrides)
+        val satisfiedPrereqs = buildSatisfiedPrereqs(matrix, normalizedCompleted, normalizedOverrides)
         val planStatusByCode = HashMap<String, PlannerItemStatus>(planItems.size * 2).apply {
             for (item in planItems) {
                 val key = normalizeCode(item.code)
@@ -380,6 +401,8 @@ object SemesterPlannerEngine {
         } else {
             0
         }
+        val earliestPendingMandatory = findEarliestPendingMandatoryPeriod(matrix, normalizedCompleted, normalizedOverrides)
+        val consecutiveWindow = ruleSettings.effectiveConsecutiveWindow
 
         val result = HashMap<String, PlannerCurriculumEvaluation>(offerings.size * 2)
         for (offering in offerings) {
@@ -389,22 +412,96 @@ object SemesterPlannerEngine {
                 cleanCode = cleanCode,
                 coursesByCode = coursesByCode,
                 normalizedCompleted = normalizedCompleted,
+                satisfiedPrereqs = satisfiedPrereqs,
                 completedHours = completedHours,
-                planStatusByCode = planStatusByCode
+                planStatusByCode = planStatusByCode,
+                normalizedOverrides = normalizedOverrides,
+                consecutiveWindow = consecutiveWindow,
+                earliestPendingMandatoryPeriod = earliestPendingMandatory
             )
         }
         return result
+    }
+
+    private fun normalizeOverridesMap(
+        courseOverrides: Map<String, DynamicCourseOverride>
+    ): Map<String, DynamicCourseOverride> {
+        if (courseOverrides.isEmpty()) return emptyMap()
+        val map = LinkedHashMap<String, DynamicCourseOverride>(courseOverrides.size)
+        for ((k, v) in courseOverrides) {
+            val key = normalizeCode(v.code.ifBlank { k })
+            if (key.isNotEmpty() && !v.isDefault) {
+                map[key] = v.copy(code = key)
+            }
+        }
+        return map
+    }
+
+    private fun buildSatisfiedPrereqs(
+        matrix: DynamicCurriculumMatrix?,
+        normalizedCompleted: Set<String>,
+        normalizedOverrides: Map<String, DynamicCourseOverride>
+    ): Set<String> {
+        if (matrix == null || normalizedOverrides.isEmpty()) return normalizedCompleted
+        val satisfied = HashSet<String>(normalizedCompleted)
+        for (course in matrix.courses) {
+            val key = normalizeCode(course.code)
+            val ov = normalizedOverrides[key]
+            if (ov != null &&
+                ov.roleOverride == DynamicCourseRoleOverride.WAIVED &&
+                ov.countsAsPrereqWhenWaived
+            ) {
+                satisfied.add(key)
+            }
+        }
+        return satisfied
+    }
+
+    private fun findEarliestPendingMandatoryPeriod(
+        matrix: DynamicCurriculumMatrix?,
+        normalizedCompleted: Set<String>,
+        normalizedOverrides: Map<String, DynamicCourseOverride>
+    ): Int? {
+        if (matrix == null) return null
+        return matrix.courses
+            .filter { course ->
+                if (course.period <= 0) return@filter false
+                val key = normalizeCode(course.code)
+                if (key in normalizedCompleted) return@filter false
+                val explicit = normalizedOverrides[key]?.roleOverride
+                val effectiveRole = if (explicit == null || explicit == DynamicCourseRoleOverride.MATRIX_DEFAULT) {
+                    if (course.isElective) DynamicCourseRoleOverride.ELECTIVE else DynamicCourseRoleOverride.MANDATORY
+                } else {
+                    explicit
+                }
+                effectiveRole == DynamicCourseRoleOverride.MANDATORY
+            }
+            .minOfOrNull { it.period }
     }
 
     private fun evaluateCurriculumStatusIndexed(
         cleanCode: String,
         coursesByCode: Map<String, DynamicCourseNode>,
         normalizedCompleted: Set<String>,
+        satisfiedPrereqs: Set<String>,
         completedHours: Int,
-        planStatusByCode: Map<String, PlannerItemStatus>
+        planStatusByCode: Map<String, PlannerItemStatus>,
+        normalizedOverrides: Map<String, DynamicCourseOverride>,
+        consecutiveWindow: Int,
+        earliestPendingMandatoryPeriod: Int?
     ): PlannerCurriculumEvaluation {
         val node = coursesByCode[cleanCode]
         val period = node?.period?.takeIf { it > 0 }
+        val override = normalizedOverrides[cleanCode]
+        val prereqWaived = override?.prerequisiteWaived == true
+        val pcWaived = override?.consecutivePeriodWaived == true
+        val seatRequest = override?.seatOrClassRequest ?: DynamicSeatRequestType.NONE
+        val exceedsPc = consecutiveWindow > 0 &&
+            period != null &&
+            override?.roleOverride != DynamicCourseRoleOverride.WAIVED &&
+            !pcWaived &&
+            earliestPendingMandatoryPeriod != null &&
+            period >= earliestPendingMandatoryPeriod + consecutiveWindow
 
         val planStatus = planStatusByCode[cleanCode]
         if (planStatus != null) {
@@ -413,21 +510,38 @@ object SemesterPlannerEngine {
             } else {
                 PlannerAvailabilityStatus.PLANNED
             }
-            return PlannerCurriculumEvaluation(status = status, period = period)
+            return PlannerCurriculumEvaluation(
+                status = status,
+                period = period,
+                unlockedByWaiver = prereqWaived,
+                exceedsConsecutivePeriods = exceedsPc,
+                consecutivePeriodWaived = pcWaived,
+                seatOrClassRequest = seatRequest
+            )
         }
 
         if (cleanCode in normalizedCompleted) {
             return PlannerCurriculumEvaluation(
                 status = PlannerAvailabilityStatus.COMPLETED,
                 period = period,
-                note = "Já concluída no seu histórico"
+                note = "Já concluída no seu histórico",
+                seatOrClassRequest = seatRequest
+            )
+        }
+
+        if (override?.roleOverride == DynamicCourseRoleOverride.WAIVED) {
+            return PlannerCurriculumEvaluation(
+                status = PlannerAvailabilityStatus.COMPLETED,
+                period = period,
+                note = "Dispensada na Grade Dinâmica",
+                seatOrClassRequest = seatRequest
             )
         }
 
         if (node != null) {
             val missingPrereqs = node.prerequisites
                 .map { normalizeCode(it) }
-                .filter { it.isNotEmpty() && it !in normalizedCompleted }
+                .filter { it.isNotEmpty() && it !in satisfiedPrereqs }
             val missingHours = (node.minHoursRequired - completedHours).coerceAtLeast(0)
 
             if (missingPrereqs.isNotEmpty() || missingHours > 0) {
@@ -442,19 +556,39 @@ object SemesterPlannerEngine {
                 if (missingHours > 0) {
                     parts.add("Requer ${node.minHoursRequired}h concluídas (faltam ${missingHours}h)")
                 }
+                if (prereqWaived) {
+                    return PlannerCurriculumEvaluation(
+                        status = PlannerAvailabilityStatus.AVAILABLE,
+                        period = period,
+                        missingPrerequisites = missingPrereqs,
+                        missingHours = missingHours,
+                        note = "Liberada por quebra de pré-requisito/CH · " + parts.joinToString(" · "),
+                        unlockedByWaiver = true,
+                        exceedsConsecutivePeriods = exceedsPc,
+                        consecutivePeriodWaived = pcWaived,
+                        seatOrClassRequest = seatRequest
+                    )
+                }
                 return PlannerCurriculumEvaluation(
                     status = PlannerAvailabilityStatus.BLOCKED,
                     period = period,
                     missingPrerequisites = missingPrereqs,
                     missingHours = missingHours,
-                    note = parts.joinToString(" · ")
+                    note = parts.joinToString(" · "),
+                    exceedsConsecutivePeriods = exceedsPc,
+                    consecutivePeriodWaived = pcWaived,
+                    seatOrClassRequest = seatRequest
                 )
             }
         }
 
         return PlannerCurriculumEvaluation(
             status = PlannerAvailabilityStatus.AVAILABLE,
-            period = period
+            period = period,
+            unlockedByWaiver = false,
+            exceedsConsecutivePeriods = exceedsPc,
+            consecutivePeriodWaived = pcWaived,
+            seatOrClassRequest = seatRequest
         )
     }
 

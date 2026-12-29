@@ -6,12 +6,16 @@ pub mod map_engine;
 use crate::domain;
 
 pub use academic_tools::{
-    compute_transcript_cre_report, curriculum_course_status, curriculum_evaluate_all_statuses,
+    compute_transcript_cre_report, curriculum_consecutive_window_info, curriculum_course_status,
+    curriculum_evaluate_all_statuses, curriculum_evaluate_all_statuses_with_options,
     curriculum_parse_semester_term, curriculum_resolve_matrix_version,
-    curriculum_sanitize_completed, curriculum_search_matrices, curriculum_summarize_progress,
-    curriculum_toggle_course, decode_ufop_grade_qr, derive_course_code_fallback,
-    encode_ufop_grade_qr, extract_department_acronym, format_academic_assessment_title,
-    normalize_ufop_portuguese_text, parse_academic_calendar_text, parse_academic_transcript_text,
+    curriculum_sanitize_completed, curriculum_sanitize_completed_with_options,
+    curriculum_search_matrices, curriculum_summarize_progress,
+    curriculum_summarize_progress_with_options, curriculum_toggle_course,
+    curriculum_toggle_course_with_options, curriculum_ufop_default_weekly_hours_limit,
+    decode_ufop_grade_qr, derive_course_code_fallback, encode_ufop_grade_qr,
+    extract_department_acronym, format_academic_assessment_title, normalize_ufop_portuguese_text,
+    parse_academic_calendar_text, parse_academic_transcript_text,
     parse_enrollment_certificate_text, parse_syllabus_auto_detect_text, parse_syllabus_text,
     parse_ufop_grade_preview, sanitize_grade_filename_token, strip_diacritics_lower,
     suggested_grade_filename,

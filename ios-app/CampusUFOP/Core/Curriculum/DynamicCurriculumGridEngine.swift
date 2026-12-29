@@ -104,6 +104,54 @@ private extension CampusCoreFFI.CurriculumToggleAction {
         }
     }
 }
+
+private extension DynamicCourseRoleOverride {
+    func toFfi() -> CampusCoreFFI.CurriculumCourseRoleOverride {
+        switch self {
+        case .matrixDefault: return .matrixDefault
+        case .mandatory: return .mandatory
+        case .elective: return .elective
+        case .facultative: return .facultative
+        case .waived: return .waived
+        }
+    }
+}
+
+private extension CampusCoreFFI.CurriculumCourseRoleOverride {
+    func toSwiftModel() -> DynamicCourseRoleOverride {
+        switch self {
+        case .matrixDefault: return .matrixDefault
+        case .mandatory: return .mandatory
+        case .elective: return .elective
+        case .facultative: return .facultative
+        case .waived: return .waived
+        }
+    }
+}
+
+private extension DynamicCourseOverride {
+    func toFfi() -> CampusCoreFFI.CurriculumCourseException {
+        CampusCoreFFI.CurriculumCourseException(
+            code: code,
+            prerequisiteWaived: prerequisiteWaived,
+            consecutivePeriodWaived: consecutivePeriodWaived,
+            roleOverride: roleOverride.toFfi(),
+            countsAsPrereqWhenWaived: countsAsPrereqWhenWaived
+        )
+    }
+}
+
+private extension DynamicGridRuleSettings {
+    func toFfiOptions(overrides: [String: DynamicCourseOverride]) -> CampusCoreFFI.CurriculumEvaluationOptions {
+        let exceptions = overrides.values
+            .filter { $0.prerequisiteWaived || $0.consecutivePeriodWaived || $0.roleOverride != .matrixDefault }
+            .map { $0.toFfi() }
+        return CampusCoreFFI.CurriculumEvaluationOptions(
+            exceptions: exceptions,
+            consecutivePeriodWindow: UInt32(max(0, consecutivePeriodWindow))
+        )
+    }
+}
 #endif
 
 public extension DynamicCurriculumCatalog {
@@ -380,17 +428,32 @@ public struct DynamicCourseEvaluation: Hashable, Sendable {
     public let status: DynamicCourseStatus
     public let missingPrerequisites: [String]
     public let missingHours: Int
+    public let unlockedByWaiver: Bool
+    public let exceedsConsecutivePeriods: Bool
+    public let consecutivePeriodWaived: Bool
+    public let effectiveRole: DynamicCourseRoleOverride
+
+    public var isWaived: Bool { effectiveRole == .waived }
+    public var isFacultative: Bool { effectiveRole == .facultative }
 
     public init(
         code: String,
         status: DynamicCourseStatus,
         missingPrerequisites: [String] = [],
-        missingHours: Int = 0
+        missingHours: Int = 0,
+        unlockedByWaiver: Bool = false,
+        exceedsConsecutivePeriods: Bool = false,
+        consecutivePeriodWaived: Bool = false,
+        effectiveRole: DynamicCourseRoleOverride = .matrixDefault
     ) {
         self.code = code
         self.status = status
         self.missingPrerequisites = missingPrerequisites
         self.missingHours = missingHours
+        self.unlockedByWaiver = unlockedByWaiver
+        self.exceedsConsecutivePeriods = exceedsConsecutivePeriods
+        self.consecutivePeriodWaived = consecutivePeriodWaived
+        self.effectiveRole = effectiveRole
     }
 }
 
@@ -730,6 +793,570 @@ public enum DynamicGridEngine {
             completionPercent: percent,
             completedCount: sanitized.count,
             totalCount: matrix.courses.count
+        )
+        #endif
+    }
+
+    // MARK: - Regras de Ajuste UFOP, Quebras e Exceções (Paridade Rust Core)
+
+    public static func ufopDefaultWeeklyHoursLimit(
+        courseCode: String,
+        courseName: String
+    ) -> Int {
+        #if canImport(CampusCoreFFI)
+        return Int(
+            CampusCoreFFI.curriculumUfopDefaultWeeklyHoursLimit(
+                courseCode: courseCode,
+                courseName: courseName
+            )
+        )
+        #else
+        let code = courseCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let normName = DynamicCurriculumCatalog.normalizeLookupText(courseName)
+        if code == "MED" || normName == "medicina" {
+            return 34
+        }
+        if code == "AUT"
+            || code == "PRO"
+            || normName.contains("controle e automacao")
+            || (normName.contains("engenharia de producao")
+                && !normName.contains("monlevade")
+                && !normName.contains("jm")) {
+            return 24
+        }
+        return 32
+        #endif
+    }
+
+    private static func normalizedOverrides(
+        _ overrides: [String: DynamicCourseOverride]
+    ) -> [String: DynamicCourseOverride] {
+        var map: [String: DynamicCourseOverride] = [:]
+        map.reserveCapacity(overrides.count)
+        for (rawKey, rawValue) in overrides {
+            let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let valKey = rawValue.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let finalKey = valKey.isEmpty ? key : valKey
+            guard !finalKey.isEmpty else { continue }
+            var normalized = rawValue
+            normalized.code = finalKey
+            map[finalKey] = normalized
+        }
+        return map
+    }
+
+    private static func effectiveRoleFor(
+        course: DynamicCourseNode,
+        overrides: [String: DynamicCourseOverride]
+    ) -> DynamicCourseRoleOverride {
+        let key = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard let role = overrides[key]?.roleOverride, role != .matrixDefault else {
+            return course.isElective ? .elective : .mandatory
+        }
+        return role
+    }
+
+    private static func isCountedInGridTotals(_ role: DynamicCourseRoleOverride) -> Bool {
+        role != .facultative && role != .waived
+    }
+
+    private static func satisfiedPrereqCodes(
+        matrix: DynamicCurriculumMatrix,
+        completedUpper: Set<String>,
+        overrides: [String: DynamicCourseOverride]
+    ) -> Set<String> {
+        var satisfied = completedUpper
+        for course in matrix.courses {
+            let codeUpper = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if let ov = overrides[codeUpper], ov.roleOverride == .waived, ov.countsAsPrereqWhenWaived {
+                satisfied.insert(codeUpper)
+            }
+        }
+        return satisfied
+    }
+
+    private static func earliestPendingMandatoryPeriod(
+        matrix: DynamicCurriculumMatrix,
+        completedUpper: Set<String>,
+        overrides: [String: DynamicCourseOverride]
+    ) -> Int? {
+        matrix.courses
+            .filter { $0.period > 0 }
+            .filter { course in
+                let codeUpper = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                return !completedUpper.contains(codeUpper)
+                    && effectiveRoleFor(course: course, overrides: overrides) == .mandatory
+            }
+            .map(\.period)
+            .min()
+    }
+
+    public static func sanitizeCompleted(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> Set<String> {
+        let normOverrides = normalizedOverrides(overrides)
+        if normOverrides.isEmpty {
+            return sanitizeCompleted(matrix: matrix, completedCodes: completedCodes)
+        }
+        #if canImport(CampusCoreFFI)
+        return Set(
+            CampusCoreFFI.curriculumSanitizeCompletedWithOptions(
+                matrix: matrix.toFfi(),
+                completedCodes: Array(completedCodes),
+                options: ruleSettings.toFfiOptions(overrides: normOverrides)
+            )
+        )
+        #else
+        let normalizedInput = normalizedSet(completedCodes)
+        var validUpper = Set(
+            matrix.courses
+                .map { $0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+                .filter { normalizedInput.contains($0) }
+        )
+        var didPrune = true
+        while didPrune {
+            didPrune = false
+            let currentHours = matrix.courses.reduce(0) { sum, course in
+                validUpper.contains(course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                    ? sum + course.workloadHours
+                    : sum
+            }
+            let satisfied = satisfiedPrereqCodes(matrix: matrix, completedUpper: validUpper, overrides: normOverrides)
+            for course in matrix.courses {
+                let codeUpper = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if !validUpper.contains(codeUpper) { continue }
+                if normOverrides[codeUpper]?.prerequisiteWaived == true { continue }
+                let hasMissingPrereq = course.prerequisites.contains {
+                    !satisfied.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                }
+                let hoursExcludingSelf = max(0, currentHours - course.workloadHours)
+                if hasMissingPrereq || course.minHoursRequired > hoursExcludingSelf {
+                    validUpper.remove(codeUpper)
+                    didPrune = true
+                }
+            }
+        }
+        return Set(
+            matrix.courses
+                .filter { validUpper.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+                .map(\.code)
+        )
+        #endif
+    }
+
+    public static func consecutiveWindowInfo(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride] = [:],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> DynamicConsecutiveWindowInfo {
+        let normOverrides = normalizedOverrides(overrides)
+        #if canImport(CampusCoreFFI)
+        let info = CampusCoreFFI.curriculumConsecutiveWindowInfo(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes),
+            options: ruleSettings.toFfiOptions(overrides: normOverrides)
+        )
+        return DynamicConsecutiveWindowInfo(
+            earliestPendingMandatoryPeriod: info.earliestPendingMandatoryPeriod.map(Int.init),
+            maxRegularPeriod: info.maxRegularPeriod.map(Int.init),
+            windowSize: Int(info.windowSize)
+        )
+        #else
+        let sanitized = sanitizeCompleted(
+            matrix: matrix,
+            completedCodes: completedCodes,
+            overrides: normOverrides,
+            ruleSettings: ruleSettings
+        )
+        let sanitizedUpper = normalizedSet(sanitized)
+        let earliest = earliestPendingMandatoryPeriod(
+            matrix: matrix,
+            completedUpper: sanitizedUpper,
+            overrides: normOverrides
+        )
+        let maxRegular: Int? = ruleSettings.consecutivePeriodWindow <= 0
+            ? nil
+            : earliest.map { $0 + max(0, ruleSettings.consecutivePeriodWindow - 1) }
+        return DynamicConsecutiveWindowInfo(
+            earliestPendingMandatoryPeriod: earliest,
+            maxRegularPeriod: maxRegular,
+            windowSize: ruleSettings.consecutivePeriodWindow
+        )
+        #endif
+    }
+
+    public static func evaluateAll(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> [String: DynamicCourseEvaluation] {
+        let normOverrides = normalizedOverrides(overrides)
+        #if canImport(CampusCoreFFI)
+        let states = CampusCoreFFI.curriculumEvaluateAllStatusesWithOptions(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes),
+            options: ruleSettings.toFfiOptions(overrides: normOverrides)
+        )
+        var indexed: [String: DynamicCourseEvaluation] = [:]
+        indexed.reserveCapacity(states.count)
+        for state in states {
+            let key = state.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            indexed[key] = DynamicCourseEvaluation(
+                code: state.code,
+                status: state.status.toSwiftModel(),
+                missingPrerequisites: state.missingPrerequisites,
+                missingHours: Int(state.missingHours),
+                unlockedByWaiver: state.unlockedByWaiver,
+                exceedsConsecutivePeriods: state.exceedsConsecutivePeriods,
+                consecutivePeriodWaived: state.consecutivePeriodWaived,
+                effectiveRole: state.effectiveRole.toSwiftModel()
+            )
+        }
+        return indexed
+        #else
+        let sanitized = sanitizeCompleted(
+            matrix: matrix,
+            completedCodes: completedCodes,
+            overrides: normOverrides,
+            ruleSettings: ruleSettings
+        )
+        let sanitizedUpper = normalizedSet(sanitized)
+        let currentHours = matrix.courses.reduce(0) { sum, course in
+            sanitizedUpper.contains(course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                ? sum + course.workloadHours
+                : sum
+        }
+        let satisfied = satisfiedPrereqCodes(matrix: matrix, completedUpper: sanitizedUpper, overrides: normOverrides)
+        let earliest = earliestPendingMandatoryPeriod(matrix: matrix, completedUpper: sanitizedUpper, overrides: normOverrides)
+        var indexed: [String: DynamicCourseEvaluation] = [:]
+        indexed.reserveCapacity(matrix.courses.count)
+        for course in matrix.courses {
+            let key = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let role = effectiveRoleFor(course: course, overrides: normOverrides)
+            let prereqWaived = normOverrides[key]?.prerequisiteWaived == true
+            let pcWaived = normOverrides[key]?.consecutivePeriodWaived == true
+            let isCompleted = sanitizedUpper.contains(key)
+            let missingPrereqs = course.prerequisites.filter {
+                !satisfied.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+            }
+            let hoursForCheck = isCompleted ? max(0, currentHours - course.workloadHours) : currentHours
+            let missingHours = max(0, course.minHoursRequired - hoursForCheck)
+            let hasUnmet = !missingPrereqs.isEmpty || missingHours > 0
+            let exceedsPc = ruleSettings.consecutivePeriodWindow > 0
+                && course.period > 0
+                && !isCompleted
+                && role != .waived
+                && !pcWaived
+                && (earliest.map { course.period >= $0 + ruleSettings.consecutivePeriodWindow } ?? false)
+            if isCompleted {
+                indexed[key] = DynamicCourseEvaluation(
+                    code: course.code,
+                    status: .completed,
+                    missingPrerequisites: missingPrereqs,
+                    missingHours: missingHours,
+                    unlockedByWaiver: prereqWaived && hasUnmet,
+                    exceedsConsecutivePeriods: false,
+                    consecutivePeriodWaived: pcWaived,
+                    effectiveRole: role
+                )
+            } else if role == .waived {
+                indexed[key] = DynamicCourseEvaluation(
+                    code: course.code,
+                    status: .available,
+                    missingPrerequisites: missingPrereqs,
+                    missingHours: missingHours,
+                    unlockedByWaiver: false,
+                    exceedsConsecutivePeriods: false,
+                    consecutivePeriodWaived: pcWaived,
+                    effectiveRole: role
+                )
+            } else {
+                let st: DynamicCourseStatus = (!hasUnmet || prereqWaived) ? .available : .locked
+                indexed[key] = DynamicCourseEvaluation(
+                    code: course.code,
+                    status: st,
+                    missingPrerequisites: missingPrereqs,
+                    missingHours: missingHours,
+                    unlockedByWaiver: prereqWaived && hasUnmet,
+                    exceedsConsecutivePeriods: exceedsPc,
+                    consecutivePeriodWaived: pcWaived,
+                    effectiveRole: role
+                )
+            }
+        }
+        return indexed
+        #endif
+    }
+
+    public static func evaluateAllStatuses(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> [String: DynamicCourseStatus] {
+        let evaluated = evaluateAll(
+            matrix: matrix,
+            completedCodes: completedCodes,
+            overrides: overrides,
+            ruleSettings: ruleSettings
+        )
+        var result: [String: DynamicCourseStatus] = [:]
+        result.reserveCapacity(evaluated.count)
+        for (_, ev) in evaluated {
+            result[ev.code] = ev.status
+        }
+        return result
+    }
+
+    public static func toggleCourse(
+        matrix: DynamicCurriculumMatrix,
+        courseCode: String,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> DynamicGridToggleResult {
+        let normOverrides = normalizedOverrides(overrides)
+        if normOverrides.isEmpty {
+            return toggleCourse(matrix: matrix, courseCode: courseCode, completedCodes: completedCodes)
+        }
+        #if canImport(CampusCoreFFI)
+        let res = CampusCoreFFI.curriculumToggleCourseWithOptions(
+            matrix: matrix.toFfi(),
+            courseCode: courseCode,
+            completedCodes: Array(completedCodes),
+            options: ruleSettings.toFfiOptions(overrides: normOverrides)
+        )
+        return DynamicGridToggleResult(
+            updatedCompletedCodes: Set(res.updatedCompletedCodes),
+            action: res.action.toSwiftModel(),
+            affectedCode: res.affectedCode,
+            cascadeRemovedCodes: res.cascadeRemovedCodes,
+            missingPrerequisites: res.missingPrerequisites,
+            missingHours: Int(res.missingHours)
+        )
+        #else
+        let cleanCode = courseCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let sanitized = sanitizeCompleted(
+            matrix: matrix,
+            completedCodes: completedCodes,
+            overrides: normOverrides,
+            ruleSettings: ruleSettings
+        )
+        guard let course = matrix.course(forCode: cleanCode) else {
+            return DynamicGridToggleResult(
+                updatedCompletedCodes: sanitized,
+                action: .noChange,
+                affectedCode: cleanCode,
+                cascadeRemovedCodes: [],
+                missingPrerequisites: [],
+                missingHours: 0
+            )
+        }
+        let courseUpper = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if sanitized.contains(course.code) {
+            var remaining = sanitized
+            remaining.remove(course.code)
+            var cascadeSet: Set<String> = []
+            var didRemove = true
+            while didRemove {
+                didRemove = false
+                let remainingUpper = normalizedSet(remaining)
+                let currentHours = completedHours(matrix: matrix, completedCodes: remaining)
+                let satisfied = satisfiedPrereqCodes(matrix: matrix, completedUpper: remainingUpper, overrides: normOverrides)
+                for candidate in matrix.courses where remaining.contains(candidate.code) {
+                    let candUpper = candidate.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                    if normOverrides[candUpper]?.prerequisiteWaived == true { continue }
+                    let missingPrereq = candidate.prerequisites.contains {
+                        !satisfied.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                    }
+                    let hoursExcludingSelf = max(0, currentHours - candidate.workloadHours)
+                    if missingPrereq || candidate.minHoursRequired > hoursExcludingSelf {
+                        remaining.remove(candidate.code)
+                        cascadeSet.insert(candidate.code)
+                        didRemove = true
+                    }
+                }
+            }
+            let orderedCascade = matrix.courses.map(\.code).filter { cascadeSet.contains($0) }.sorted()
+            return DynamicGridToggleResult(
+                updatedCompletedCodes: remaining,
+                action: .unmarkedWithCascade,
+                affectedCode: course.code,
+                cascadeRemovedCodes: orderedCascade,
+                missingPrerequisites: [],
+                missingHours: 0
+            )
+        }
+        let satisfied = satisfiedPrereqCodes(matrix: matrix, completedUpper: normalizedSet(sanitized), overrides: normOverrides)
+        let missingPrereqs = course.prerequisites.filter {
+            !satisfied.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+        }
+        let currentHours = completedHours(matrix: matrix, completedCodes: sanitized)
+        let missingHours = max(0, course.minHoursRequired - currentHours)
+        let waived = normOverrides[courseUpper]?.prerequisiteWaived == true
+        if (!missingPrereqs.isEmpty || missingHours > 0) && !waived {
+            return DynamicGridToggleResult(
+                updatedCompletedCodes: sanitized,
+                action: .blockedByPrerequisites,
+                affectedCode: course.code,
+                cascadeRemovedCodes: [],
+                missingPrerequisites: missingPrereqs,
+                missingHours: missingHours
+            )
+        }
+        var updated = sanitized
+        updated.insert(course.code)
+        return DynamicGridToggleResult(
+            updatedCompletedCodes: updated,
+            action: .markedCompleted,
+            affectedCode: course.code,
+            cascadeRemovedCodes: [],
+            missingPrerequisites: [],
+            missingHours: 0
+        )
+        #endif
+    }
+
+    public static func completePeriod(
+        matrix: DynamicCurriculumMatrix,
+        period: Int,
+        currentCompleted: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
+    ) -> DynamicGridPeriodCompletionResult {
+        let normOverrides = normalizedOverrides(overrides)
+        if normOverrides.isEmpty {
+            return completePeriod(matrix: matrix, period: period, currentCompleted: currentCompleted)
+        }
+        let sanitizedInitial = sanitizeCompleted(
+            matrix: matrix,
+            completedCodes: currentCompleted,
+            overrides: normOverrides,
+            ruleSettings: ruleSettings
+        )
+        let periodCourses = matrix.courses(inPeriod: period)
+        guard !periodCourses.isEmpty else {
+            return DynamicGridPeriodCompletionResult(
+                period: period,
+                updatedCompletedCodes: sanitizedInitial,
+                newlyCompletedCodes: [],
+                alreadyCompletedCodes: [],
+                blockedCodes: []
+            )
+        }
+
+        let initialNormalized = normalizedSet(sanitizedInitial)
+        var workingCompleted = sanitizedInitial
+        var workingNormalized = initialNormalized
+        var newlyCompletedNormalized: Set<String> = []
+
+        var progressed = true
+        while progressed {
+            progressed = false
+            let currentHours = completedHours(matrix: matrix, completedCodes: workingCompleted)
+            let satisfied = satisfiedPrereqCodes(matrix: matrix, completedUpper: workingNormalized, overrides: normOverrides)
+            for course in periodCourses {
+                let normalizedCode = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if workingNormalized.contains(normalizedCode) { continue }
+                let prereqWaived = normOverrides[normalizedCode]?.prerequisiteWaived == true
+                let prereqsSatisfied = course.prerequisites.allSatisfy {
+                    satisfied.contains($0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                }
+                let hoursSatisfied = currentHours >= course.minHoursRequired
+                if (prereqsSatisfied && hoursSatisfied) || prereqWaived {
+                    workingCompleted.insert(course.code)
+                    workingNormalized.insert(normalizedCode)
+                    newlyCompletedNormalized.insert(normalizedCode)
+                    progressed = true
+                }
+            }
+        }
+
+        let alreadyCompletedCodes = periodCourses
+            .filter { initialNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+        let newlyCompletedCodes = periodCourses
+            .filter { newlyCompletedNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+        let blockedCodes = periodCourses
+            .filter { !workingNormalized.contains($0.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) }
+            .map(\.code)
+
+        return DynamicGridPeriodCompletionResult(
+            period: period,
+            updatedCompletedCodes: workingCompleted,
+            newlyCompletedCodes: newlyCompletedCodes,
+            alreadyCompletedCodes: alreadyCompletedCodes,
+            blockedCodes: blockedCodes
+        )
+    }
+
+    public static func summarize(
+        matrix: DynamicCurriculumMatrix,
+        completedCodes: Set<String>,
+        overrides: [String: DynamicCourseOverride],
+        ruleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings(),
+        alreadySanitized: Bool = false
+    ) -> DynamicGridSummary {
+        let normOverrides = normalizedOverrides(overrides)
+        if normOverrides.isEmpty {
+            return summarize(matrix: matrix, completedCodes: completedCodes, alreadySanitized: alreadySanitized)
+        }
+        #if canImport(CampusCoreFFI)
+        let summary = CampusCoreFFI.curriculumSummarizeProgressWithOptions(
+            matrix: matrix.toFfi(),
+            completedCodes: Array(completedCodes),
+            options: ruleSettings.toFfiOptions(overrides: normOverrides),
+            alreadySanitized: alreadySanitized
+        )
+        return DynamicGridSummary(
+            completedHours: Int(summary.completedHours),
+            totalGridHours: Int(summary.totalGridHours),
+            completionPercent: Int(summary.completionPercent),
+            completedCount: Int(summary.completedCount),
+            totalCount: Int(summary.totalCount)
+        )
+        #else
+        let sanitized = alreadySanitized
+            ? completedCodes
+            : sanitizeCompleted(
+                matrix: matrix,
+                completedCodes: completedCodes,
+                overrides: normOverrides,
+                ruleSettings: ruleSettings
+            )
+        let validUpper = normalizedSet(sanitized)
+        var completedHrs = 0
+        var totalHrs = 0
+        var completedCnt = 0
+        var totalCnt = 0
+        for course in matrix.courses {
+            let codeUpper = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let role = effectiveRoleFor(course: course, overrides: normOverrides)
+            guard isCountedInGridTotals(role) else { continue }
+            totalHrs += course.workloadHours
+            totalCnt += 1
+            if validUpper.contains(codeUpper) {
+                completedHrs += course.workloadHours
+                completedCnt += 1
+            }
+        }
+        let percent: Int = {
+            guard totalHrs > 0 else { return 0 }
+            let raw = (Double(completedHrs) * 100.0 / Double(totalHrs)).rounded()
+            return min(100, max(0, Int(raw)))
+        }()
+        return DynamicGridSummary(
+            completedHours: completedHrs,
+            totalGridHours: totalHrs,
+            completionPercent: percent,
+            completedCount: completedCnt,
+            totalCount: totalCnt
         )
         #endif
     }

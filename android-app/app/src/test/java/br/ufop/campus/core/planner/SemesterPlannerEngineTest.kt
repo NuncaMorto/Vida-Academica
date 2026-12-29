@@ -1,7 +1,11 @@
 package br.ufop.campus.core.planner
 
 import br.ufop.campus.core.curriculum.DynamicCourseNode
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicCourseRoleOverride
 import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
+import br.ufop.campus.core.curriculum.DynamicSeatRequestType
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.InMemoryCampusRepository
 import org.junit.Assert.assertEquals
@@ -676,5 +680,60 @@ class SemesterPlannerEngineTest {
                 )
             )
         )
+    }
+
+    @Test
+    fun evaluateCurriculumStatus_unlocksWaivedPrereqFlagsConsecutivePeriodsAndPropagatesSeatRequest() {
+        val matrix = DynamicCurriculumMatrix(
+            id = "planner_waiver_2026_1",
+            courseName = "Direito",
+            curriculumLabel = "2026/1",
+            totalPeriods = 10,
+            requiredActivitiesHours = 200,
+            totalCourseHours = 3600,
+            courseCode = "DIR",
+            courses = listOf(
+                DynamicCourseNode("DIR101", "Base", 60, 1),
+                DynamicCourseNode("DIR102", "Intermediária", 60, 2, prerequisites = listOf("DIR101")),
+                DynamicCourseNode("DIR751", "Estágio I", 60, 7, minHoursRequired = 1500),
+                DynamicCourseNode("DIR752", "Estágio II", 60, 8, prerequisites = listOf("DIR751"))
+            )
+        )
+        val overrides = mapOf(
+            "DIR101" to DynamicCourseOverride(
+                code = "DIR101",
+                roleOverride = DynamicCourseRoleOverride.WAIVED,
+                countsAsPrereqWhenWaived = true
+            ),
+            "DIR751" to DynamicCourseOverride(
+                code = "DIR751",
+                prerequisiteWaived = true,
+                seatOrClassRequest = DynamicSeatRequestType.SEAT_OPENING
+            ),
+            "DIR752" to DynamicCourseOverride(
+                code = "DIR752",
+                consecutivePeriodWaived = true
+            )
+        )
+        val rules = DynamicGridRuleSettings(consecutivePeriodsWindow = 4, showConsecutivePeriodsAlert = true)
+
+        val waived = SemesterPlannerEngine.evaluateCurriculumStatus("DIR101", matrix, emptySet(), emptyList(), overrides, rules)
+        assertEquals(PlannerAvailabilityStatus.COMPLETED, waived.status)
+
+        val dependent = SemesterPlannerEngine.evaluateCurriculumStatus("DIR102", matrix, emptySet(), emptyList(), overrides, rules)
+        assertEquals(PlannerAvailabilityStatus.AVAILABLE, dependent.status)
+        assertFalse(dependent.exceedsConsecutivePeriods)
+
+        val unlocked = SemesterPlannerEngine.evaluateCurriculumStatus("DIR751", matrix, emptySet(), emptyList(), overrides, rules)
+        assertEquals(PlannerAvailabilityStatus.AVAILABLE, unlocked.status)
+        assertTrue(unlocked.unlockedByWaiver)
+        assertEquals(1500, unlocked.missingHours)
+        assertTrue(unlocked.exceedsConsecutivePeriods)
+        assertEquals(DynamicSeatRequestType.SEAT_OPENING, unlocked.seatOrClassRequest)
+
+        val pcWaived = SemesterPlannerEngine.evaluateCurriculumStatus("DIR752", matrix, emptySet(), emptyList(), overrides, rules)
+        assertEquals(PlannerAvailabilityStatus.BLOCKED, pcWaived.status)
+        assertFalse(pcWaived.exceedsConsecutivePeriods)
+        assertTrue(pcWaived.consecutivePeriodWaived)
     }
 }

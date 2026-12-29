@@ -88,10 +88,10 @@ internal val FIVE_WEEK_DAYS = FULL_WEEK_DAYS.take(5)
 
 internal fun resolveDisplayedWeekDays(
     rawRows: List<TimetableRow>,
-    showFullDayGrid: Boolean
+    showFullDayGrid: Boolean = false
 ): List<Pair<Int, String>> {
     val hasSaturday = rawRows.any { row -> row.cellsByDay[6] != null }
-    return if (hasSaturday || showFullDayGrid) FULL_WEEK_DAYS else FIVE_WEEK_DAYS
+    return if (hasSaturday) FULL_WEEK_DAYS else FIVE_WEEK_DAYS
 }
 
 internal sealed interface TimetableGridBand {

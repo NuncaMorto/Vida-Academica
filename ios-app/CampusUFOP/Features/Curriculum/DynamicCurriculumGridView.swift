@@ -17,10 +17,13 @@ public struct DynamicCurriculumGridView: View {
     @State private var showMatrixPicker: Bool = false
     @State private var pendingPeriodCompletion: DynamicGridPeriodCompletionResult?
     @State private var isHeaderCollapsed: Bool = false
+    @State private var selectedCourseForExceptions: DynamicCourseNode?
+    @State private var pendingCourseForExceptions: DynamicCourseNode?
+    @State private var showRulesSheet: Bool = false
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
-    private var cardWidth: CGFloat { isRegular ? 156 : 136 }
-    private var cardHeight: CGFloat { isRegular ? 120 : 112 }
+    private var cardWidth: CGFloat { isRegular ? 156 : 138 }
+    private var cardHeight: CGFloat { isRegular ? 132 : 124 }
     private var gridSpacing: CGFloat { isRegular ? 12 : 8 }
 
     public init(store: CampusStore, isFullScreenModal: Bool = false) {
@@ -42,8 +45,38 @@ public struct DynamicCurriculumGridView: View {
 
     public var body: some View {
         let matrix = activeMatrix
+        let overrides = store.dynamicGridCourseOverrides(for: matrix.id)
+        let ruleSettings = store.dynamicGridRuleSettings
         let completedSet = store.dynamicGridCompletedSet(for: matrix.id)
-        let summary = DynamicGridEngine.summarize(matrix: matrix, completedCodes: completedSet)
+        let summary = DynamicGridEngine.summarize(
+            matrix: matrix,
+            completedCodes: completedSet,
+            overrides: overrides,
+            ruleSettings: ruleSettings
+        )
+        let evaluations = DynamicGridEngine.evaluateAll(
+            matrix: matrix,
+            completedCodes: completedSet,
+            overrides: overrides,
+            ruleSettings: ruleSettings
+        )
+        let windowInfo = DynamicGridEngine.consecutiveWindowInfo(
+            matrix: matrix,
+            completedCodes: completedSet,
+            overrides: overrides,
+            ruleSettings: ruleSettings
+        )
+        let defaultWeeklyLimit = DynamicGridEngine.ufopDefaultWeeklyHoursLimit(
+            courseCode: matrix.courseCode,
+            courseName: matrix.courseName
+        )
+        let effectiveWeeklyLimit = ruleSettings.effectiveWeeklyLimit(
+            forCourseCode: matrix.courseCode,
+            defaultLimit: defaultWeeklyLimit
+        )
+        let extraWeeklyHours = max(0, effectiveWeeklyLimit - defaultWeeklyLimit)
+        let courseRequestsCount = overrides.values.filter { $0.hasProtocolRequest || $0.isRoleCustomized }.count
+        let totalRequestsCount = courseRequestsCount + (extraWeeklyHours > 0 ? 1 : 0)
         let palette = DynamicGridSemanticPalette.resolve(for: colorScheme)
 
         VStack(alignment: .leading, spacing: verticalSizeClass == .compact ? 6 : 10) {
@@ -51,6 +84,10 @@ public struct DynamicCurriculumGridView: View {
                 matrix: matrix,
                 summary: summary,
                 autoResolution: autoResolution,
+                windowInfo: windowInfo,
+                effectiveWeeklyLimit: effectiveWeeklyLimit,
+                extraWeeklyHours: extraWeeklyHours,
+                requestsCount: totalRequestsCount,
                 isCollapsed: isHeaderCollapsed,
                 isVerticalOrientation: isVerticalOrientation,
                 primaryAccent: primaryAccent,
@@ -59,6 +96,10 @@ public struct DynamicCurriculumGridView: View {
                 reduceMotion: reduceMotion,
                 minTouch: minTouch,
                 onOpenMatrixPicker: { showMatrixPicker = true },
+                onOpenRulesSheet: {
+                    pendingCourseForExceptions = nil
+                    showRulesSheet = true
+                },
                 onToggleCollapsed: {
                     applyGridChange {
                         isHeaderCollapsed.toggle()
@@ -89,6 +130,9 @@ public struct DynamicCurriculumGridView: View {
                 DynamicGridContentView(
                     matrix: matrix,
                     completedSet: completedSet,
+                    evaluations: evaluations,
+                    overrides: overrides,
+                    windowInfo: windowInfo,
                     isVerticalOrientation: isVerticalOrientation,
                     isRegular: isRegular,
                     cardWidth: cardWidth,
@@ -99,7 +143,14 @@ public struct DynamicCurriculumGridView: View {
                     highContrast: hc,
                     minTouch: minTouch,
                     onTapCourse: { course in
-                        handleCourseTap(course: course, matrix: matrix)
+                        handleCourseTap(
+                            course: course,
+                            matrix: matrix,
+                            evaluation: evaluations[course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()]
+                        )
+                    },
+                    onLongPressCourse: { course in
+                        selectedCourseForExceptions = course
                     },
                     onTapPeriod: { period in
                         handlePeriodTap(period: period, matrix: matrix, completedSet: completedSet)
@@ -155,6 +206,114 @@ public struct DynamicCurriculumGridView: View {
             }
             .presentationCornerRadius(CampusRadius.sheet)
         }
+        .sheet(item: $selectedCourseForExceptions) { course in
+            let codeKey = course.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let currentOverrides = store.dynamicGridCourseOverrides(for: matrix.id)
+            let currentCompleted = store.dynamicGridCompletedSet(for: matrix.id)
+            let currentEvals = DynamicGridEngine.evaluateAll(
+                matrix: matrix,
+                completedCodes: currentCompleted,
+                overrides: currentOverrides,
+                ruleSettings: store.dynamicGridRuleSettings
+            )
+            let currentWindow = DynamicGridEngine.consecutiveWindowInfo(
+                matrix: matrix,
+                completedCodes: currentCompleted,
+                overrides: currentOverrides,
+                ruleSettings: store.dynamicGridRuleSettings
+            )
+            DynamicCourseExceptionsSheet(
+                course: course,
+                matrix: matrix,
+                evaluation: currentEvals[codeKey],
+                existingOverride: currentOverrides[codeKey],
+                windowInfo: currentWindow,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                onSave: { updatedOverride in
+                    applyGridChange {
+                        let cascadeRemoved = store.saveDynamicGridCourseOverride(updatedOverride, for: matrix.id)
+                        if !cascadeRemoved.isEmpty {
+                            let count = cascadeRemoved.count
+                            let label = count == 1 ? "1 concluída removida" : "\(count) concluídas removidas"
+                            feedbackBanner = DynamicGridFeedbackBanner(
+                                kind: .cascade,
+                                title: "Exceções atualizadas em \(course.code) · \(label) em cascata",
+                                detail: "Desmarcadas por pré-requisito: \(cascadeRemoved.joined(separator: ", "))"
+                            )
+                        } else if updatedOverride.isEmpty {
+                            feedbackBanner = nil
+                        } else {
+                            feedbackBanner = DynamicGridFeedbackBanner(
+                                kind: .info,
+                                title: "Exceções atualizadas em \(course.code)",
+                                detail: "As regras e o checklist de ajuste foram salvos."
+                            )
+                        }
+                    }
+                    selectedCourseForExceptions = nil
+                },
+                onClear: {
+                    applyGridChange {
+                        let cascadeRemoved = store.saveDynamicGridCourseOverride(
+                            DynamicCourseOverride(code: course.code),
+                            for: matrix.id
+                        )
+                        if !cascadeRemoved.isEmpty {
+                            let count = cascadeRemoved.count
+                            let label = count == 1 ? "1 concluída removida" : "\(count) concluídas removidas"
+                            feedbackBanner = DynamicGridFeedbackBanner(
+                                kind: .cascade,
+                                title: "Exceções removidas de \(course.code) · \(label) em cascata",
+                                detail: "Desmarcadas por pré-requisito: \(cascadeRemoved.joined(separator: ", "))"
+                            )
+                        } else {
+                            feedbackBanner = DynamicGridFeedbackBanner(
+                                kind: .info,
+                                title: "Exceções removidas de \(course.code)",
+                                detail: nil
+                            )
+                        }
+                    }
+                    selectedCourseForExceptions = nil
+                }
+            )
+            .presentationCornerRadius(CampusRadius.sheet)
+        }
+        .sheet(isPresented: $showRulesSheet, onDismiss: {
+            guard let pending = pendingCourseForExceptions else { return }
+            pendingCourseForExceptions = nil
+            selectedCourseForExceptions = pending
+        }) {
+            let currentOverrides = store.dynamicGridCourseOverrides(for: matrix.id)
+            let currentCompleted = store.dynamicGridCompletedSet(for: matrix.id)
+            DynamicSemesterRulesSheet(
+                matrix: matrix,
+                completedCodes: currentCompleted,
+                overrides: currentOverrides,
+                settings: store.dynamicGridRuleSettings,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                onSaveSettings: { updated in
+                    applyGridChange {
+                        store.updateDynamicGridRuleSettings(updated)
+                        let codeLabel = matrix.courseCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                        feedbackBanner = DynamicGridFeedbackBanner(
+                            kind: .info,
+                            title: "Regras de ajuste atualizadas",
+                            detail: codeLabel.isEmpty
+                                ? "Limite semanal sincronizado com o Planejador."
+                                : "Limite semanal de \(codeLabel) sincronizado com o Planejador."
+                        )
+                    }
+                },
+                onOpenCourseExceptions: { course in
+                    pendingCourseForExceptions = course
+                    showRulesSheet = false
+                }
+            )
+            .presentationCornerRadius(CampusRadius.sheet)
+        }
         .confirmationDialog(
             "Limpar progresso da grade?",
             isPresented: $showClearConfirmation,
@@ -207,7 +366,9 @@ public struct DynamicCurriculumGridView: View {
         let preview = DynamicGridEngine.completePeriod(
             matrix: matrix,
             period: period,
-            currentCompleted: completedSet
+            currentCompleted: completedSet,
+            overrides: store.dynamicGridCourseOverrides(for: matrix.id),
+            ruleSettings: store.dynamicGridRuleSettings
         )
         if !preview.newlyCompletedCodes.isEmpty {
             pendingPeriodCompletion = preview
@@ -290,7 +451,15 @@ public struct DynamicCurriculumGridView: View {
         return "\(newlyLine) \(blockedLine)"
     }
 
-    private func handleCourseTap(course: DynamicCourseNode, matrix: DynamicCurriculumMatrix) {
+    private func handleCourseTap(
+        course: DynamicCourseNode,
+        matrix: DynamicCurriculumMatrix,
+        evaluation: DynamicCourseEvaluation?
+    ) {
+        if evaluation?.status == .locked {
+            selectedCourseForExceptions = course
+            return
+        }
         applyGridChange {
             let result = store.toggleDynamicGridCourse(matrixId: matrix.id, courseCode: course.code)
             switch result.action {

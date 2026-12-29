@@ -4,7 +4,7 @@
 //! Mantém paridade comportamental exata com `DynamicCurriculumGrid.kt` (Android) e
 //! `DynamicCurriculumGridEngine.swift` / `DynamicCurriculumGridModels.swift` (iOS).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use regex_lite::Regex;
@@ -115,6 +115,50 @@ pub struct CurriculumCourseState {
     pub status: CurriculumCourseStatus,
     pub missing_prerequisites: Vec<String>,
     pub missing_hours: u32,
+}
+
+#[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurriculumCourseRoleOverride {
+    MatrixDefault,
+    Mandatory,
+    Elective,
+    Facultative,
+    Waived,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct CurriculumCourseException {
+    pub code: String,
+    pub prerequisite_waived: bool,
+    pub consecutive_period_waived: bool,
+    pub role_override: CurriculumCourseRoleOverride,
+    pub counts_as_prereq_when_waived: bool,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct CurriculumEvaluationOptions {
+    pub exceptions: Vec<CurriculumCourseException>,
+    /// Largura da janela de períodos consecutivos (ex.: 4 -> [menor, menor + 3]). 0 desativa o alerta.
+    pub consecutive_period_window: u32,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct CurriculumCourseStateV2 {
+    pub code: String,
+    pub status: CurriculumCourseStatus,
+    pub missing_prerequisites: Vec<String>,
+    pub missing_hours: u32,
+    pub unlocked_by_waiver: bool,
+    pub exceeds_consecutive_periods: bool,
+    pub consecutive_period_waived: bool,
+    pub effective_role: CurriculumCourseRoleOverride,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct CurriculumConsecutiveWindowInfo {
+    pub earliest_pending_mandatory_period: Option<u32>,
+    pub max_regular_period: Option<u32>,
+    pub window_size: u32,
 }
 
 #[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
@@ -437,6 +481,444 @@ pub fn curriculum_summarize_progress(
         total_count: matrix.courses.len() as u32,
         periods,
     }
+}
+
+fn exception_map_from_options(
+    options: &CurriculumEvaluationOptions,
+) -> HashMap<String, &CurriculumCourseException> {
+    let mut map = HashMap::with_capacity(options.exceptions.len());
+    for ex in &options.exceptions {
+        let key = ex.code.trim().to_uppercase();
+        if !key.is_empty() {
+            map.insert(key, ex);
+        }
+    }
+    map
+}
+
+fn effective_role_for(
+    course: &CurriculumCourseNode,
+    exceptions: &HashMap<String, &CurriculumCourseException>,
+) -> CurriculumCourseRoleOverride {
+    let key = course.code.trim().to_uppercase();
+    match exceptions.get(&key).map(|e| e.role_override) {
+        Some(CurriculumCourseRoleOverride::MatrixDefault) | None => {
+            if course.is_elective {
+                CurriculumCourseRoleOverride::Elective
+            } else {
+                CurriculumCourseRoleOverride::Mandatory
+            }
+        }
+        Some(explicit) => explicit,
+    }
+}
+
+fn is_prereq_waived(
+    code_upper: &str,
+    exceptions: &HashMap<String, &CurriculumCourseException>,
+) -> bool {
+    exceptions
+        .get(code_upper)
+        .map(|e| e.prerequisite_waived)
+        .unwrap_or(false)
+}
+
+fn is_consecutive_period_waived(
+    code_upper: &str,
+    exceptions: &HashMap<String, &CurriculumCourseException>,
+) -> bool {
+    exceptions
+        .get(code_upper)
+        .map(|e| e.consecutive_period_waived)
+        .unwrap_or(false)
+}
+
+fn is_counted_in_grid_totals(role: CurriculumCourseRoleOverride) -> bool {
+    !matches!(
+        role,
+        CurriculumCourseRoleOverride::Facultative | CurriculumCourseRoleOverride::Waived
+    )
+}
+
+fn satisfied_prereq_codes(
+    matrix: &CurriculumMatrixSpec,
+    completed_upper: &HashSet<String>,
+    exceptions: &HashMap<String, &CurriculumCourseException>,
+) -> HashSet<String> {
+    let mut satisfied = completed_upper.clone();
+    for course in &matrix.courses {
+        let code_upper = course.code.trim().to_uppercase();
+        if let Some(ex) = exceptions.get(&code_upper)
+            && ex.role_override == CurriculumCourseRoleOverride::Waived
+            && ex.counts_as_prereq_when_waived
+        {
+            satisfied.insert(code_upper);
+        }
+    }
+    satisfied
+}
+
+fn sanitize_completed_set_with_options(
+    matrix: &CurriculumMatrixSpec,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+) -> HashSet<String> {
+    let exceptions = exception_map_from_options(options);
+    let norm_input = normalized_code_set(completed_codes);
+    let mut valid_upper: HashSet<String> = matrix
+        .courses
+        .iter()
+        .map(|c| c.code.trim().to_uppercase())
+        .filter(|code| norm_input.contains(code))
+        .collect();
+
+    let mut did_prune = true;
+    while did_prune {
+        did_prune = false;
+        let current_hours = completed_hours_for_set(matrix, &valid_upper);
+        let satisfied = satisfied_prereq_codes(matrix, &valid_upper, &exceptions);
+        for course in &matrix.courses {
+            let code_upper = course.code.trim().to_uppercase();
+            if !valid_upper.contains(&code_upper) {
+                continue;
+            }
+            if is_prereq_waived(&code_upper, &exceptions) {
+                continue;
+            }
+            let has_missing_prereq = course
+                .prerequisites
+                .iter()
+                .any(|p| !satisfied.contains(&p.trim().to_uppercase()));
+            let hours_excluding_self = current_hours.saturating_sub(course.workload_hours);
+            let lacks_hours = course.min_hours_required > hours_excluding_self;
+            if has_missing_prereq || lacks_hours {
+                valid_upper.remove(&code_upper);
+                did_prune = true;
+            }
+        }
+    }
+    valid_upper
+}
+
+fn earliest_pending_mandatory_period_for(
+    matrix: &CurriculumMatrixSpec,
+    completed_upper: &HashSet<String>,
+    exceptions: &HashMap<String, &CurriculumCourseException>,
+) -> Option<u32> {
+    matrix
+        .courses
+        .iter()
+        .filter(|c| c.period > 0)
+        .filter(|c| {
+            let code_upper = c.code.trim().to_uppercase();
+            !completed_upper.contains(&code_upper)
+                && effective_role_for(c, exceptions) == CurriculumCourseRoleOverride::Mandatory
+        })
+        .map(|c| c.period)
+        .min()
+}
+
+/// Remove disciplinas concluídas inválidas respeitando quebras de pré-requisito/CH ativa.
+pub fn curriculum_sanitize_completed_with_options(
+    matrix: &CurriculumMatrixSpec,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+) -> Vec<String> {
+    let valid = sanitize_completed_set_with_options(matrix, completed_codes, options);
+    ordered_codes_from_set(matrix, &valid)
+}
+
+/// Calcula a janela regular de períodos consecutivos com base no menor período com obrigatória pendente.
+pub fn curriculum_consecutive_window_info(
+    matrix: &CurriculumMatrixSpec,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+) -> CurriculumConsecutiveWindowInfo {
+    let exceptions = exception_map_from_options(options);
+    let sanitized = sanitize_completed_set_with_options(matrix, completed_codes, options);
+    let earliest = earliest_pending_mandatory_period_for(matrix, &sanitized, &exceptions);
+    let max_regular = if options.consecutive_period_window == 0 {
+        None
+    } else {
+        earliest.map(|e| e.saturating_add(options.consecutive_period_window.saturating_sub(1)))
+    };
+    CurriculumConsecutiveWindowInfo {
+        earliest_pending_mandatory_period: earliest,
+        max_regular_period: max_regular,
+        window_size: options.consecutive_period_window,
+    }
+}
+
+/// Avalia todas as disciplinas considerando quebras de pré-requisito/CH, períodos consecutivos e caráter adaptado.
+pub fn curriculum_evaluate_all_statuses_with_options(
+    matrix: &CurriculumMatrixSpec,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+) -> Vec<CurriculumCourseStateV2> {
+    let exceptions = exception_map_from_options(options);
+    let sanitized = sanitize_completed_set_with_options(matrix, completed_codes, options);
+    let current_hours = completed_hours_for_set(matrix, &sanitized);
+    let satisfied = satisfied_prereq_codes(matrix, &sanitized, &exceptions);
+    let earliest = earliest_pending_mandatory_period_for(matrix, &sanitized, &exceptions);
+
+    matrix
+        .courses
+        .iter()
+        .map(|course| {
+            let code_upper = course.code.trim().to_uppercase();
+            let role = effective_role_for(course, &exceptions);
+            let prereq_waived = is_prereq_waived(&code_upper, &exceptions);
+            let pc_waived = is_consecutive_period_waived(&code_upper, &exceptions);
+            let is_completed = sanitized.contains(&code_upper);
+            let missing_prerequisites = missing_prereqs_for_set(course, &satisfied);
+            let hours_for_check = if is_completed {
+                current_hours.saturating_sub(course.workload_hours)
+            } else {
+                current_hours
+            };
+            let missing_hours = course.min_hours_required.saturating_sub(hours_for_check);
+            let has_unmet_requirements = !missing_prerequisites.is_empty() || missing_hours > 0;
+            let exceeds_pc = options.consecutive_period_window > 0
+                && course.period > 0
+                && !is_completed
+                && role != CurriculumCourseRoleOverride::Waived
+                && !pc_waived
+                && earliest
+                    .map(|e| course.period >= e.saturating_add(options.consecutive_period_window))
+                    .unwrap_or(false);
+
+            if is_completed {
+                return CurriculumCourseStateV2 {
+                    code: course.code.clone(),
+                    status: CurriculumCourseStatus::Completed,
+                    missing_prerequisites,
+                    missing_hours,
+                    unlocked_by_waiver: prereq_waived && has_unmet_requirements,
+                    exceeds_consecutive_periods: false,
+                    consecutive_period_waived: pc_waived,
+                    effective_role: role,
+                };
+            }
+
+            if role == CurriculumCourseRoleOverride::Waived {
+                return CurriculumCourseStateV2 {
+                    code: course.code.clone(),
+                    status: CurriculumCourseStatus::Available,
+                    missing_prerequisites,
+                    missing_hours,
+                    unlocked_by_waiver: false,
+                    exceeds_consecutive_periods: false,
+                    consecutive_period_waived: pc_waived,
+                    effective_role: role,
+                };
+            }
+
+            let status = if !has_unmet_requirements || prereq_waived {
+                CurriculumCourseStatus::Available
+            } else {
+                CurriculumCourseStatus::Locked
+            };
+            CurriculumCourseStateV2 {
+                code: course.code.clone(),
+                status,
+                missing_prerequisites,
+                missing_hours,
+                unlocked_by_waiver: prereq_waived && has_unmet_requirements,
+                exceeds_consecutive_periods: exceeds_pc,
+                consecutive_period_waived: pc_waived,
+                effective_role: role,
+            }
+        })
+        .collect()
+}
+
+/// Alterna a conclusão de uma disciplina respeitando quebras de pré-requisito/CH e proteção contra cascata.
+pub fn curriculum_toggle_course_with_options(
+    matrix: &CurriculumMatrixSpec,
+    course_code: &str,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+) -> CurriculumToggleResult {
+    let clean_code = course_code.trim().to_uppercase();
+    let exceptions = exception_map_from_options(options);
+    let sanitized = sanitize_completed_set_with_options(matrix, completed_codes, options);
+
+    let Some(course) = matrix.course_by_code(&clean_code) else {
+        return CurriculumToggleResult {
+            updated_completed_codes: ordered_codes_from_set(matrix, &sanitized),
+            action: CurriculumToggleAction::NoChange,
+            affected_code: clean_code,
+            cascade_removed_codes: Vec::new(),
+            missing_prerequisites: Vec::new(),
+            missing_hours: 0,
+        };
+    };
+
+    let course_upper = course.code.trim().to_uppercase();
+    if sanitized.contains(&course_upper) {
+        let mut remaining = sanitized;
+        remaining.remove(&course_upper);
+
+        let mut cascade_upper: HashSet<String> = HashSet::new();
+        let mut did_remove = true;
+        while did_remove {
+            did_remove = false;
+            let current_hours = completed_hours_for_set(matrix, &remaining);
+            let satisfied = satisfied_prereq_codes(matrix, &remaining, &exceptions);
+            for candidate in &matrix.courses {
+                let cand_upper = candidate.code.trim().to_uppercase();
+                if !remaining.contains(&cand_upper) || is_prereq_waived(&cand_upper, &exceptions) {
+                    continue;
+                }
+                let missing_prereq = candidate
+                    .prerequisites
+                    .iter()
+                    .any(|p| !satisfied.contains(&p.trim().to_uppercase()));
+                let hours_excluding_self = current_hours.saturating_sub(candidate.workload_hours);
+                let lacks_hours = candidate.min_hours_required > hours_excluding_self;
+                if missing_prereq || lacks_hours {
+                    remaining.remove(&cand_upper);
+                    cascade_upper.insert(cand_upper);
+                    did_remove = true;
+                }
+            }
+        }
+
+        let mut ordered_cascade: Vec<String> = matrix
+            .courses
+            .iter()
+            .filter(|c| cascade_upper.contains(&c.code.trim().to_uppercase()))
+            .map(|c| c.code.clone())
+            .collect();
+        ordered_cascade.sort();
+
+        return CurriculumToggleResult {
+            updated_completed_codes: ordered_codes_from_set(matrix, &remaining),
+            action: CurriculumToggleAction::UnmarkedWithCascade,
+            affected_code: course.code.clone(),
+            cascade_removed_codes: ordered_cascade,
+            missing_prerequisites: Vec::new(),
+            missing_hours: 0,
+        };
+    }
+
+    let satisfied = satisfied_prereq_codes(matrix, &sanitized, &exceptions);
+    let missing_prerequisites = missing_prereqs_for_set(course, &satisfied);
+    let current_hours = completed_hours_for_set(matrix, &sanitized);
+    let missing_hours = course.min_hours_required.saturating_sub(current_hours);
+    let waived = is_prereq_waived(&course_upper, &exceptions);
+
+    if (!missing_prerequisites.is_empty() || missing_hours > 0) && !waived {
+        return CurriculumToggleResult {
+            updated_completed_codes: ordered_codes_from_set(matrix, &sanitized),
+            action: CurriculumToggleAction::BlockedByPrerequisites,
+            affected_code: course.code.clone(),
+            cascade_removed_codes: Vec::new(),
+            missing_prerequisites,
+            missing_hours,
+        };
+    }
+
+    let mut updated = sanitized;
+    updated.insert(course_upper);
+    CurriculumToggleResult {
+        updated_completed_codes: ordered_codes_from_set(matrix, &updated),
+        action: CurriculumToggleAction::MarkedCompleted,
+        affected_code: course.code.clone(),
+        cascade_removed_codes: Vec::new(),
+        missing_prerequisites: Vec::new(),
+        missing_hours: 0,
+    }
+}
+
+/// Resumo de progresso considerando disciplinas reclassificadas (Facultativas/Dispensadas saem do denominador).
+pub fn curriculum_summarize_progress_with_options(
+    matrix: &CurriculumMatrixSpec,
+    completed_codes: &[String],
+    options: &CurriculumEvaluationOptions,
+    already_sanitized: bool,
+) -> CurriculumGridSummary {
+    let exceptions = exception_map_from_options(options);
+    let valid_upper = if already_sanitized {
+        let norm = normalized_code_set(completed_codes);
+        matrix
+            .courses
+            .iter()
+            .map(|c| c.code.trim().to_uppercase())
+            .filter(|code| norm.contains(code))
+            .collect()
+    } else {
+        sanitize_completed_set_with_options(matrix, completed_codes, options)
+    };
+
+    let mut completed_hours = 0u32;
+    let mut total_grid_hours = 0u32;
+    let mut completed_count = 0u32;
+    let mut total_count = 0u32;
+    let mut by_period: BTreeMap<u32, (u32, u32, u32, u32)> = BTreeMap::new();
+
+    for course in &matrix.courses {
+        let code_upper = course.code.trim().to_uppercase();
+        let role = effective_role_for(course, &exceptions);
+        let entry = by_period.entry(course.period).or_insert((0, 0, 0, 0));
+        if !is_counted_in_grid_totals(role) {
+            continue;
+        }
+        total_grid_hours += course.workload_hours;
+        total_count += 1;
+        entry.1 += course.workload_hours;
+        entry.3 += 1;
+        if valid_upper.contains(&code_upper) {
+            completed_hours += course.workload_hours;
+            completed_count += 1;
+            entry.0 += course.workload_hours;
+            entry.2 += 1;
+        }
+    }
+
+    let periods = by_period
+        .into_iter()
+        .map(
+            |(period, (c_hrs, t_hrs, c_cnt, t_cnt))| CurriculumPeriodProgress {
+                period,
+                completed_hours: c_hrs,
+                total_hours: t_hrs,
+                completed_count: c_cnt,
+                total_count: t_cnt,
+                completion_percent: compute_percent(c_hrs, t_hrs),
+            },
+        )
+        .collect();
+
+    CurriculumGridSummary {
+        completed_hours,
+        total_grid_hours,
+        completion_percent: compute_percent(completed_hours, total_grid_hours),
+        completed_count,
+        total_count,
+        periods,
+    }
+}
+
+/// Retorna o limite regulamentar de horas-aula semanais na UFOP (CEPE) por curso:
+/// 24h para Engenharia de Controle e Automação (AUT) e Engenharia de Produção OP (PRO),
+/// 34h para Medicina (MED) e 32h padrão UFOP para os demais cursos.
+pub fn curriculum_ufop_default_weekly_hours_limit(course_code: &str, course_name: &str) -> u32 {
+    let code = course_code.trim().to_uppercase();
+    let norm_name = normalize_lookup_text(course_name);
+    if code == "MED" || norm_name == "medicina" {
+        return 34;
+    }
+    if code == "AUT"
+        || code == "PRO"
+        || norm_name.contains("controle e automacao")
+        || (norm_name.contains("engenharia de producao")
+            && !norm_name.contains("monlevade")
+            && !norm_name.contains("jm"))
+    {
+        return 24;
+    }
+    32
 }
 
 /// Extrai um termo semestral (`year/semester`, ex.: `2024/1` ou `24.1.4022` -> `(2024, 1)`).
@@ -892,5 +1374,124 @@ mod tests {
 
         let search = curriculum_search_matrices(&all, "computacao");
         assert_eq!(search, vec!["bcc_2018_1", "bcc_2024_1"]);
+    }
+
+    #[test]
+    fn prereq_and_min_hours_waiver_unlocks_and_survives_sanitize_and_cascade() {
+        let matrix = sample_matrix();
+        let options = CurriculumEvaluationOptions {
+            exceptions: vec![
+                CurriculumCourseException {
+                    code: "BCC390".to_string(),
+                    prerequisite_waived: true,
+                    consecutive_period_waived: true,
+                    role_override: CurriculumCourseRoleOverride::MatrixDefault,
+                    counts_as_prereq_when_waived: false,
+                },
+                CurriculumCourseException {
+                    code: "BCC203".to_string(),
+                    prerequisite_waived: true,
+                    consecutive_period_waived: false,
+                    role_override: CurriculumCourseRoleOverride::MatrixDefault,
+                    counts_as_prereq_when_waived: false,
+                },
+            ],
+            consecutive_period_window: 4,
+        };
+
+        // BCC390 requires 120h, student has 0h, but waiver unlocks it and preserves missing_hours detail
+        let states = curriculum_evaluate_all_statuses_with_options(&matrix, &[], &options);
+        let bcc390 = states.iter().find(|s| s.code == "BCC390").expect("BCC390");
+        assert_eq!(bcc390.status, CurriculumCourseStatus::Available);
+        assert!(bcc390.unlocked_by_waiver);
+        assert_eq!(bcc390.missing_hours, 120);
+        assert!(!bcc390.exceeds_consecutive_periods);
+
+        // Toggle BCC390 completed with 0h -> allowed
+        let toggle = curriculum_toggle_course_with_options(&matrix, "BCC390", &[], &options);
+        assert_eq!(toggle.action, CurriculumToggleAction::MarkedCompleted);
+        assert_eq!(toggle.updated_completed_codes, vec!["BCC390"]);
+
+        // Sanitize preserves BCC390 even without 120h
+        let sanitized =
+            curriculum_sanitize_completed_with_options(&matrix, &["BCC390".to_string()], &options);
+        assert_eq!(sanitized, vec!["BCC390"]);
+
+        // Unmarking BCC201 cascades BCC202, but protects waived BCC203 and BCC390!
+        let cascade = curriculum_toggle_course_with_options(
+            &matrix,
+            "BCC201",
+            &[
+                "BCC201".to_string(),
+                "BCC202".to_string(),
+                "BCC203".to_string(),
+                "BCC390".to_string(),
+            ],
+            &options,
+        );
+        assert_eq!(cascade.action, CurriculumToggleAction::UnmarkedWithCascade);
+        assert_eq!(cascade.cascade_removed_codes, vec!["BCC202"]);
+        assert_eq!(cascade.updated_completed_codes, vec!["BCC203", "BCC390"]);
+    }
+
+    #[test]
+    fn role_override_and_consecutive_period_window_and_ufop_weekly_limits() {
+        let matrix = sample_matrix();
+        let options = CurriculumEvaluationOptions {
+            exceptions: vec![CurriculumCourseException {
+                code: "BCC201".to_string(),
+                prerequisite_waived: false,
+                consecutive_period_waived: false,
+                role_override: CurriculumCourseRoleOverride::Waived,
+                counts_as_prereq_when_waived: true,
+            }],
+            consecutive_period_window: 4,
+        };
+
+        // BCC201 waived + counts_as_prereq -> unlocks BCC202 and earliest pending mandatory becomes period 2
+        let win = curriculum_consecutive_window_info(&matrix, &[], &options);
+        assert_eq!(win.earliest_pending_mandatory_period, Some(2));
+        assert_eq!(win.max_regular_period, Some(5));
+
+        let states = curriculum_evaluate_all_statuses_with_options(&matrix, &[], &options);
+        let bcc202 = states.iter().find(|s| s.code == "BCC202").expect("BCC202");
+        assert_eq!(bcc202.status, CurriculumCourseStatus::Available);
+
+        // Period 6 >= 2 + 4 -> exceeds consecutive periods!
+        let bcc390 = states.iter().find(|s| s.code == "BCC390").expect("BCC390");
+        assert!(bcc390.exceeds_consecutive_periods);
+
+        // Waived BCC201 is excluded from total grid hours (300 - 60 = 240)
+        let summary = curriculum_summarize_progress_with_options(&matrix, &[], &options, false);
+        assert_eq!(summary.total_grid_hours, 240);
+        assert_eq!(summary.total_count, 3);
+
+        // UFOP default weekly hours limits
+        assert_eq!(
+            curriculum_ufop_default_weekly_hours_limit("QUI", "Química Industrial"),
+            32
+        );
+        assert_eq!(
+            curriculum_ufop_default_weekly_hours_limit("AUT", "Engenharia de Controle e Automação"),
+            24
+        );
+        assert_eq!(
+            curriculum_ufop_default_weekly_hours_limit(
+                "PRO",
+                "Engenharia de Produção (Ouro Preto)"
+            ),
+            24
+        );
+        assert_eq!(
+            curriculum_ufop_default_weekly_hours_limit(
+                "PJM",
+                "Engenharia de Produção (João Monlevade)"
+            ),
+            32
+        );
+        assert_eq!(
+            curriculum_ufop_default_weekly_hours_limit("MED", "Medicina"),
+            34
+        );
     }
 }

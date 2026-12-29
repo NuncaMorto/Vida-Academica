@@ -10,6 +10,18 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.38 — Requerimentos UFOP na Grade Dinâmica, Adaptação Curricular & Polimento Visual Rodada 2
+
+- **Android (`1.9.38` · Beta) & iOS (`1.9.38`):**
+  - **Quebra de pré-requisito e de carga horária mínima na Grade Dinâmica:** tocar em qualquer disciplina bloqueada (ou segurar em qualquer card) abre o novo painel de **Detalhes e Exceções** permitindo liberar a disciplina por quebra (inclusive bloqueios por carga horária mínima acumulada, como `1200h`/`1500h`), marcar como concluída sem ser removida em cascata e registrar **Quebra de período consecutivo (PC)** e pedidos de **Abertura de vaga ou turma** (com status *Planejado*, *Protocolado* ou *Deferido*).
+  - **Adaptação de caráter curricular (reforma de matriz):** reclassifique individualmente disciplinas entre **Obrigatória**, **Eletiva**, **Facultativa** ou **Dispensada** (com opção de contar como pré-requisito) quando uma disciplina mudar de caráter em atualizações de currículo, recalculando o progresso da grade automaticamente.
+  - **Regras do Semestre, Aumento de Hora-Aula por Curso & Planejador integrado:** limite regulamentar UFOP aplicado por curso (`32h/sem` padrão, `24h` em Engenharia de Controle e Automação e Engenharia de Produção OP, `34h` em Medicina) com suporte a **Aumento de carga horária semanal** isolado por curso, alerta configurável de **Períodos consecutivos** e **Checklist do 1º Ajuste (Minha UFOP)** agrupado por *Colegiado*, *Departamentos* e *Adaptações de matriz*, sincronizado com o **Planejador Semestral**.
+  - **Visual Rodada 2, tela inicial editorial & estabilidade de gestos:** novo acabamento visual em **Hoje**, **Estudos**, **Grade Semanal** (mantendo 5 dias úteis quando não há sábado e enriquecendo salas em grades de amigos), **Mapa**, **Curso** e **Perfil**, onboarding e tour guiado mais fluidos e blindagem contra abertura espontânea ou travamento de modais e pop-ups.
+
+<!-- versionCode: 55 -->
+
+---
+
 ## v1.9.37 — Pesquisas da Comunidade (Android & iOS), Aviso de Atualização Aprimorado & Diagnóstico de Erros
 
 - **Android (`1.9.37` · Beta) & iOS (`1.9.37`):**

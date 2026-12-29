@@ -1,6 +1,8 @@
 package br.ufop.campus.core.ffi
 
 import br.ufop.campus.core.curriculum.UfopRoomAllocationIndex
+import br.ufop.campus.core.curriculum.DynamicCourseOverride
+import br.ufop.campus.core.curriculum.DynamicGridRuleSettings
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +139,9 @@ class InMemoryCampusRepository(
     // v1.9.8: Grade Dinâmica Interativa (matrixId -> códigos concluídos)
     internal val dynamicGridCompletedByMatrix: MutableMap<String, MutableSet<String>> = linkedMapOf()
     internal val dynamicGridSyncedTranscriptSignatureByMatrix: MutableMap<String, String> = linkedMapOf()
+    // Requerimentos UFOP, quebras de pré-requisito/CH, períodos consecutivos e adaptações de caráter
+    internal val dynamicGridOverridesByMatrix: MutableMap<String, MutableMap<String, DynamicCourseOverride>> = linkedMapOf()
+    internal var dynamicGridRuleSettings: DynamicGridRuleSettings = DynamicGridRuleSettings()
 
     // v1.9.21: Indicador de presença nos cards da Agenda ("BADGE" | "CARD_BORDER") e versão de currículo por curso
     internal var attendanceIndicatorStyle: String = "BADGE"
@@ -214,6 +219,8 @@ class InMemoryCampusRepository(
         lastSeenReleaseVersion = ""
         dynamicGridCompletedByMatrix.clear()
         dynamicGridSyncedTranscriptSignatureByMatrix.clear()
+        dynamicGridOverridesByMatrix.clear()
+        dynamicGridRuleSettings = DynamicGridRuleSettings()
         attendanceIndicatorStyle = "BADGE"
         selectedCurriculumVersionsByCourse.clear()
         notificationPreferences = NotificationPreferences()
@@ -765,6 +772,21 @@ class InMemoryCampusRepository(
 
     override fun getDynamicGridAllCompleted(): Map<String, Set<String>> =
         getDynamicGridAllCompletedImpl()
+
+    override fun getDynamicGridCourseOverrides(matrixId: String): Map<String, DynamicCourseOverride> =
+        getDynamicGridCourseOverridesImpl(matrixId)
+
+    override fun saveDynamicGridCourseOverride(matrixId: String, override: DynamicCourseOverride) =
+        saveDynamicGridCourseOverrideImpl(matrixId, override)
+
+    override fun clearDynamicGridCourseOverrides(matrixId: String) =
+        clearDynamicGridCourseOverridesImpl(matrixId)
+
+    override fun getDynamicGridRuleSettings(): DynamicGridRuleSettings =
+        getDynamicGridRuleSettingsImpl()
+
+    override fun saveDynamicGridRuleSettings(settings: DynamicGridRuleSettings) =
+        saveDynamicGridRuleSettingsImpl(settings)
 
     override fun getAttendanceIndicatorStyle(): String =
         getAttendanceIndicatorStyleImpl()
