@@ -1,6 +1,9 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -50,7 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AcademicCreReport
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.SemesterCreSummary
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -276,38 +284,44 @@ internal fun CreHeroAndImportCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isCreHidden) {
-                    Surface(
-                        onClick = { CampusRepositoryHolder.setCrePrivacyHidden(context, false) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                AnimatedContent(
+                    targetState = isCreHidden,
+                    transitionSpec = { CampusMotion.numericCrossfadeTransform(a11y.reduceMotion) },
+                    label = "MetricsCrePrivacyToggle"
+                ) { hidden ->
+                    if (hidden) {
+                        Surface(
+                            onClick = { CampusRepositoryHolder.setCrePrivacyHidden(context, false) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            repeat(4) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
-                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                repeat(4) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                    )
+                                }
                             }
                         }
+                    } else {
+                        Text(
+                            text = if (hasInProgressOnly) "Em curso" else formattedOverallCre.replace('.', ','),
+                            style = if (hasInProgressOnly) {
+                                MaterialTheme.typography.headlineMedium
+                            } else {
+                                MaterialTheme.typography.displaySmall.tabularNums()
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                } else {
-                    Text(
-                        text = if (hasInProgressOnly) "Em curso" else formattedOverallCre.replace('.', ','),
-                        style = if (hasInProgressOnly) {
-                            MaterialTheme.typography.headlineMedium
-                        } else {
-                            MaterialTheme.typography.displaySmall.tabularNums()
-                        },
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
                 }
 
                 Box(
@@ -327,23 +341,29 @@ internal fun CreHeroAndImportCard(
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isCreHidden) {
-                                    Icons.Outlined.VisibilityOff
-                                } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = if (isCreHidden) "Exibir CRE" else "Ocultar CRE",
-                                tint = accessibleAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            AnimatedContent(
+                                targetState = isCreHidden,
+                                transitionSpec = { CampusMotion.iconPopTransform(a11y.reduceMotion) },
+                                label = "MetricsCreEyeIcon"
+                            ) { hidden ->
+                                Icon(
+                                    imageVector = if (hidden) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = if (hidden) "Exibir CRE" else "Ocultar CRE",
+                                    tint = accessibleAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Linha 3: Sparkline minimalista de evolução semestral (Figma 26:2)
-            if (gradedSemesters.isNotEmpty() && !isCreHidden) {
+            // Linha 3: Sparkline minimalista de evolução semestral (Figma 26:2) com traçado progressivo
+            CampusAnimatedVisibility(visible = gradedSemesters.isNotEmpty() && !isCreHidden) {
                 val sparklineColor = accessibleAccent
                 val sparklineDescription = remember(gradedSemesters) {
                     buildSparklineContentDescription(gradedSemesters)
@@ -355,6 +375,17 @@ internal fun CreHeroAndImportCard(
                     (gradedSemesters.maxOf { it.cre } + 0.4).coerceAtMost(10.0)
                 }
                 val valueSpan = (maxVal - minVal).coerceAtLeast(0.8)
+                val sparklineReveal = remember(gradedSemesters, a11y.reduceMotion) {
+                    Animatable(if (a11y.reduceMotion) 1f else 0f)
+                }
+                LaunchedEffect(gradedSemesters, a11y.reduceMotion) {
+                    if (a11y.reduceMotion) {
+                        sparklineReveal.snapTo(1f)
+                    } else {
+                        sparklineReveal.snapTo(0f)
+                        sparklineReveal.animateTo(1f, CampusMotion.dataRevealTween(false))
+                    }
+                }
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -369,37 +400,52 @@ internal fun CreHeroAndImportCard(
                         val count = gradedSemesters.size
                         val padY = 9.dp.toPx()
                         val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+                        val progress = sparklineReveal.value.coerceIn(0f, 1f)
                         val points = gradedSemesters.mapIndexed { idx, sem ->
                             val x = ((idx + 0.5f) / count.toFloat()) * size.width
                             val normY = ((sem.cre - minVal) / valueSpan).toFloat().coerceIn(0f, 1f)
                             val y = size.height - padY - normY * usableH
                             Offset(x, y)
                         }
-                        if (points.size >= 2) {
-                            for (i in 0 until points.lastIndex) {
-                                drawLine(
-                                    color = sparklineColor,
-                                    start = points[i],
-                                    end = points[i + 1],
-                                    strokeWidth = 2.5.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
+                        if (points.size >= 2 && progress > 0.001f) {
+                            val fullPath = Path().apply {
+                                moveTo(points[0].x, points[0].y)
+                                for (i in 1..points.lastIndex) {
+                                    lineTo(points[i].x, points[i].y)
+                                }
+                            }
+                            val strokeStyle = Stroke(
+                                width = 2.5.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                            if (progress >= 0.999f) {
+                                drawPath(path = fullPath, color = sparklineColor, style = strokeStyle)
+                            } else {
+                                val measure = PathMeasure().apply { setPath(fullPath, false) }
+                                val partialPath = Path()
+                                measure.getSegment(0f, measure.length * progress, partialPath, true)
+                                drawPath(path = partialPath, color = sparklineColor, style = strokeStyle)
                             }
                         }
                         points.forEachIndexed { idx, pt ->
-                            val isLatest = idx == points.lastIndex
-                            if (isLatest) {
+                            val threshold = if (points.size <= 1) 0f else idx.toFloat() / points.lastIndex.toFloat()
+                            val dotScale = ((progress - threshold * 0.78f) / 0.22f).coerceIn(0f, 1f)
+                            if (dotScale > 0.01f) {
+                                val isLatest = idx == points.lastIndex
+                                if (isLatest) {
+                                    drawCircle(
+                                        color = sparklineColor.copy(alpha = 0.22f * dotScale),
+                                        radius = 7.dp.toPx() * dotScale,
+                                        center = pt
+                                    )
+                                }
                                 drawCircle(
-                                    color = sparklineColor.copy(alpha = 0.22f),
-                                    radius = 7.dp.toPx(),
+                                    color = sparklineColor,
+                                    radius = (if (isLatest) 4.5.dp.toPx() else 3.5.dp.toPx()) * dotScale,
                                     center = pt
                                 )
                             }
-                            drawCircle(
-                                color = sparklineColor,
-                                radius = if (isLatest) 4.5.dp.toPx() else 3.5.dp.toPx(),
-                                center = pt
-                            )
                         }
                     }
 
@@ -436,7 +482,12 @@ internal fun CreHeroAndImportCard(
                 }
             }
 
-            // Linha 4: Carga Horária Integralizada (sempre visível abaixo da sparkline)
+            // Linha 4: Carga Horária Integralizada (preenche suavemente de 0 -> valor ao abrir)
+            val animatedCompletionRatio = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
+                target = completionRatio,
+                reduceMotion = a11y.reduceMotion,
+                key = creReport.totalRequiredHours
+            )
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -462,7 +513,7 @@ internal fun CreHeroAndImportCard(
                     )
                 }
                 LinearProgressIndicator(
-                    progress = { completionRatio },
+                    progress = { animatedCompletionRatio },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

@@ -1,7 +1,10 @@
 package br.ufop.campus.ui.curriculum
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
@@ -348,6 +351,13 @@ internal fun DynamicCourseCard(
     }
 
     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.965f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "DynamicCourseCardPressScale"
+    )
     val animatedContainer by animateColorAsState(
         targetValue = palette.container,
         animationSpec = CampusMotion.standardTween(reduceMotion),
@@ -379,9 +389,15 @@ internal fun DynamicCourseCard(
         modifier = modifier
             .then(sizeModifier)
             .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(cardShape)
             .then(dashedBorderModifier)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
                 onClickLabel = clickActionLabel,
                 onClick = onClick,
                 onLongClickLabel = "Detalhes e requerimentos de ${course.code}",

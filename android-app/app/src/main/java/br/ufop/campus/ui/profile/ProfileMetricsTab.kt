@@ -1,6 +1,7 @@
 package br.ufop.campus.ui.profile
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -44,6 +45,7 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.ffi.SemesterCreSummary
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.designsystem.CampusGroupedList
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
@@ -461,12 +463,19 @@ private fun GroupedSemesterHistoryRow(
         else -> String.format(Locale.forLanguageTag("pt-BR"), "%.2f", summary.cre)
     }
 
+    val rowInteraction = remember { MutableInteractionSource() }
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = minTouchTarget)
-                .clickable(onClick = onToggleExpand)
+                .clickable(
+                    interactionSource = rowInteraction,
+                    indication = null,
+                    onClick = onToggleExpand
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -507,11 +516,10 @@ private fun GroupedSemesterHistoryRow(
                 color = if (isCurrent) accessibleAccent else MaterialTheme.colorScheme.onSurface
             )
 
-            Icon(
-                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Rounded.ChevronRight,
-                contentDescription = if (isExpanded) "Recolher semestre" else "Expandir semestre",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+            CampusAccordionChevronCapsule(
+                expanded = isExpanded,
+                interactionSource = rowInteraction,
+                reduceMotion = reduceMotion
             )
         }
 

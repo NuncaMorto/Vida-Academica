@@ -18,6 +18,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -307,48 +309,66 @@ internal fun GradeQrCodeSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
             ) {
-                when (activeTab) {
-                    GradeQrTab.MY_QR -> {
-                        MyGradeQrTabContent(
-                            displayName = displayName,
-                            qrState = qrState,
-                            copiedInline = copiedInline,
-                            minTouchTarget = minTouchTarget,
-                            onCopyPayload = { payload ->
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(
-                                    ClipData.newPlainText("Código QR da Grade UFOP", payload)
+                val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        CampusMotion.directionalTabTransform(
+                            reduceMotion = reduceMotion,
+                            forward = targetState.ordinal >= initialState.ordinal
+                        )
+                    },
+                    label = "GradeQrTabContentTransition"
+                ) { tab ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        when (tab) {
+                            GradeQrTab.MY_QR -> {
+                                MyGradeQrTabContent(
+                                    displayName = displayName,
+                                    qrState = qrState,
+                                    copiedInline = copiedInline,
+                                    minTouchTarget = minTouchTarget,
+                                    onCopyPayload = { payload ->
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        clipboard?.setPrimaryClip(
+                                            ClipData.newPlainText("Código QR da Grade UFOP", payload)
+                                        )
+                                        copiedInline = true
+                                        onCopiedFeedback("Código QR copiado para a área de transferência!")
+                                    }
                                 )
-                                copiedInline = true
-                                onCopiedFeedback("Código QR copiado para a área de transferência!")
                             }
-                        )
-                    }
 
-                    GradeQrTab.SCAN_QR -> {
-                        GradeQrScannerTabContent(
-                            cameraPermissionGranted = cameraPermissionGranted,
-                            cameraInitError = cameraInitError,
-                            invalidQrWarning = invalidQrWarning,
-                            minTouchTarget = minTouchTarget,
-                            onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                            onOpenSettings = {
-                                runCatching {
-                                    val settingsIntent = Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null)
-                                    )
-                                    context.startActivity(settingsIntent)
-                                }
-                            },
-                            onQrScanned = onQrScanned,
-                            onInvalidQrFound = {
-                                invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
-                            },
-                            onCameraInitError = { errorMessage ->
-                                cameraInitError = errorMessage
+                            GradeQrTab.SCAN_QR -> {
+                                GradeQrScannerTabContent(
+                                    cameraPermissionGranted = cameraPermissionGranted,
+                                    cameraInitError = cameraInitError,
+                                    invalidQrWarning = invalidQrWarning,
+                                    minTouchTarget = minTouchTarget,
+                                    onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                                    onOpenSettings = {
+                                        runCatching {
+                                            val settingsIntent = Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.fromParts("package", context.packageName, null)
+                                            )
+                                            context.startActivity(settingsIntent)
+                                        }
+                                    },
+                                    onQrScanned = onQrScanned,
+                                    onInvalidQrFound = {
+                                        invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
+                                    },
+                                    onCameraInitError = { errorMessage ->
+                                        cameraInitError = errorMessage
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }

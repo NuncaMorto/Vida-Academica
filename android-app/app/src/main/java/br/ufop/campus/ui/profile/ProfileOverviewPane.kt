@@ -66,13 +66,17 @@ internal fun ProfileOverviewPane(
         subtitle = "Identidade Acadêmica · Semestre $activeSemester"
     )
 
-    AcademicIdentityCard(
-        studentProfile = studentProfile,
-        activeSemester = activeSemester,
-        activeCampus = profileSummary.activeCampus,
-        avatarBitmap = avatarBitmap,
-        onEditProfile = onEditProfile
-    )
+    val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
+
+    br.ufop.campus.ui.designsystem.CampusStaggeredReveal(index = 0, reduceMotion = reduceMotion) {
+        AcademicIdentityCard(
+            studentProfile = studentProfile,
+            activeSemester = activeSemester,
+            activeCampus = profileSummary.activeCampus,
+            avatarBitmap = avatarBitmap,
+            onEditProfile = onEditProfile
+        )
+    }
 
     val rightDestination = activeDestination ?: ProfileDestination.SETTINGS
     val canonicalEntries = listOf(

@@ -750,39 +750,56 @@ fun TimetableModalScreen(
                             }
                         )
 
-                        inspectedCellDetail?.let { activeInspection ->
-                            val canOpenOwnCourse = activeFriend == null &&
-                                activeInspection.cell.courseId.isNotBlank()
-                            val canOpenDetails = canOpenOwnCourse || activeFriend != null
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { coords ->
-                                        inspectorCardBottomPx =
-                                            (coords.positionInParent().y + coords.size.height).roundToInt()
-                                    }
-                            ) {
-                                SelectedTimetableInspectorCard(
-                                    detailInfo = activeInspection,
-                                    isDark = isDark,
-                                    minTouchTarget = minTouchTarget,
-                                    canOpenCourse = canOpenDetails,
-                                    actionLabel = if (canOpenOwnCourse) "Abrir matéria" else "Ver detalhes",
-                                    onOpenDetailsDialog = {
-                                        if (canOpenOwnCourse) {
-                                            activeCourseDetailId = activeInspection.cell.courseId
-                                        } else if (activeFriend != null) {
-                                            friendCellDetailDialogKey = activeInspection.selectionKey
+                        val inspectorReduceMotion = a11y.reduceMotion
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = inspectedCellDetail != null,
+                            enter = br.ufop.campus.ui.designsystem.CampusMotion.expandFadeEnter(inspectorReduceMotion),
+                            exit = br.ufop.campus.ui.designsystem.CampusMotion.shrinkFadeExit(inspectorReduceMotion)
+                        ) {
+                            androidx.compose.animation.AnimatedContent(
+                                targetState = inspectedCellDetail,
+                                transitionSpec = {
+                                    br.ufop.campus.ui.designsystem.CampusMotion.crossfadeTransform(inspectorReduceMotion)
+                                },
+                                label = "SelectedTimetableInspectorTransition"
+                            ) { activeInspection ->
+                                if (activeInspection != null) {
+                                    val canOpenOwnCourse = activeFriend == null &&
+                                        activeInspection.cell.courseId.isNotBlank()
+                                    val canOpenDetails = canOpenOwnCourse || activeFriend != null
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onGloballyPositioned { coords ->
+                                                    inspectorCardBottomPx =
+                                                        (coords.positionInParent().y + coords.size.height).roundToInt()
+                                                }
+                                        ) {
+                                            SelectedTimetableInspectorCard(
+                                                detailInfo = activeInspection,
+                                                isDark = isDark,
+                                                minTouchTarget = minTouchTarget,
+                                                canOpenCourse = canOpenDetails,
+                                                actionLabel = if (canOpenOwnCourse) "Abrir matéria" else "Ver detalhes",
+                                                onOpenDetailsDialog = {
+                                                    if (canOpenOwnCourse) {
+                                                        activeCourseDetailId = activeInspection.cell.courseId
+                                                    } else if (activeFriend != null) {
+                                                        friendCellDetailDialogKey = activeInspection.selectionKey
+                                                    }
+                                                },
+                                                onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
+                                                    { request ->
+                                                        handleDismiss()
+                                                        openInMap(request)
+                                                    }
+                                                }
+                                            )
                                         }
-                                    },
-                                    onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
-                                        { request ->
-                                            handleDismiss()
-                                            openInMap(request)
-                                        }
                                     }
-                                )
+                                }
                             }
                         }
 

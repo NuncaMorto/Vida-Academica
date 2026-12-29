@@ -2,10 +2,12 @@ package br.ufop.campus.ui.profile
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -610,8 +612,27 @@ internal fun ProfileFaqSubView() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
             FaqTopicCategory.entries.forEach { topic ->
                 val isSelected = selectedTopic == topic
+                val chipBg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    animationSpec = br.ufop.campus.ui.designsystem.CampusMotion.fastTween(reduceMotion),
+                    label = "FaqTopicChipBg"
+                )
+                val chipFg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = br.ufop.campus.ui.designsystem.CampusMotion.fastTween(reduceMotion),
+                    label = "FaqTopicChipFg"
+                )
                 Surface(
                     onClick = { selectedTopic = topic },
                     modifier = Modifier
@@ -621,11 +642,7 @@ internal fun ProfileFaqSubView() {
                             selected = isSelected
                         },
                     shape = RoundedCornerShape(CampusPillRadius),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
+                    color = chipBg,
                     border = if (isSelected) {
                         null
                     } else {
@@ -636,11 +653,7 @@ internal fun ProfileFaqSubView() {
                         text = topic.label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = chipFg,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -650,7 +663,7 @@ internal fun ProfileFaqSubView() {
         }
 
         // 3. Artigo Estruturado em Destaque com Bloco Callout Visual (Regra de 25% de Faltas UFOP)
-        if (showFeaturedFormulaCard) {
+        CampusAnimatedVisibility(visible = showFeaturedFormulaCard) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(CampusCardRadius),
@@ -794,11 +807,17 @@ internal fun ProfileFaqSubView() {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     displayedPopularGuides.forEachIndexed { index, item ->
                         val isExpanded = expandedIds[item.id] == true
+                        val rowInteraction = remember(item.id) { MutableInteractionSource() }
+                        val faqReduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouchTarget)
-                                .clickable { expandedIds[item.id] = !isExpanded }
+                                .clickable(
+                                    interactionSource = rowInteraction,
+                                    indication = null,
+                                    onClick = { expandedIds[item.id] = !isExpanded }
+                                )
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -824,15 +843,10 @@ internal fun ProfileFaqSubView() {
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                Icon(
-                                    imageVector = if (isExpanded) {
-                                        Icons.Default.KeyboardArrowUp
-                                    } else {
-                                        Icons.Default.KeyboardArrowDown
-                                    },
-                                    contentDescription = if (isExpanded) "Recolher guia" else "Expandir guia",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule(
+                                    expanded = isExpanded,
+                                    interactionSource = rowInteraction,
+                                    reduceMotion = faqReduceMotion
                                 )
                             }
 

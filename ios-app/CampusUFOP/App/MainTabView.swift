@@ -176,6 +176,8 @@ public struct MainTabView: View {
                                 .padding(.leading, 96)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(reduceMotion ? .identity : .opacity)
+                        .animation(CampusMotion.fast(reduceMotion), value: activeTab)
                     }
 
                     FloatingCampusTabBarView(
@@ -226,6 +228,8 @@ public struct MainTabView: View {
                             )
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(reduceMotion ? .identity : .opacity)
+                        .animation(CampusMotion.fast(reduceMotion), value: activeTab)
                     }
 
                     FloatingCampusTabBarView(

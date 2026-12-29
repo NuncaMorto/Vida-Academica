@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
                 if (showLaunchSplash) {
                     withFrameNanos { }
                     if (!themeAndPrefs.accessibilitySettings.reduceMotion) {
-                        delay(180L)
+                        delay(420L)
                     }
                     showLaunchSplash = false
                 }

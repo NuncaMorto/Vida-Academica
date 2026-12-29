@@ -378,7 +378,12 @@ fun CampusNavigation(
     val renderNonMapTabContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = displayedNonMapTab,
-            transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
+            transitionSpec = {
+                CampusMotion.mainTabTransform(
+                    reduceMotion = a11y.reduceMotion,
+                    forward = targetState.ordinal >= initialState.ordinal
+                )
+            },
             label = "CampusMainTabTransition"
         ) { activeTab ->
             tabStateHolder.SaveableStateProvider(activeTab.name) {
@@ -712,12 +717,12 @@ fun CampusNavigation(
                     enter = if (a11y.reduceMotion) {
                         EnterTransition.None
                     } else {
-                        fadeIn(tween(110, easing = LinearOutSlowInEasing))
+                        fadeIn(tween(240, easing = LinearOutSlowInEasing))
                     },
                     exit = if (a11y.reduceMotion) {
                         ExitTransition.None
                     } else {
-                        fadeOut(tween(90))
+                        fadeOut(tween(200))
                     },
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -744,11 +749,16 @@ fun CampusNavigation(
                         }
 
                         // Scrim Inferior contínuo cobrindo barra flutuante + navegação do sistema (somente em telas raiz)
-                        if (!hideBottomBarForLevel2) {
+                        AnimatedVisibility(
+                            visible = !hideBottomBarForLevel2,
+                            enter = if (a11y.reduceMotion) EnterTransition.None else fadeIn(tween(150, easing = LinearOutSlowInEasing)),
+                            exit = if (a11y.reduceMotion) ExitTransition.None else fadeOut(tween(120)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                        ) {
                             Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -776,7 +786,15 @@ fun CampusNavigation(
                     }
                 }
 
-                if (!hideBottomBarForLevel2) {
+                AnimatedVisibility(
+                    visible = !hideBottomBarForLevel2,
+                    enter = CampusMotion.bottomBarEnter(a11y.reduceMotion),
+                    exit = CampusMotion.bottomBarExit(a11y.reduceMotion),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
                     FloatingCampusNavigationBar(
                         selectedTab = selectedTab,
                         isDark = isDark,
@@ -792,11 +810,7 @@ fun CampusNavigation(
                             if (shouldShowGuidedTour && tabBounds[tab] != rect) {
                                 tabBounds[tab] = rect
                             }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                        }
                     )
                 }
             }

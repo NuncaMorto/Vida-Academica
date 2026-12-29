@@ -3,6 +3,7 @@ package br.ufop.campus.ui.surveys
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -42,9 +43,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.surveys.CommunitySurvey
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Pop-up flutuante estilo notificação heads-up que desliza do topo da tela quando há
@@ -132,7 +135,8 @@ fun SurveyTopNotificationPopup(
 
     val minTouch = if (largeTouchTargets) 56.dp else 48.dp
     val dismissThresholdPx = with(LocalDensity.current) { 32.dp.toPx() }
-    var dragOffsetY by remember(survey?.id) { mutableFloatStateOf(0f) }
+    val dragOffsetY = remember(survey?.id) { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
 
     AnimatedVisibility(
         visible = showPopup,
@@ -161,28 +165,38 @@ fun SurveyTopNotificationPopup(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
-                    translationY = dragOffsetY.coerceAtMost(0f)
+                    translationY = dragOffsetY.value.coerceAtMost(0f)
                 }
-                .pointerInput(activeSurvey.id) {
+                .pointerInput(activeSurvey.id, reduceMotion) {
                     detectVerticalDragGestures(
                         onDragStart = { isDragging = true },
                         onDragEnd = {
                             isDragging = false
-                            if (dragOffsetY < -dismissThresholdPx) {
-                                dragOffsetY = 0f
+                            if (dragOffsetY.value < -dismissThresholdPx) {
+                                dragScope.launch { dragOffsetY.snapTo(0f) }
                                 userInteracted = true
                                 onDismiss(activeSurvey)
                             } else {
-                                dragOffsetY = 0f
+                                dragScope.launch {
+                                    dragOffsetY.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = CampusMotion.spatialSnappy(reduceMotion)
+                                    )
+                                }
                             }
                         },
                         onDragCancel = {
                             isDragging = false
-                            dragOffsetY = 0f
+                            dragScope.launch {
+                                dragOffsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = CampusMotion.spatialSnappy(reduceMotion)
+                                )
+                            }
                         },
                         onVerticalDrag = { _, dragAmount ->
-                            val next = dragOffsetY + dragAmount
-                            dragOffsetY = next.coerceIn(-dismissThresholdPx * 3f, 0f)
+                            val next = (dragOffsetY.value + dragAmount).coerceIn(-dismissThresholdPx * 3f, 0f)
+                            dragScope.launch { dragOffsetY.snapTo(next) }
                         }
                     )
                 }

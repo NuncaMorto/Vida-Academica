@@ -510,16 +510,27 @@ fun AgendaScreen(
                     }
                 }
 
-                // 3. Resumo do Dia + botão "+ Compromisso"
+                // 3. Resumo do Dia + botão "+ Compromisso" com transição direcional ao trocar de dia
                 item(key = "agenda_day_summary") {
-                    DaySummaryHeader(
-                        selectedIsoDate = uiState.selectedIsoDate,
-                        formattedDate = dayOverview.formattedDate,
-                        classesCount = dayOverview.classesCount,
-                        commitmentsCount = dayOverview.commitmentsCount,
-                        largeTouchTargets = a11y.largeTouchTargets,
-                        onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
-                    )
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = uiState.selectedIsoDate,
+                        transitionSpec = {
+                            CampusMotion.directionalTabTransform(
+                                reduceMotion = a11y.reduceMotion,
+                                forward = targetState >= initialState
+                            )
+                        },
+                        label = "AgendaDaySummaryTransition"
+                    ) { targetIso ->
+                        DaySummaryHeader(
+                            selectedIsoDate = targetIso,
+                            formattedDate = dayOverview.formattedDate,
+                            classesCount = dayOverview.classesCount,
+                            commitmentsCount = dayOverview.commitmentsCount,
+                            largeTouchTargets = a11y.largeTouchTargets,
+                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
+                        )
+                    }
                 }
 
                 // 3.0 Card contextual de Fim de Semestre / Exames Especiais / Férias / Recesso
@@ -572,17 +583,28 @@ fun AgendaScreen(
                 // 4. Timeline de Cards ou Estado Vazio (com aviso de encerramento/férias integrado quando aplicável)
                 if (dayOverview.items.isEmpty()) {
                     item(key = "agenda_empty_state") {
-                        AgendaEmptyStateCard(
-                            hasCoursesInSemester = uiState.hasCoursesInSemester,
-                            nextClassPreview = uiState.nextClassPreview,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onJumpToNextClass = { viewModel.jumpToNextClassDay() },
-                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
-                            academicTermStatus = uiState.academicTermStatus,
-                            isDark = themeController.isDark,
-                            onOpenTimetable = onOpenTimetable,
-                            onOpenActivities = onOpenUrgentDeadlines
-                        )
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = uiState.selectedIsoDate,
+                            transitionSpec = {
+                                CampusMotion.directionalTabTransform(
+                                    reduceMotion = a11y.reduceMotion,
+                                    forward = targetState >= initialState
+                                )
+                            },
+                            label = "AgendaEmptyDayTransition"
+                        ) { _ ->
+                            AgendaEmptyStateCard(
+                                hasCoursesInSemester = uiState.hasCoursesInSemester,
+                                nextClassPreview = uiState.nextClassPreview,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onJumpToNextClass = { viewModel.jumpToNextClassDay() },
+                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
+                                academicTermStatus = uiState.academicTermStatus,
+                                isDark = themeController.isDark,
+                                onOpenTimetable = onOpenTimetable,
+                                onOpenActivities = onOpenUrgentDeadlines
+                            )
+                        }
                     }
                 } else {
                     val nextClassOnSelectedDay = uiState.nextClassPreview

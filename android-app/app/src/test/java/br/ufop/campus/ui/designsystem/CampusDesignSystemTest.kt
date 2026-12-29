@@ -1,5 +1,8 @@
 package br.ufop.campus.ui.designsystem
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.SnapSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.theme.CampusCardRadius
@@ -7,6 +10,7 @@ import br.ufop.campus.ui.theme.CampusGroupedRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -167,5 +171,34 @@ class CampusDesignSystemTest {
         val zeroLimit = partitionToolbarActions(five, maxVisible = 0)
         assertEquals(emptyList<String>(), zeroLimit.first)
         assertEquals(five, zeroLimit.second)
+    }
+
+    @Test
+    fun campusMotion_respectsReduceMotionAcrossAllNewSpatialAndEffectsTokens() {
+        assertTrue(CampusMotion.spatialSnappy<Float>(reduceMotion = true) is SnapSpec)
+        assertTrue(CampusMotion.spatialGentle<Float>(reduceMotion = true) is SnapSpec)
+        assertTrue(CampusMotion.pressSpring<Float>(reduceMotion = true) is SnapSpec)
+        assertTrue(CampusMotion.dataRevealTween<Float>(reduceMotion = true) is SnapSpec)
+
+        assertFalse(CampusMotion.spatialSnappy<Float>(reduceMotion = false) is SnapSpec)
+        assertFalse(CampusMotion.spatialGentle<Float>(reduceMotion = false) is SnapSpec)
+        assertFalse(CampusMotion.dataRevealTween<Float>(reduceMotion = false) is SnapSpec)
+
+        assertEquals(EnterTransition.None, CampusMotion.bottomBarEnter(reduceMotion = true))
+        assertEquals(ExitTransition.None, CampusMotion.bottomBarExit(reduceMotion = true))
+        assertEquals(EnterTransition.None, CampusMotion.badgePopEnter(reduceMotion = true))
+        assertEquals(ExitTransition.None, CampusMotion.badgePopExit(reduceMotion = true))
+
+        val reducedNumeric = CampusMotion.numericCrossfadeTransform(reduceMotion = true)
+        assertEquals(EnterTransition.None, reducedNumeric.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedNumeric.initialContentExit)
+
+        val reducedOnboarding = CampusMotion.onboardingStepTransform(reduceMotion = true, forward = true)
+        assertEquals(EnterTransition.None, reducedOnboarding.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedOnboarding.initialContentExit)
+
+        val reducedMainTab = CampusMotion.mainTabTransform(reduceMotion = true, forward = true)
+        assertEquals(EnterTransition.None, reducedMainTab.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedMainTab.initialContentExit)
     }
 }

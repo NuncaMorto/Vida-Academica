@@ -1,9 +1,13 @@
 package br.ufop.campus.ui.agenda
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -635,22 +640,45 @@ fun ClassCheckInBottomSheet(
                                 val (statusIcon, semanticColor) = stylePair
                                 val selected = selectedStatus == statusOption
                                 val readableSemantic = accessibleTextColor(semanticColor, isDark)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = if (a11y.largeTouchTargets) 88.dp else 78.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .selectable(
-                                            selected = selected,
-                                            onClick = { selectedStatus = statusOption },
-                                            role = Role.RadioButton
-                                        ),
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (selected) {
+                                val cardInteraction = remember(statusOption) { MutableInteractionSource() }
+                                val isPressed by cardInteraction.collectIsPressedAsState()
+                                val cardScale by animateFloatAsState(
+                                    targetValue = when {
+                                        a11y.reduceMotion -> 1f
+                                        isPressed -> 0.96f
+                                        selected -> 1.02f
+                                        else -> 1f
+                                    },
+                                    animationSpec = CampusMotion.spatialSnappy(a11y.reduceMotion),
+                                    label = "CheckInCardScale"
+                                )
+                                val cardBg by animateColorAsState(
+                                    targetValue = if (selected) {
                                         semanticColor.copy(alpha = if (isDark) 0.24f else 0.14f)
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh
                                     },
+                                    animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                    label = "CheckInCardBg"
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = if (a11y.largeTouchTargets) 88.dp else 78.dp)
+                                        .graphicsLayer {
+                                            scaleX = cardScale
+                                            scaleY = cardScale
+                                        }
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .selectable(
+                                            selected = selected,
+                                            interactionSource = cardInteraction,
+                                            indication = androidx.compose.material3.ripple(),
+                                            onClick = { selectedStatus = statusOption },
+                                            role = Role.RadioButton
+                                        ),
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = cardBg,
                                     border = if (selected) {
                                         BorderStroke(1.5.dp, readableSemantic)
                                     } else {

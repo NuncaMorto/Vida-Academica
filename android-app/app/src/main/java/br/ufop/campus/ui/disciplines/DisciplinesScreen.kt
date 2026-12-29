@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
@@ -190,49 +191,61 @@ fun DisciplinesScreen(
                         )
                     }
                 } else if (layoutMode == "LIST") {
-                    items(
+                    itemsIndexed(
                         items = uiState.disciplines,
-                        key = { "list_${it.courseId}" },
-                        contentType = { "discipline_list_card" }
-                    ) { card ->
+                        key = { _, it -> "list_${it.courseId}" },
+                        contentType = { _, _ -> "discipline_list_card" }
+                    ) { idx, card ->
                         val courseSlots = uiState.slotsByCourseId[card.courseId].orEmpty()
-                        DisciplineListCard(
-                            card = card,
-                            slots = courseSlots,
-                            isDark = isDark,
-                            onClick = { viewModel.openDisciplineDetail(card.courseId) }
-                        )
+                        br.ufop.campus.ui.designsystem.CampusStaggeredReveal(
+                            index = idx,
+                            reduceMotion = a11y.reduceMotion,
+                            key = "list_${card.courseId}"
+                        ) {
+                            DisciplineListCard(
+                                card = card,
+                                slots = courseSlots,
+                                isDark = isDark,
+                                onClick = { viewModel.openDisciplineDetail(card.courseId) }
+                            )
+                        }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = gridRows,
-                        key = { row -> "grid_${columns}_${row.joinToString("_") { it.courseId }}" },
-                        contentType = { "discipline_grid_row" }
-                    ) { rowCards ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        key = { _, row -> "grid_${columns}_${row.joinToString("_") { it.courseId }}" },
+                        contentType = { _, _ -> "discipline_grid_row" }
+                    ) { rowIdx, rowCards ->
+                        br.ufop.campus.ui.designsystem.CampusStaggeredReveal(
+                            index = rowIdx,
+                            reduceMotion = a11y.reduceMotion,
+                            key = "grid_row_$rowIdx"
                         ) {
-                            rowCards.forEach { card ->
-                                val courseSlots = uiState.slotsByCourseId[card.courseId].orEmpty()
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                ) {
-                                    DisciplineGridCard(
-                                        card = card,
-                                        slots = courseSlots,
-                                        isDark = isDark,
-                                        onClick = { viewModel.openDisciplineDetail(card.courseId) }
-                                    )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                rowCards.forEach { card ->
+                                    val courseSlots = uiState.slotsByCourseId[card.courseId].orEmpty()
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
+                                        DisciplineGridCard(
+                                            card = card,
+                                            slots = courseSlots,
+                                            isDark = isDark,
+                                            onClick = { viewModel.openDisciplineDetail(card.courseId) }
+                                        )
+                                    }
                                 }
-                            }
-                            val missingColumns = (columns - rowCards.size).coerceAtLeast(0)
-                            repeat(missingColumns) {
-                                Spacer(modifier = Modifier.weight(1f))
+                                val missingColumns = (columns - rowCards.size).coerceAtLeast(0)
+                                repeat(missingColumns) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

@@ -11,6 +11,15 @@ internal struct WelcomeStepView: View {
     let onImportBackup: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+
+    @State private var archReveal: CGFloat = 0.0
+    @State private var hasRevealedContent: Bool = false
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
 
     var body: some View {
         let primaryAccent = accentColor.primary(for: colorScheme)
@@ -19,7 +28,11 @@ internal struct WelcomeStepView: View {
         let secondaryCtaHeight = max(52, minTouchHeight)
 
         ZStack {
-            CampusArchBackdropView(accent: accentColor, highContrast: highContrast)
+            CampusArchBackdropView(
+                accent: accentColor,
+                highContrast: highContrast,
+                revealProgress: reduceMotion ? 1.0 : archReveal
+            )
 
             VStack(spacing: 0) {
                 Spacer(minLength: 28)
@@ -30,6 +43,9 @@ internal struct WelcomeStepView: View {
                         accent: accentColor,
                         highContrast: highContrast
                     )
+                    .scaleEffect(hasRevealedContent || reduceMotion ? 1.0 : 0.92)
+                    .opacity(hasRevealedContent || reduceMotion ? 1.0 : 0.0)
+                    .animation(CampusMotion.spatialGentle(reduceMotion), value: hasRevealedContent)
 
                     VStack(spacing: 10) {
                         Text("Vida Acadêmica")
@@ -129,7 +145,7 @@ internal struct WelcomeStepView: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                     .campusHoverLift()
                     .accessibilityLabel("Fazer cadastro")
                     .accessibilityHint("Inicia a configuração do seu perfil acadêmico")
@@ -171,7 +187,7 @@ internal struct WelcomeStepView: View {
                                 )
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                     .campusHoverLift()
                     .accessibilityLabel("Importar um backup")
                     .accessibilityHint("Seleciona um arquivo .ufopbackup salvo no aparelho")
@@ -189,6 +205,19 @@ internal struct WelcomeStepView: View {
                 .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onAppear {
+            if reduceMotion {
+                archReveal = 1.0
+                hasRevealedContent = true
+            } else {
+                withAnimation(CampusMotion.dataReveal(false)) {
+                    archReveal = 1.0
+                }
+                withAnimation(CampusMotion.spatialGentle(false)?.delay(0.08)) {
+                    hasRevealedContent = true
+                }
+            }
         }
     }
 }

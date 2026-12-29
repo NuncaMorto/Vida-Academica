@@ -395,19 +395,27 @@ fun ActivitiesPlaceholderScreen(
                             items = group.items,
                             key = { "hz_${group.horizon.name}_${it.assessment.id}" }
                         ) { entry ->
-                            ConsolidatedAssessmentCard(
-                                entry = entry,
-                                courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
-                                isDark = isDark,
-                                minTouchTarget = minTouchTarget,
-                                onToggleCompleted = {
-                                    handleToggleAssessmentCompleted(
-                                        assessmentId = entry.assessment.id,
-                                        nextCompleted = !entry.assessment.completed
-                                    )
-                                },
-                                onClick = { activeAssessmentDetailId = entry.assessment.id }
-                            )
+                            Box(
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                    fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                    placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                                )
+                            ) {
+                                ConsolidatedAssessmentCard(
+                                    entry = entry,
+                                    courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
+                                    isDark = isDark,
+                                    minTouchTarget = minTouchTarget,
+                                    onToggleCompleted = {
+                                        handleToggleAssessmentCompleted(
+                                            assessmentId = entry.assessment.id,
+                                            nextCompleted = !entry.assessment.completed
+                                        )
+                                    },
+                                    onClick = { activeAssessmentDetailId = entry.assessment.id }
+                                )
+                            }
                         }
                     }
                 }
@@ -464,21 +472,29 @@ fun ActivitiesPlaceholderScreen(
                                 items = completedMatchingEntries,
                                 key = { "done_${it.assessment.id}" }
                             ) { entry ->
-                                ConsolidatedAssessmentCard(
-                                    entry = entry,
-                                    courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
-                                    isDark = isDark,
-                                    minTouchTarget = minTouchTarget,
-                                    onToggleCompleted = {
-                                        runCatching {
-                                            repository.toggleAssessmentCompleted(
-                                                assessmentId = entry.assessment.id,
-                                                completed = !entry.assessment.completed
-                                            )
-                                        }
-                                    },
-                                    onClick = { activeAssessmentDetailId = entry.assessment.id }
-                                )
+                                Box(
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                        fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                        placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                                    )
+                                ) {
+                                    ConsolidatedAssessmentCard(
+                                        entry = entry,
+                                        courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
+                                        isDark = isDark,
+                                        minTouchTarget = minTouchTarget,
+                                        onToggleCompleted = {
+                                            runCatching {
+                                                repository.toggleAssessmentCompleted(
+                                                    assessmentId = entry.assessment.id,
+                                                    completed = !entry.assessment.completed
+                                                )
+                                            }
+                                        },
+                                        onClick = { activeAssessmentDetailId = entry.assessment.id }
+                                    )
+                                }
                             }
                         }
                     }

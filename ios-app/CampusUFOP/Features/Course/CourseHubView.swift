@@ -391,6 +391,7 @@ public struct CourseHubView: View {
                         Capsule(style: .continuous)
                             .fill(primaryAccent)
                             .frame(width: max(completedHrs > 0 ? 8 : 0, proxy.size.width * progressFraction))
+                            .animation(CampusMotion.spatialGentle(appearance.accessibility.reduceMotion), value: progressFraction)
                     }
                 }
                 .frame(height: 7)

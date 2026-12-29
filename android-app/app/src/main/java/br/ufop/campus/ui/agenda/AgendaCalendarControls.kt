@@ -3,6 +3,7 @@ package br.ufop.campus.ui.agenda
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -14,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DayPillItem
 import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
@@ -196,6 +199,7 @@ internal fun WeekDayPillsRow(
     daysWithEvents: Set<String> = emptySet(),
     onSelectDay: (String) -> Unit
 ) {
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -203,21 +207,54 @@ internal fun WeekDayPillsRow(
         days.forEach { day ->
             val isSelected = day.isoDate == selectedIsoDate
             val hasEvents = day.isoDate in daysWithEvents
-            val containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.72f)
-            }
-            val contentColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-            val secondaryTextColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = if (isDark) 0.85f else 0.8f)
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            val interactionSource = remember(day.isoDate) { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val pressScale by animateFloatAsState(
+                targetValue = when {
+                    reduceMotion -> 1f
+                    isPressed -> 0.92f
+                    isSelected -> 1.04f
+                    else -> 1f
+                },
+                animationSpec = CampusMotion.pressSpring(reduceMotion),
+                label = "WeekDayPillPressScale"
+            )
+            val containerColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.72f)
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "WeekDayPillBg"
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "WeekDayPillFg"
+            )
+            val secondaryTextColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = if (isDark) 0.85f else 0.8f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "WeekDayPillSecondaryFg"
+            )
+            val dotColor by animateColorAsState(
+                targetValue = when {
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    hasEvents -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    else -> Color.Transparent
+                },
+                animationSpec = CampusMotion.fastTween(reduceMotion),
+                label = "WeekDayPillDot"
+            )
             val fullDayName = fullWeekdayNameFromShort(day.dayShort)
             val daySquareShape = RoundedCornerShape(14.dp)
 
@@ -225,6 +262,10 @@ internal fun WeekDayPillsRow(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = if (largeTouchTargets) 64.dp else 56.dp)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
                     .clip(daySquareShape)
                     .semantics(mergeDescendants = true) {
                         selected = isSelected
@@ -233,7 +274,11 @@ internal fun WeekDayPillsRow(
                             (if (hasEvents) ", com atividades" else "") +
                             if (isSelected) ", selecionado" else ""
                     }
-                    .clickable { onSelectDay(day.isoDate) },
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = { onSelectDay(day.isoDate) }
+                    ),
                 shape = daySquareShape,
                 color = containerColor,
                 border = if (isSelected) {
@@ -269,13 +314,7 @@ internal fun WeekDayPillsRow(
                         modifier = Modifier
                             .size(4.dp)
                             .clip(CircleShape)
-                            .background(
-                                when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    hasEvents -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                                    else -> Color.Transparent
-                                }
-                            )
+                            .background(dotColor)
                     )
                 }
             }

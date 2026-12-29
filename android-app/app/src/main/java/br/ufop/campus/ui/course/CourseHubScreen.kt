@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.course
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +74,7 @@ import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusPredictiveSubViewHost
 import br.ufop.campus.ui.designsystem.CampusRadius
@@ -427,50 +430,57 @@ fun CourseHubScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val creReduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (isCreHidden) {
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable(
-                                            role = Role.Button,
-                                            onClickLabel = "Exibir CRE"
-                                        ) {
-                                            CampusRepositoryHolder.setCrePrivacyHidden(context, false)
-                                        },
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            AnimatedContent(
+                                targetState = isCreHidden,
+                                transitionSpec = { CampusMotion.numericCrossfadeTransform(creReduceMotion) },
+                                label = "CourseHubCrePrivacyValue"
+                            ) { hidden ->
+                                if (hidden) {
+                                    Box(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = "Exibir CRE"
+                                            ) {
+                                                CampusRepositoryHolder.setCrePrivacyHidden(context, false)
+                                            },
+                                        contentAlignment = Alignment.CenterStart
                                     ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                                         ) {
-                                            repeat(4) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
-                                                )
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                            ) {
+                                                repeat(4) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f))
+                                                    )
+                                                }
                                             }
                                         }
                                     }
+                                } else {
+                                    Text(
+                                        text = creDisplayValue,
+                                        style = MaterialTheme.typography.headlineLarge.tabularNums(),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
-                            } else {
-                                Text(
-                                    text = creDisplayValue,
-                                    style = MaterialTheme.typography.headlineLarge.tabularNums(),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
                             }
 
                             Box(
@@ -491,20 +501,26 @@ fun CourseHubScreen(
                                     border = campusCardBorder(1.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isCreHidden) {
-                                                Icons.Outlined.VisibilityOff
-                                            } else {
-                                                Icons.Outlined.Visibility
-                                            },
-                                            contentDescription = if (isCreHidden) "Exibir CRE" else "Ocultar CRE",
-                                            tint = if (isCreHidden) {
-                                                if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        AnimatedContent(
+                                            targetState = isCreHidden,
+                                            transitionSpec = { CampusMotion.iconPopTransform(creReduceMotion) },
+                                            label = "CourseHubCreEyeIcon"
+                                        ) { hidden ->
+                                            Icon(
+                                                imageVector = if (hidden) {
+                                                    Icons.Outlined.VisibilityOff
+                                                } else {
+                                                    Icons.Outlined.Visibility
+                                                },
+                                                contentDescription = if (hidden) "Exibir CRE" else "Ocultar CRE",
+                                                tint = if (hidden) {
+                                                    if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -552,8 +568,13 @@ fun CourseHubScreen(
                     }
                 }
 
+                val animatedCompletionRatio = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
+                    target = completionRatio,
+                    reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion,
+                    key = resolvedTotalCourseHours
+                )
                 LinearProgressIndicator(
-                    progress = { completionRatio },
+                    progress = { animatedCompletionRatio },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

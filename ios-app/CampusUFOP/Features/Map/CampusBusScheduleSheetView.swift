@@ -29,6 +29,10 @@ internal struct CampusBusScheduleSheetView: View {
         appearance?.accessibility.highContrastMode ?? false
     }
 
+    private var reduceMotion: Bool {
+        appearance?.accessibility.reduceMotion ?? false
+    }
+
     private var boldBoost: Bool {
         appearance?.accessibility.boldTextBoost ?? false
     }
@@ -68,7 +72,7 @@ internal struct CampusBusScheduleSheetView: View {
         ZStack {
             LiquidGlassBackdrop(accent: activePalette, highContrast: hc)
 
-            Group {
+            ZStack {
                 if let line = selectedLine {
                     CampusBusStopDetailView(
                         line: line,
@@ -77,14 +81,21 @@ internal struct CampusBusScheduleSheetView: View {
                         selectedStopIndex: $selectedStopIndex,
                         referenceDate: referenceDate,
                         isFavorite: favoriteIds.contains(line.id),
-                        onBack: { selectedLine = nil },
+                        onBack: {
+                            withAnimation(CampusMotion.spatialGentle(reduceMotion)) {
+                                selectedLine = nil
+                            }
+                        },
                         onToggleFavorite: { toggleFavorite(line.id) },
                         onClose: { dismiss() }
                     )
+                    .transition(CampusMotion.hierarchicalPushTransition(reduceMotion))
                 } else {
                     linesListView
+                        .transition(reduceMotion ? .identity : .opacity)
                 }
             }
+            .animation(CampusMotion.spatialGentle(reduceMotion), value: selectedLine?.id)
             .campusReadableWidth(860)
         }
         .task {

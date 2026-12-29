@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -511,7 +512,11 @@ private fun PrimaryNavTabItem(
                             highContrast = highContrast,
                             contentColor = itemColor
                         )
-                        if (hasProfileUpdateBadge || hasProfileSurveysBadge) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = hasProfileUpdateBadge || hasProfileSurveysBadge,
+                            enter = CampusMotion.badgePopEnter(reduceMotion),
+                            exit = CampusMotion.badgePopExit(reduceMotion)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .offset(x = 3.dp, y = (-2).dp)

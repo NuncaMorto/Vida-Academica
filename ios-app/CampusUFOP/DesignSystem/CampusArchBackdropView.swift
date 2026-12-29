@@ -4,15 +4,26 @@ import SwiftUI
 
 /// Fundo editorial minimalista com arcos arquitetônicos concêntricos sutis que
 /// desaparecem suavemente acima dos botões inferiores.
-public struct CampusArchBackdropView: View {
+public struct CampusArchBackdropView: View, Animatable {
     public let accent: CampusAccentColor
     public let highContrast: Bool
+    public var revealProgress: CGFloat
+
+    public var animatableData: CGFloat {
+        get { revealProgress }
+        set { revealProgress = newValue }
+    }
 
     @Environment(\.colorScheme) private var colorScheme
 
-    public init(accent: CampusAccentColor = .red, highContrast: Bool = false) {
+    public init(
+        accent: CampusAccentColor = .red,
+        highContrast: Bool = false,
+        revealProgress: CGFloat = 1.0
+    ) {
         self.accent = accent
         self.highContrast = highContrast
+        self.revealProgress = revealProgress
     }
 
     public var body: some View {
@@ -53,7 +64,11 @@ public struct CampusArchBackdropView: View {
                         (0.68, 0.75, colorScheme == .dark ? 0.07 : 0.05)
                     ]
 
-                    for ring in rings {
+                    let clampedReveal = min(max(revealProgress, 0.0), 1.0)
+                    for (idx, ring) in rings.enumerated() {
+                        let ringDelay = CGFloat(idx) * 0.08
+                        let ringProgress = min(max((clampedReveal - ringDelay) / max(0.01, 1.0 - ringDelay), 0.0), 1.0)
+                        guard ringProgress > 0.001 else { continue }
                         let radius = baseHalfWidth * ring.scale
                         var archPath = Path()
                         archPath.move(to: CGPoint(x: centerX - radius, y: bottomY))
@@ -67,8 +82,9 @@ public struct CampusArchBackdropView: View {
                         )
                         archPath.addLine(to: CGPoint(x: centerX + radius, y: bottomY))
 
+                        let drawnPath = ringProgress >= 0.999 ? archPath : archPath.trimmedPath(from: 0, to: ringProgress)
                         context.stroke(
-                            archPath,
+                            drawnPath,
                             with: .color(strokeBase.opacity(ring.opacity)),
                             style: StrokeStyle(lineWidth: ring.lineWidth, lineCap: .round)
                         )

@@ -3,6 +3,7 @@ package br.ufop.campus.ui.update
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -53,9 +54,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,9 +76,11 @@ import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateReleaseInfo
 import br.ufop.campus.core.update.AppUpdateUiState
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -137,7 +140,8 @@ fun InAppUpdateBanner(
     }
 
     val dismissThresholdPx = with(LocalDensity.current) { 32.dp.toPx() }
-    var dragOffsetY by remember(stateKey) { mutableFloatStateOf(0f) }
+    val dragOffsetY = remember(stateKey) { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
 
     AnimatedVisibility(
         visible = visible && canShowState && armed,
@@ -158,22 +162,34 @@ fun InAppUpdateBanner(
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
                         .graphicsLayer {
-                            translationY = dragOffsetY.coerceAtMost(0f)
+                            translationY = dragOffsetY.value.coerceAtMost(0f)
                         }
-                        .pointerInput(state.info.tagName) {
+                        .pointerInput(state.info.tagName, reduceMotion) {
                             detectVerticalDragGestures(
                                 onDragEnd = {
-                                    if (dragOffsetY < -dismissThresholdPx) {
-                                        dragOffsetY = 0f
+                                    if (dragOffsetY.value < -dismissThresholdPx) {
+                                        dragScope.launch { dragOffsetY.snapTo(0f) }
                                         onDismissBanner()
                                     } else {
-                                        dragOffsetY = 0f
+                                        dragScope.launch {
+                                            dragOffsetY.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = CampusMotion.spatialSnappy(reduceMotion)
+                                            )
+                                        }
                                     }
                                 },
-                                onDragCancel = { dragOffsetY = 0f },
+                                onDragCancel = {
+                                    dragScope.launch {
+                                        dragOffsetY.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = CampusMotion.spatialSnappy(reduceMotion)
+                                        )
+                                    }
+                                },
                                 onVerticalDrag = { _, dragAmount ->
-                                    val next = dragOffsetY + dragAmount
-                                    dragOffsetY = next.coerceIn(-dismissThresholdPx * 3f, 0f)
+                                    val next = (dragOffsetY.value + dragAmount).coerceIn(-dismissThresholdPx * 3f, 0f)
+                                    dragScope.launch { dragOffsetY.snapTo(next) }
                                 }
                             )
                         }

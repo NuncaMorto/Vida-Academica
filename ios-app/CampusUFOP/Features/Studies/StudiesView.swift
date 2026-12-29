@@ -44,6 +44,7 @@ public struct StudiesView: View {
     @State private var dragFractionIndex: CGFloat?
     @State private var hoveredSegment: StudiesSegment?
     @State private var segmentTrackSize: CGSize = .zero
+    @State private var isSegmentTransitionForward: Bool = true
 
     private let segmentSpacing: CGFloat = CampusSpacing.xs
 
@@ -343,6 +344,9 @@ public struct StudiesView: View {
     }
 
     private func selectSegment(_ segment: StudiesSegment) {
+        let currentIdx = segments.firstIndex(of: selectedSegment) ?? 0
+        let targetIdx = segments.firstIndex(of: segment) ?? 0
+        isSegmentTransitionForward = targetIdx >= currentIdx
         applySegmentChange {
             selectedSegmentBinding.wrappedValue = segment
         }
@@ -352,32 +356,45 @@ public struct StudiesView: View {
 
     @ViewBuilder
     private var segmentContentView: some View {
-        switch selectedSegment {
-        case .subjects:
-            DisciplinesView(
-                viewModel: disciplinesViewModel,
-                onOpenLocationInMap: onOpenLocationInMap,
-                isEmbeddedInStudies: true,
-                searchQuery: disciplinesSearchQuery,
-                scrollAnchor: disciplinesScrollAnchor
-            )
-        case .activities:
-            ActivitiesView(
-                isEmbeddedInStudies: true,
-                externalAddAssessmentPresented: $isAddAssessmentSheetPresented,
-                selectedTypes: activitiesSelectedTypes,
-                onlyCompleted: activitiesOnlyCompleted,
-                selectedDisciplineFilter: activitiesSelectedDiscipline,
-                scrollAnchor: activitiesScrollAnchor
-            )
-        case .timetable:
-            TimetableGridView(
-                store: store,
-                onOpenLocationInMap: onOpenLocationInMap,
-                isEmbeddedInStudies: true,
-                onClose: {}
-            )
+        let segmentTransition = CampusMotion.directionalSegmentTransition(
+            forward: isSegmentTransitionForward,
+            reduceMotion: reduceMotion
+        )
+        ZStack(alignment: .topLeading) {
+            switch selectedSegment {
+            case .subjects:
+                DisciplinesView(
+                    viewModel: disciplinesViewModel,
+                    onOpenLocationInMap: onOpenLocationInMap,
+                    isEmbeddedInStudies: true,
+                    searchQuery: disciplinesSearchQuery,
+                    scrollAnchor: disciplinesScrollAnchor
+                )
+                .id(StudiesSegment.subjects)
+                .transition(segmentTransition)
+            case .activities:
+                ActivitiesView(
+                    isEmbeddedInStudies: true,
+                    externalAddAssessmentPresented: $isAddAssessmentSheetPresented,
+                    selectedTypes: activitiesSelectedTypes,
+                    onlyCompleted: activitiesOnlyCompleted,
+                    selectedDisciplineFilter: activitiesSelectedDiscipline,
+                    scrollAnchor: activitiesScrollAnchor
+                )
+                .id(StudiesSegment.activities)
+                .transition(segmentTransition)
+            case .timetable:
+                TimetableGridView(
+                    store: store,
+                    onOpenLocationInMap: onOpenLocationInMap,
+                    isEmbeddedInStudies: true,
+                    onClose: {}
+                )
+                .id(StudiesSegment.timetable)
+                .transition(segmentTransition)
+            }
         }
+        .clipped()
     }
 
     // MARK: - Helpers

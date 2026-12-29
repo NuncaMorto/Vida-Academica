@@ -70,7 +70,7 @@ fun CampusSurfaceCard(
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
         val pressScaleState = animateFloatAsState(
-            targetValue = if (isPressed && !reduceMotion) 0.985f else 1f,
+            targetValue = if (isPressed && !reduceMotion) 0.96f else 1f,
             animationSpec = CampusMotion.pressSpring(reduceMotion),
             label = "CampusSurfaceCardPressScale"
         )

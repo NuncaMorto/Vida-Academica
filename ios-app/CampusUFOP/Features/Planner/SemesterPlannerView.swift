@@ -297,6 +297,7 @@ public struct SemesterPlannerView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.horizontal, CampusSpacing.lg)
                         .padding(.bottom, CampusSpacing.sm)
+                        .animation(CampusMotion.spatialSnappy(reduceMotion), value: compactTab)
                     }
                 }
 

@@ -4,7 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -429,210 +431,238 @@ fun StudentOnboardingOverlay(
         color = MaterialTheme.colorScheme.background
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (currentStep == OnboardingStep.WELCOME) {
-                OnboardingWelcomeStep(
-                    onStartRegistration = {
-                        currentStep = OnboardingStep.PROFILE_AND_ATTESTATION
-                    },
-                    onImportBackup = {
-                        backupPickerLauncher.launch(arrayOf("*/*"))
-                    },
-                    buttonMinHeight = buttonMinHeight,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .imePadding()
-                ) {
-                    // Barra superior de progresso do Wizard (4 etapas)
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 2.dp
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                IconButton(
-                                    onClick = { goToPreviousStep() },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (currentStep == OnboardingStep.PROFILE_AND_ATTESTATION) {
-                                            "Voltar para a tela inicial"
-                                        } else {
-                                            "Voltar para etapa anterior"
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = "Etapa ${currentStep.stepNumber} de 4",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = campusAccentTextColor()
-                                    )
-                                    Text(
-                                        text = currentStep.shortLabel,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-
-                            LinearProgressIndicator(
-                                progress = { currentStep.stepNumber / 4f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    // Corpo rolável da etapa ativa
-                    Box(
+            AnimatedContent(
+                targetState = currentStep == OnboardingStep.WELCOME,
+                transitionSpec = {
+                    CampusMotion.hierarchicalSubViewTransform(
+                        reduceMotion = a11y.reduceMotion,
+                        forward = !targetState
+                    )
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "OnboardingWelcomeToWizardTransition"
+            ) { isWelcome ->
+                if (isWelcome) {
+                    OnboardingWelcomeStep(
+                        onStartRegistration = {
+                            currentStep = OnboardingStep.PROFILE_AND_ATTESTATION
+                        },
+                        onImportBackup = {
+                            backupPickerLauncher.launch(arrayOf("*/*"))
+                        },
+                        buttonMinHeight = buttonMinHeight,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    val animatedStepProgress by animateFloatAsState(
+                        targetValue = (currentStep.stepNumber.coerceAtLeast(1)) / 4f,
+                        animationSpec = CampusMotion.spatialGentle(a11y.reduceMotion),
+                        label = "OnboardingStepProgress"
+                    )
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(bodyScrollState),
-                        contentAlignment = Alignment.TopCenter
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .imePadding()
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 560.dp)
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        // Barra superior de progresso do Wizard (4 etapas)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp
                         ) {
                             Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = currentStep.title,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                                if (currentStep.subtitle.isNotBlank()) {
-                                    Text(
-                                        text = currentStep.subtitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-
-                            when (currentStep) {
-                                OnboardingStep.WELCOME -> Unit
-                                OnboardingStep.PROFILE_AND_ATTESTATION -> {
-                                    OnboardingStep1ProfileAndAttestation(
-                                        fullName = fullName,
-                                        onFullNameChange = { fullName = it },
-                                        courseName = courseName,
-                                        onCourseNameChange = {
-                                            courseName = it
-                                            identifiedCourse = null
-                                        },
-                                        registrationNumber = registrationNumber,
-                                        onRegistrationNumberChange = { registrationNumber = it },
-                                        selectedCampus = selectedCampus,
-                                        onSelectCampus = { selectedCampus = it },
-                                        avatarBitmap = avatarBitmap,
-                                        isImportingPdf = isImportingPdf,
-                                        catalogCourses = catalogCourses,
-                                        identifiedCourse = identifiedCourse,
-                                        onSelectCatalogCourse = { chosen ->
-                                            courseName = normalizeUfopPortugueseText(chosen.name)
-                                            selectedCampus = resolveUfopCampusOption(chosen.campus, selectedCampus)
-                                            identifiedCourse = chosen
-                                        },
-                                        onPickPhoto = { imagePickerLauncher.launch("image/*") },
-                                        onImportAttestationPdf = {
-                                            pdfPickerLauncher.launch(arrayOf("application/pdf"))
-                                        },
-                                        onContinue = { saveDraftProfileAndAdvance() },
-                                        buttonMinHeight = buttonMinHeight
-                                    )
-                                }
-
-                                OnboardingStep.SYLLABUS_UPLOAD -> {
-                                    OnboardingStep2SyllabusUpload(
-                                        disciplines = semesterDisciplines,
-                                        disciplineDetailsById = disciplineDetailsById,
-                                        syllabusReports = syllabusReports,
-                                        uploadingCourseId = uploadingSyllabusCourseId,
-                                        onUploadSyllabus = { course ->
-                                            activeSyllabusCourseId = course.courseId
-                                            syllabusPdfPickerLauncher.launch(arrayOf("application/pdf"))
-                                        },
-                                        onBack = { goToPreviousStep() },
-                                        onSkipOrContinue = {
-                                            currentStep = OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION
-                                        },
-                                        buttonMinHeight = buttonMinHeight
-                                    )
-                                }
-
-                                OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION -> {
-                                    OnboardingStep3PersonalizationAndA11y(
-                                        isDark = themeController.isDark,
-                                        selectedAccent = themeController.accentColor,
-                                        onSelectDarkMode = { wantDark ->
-                                            if (themeController.isDark != wantDark) {
-                                                themeController.toggleTheme()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = { goToPreviousStep() },
+                                        modifier = Modifier.semantics {
+                                            contentDescription = if (currentStep == OnboardingStep.PROFILE_AND_ATTESTATION) {
+                                                "Voltar para a tela inicial"
+                                            } else {
+                                                "Voltar para etapa anterior"
                                             }
-                                        },
-                                        onSelectAccent = { accent ->
-                                            themeController.selectAccentColor(accent)
-                                        },
-                                        onConfigureAccessibility = {
-                                            currentStep = OnboardingStep.ACCESSIBILITY_SETUP
-                                        },
-                                        onFinishWithoutAccessibility = {
-                                            finishOnboardingAndStartTour()
-                                        },
-                                        onBack = { goToPreviousStep() },
-                                        buttonMinHeight = buttonMinHeight
-                                    )
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Etapa ${currentStep.stepNumber} de 4",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = campusAccentTextColor()
+                                        )
+                                        Text(
+                                            text = currentStep.shortLabel,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
 
-                                OnboardingStep.ACCESSIBILITY_SETUP -> {
-                                    OnboardingStep4AccessibilitySetup(
-                                        onBack = { goToPreviousStep() },
-                                        onFinish = { finishOnboardingAndStartTour() },
-                                        buttonMinHeight = buttonMinHeight
+                                LinearProgressIndicator(
+                                    progress = { animatedStepProgress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(999.dp)),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Corpo rolável da etapa ativa com transição direcional suave
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(bodyScrollState),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            AnimatedContent(
+                                targetState = currentStep,
+                                transitionSpec = {
+                                    CampusMotion.onboardingStepTransform(
+                                        reduceMotion = a11y.reduceMotion,
+                                        forward = targetState.stepNumber >= initialState.stepNumber
                                     )
+                                },
+                                label = "OnboardingWizardStepContent"
+                            ) { step ->
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = 560.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = step.title,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.semantics { heading() }
+                                        )
+                                        if (step.subtitle.isNotBlank()) {
+                                            Text(
+                                                text = step.subtitle,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+
+                                    when (step) {
+                                        OnboardingStep.WELCOME -> Unit
+                                        OnboardingStep.PROFILE_AND_ATTESTATION -> {
+                                            OnboardingStep1ProfileAndAttestation(
+                                                fullName = fullName,
+                                                onFullNameChange = { fullName = it },
+                                                courseName = courseName,
+                                                onCourseNameChange = {
+                                                    courseName = it
+                                                    identifiedCourse = null
+                                                },
+                                                registrationNumber = registrationNumber,
+                                                onRegistrationNumberChange = { registrationNumber = it },
+                                                selectedCampus = selectedCampus,
+                                                onSelectCampus = { selectedCampus = it },
+                                                avatarBitmap = avatarBitmap,
+                                                isImportingPdf = isImportingPdf,
+                                                catalogCourses = catalogCourses,
+                                                identifiedCourse = identifiedCourse,
+                                                onSelectCatalogCourse = { chosen ->
+                                                    courseName = normalizeUfopPortugueseText(chosen.name)
+                                                    selectedCampus = resolveUfopCampusOption(chosen.campus, selectedCampus)
+                                                    identifiedCourse = chosen
+                                                },
+                                                onPickPhoto = { imagePickerLauncher.launch("image/*") },
+                                                onImportAttestationPdf = {
+                                                    pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                                                },
+                                                onContinue = { saveDraftProfileAndAdvance() },
+                                                buttonMinHeight = buttonMinHeight
+                                            )
+                                        }
+
+                                        OnboardingStep.SYLLABUS_UPLOAD -> {
+                                            OnboardingStep2SyllabusUpload(
+                                                disciplines = semesterDisciplines,
+                                                disciplineDetailsById = disciplineDetailsById,
+                                                syllabusReports = syllabusReports,
+                                                uploadingCourseId = uploadingSyllabusCourseId,
+                                                onUploadSyllabus = { course ->
+                                                    activeSyllabusCourseId = course.courseId
+                                                    syllabusPdfPickerLauncher.launch(arrayOf("application/pdf"))
+                                                },
+                                                onBack = { goToPreviousStep() },
+                                                onSkipOrContinue = {
+                                                    currentStep = OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION
+                                                },
+                                                buttonMinHeight = buttonMinHeight
+                                            )
+                                        }
+
+                                        OnboardingStep.PERSONALIZATION_AND_A11Y_QUESTION -> {
+                                            OnboardingStep3PersonalizationAndA11y(
+                                                isDark = themeController.isDark,
+                                                selectedAccent = themeController.accentColor,
+                                                onSelectDarkMode = { wantDark ->
+                                                    if (themeController.isDark != wantDark) {
+                                                        themeController.toggleTheme()
+                                                    }
+                                                },
+                                                onSelectAccent = { accent ->
+                                                    themeController.selectAccentColor(accent)
+                                                },
+                                                onConfigureAccessibility = {
+                                                    currentStep = OnboardingStep.ACCESSIBILITY_SETUP
+                                                },
+                                                onFinishWithoutAccessibility = {
+                                                    finishOnboardingAndStartTour()
+                                                },
+                                                onBack = { goToPreviousStep() },
+                                                buttonMinHeight = buttonMinHeight
+                                            )
+                                        }
+
+                                        OnboardingStep.ACCESSIBILITY_SETUP -> {
+                                            OnboardingStep4AccessibilitySetup(
+                                                onBack = { goToPreviousStep() },
+                                                onFinish = { finishOnboardingAndStartTour() },
+                                                buttonMinHeight = buttonMinHeight
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }

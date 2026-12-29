@@ -3,9 +3,14 @@ package br.ufop.campus.ui.profile
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +65,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -556,11 +564,35 @@ private fun FeedbackChannelRow(
     onClick: () -> Unit
 ) {
     val minTouchTarget = campusMinTouchTarget()
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val tileScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.94f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "FeedbackChannelTileScale"
+    )
+    val tileBg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "FeedbackChannelTileBg"
+    )
+    val tileFg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else campusAccentTextColor(),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "FeedbackChannelTileFg"
+    )
+    val showCheck = selected && !isActionLink
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = minTouchTarget)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .semantics { this.selected = selected }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -570,7 +602,13 @@ private fun FeedbackChannelRow(
             icon = icon,
             size = 40.dp,
             iconSize = 20.dp,
-            selected = selected
+            selected = selected,
+            containerColor = tileBg,
+            contentColor = tileFg,
+            modifier = Modifier.graphicsLayer {
+                scaleX = tileScale
+                scaleY = tileScale
+            }
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -592,12 +630,18 @@ private fun FeedbackChannelRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Icon(
-            imageVector = if (selected && !isActionLink) Icons.Rounded.Check else Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = if (selected && !isActionLink) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
+        AnimatedContent(
+            targetState = showCheck,
+            transitionSpec = { CampusMotion.iconPopTransform(reduceMotion) },
+            label = "FeedbackChannelTrailingIcon"
+        ) { checked ->
+            Icon(
+                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = if (checked) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 @Composable

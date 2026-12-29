@@ -2,7 +2,10 @@ package br.ufop.campus.ui.disciplines
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
@@ -296,12 +299,26 @@ internal fun DisciplineGridCard(
         else -> MaterialTheme.colorScheme.surface
     }
 
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.955f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "DisciplineGridCardPressScale"
+    )
+
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
             .heightIn(min = 128.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .semantics(mergeDescendants = true) {
                 contentDescription = state.cardDescription
             },
@@ -409,11 +426,10 @@ internal fun DisciplineGridCard(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = state.progress,
-                        animationSpec = CampusMotion.emphasizedTween(reduceMotion),
-                        label = "DisciplineCardAbsenceProgress"
+                    val animatedProgress = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
+                        target = state.progress,
+                        reduceMotion = reduceMotion,
+                        key = card.courseId
                     )
                     val animatedRiskColor by animateColorAsState(
                         targetValue = state.riskColor,
@@ -453,10 +469,34 @@ internal fun DisciplineListCard(
         else -> MaterialTheme.colorScheme.surface
     }
 
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.96f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "DisciplineListCardPressScale"
+    )
+    val animatedProgress = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
+        target = state.progress,
+        reduceMotion = reduceMotion,
+        key = card.courseId
+    )
+    val animatedRiskColor by animateColorAsState(
+        targetValue = state.riskColor,
+        animationSpec = CampusMotion.standardTween(reduceMotion),
+        label = "DisciplineListRiskColor"
+    )
+
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .semantics(mergeDescendants = true) {
                 contentDescription = state.cardDescription
             },
@@ -581,12 +621,12 @@ internal fun DisciplineListCard(
                 }
 
                 LinearProgressIndicator(
-                    progress = { state.progress },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(999.dp)),
-                    color = state.riskColor,
+                    color = animatedRiskColor,
                     trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     gapSize = 0.dp,
                     drawStopIndicator = {}

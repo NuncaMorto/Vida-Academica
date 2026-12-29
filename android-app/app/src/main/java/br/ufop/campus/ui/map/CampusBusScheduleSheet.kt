@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.map
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -26,6 +27,8 @@ import br.ufop.campus.core.transit.BusCategoryFilter
 import br.ufop.campus.core.transit.BusRefreshResult
 import br.ufop.campus.core.transit.BusScheduleCatalog
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -39,6 +42,7 @@ internal fun CampusBusScheduleSheet(
 ) {
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -101,76 +105,89 @@ internal fun CampusBusScheduleSheet(
                 .imePadding()
                 .navigationBarsPadding()
         ) {
-            if (selectedLine == null) {
-                BusLinesListView(
-                    catalog = catalog,
-                    lines = filteredLines,
-                    isCatalogLoading = isCatalogLoading,
-                    isRefreshing = isRefreshing,
-                    refreshFeedback = refreshFeedback,
-                    searchQuery = searchQuery,
-                    categoryFilter = categoryFilter,
-                    favoriteIds = favoriteIds,
-                    selectedDayType = selectedDayType,
-                    actualTodayType = todayType,
-                    nowMinutes = nowMinutes,
-                    isDark = isDark,
-                    onSearchQueryChange = { searchQuery = it },
-                    onCategorySelect = { categoryFilter = it },
-                    onDayTypeSelect = { selectedDayType = it },
-                    onToggleFavorite = { lineId ->
-                        favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, lineId)
-                    },
-                    onSelectLine = { line, previewDirectionId ->
-                        refreshFeedback = null
-                        selectedInitialDirectionId = previewDirectionId
-                        selectedLineId = line.id
-                    },
-                    onRefresh = {
-                        if (!isRefreshing) {
-                            scope.launch {
-                                isRefreshing = true
+            AnimatedContent(
+                targetState = selectedLine,
+                transitionSpec = {
+                    CampusMotion.hierarchicalSubViewTransform(
+                        reduceMotion = reduceMotion,
+                        forward = targetState != null
+                    )
+                },
+                label = "CampusBusListToDetailTransition"
+            ) { activeLine ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (activeLine == null) {
+                        BusLinesListView(
+                            catalog = catalog,
+                            lines = filteredLines,
+                            isCatalogLoading = isCatalogLoading,
+                            isRefreshing = isRefreshing,
+                            refreshFeedback = refreshFeedback,
+                            searchQuery = searchQuery,
+                            categoryFilter = categoryFilter,
+                            favoriteIds = favoriteIds,
+                            selectedDayType = selectedDayType,
+                            actualTodayType = todayType,
+                            nowMinutes = nowMinutes,
+                            isDark = isDark,
+                            onSearchQueryChange = { searchQuery = it },
+                            onCategorySelect = { categoryFilter = it },
+                            onDayTypeSelect = { selectedDayType = it },
+                            onToggleFavorite = { lineId ->
+                                favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, lineId)
+                            },
+                            onSelectLine = { line, previewDirectionId ->
                                 refreshFeedback = null
-                                when (val res = UfopBusScheduleCatalog.refreshFromRemote(context)) {
-                                    is BusRefreshResult.Success -> {
-                                        catalog = res.catalog
-                                        refreshFeedback = if (res.updatedFromNetwork) {
-                                            "Horários atualizados com sucesso." to false
-                                        } else {
-                                            "Você já está com a versão mais recente." to false
+                                selectedInitialDirectionId = previewDirectionId
+                                selectedLineId = line.id
+                            },
+                            onRefresh = {
+                                if (!isRefreshing) {
+                                    scope.launch {
+                                        isRefreshing = true
+                                        refreshFeedback = null
+                                        when (val res = UfopBusScheduleCatalog.refreshFromRemote(context)) {
+                                            is BusRefreshResult.Success -> {
+                                                catalog = res.catalog
+                                                refreshFeedback = if (res.updatedFromNetwork) {
+                                                    "Horários atualizados com sucesso." to false
+                                                } else {
+                                                    "Você já está com a versão mais recente." to false
+                                                }
+                                            }
+                                            is BusRefreshResult.Failure -> {
+                                                refreshFeedback = "${res.message} Exibindo horários salvos." to true
+                                            }
                                         }
-                                    }
-                                    is BusRefreshResult.Failure -> {
-                                        refreshFeedback = "${res.message} Exibindo horários salvos." to true
+                                        isRefreshing = false
                                     }
                                 }
-                                isRefreshing = false
-                            }
-                        }
-                    },
-                    onDismiss = onDismiss
-                )
-            } else {
-                BusLineDetailView(
-                    line = selectedLine,
-                    isFavorite = selectedLine.id in favoriteIds,
-                    selectedDayType = selectedDayType,
-                    initialDirectionId = selectedInitialDirectionId,
-                    nowMinutes = nowMinutes,
-                    isDark = isDark,
-                    onDayTypeSelect = { selectedDayType = it },
-                    onBack = {
-                        selectedLineId = null
-                        selectedInitialDirectionId = null
-                    },
-                    onToggleFavorite = {
-                        favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, selectedLine.id)
-                    },
-                    onOpenOfficialSource = {
-                        openBusOfficialUrl(context, selectedLine.sourceUrl)
-                    },
-                    onDismiss = onDismiss
-                )
+                            },
+                            onDismiss = onDismiss
+                        )
+                    } else {
+                        BusLineDetailView(
+                            line = activeLine,
+                            isFavorite = activeLine.id in favoriteIds,
+                            selectedDayType = selectedDayType,
+                            initialDirectionId = selectedInitialDirectionId,
+                            nowMinutes = nowMinutes,
+                            isDark = isDark,
+                            onDayTypeSelect = { selectedDayType = it },
+                            onBack = {
+                                selectedLineId = null
+                                selectedInitialDirectionId = null
+                            },
+                            onToggleFavorite = {
+                                favoriteIds = UfopBusScheduleCatalog.toggleFavoriteLineId(context, activeLine.id)
+                            },
+                            onOpenOfficialSource = {
+                                openBusOfficialUrl(context, activeLine.sourceUrl)
+                            },
+                            onDismiss = onDismiss
+                        )
+                    }
+                }
             }
         }
     }
