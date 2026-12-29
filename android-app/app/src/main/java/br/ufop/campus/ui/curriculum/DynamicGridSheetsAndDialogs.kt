@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,8 +61,17 @@ internal fun DynamicGridClearConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val completedLabel = if (completedCount == 1) {
+        "1 disciplina concluída"
+    } else {
+        "$completedCount disciplinas concluídas"
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .safeDrawingPadding()
+            .widthIn(max = 460.dp),
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = "Limpar grade dinâmica?",
@@ -70,7 +81,7 @@ internal fun DynamicGridClearConfirmDialog(
         },
         text = {
             Text(
-                text = "Isso desmarcará todas as $completedCount disciplina(s) concluída(s) (${completedHours}h) em $courseName.",
+                text = "Isso desmarcará todas as $completedLabel (${completedHours}h) em $courseName.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -120,20 +131,27 @@ internal fun DynamicMatrixPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .widthIn(max = 560.dp)
-                .heightIn(max = 580.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            border = BorderStroke(
-                width = if (highContrast) 2.dp else 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+                .safeDrawingPadding()
+                .displayCutoutPadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
         ) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 540.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp,
+                border = BorderStroke(
+                    width = if (highContrast) 2.dp else 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -336,6 +354,7 @@ internal fun DynamicMatrixPickerDialog(
                     }
                 }
             }
+        }
         }
     }
 }

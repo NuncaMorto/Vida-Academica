@@ -2,9 +2,11 @@ package br.ufop.campus
 
 import br.ufop.campus.core.ffi.deriveCourseCodeFallback
 import br.ufop.campus.core.ffi.extractDepartmentAcronym
+import br.ufop.campus.core.ffi.extractLeadingCourseCode
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
 import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.core.ffi.stripDiacriticsLower
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -149,5 +151,62 @@ class CampusPortugueseTextNormalizerTest {
             "CALCII",
             deriveCourseCodeFallback(null, "", "custom_id", "Cálculo II")
         )
+    }
+
+    @Test
+    fun ambiguousAcronyms_notCorruptedInLowercaseOrMixedCase_andPreservedInUppercase() {
+        assertEquals(
+            "Eu Ia para Ti e Si",
+            normalizeUfopPortugueseText("Eu ia para ti e si")
+        )
+        assertEquals(
+            "Dou Suporte ao Pet em Sub-Área",
+            normalizeUfopPortugueseText("Dou suporte ao pet em sub-área")
+        )
+        assertEquals(
+            "Projeto de IA e TI em SI",
+            normalizeUfopPortugueseText("Projeto de IA e TI em SI")
+        )
+        assertEquals(
+            "Projeto de IA e SI no DECOM",
+            normalizeUfopPortugueseText("PROJETO DE IA E SI NO DECOM")
+        )
+        assertEquals(
+            "Eu ia revisar ti e si sobre IA",
+            formatAcademicAssessmentTitle("Eu ia revisar ti e si sobre IA")
+        )
+        assertEquals(
+            "Prova SUB de IA",
+            formatAcademicAssessmentTitle("PROVA SUB DE IA")
+        )
+    }
+
+    @Test
+    fun stripLeadingCourseCodePrefix_excludesNonCoursePrefixesAndRequires3To4Digits() {
+        assertEquals("Algoritmos", stripLeadingCourseCodePrefix("BCC704 - Algoritmos"))
+        assertEquals(
+            "Algoritmos - Parte II",
+            stripLeadingCourseCodePrefix("BCC704 - Algoritmos - Parte II", "BCC704")
+        )
+        assertEquals("BCC704", extractLeadingCourseCode("BCC704 - Algoritmos"))
+
+        val preservedTitles = listOf(
+            "UFOP2026: Edital de Matrícula",
+            "ICEB104: Auditório",
+            "ICEA201 - Bloco de Salas",
+            "ICHS100 - Auditório",
+            "ICSA100 - Secretaria",
+            "MEC2026 - Portaria",
+            "SISU2026 - Lista de Espera",
+            "ENEM2025 - Nota de Corte",
+            "SALA102 - Laboratório",
+            "BLOC101 - Ala Norte",
+            "LAB003 - Robótica",
+            "AB12 - Código com dois dígitos"
+        )
+        preservedTitles.forEach { title ->
+            assertEquals("Não deve remover prefixo de: $title", title, stripLeadingCourseCodePrefix(title))
+            assertEquals("Não deve extrair código de: $title", "", extractLeadingCourseCode(title))
+        }
     }
 }

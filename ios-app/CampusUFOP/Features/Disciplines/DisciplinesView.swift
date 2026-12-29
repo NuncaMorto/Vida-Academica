@@ -278,8 +278,13 @@ public struct DisciplinesView: View {
 
                         CampusFilterBar {
                             ForEach(viewModel.availableDepartments, id: \.self) { department in
+                                let shortLabel: String = {
+                                    if department == "Todos os departamentos" { return "Todos" }
+                                    let acronym = CampusStore.departmentAcronym(from: department)
+                                    return acronym.isEmpty ? department : acronym
+                                }()
                                 CampusFilterChip(
-                                    title: department,
+                                    title: shortLabel,
                                     isSelected: viewModel.departmentFilter == department
                                 ) {
                                     applyDisciplinesAnimation {
@@ -343,6 +348,8 @@ public struct DisciplinesView: View {
             }
         } footer: {
             HStack(spacing: CampusSpacing.md) {
+                Spacer()
+
                 if activeFiltersCount > 0 {
                     Button {
                         applyDisciplinesAnimation {
@@ -352,15 +359,14 @@ public struct DisciplinesView: View {
                             }
                         }
                     } label: {
-                        Text("Limpar filtros")
+                        Text("Limpar")
                             .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                             .foregroundStyle(resolvedAccent.highlight(for: colorScheme))
+                            .padding(.horizontal, CampusSpacing.md)
                             .minimumTouchTarget(minTouch)
                     }
                     .buttonStyle(.plain)
                 }
-
-                Spacer()
 
                 LiquidGlassPrimaryButton(
                     tint: resolvedAccent.primary(for: colorScheme),
@@ -369,7 +375,7 @@ public struct DisciplinesView: View {
                 ) {
                     isFiltersSheetPresented = false
                 } label: {
-                    Text("Aplicar")
+                    Text("Concluir")
                         .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                         .padding(.horizontal, CampusSpacing.xl)
                 }
@@ -436,14 +442,6 @@ public struct DisciplinesView: View {
 
     // MARK: - Grid Card (2 columns, compact, no "f..." clipping or "Controlada" clutter)
 
-    private static func absenceSlackLabel(currentAbsences: Int, maxAbsences: Int) -> String {
-        let remaining = maxAbsences - currentAbsences
-        if remaining > 1 { return "restam \(remaining) aulas" }
-        if remaining == 1 { return "resta 1 aula" }
-        if remaining == 0 { return "no limite" }
-        return "limite excedido"
-    }
-
     private func disciplineGridCard(_ card: DisciplineSummaryCard) -> some View {
         let deptColor = CampusTheme.departmentColor(for: card.colorKey)
         let riskLevel = CampusTheme.semanticAbsenceRiskLevel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
@@ -451,223 +449,78 @@ public struct DisciplinesView: View {
         let barColor = riskLevel > 0 ? riskColor : deptColor
         let progress = card.maxAbsences > 0 ? min(1.0, max(0.0, Double(card.currentAbsences) / Double(card.maxAbsences))) : 0
         let isEad = viewModel.store.isCourseEad(card.id)
-        let slack = Self.absenceSlackLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
         let cardTint: Color = riskLevel >= 2
             ? CampusSemanticColors.overdue(for: colorScheme)
             : (riskLevel == 1 ? CampusSemanticColors.warningVivid(for: colorScheme) : deptColor)
 
-        return HStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(deptColor)
-                .frame(width: 4)
-                .padding(.vertical, 10)
-                .padding(.leading, 4)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 5) {
+                Text(card.code)
+                    .font(CampusTheme.font(size: 11, weight: .bold))
+                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
+                    )
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 5) {
-                    Text(card.code)
-                        .font(CampusTheme.font(size: 11, weight: .bold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .padding(.horizontal, 8)
+                if isEad {
+                    Text("EAD")
+                        .font(CampusTheme.font(size: 10, weight: .bold))
+                        .foregroundStyle(CampusTheme.mathBlue)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
+                                .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
                         )
-
-                    if isEad {
-                        Text("EAD")
-                            .font(CampusTheme.font(size: 10, weight: .bold))
-                            .foregroundStyle(CampusTheme.mathBlue)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                            )
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .accessibilityHidden(true)
                 }
 
-                Text(card.name)
-                    .font(CampusTheme.font(size: 16, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .minimumScaleFactor(0.9)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .topLeading)
+                Spacer(minLength: 0)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(card.currentAbsences)")
-                            .font(CampusTheme.tabularFont(size: 21, weight: .bold))
-                            .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                Image(systemName: "chevron.right")
+                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .accessibilityHidden(true)
+            }
 
-                        Text("/\(card.maxAbsences)")
-                            .font(CampusTheme.tabularFont(size: 12, weight: .medium))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .lineLimit(1)
+            Text(card.name)
+                .font(CampusTheme.font(size: 16, weight: .bold))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.9)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .topLeading)
 
-                        Spacer(minLength: 2)
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("\(card.currentAbsences)")
+                        .font(CampusTheme.tabularFont(size: 21, weight: .bold))
+                        .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
-                    Text(slack)
-                        .font(CampusTheme.tabularFont(size: 11, weight: riskLevel > 0 ? .semibold : .regular))
-                        .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    Text("/\(card.maxAbsences)")
+                        .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .lineLimit(1)
 
-                    if riskLevel > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                .font(CampusTheme.iconFont(size: 10, weight: .bold))
-                            Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                .font(CampusTheme.font(size: 10, weight: .bold))
-                        }
-                        .foregroundStyle(riskColor)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(riskColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                        )
-                    }
-
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule(style: .continuous)
-                                .fill(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-                                .frame(height: 5)
-
-                            if progress > 0 {
-                                Capsule(style: .continuous)
-                                    .fill(barColor)
-                                    .frame(width: max(8, proxy.size.width * progress), height: 5)
-                            }
-                        }
-                    }
-                    .frame(height: 5)
+                    Spacer(minLength: 2)
                 }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 14)
-        }
-        .frame(maxWidth: .infinity, minHeight: 162, alignment: .topLeading)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: cardTint, interactive: true, highContrast: hc)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.name), código \(card.code), \(card.currentAbsences) de \(card.maxAbsences) faltas, \(slack)")
-    }
 
-    // MARK: - Bar Card (Full width)
-
-    private func disciplineBarCard(_ card: DisciplineSummaryCard) -> some View {
-        let deptColor = CampusTheme.departmentColor(for: card.colorKey)
-        let riskLevel = CampusTheme.semanticAbsenceRiskLevel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
-        let riskColor = CampusTheme.semanticAbsenceRiskColor(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences, scheme: colorScheme)
-        let barColor = riskLevel > 0 ? riskColor : deptColor
-        let progress = card.maxAbsences > 0 ? min(1.0, max(0.0, Double(card.currentAbsences) / Double(card.maxAbsences))) : 0
-        let isEad = viewModel.store.isCourseEad(card.id)
-        let cleanProf = card.professor.trimmingCharacters(in: .whitespacesAndNewlines)
-        let slack = Self.absenceSlackLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
-        let cardTint: Color = riskLevel >= 2
-            ? CampusSemanticColors.overdue(for: colorScheme)
-            : (riskLevel == 1 ? CampusSemanticColors.warningVivid(for: colorScheme) : deptColor)
-
-        return HStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(deptColor)
-                .frame(width: 4)
-                .padding(.vertical, 10)
-                .padding(.leading, 4)
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
-                    Text(card.code)
-                        .font(CampusTheme.font(size: 11, weight: .bold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
-                        )
-
-                    if isEad {
-                        Text("A distância (EAD)")
+                if riskLevel > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
+                            .font(CampusTheme.iconFont(size: 10, weight: .bold))
+                        Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
                             .font(CampusTheme.font(size: 10, weight: .bold))
-                            .foregroundStyle(CampusTheme.mathBlue)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                            )
                     }
-
-                    Spacer(minLength: 6)
-
-                    Image(systemName: "chevron.right")
-                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .accessibilityHidden(true)
-                }
-
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(card.name)
-                            .font(CampusTheme.font(size: 17, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-
-                        if !card.location.isEmpty || !cleanProf.isEmpty {
-                            HStack(spacing: 6) {
-                                Image(systemName: isEad ? "laptopcomputer" : "clock")
-                                    .font(CampusTheme.iconFont(size: 11))
-                                Text(cleanProf.isEmpty ? card.location : "\(card.location) · \(cleanProf)")
-                                    .font(CampusTheme.font(size: 12, weight: .medium))
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        }
-                    }
-
-                    Spacer(minLength: 6)
-
-                    VStack(alignment: .trailing, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 1) {
-                            Text("\(card.currentAbsences)")
-                                .font(CampusTheme.tabularFont(size: 22, weight: .bold))
-                                .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            Text("/\(card.maxAbsences)")
-                                .font(CampusTheme.tabularFont(size: 13, weight: .medium))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        }
-                        Text(slack)
-                            .font(CampusTheme.tabularFont(size: 11, weight: riskLevel > 0 ? .semibold : .regular))
-                            .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                        if riskLevel > 0 {
-                            HStack(spacing: 4) {
-                                Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                    .font(CampusTheme.iconFont(size: 10, weight: .bold))
-                                Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
-                                    .font(CampusTheme.font(size: 10, weight: .bold))
-                            }
-                            .foregroundStyle(riskColor)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(riskColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                            )
-                        }
-                    }
+                    .foregroundStyle(riskColor)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(riskColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                    )
                 }
 
                 GeometryReader { proxy in
@@ -685,13 +538,132 @@ public struct DisciplinesView: View {
                 }
                 .frame(height: 5)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 152, alignment: .topLeading)
+        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: cardTint, interactive: true, highContrast: hc)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(card.name), código \(card.code), \(card.currentAbsences) de \(card.maxAbsences) faltas")
+    }
+
+    // MARK: - Bar Card (Full width)
+
+    private func disciplineBarCard(_ card: DisciplineSummaryCard) -> some View {
+        let deptColor = CampusTheme.departmentColor(for: card.colorKey)
+        let riskLevel = CampusTheme.semanticAbsenceRiskLevel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences)
+        let riskColor = CampusTheme.semanticAbsenceRiskColor(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences, scheme: colorScheme)
+        let barColor = riskLevel > 0 ? riskColor : deptColor
+        let progress = card.maxAbsences > 0 ? min(1.0, max(0.0, Double(card.currentAbsences) / Double(card.maxAbsences))) : 0
+        let isEad = viewModel.store.isCourseEad(card.id)
+        let cleanProf = card.professor.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cardTint: Color = riskLevel >= 2
+            ? CampusSemanticColors.overdue(for: colorScheme)
+            : (riskLevel == 1 ? CampusSemanticColors.warningVivid(for: colorScheme) : deptColor)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text(card.code)
+                    .font(CampusTheme.font(size: 11, weight: .bold))
+                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(CampusTheme.departmentSoftTint(for: card.colorKey, scheme: colorScheme))
+                    )
+
+                if isEad {
+                    Text("A distância (EAD)")
+                        .font(CampusTheme.font(size: 10, weight: .bold))
+                        .foregroundStyle(CampusTheme.mathBlue)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                        )
+                }
+
+                Spacer(minLength: 6)
+
+                Image(systemName: "chevron.right")
+                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .accessibilityHidden(true)
+            }
+
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(card.name)
+                        .font(CampusTheme.font(size: 17, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    if !card.location.isEmpty || !cleanProf.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: isEad ? "laptopcomputer" : "clock")
+                                .font(CampusTheme.iconFont(size: 11))
+                            Text(cleanProf.isEmpty ? card.location : "\(card.location) · \(cleanProf)")
+                                .font(CampusTheme.font(size: 12, weight: .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    }
+                }
+
+                Spacer(minLength: 6)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text("\(card.currentAbsences)")
+                            .font(CampusTheme.tabularFont(size: 22, weight: .bold))
+                            .foregroundStyle(riskLevel > 0 ? riskColor : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        Text("/\(card.maxAbsences)")
+                            .font(CampusTheme.tabularFont(size: 13, weight: .medium))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    }
+
+                    if riskLevel > 0 {
+                        HStack(spacing: 4) {
+                            Image(systemName: CampusTheme.semanticAbsenceRiskIcon(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
+                                .font(CampusTheme.iconFont(size: 10, weight: .bold))
+                            Text(CampusTheme.semanticAbsenceRiskLabel(currentAbsences: card.currentAbsences, maxAbsences: card.maxAbsences))
+                                .font(CampusTheme.font(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(riskColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(riskColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                        )
+                    }
+                }
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+                        .frame(height: 5)
+
+                    if progress > 0 {
+                        Capsule(style: .continuous)
+                            .fill(barColor)
+                            .frame(width: max(8, proxy.size.width * progress), height: 5)
+                    }
+                }
+            }
+            .frame(height: 5)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: cardTint, interactive: true, highContrast: hc)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.name), \(card.currentAbsences) de \(card.maxAbsences) faltas, \(slack)")
+        .accessibilityLabel("\(card.name), \(card.currentAbsences) de \(card.maxAbsences) faltas")
     }
 
     // MARK: - Footer

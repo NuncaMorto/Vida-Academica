@@ -9,8 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,14 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,17 +35,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -56,6 +56,7 @@ import br.ufop.campus.core.curriculum.UfopCourseCurriculum
 import br.ufop.campus.core.curriculum.UfopCourseOfficialLinks
 import br.ufop.campus.core.curriculum.UfopLegacyReference
 import br.ufop.campus.core.ffi.AcademicCreReport
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DepartmentMathBlue
@@ -77,11 +78,13 @@ internal fun CourseWorkloadSummaryCard(
     isDark: Boolean,
     creReport: AcademicCreReport? = null,
     allowCourseSelection: Boolean = false,
+    catalogCourseCount: Int = 0,
     reduceMotion: Boolean = false,
     minTouchTarget: Dp = 48.dp,
     availableVersions: List<UfopCourseCurriculum> = emptyList(),
     selectedCurriculumVersion: String = course.curriculumVersion,
-    onSelectVersion: (String) -> Unit = {}
+    onSelectVersion: (String) -> Unit = {},
+    onOpenCoursePicker: (() -> Unit)? = null
 ) {
     val approvedCount = evaluatedSubjects.count { it.status == SubjectProgressStatus.APPROVED }
     val inProgressCount = evaluatedSubjects.count { it.status == SubjectProgressStatus.IN_PROGRESS }
@@ -90,6 +93,7 @@ internal fun CourseWorkloadSummaryCard(
     var isSummaryExpanded by rememberSaveable(course.code) {
         mutableStateOf(false)
     }
+    val headerInteractionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -108,9 +112,12 @@ internal fun CourseWorkloadSummaryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minTouchTarget)
-                    .clip(RoundedCornerShape(12.dp))
-                    .semantics(mergeDescendants = true) {}
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = if (isSummaryExpanded) "Expandido" else "Recolhido"
+                    }
                     .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = if (isSummaryExpanded) {
                             "Recolher detalhes do curso"
@@ -154,22 +161,42 @@ internal fun CourseWorkloadSummaryCard(
                     )
                 }
 
+                CampusAccordionChevronCapsule(
+                    expanded = isSummaryExpanded,
+                    interactionSource = headerInteractionSource,
+                    reduceMotion = reduceMotion
+                )
+            }
+
+            if (allowCourseSelection && onOpenCoursePicker != null) {
                 Surface(
-                    modifier = Modifier.size(minTouchTarget),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = campusCardBorder()
+                    onClick = onOpenCoursePicker,
+                    enabled = catalogCourseCount > 0,
+                    modifier = Modifier.minimumInteractiveComponentSize(),
+                    shape = CampusRadius.ChipShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = accentText,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                    )
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Icon(
-                            imageVector = if (isSummaryExpanded) {
-                                Icons.Default.KeyboardArrowUp
-                            } else {
-                                Icons.Default.KeyboardArrowDown
-                            },
+                            imageVector = Icons.Outlined.SwapHoriz,
                             contentDescription = null,
-                            tint = accentText,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Trocar curso",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

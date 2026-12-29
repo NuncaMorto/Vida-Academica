@@ -101,6 +101,52 @@ internal struct ProfilePersonalizationSectionView: View {
     }
 }
 
+internal struct ProfileSecurityAndBackupSectionView: View {
+    @Bindable var store: CampusStore
+    @Bindable var lockManager: AppLockManager
+    let primaryAccent: Color
+    let onPrimaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    @Binding var newPinPassword: String
+    @Binding var disablePinPassword: String
+    @Binding var lockFeedback: String?
+    @Binding var backupPassword: String
+    @Binding var backupDocument: UfopTextDocument?
+    @Binding var showBackupExporter: Bool
+    @Binding var showBackupImporter: Bool
+    @Binding var backupFeedback: String?
+    @Binding var backupError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+            ProfileSecuritySectionView(
+                lockManager: lockManager,
+                primaryAccent: primaryAccent,
+                highContrast: highContrast,
+                minTouch: minTouch,
+                newPinPassword: $newPinPassword,
+                disablePinPassword: $disablePinPassword,
+                lockFeedback: $lockFeedback
+            )
+
+            ProfileBackupSectionView(
+                store: store,
+                primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
+                highContrast: highContrast,
+                minTouch: minTouch,
+                backupPassword: $backupPassword,
+                backupDocument: $backupDocument,
+                showBackupExporter: $showBackupExporter,
+                showBackupImporter: $showBackupImporter,
+                backupFeedback: $backupFeedback,
+                backupError: $backupError
+            )
+        }
+    }
+}
+
 internal struct ProfileSecuritySectionView: View {
     @Bindable var lockManager: AppLockManager
     let primaryAccent: Color
@@ -319,6 +365,34 @@ internal struct ProfileTourAndMaintenanceSectionView: View {
 
 // MARK: - 5. Feedback e Suporte & FAQ e Sobre (Sign Out vive no rodapé raiz do Perfil)
 
+private enum FeedbackIntentMode: String, CaseIterable, Identifiable {
+    case reportBug = "Reportar problema"
+    case suggestImprovement = "Sugerir melhoria"
+
+    var id: String { rawValue }
+
+    var systemImage: String {
+        switch self {
+        case .reportBug: return "exclamationmark.bubble.fill"
+        case .suggestImprovement: return "lightbulb.fill"
+        }
+    }
+
+    var githubLabel: String {
+        switch self {
+        case .reportBug: return "bug"
+        case .suggestImprovement: return "enhancement"
+        }
+    }
+
+    var actionTitle: String {
+        switch self {
+        case .reportBug: return "Reportar problema no GitHub"
+        case .suggestImprovement: return "Enviar sugestão no GitHub"
+        }
+    }
+}
+
 internal struct ProfileFeedbackSectionView: View {
     let campusLabel: String
     let primaryAccent: Color
@@ -328,6 +402,7 @@ internal struct ProfileFeedbackSectionView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @State private var selectedMode: FeedbackIntentMode = .reportBug
 
     var body: some View {
         let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme)
@@ -345,10 +420,41 @@ internal struct ProfileFeedbackSectionView: View {
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .accessibilityAddTraits(.isHeader)
 
-                    Text("Relate um erro, envie uma sugestão ou acompanhe melhorias no repositório aberto.")
+                    Text("Escolha o tipo de envio abaixo para abrir diretamente no repositório aberto.")
                         .font(CampusTheme.font(size: 12))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 8) {
+                ForEach(FeedbackIntentMode.allCases) { mode in
+                    let isSelected = selectedMode == mode
+                    Button {
+                        withAnimation(.snappy) {
+                            selectedMode = mode
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: mode.systemImage)
+                                .font(CampusTheme.iconFont(size: 12, weight: .semibold))
+                                .accessibilityHidden(true)
+                            Text(mode.rawValue)
+                                .font(CampusTheme.font(size: 12.5, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .foregroundStyle(
+                            isSelected
+                                ? onPrimaryAccent
+                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
+                        )
+                        .frame(maxWidth: .infinity, minHeight: max(42, minTouch - 4))
+                        .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                    }
+                    .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
             }
 
@@ -369,11 +475,12 @@ internal struct ProfileFeedbackSectionView: View {
             .liquidGlassCard(cornerRadius: 14, highContrast: highContrast, useSurface2: true)
 
             Button {
-                if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues/new") {
+                let rawUrl = "https://github.com/NuncaMorto/Vida-Academica/issues/new?labels=\(selectedMode.githubLabel)"
+                if let url = URL(string: rawUrl) {
                     openURL(url)
                 }
             } label: {
-                Label("Abrir sugestão ou relato no GitHub", systemImage: "arrow.up.right.square.fill")
+                Label(selectedMode.actionTitle, systemImage: "arrow.up.right.square.fill")
                     .font(CampusTheme.font(size: 13, weight: .bold))
                     .foregroundStyle(onPrimaryAccent)
                     .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
@@ -381,7 +488,7 @@ internal struct ProfileFeedbackSectionView: View {
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Abrir sugestão ou relato de problema no GitHub")
+            .accessibilityLabel(selectedMode.actionTitle)
 
             Button {
                 if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica/issues") {
@@ -449,33 +556,82 @@ internal struct ProfileFaqSectionView: View {
         ProfileFaqEntry(
             id: "backup",
             question: "Como transferir meus dados para outro aparelho?",
-            answer: "Vá em Perfil → Ajustes e Aparência → Backup e Armazenamento (.ufopbackup), defina uma senha forte e exporte o arquivo criptografado."
+            answer: "Vá em Perfil → Ajustes e Aparência → Segurança, Privacidade & Backup, defina uma senha forte e exporte o arquivo criptografado (.ufopbackup)."
         )
     ]
 
     var body: some View {
         let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme)
 
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                GitHubOctocatShape()
-                    .fill(accessibleAccent)
-                    .frame(width: 20, height: 20)
-                    .accessibilityHidden(true)
+        let stackBadges: [(title: String, icon: String)] = [
+            ("SwiftUI", "swift"),
+            ("Rust Core", "cpu.fill"),
+            ("SQLite Local", "cylinder.split.1x2.fill"),
+            ("AES-256-GCM", "lock.shield.fill")
+        ]
+        let stackGridColumns = [
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8)
+        ]
 
-                Text("AVISO DE INDEPENDÊNCIA")
-                    .font(CampusTheme.font(size: 11, weight: .bold))
-                    .foregroundStyle(accessibleAccent)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(primaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                        .frame(width: 36, height: 36)
+                    GitHubOctocatShape()
+                        .fill(accessibleAccent)
+                        .frame(width: 18, height: 18)
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("AVISO DE INDEPENDÊNCIA")
+                        .font(CampusTheme.font(size: 10.5, weight: .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(accessibleAccent)
+
+                    Text("Projeto estudantil independente")
+                        .font(CampusTheme.font(size: 15.5, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                }
             }
 
-            Text("Projeto estudantil independente e de código aberto")
-                .font(CampusTheme.font(size: 15, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-
-            Text("Este é um aplicativo independente, desenvolvido por estudantes sem qualquer vínculo oficial, endosso ou afiliação com a Universidade Federal de Ouro Preto (UFOP). O código-fonte é aberto, auditável e focado em privacidade local e rapidez offline.")
+            Text("Desenvolvido por estudantes sem vínculo oficial, endosso ou afiliação com a Universidade Federal de Ouro Preto (UFOP). Código aberto, auditável e 100% focado em privacidade local.")
                 .font(CampusTheme.font(size: 12))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 .fixedSize(horizontal: false, vertical: true)
+
+            LazyVGrid(columns: stackGridColumns, spacing: 8) {
+                ForEach(stackBadges, id: \.title) { badge in
+                    HStack(spacing: 6) {
+                        Image(systemName: badge.icon)
+                            .font(CampusTheme.iconFont(size: 12, weight: .semibold))
+                            .foregroundStyle(accessibleAccent)
+                            .accessibilityHidden(true)
+
+                        Text(badge.title)
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .padding(.horizontal, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 0.8)
+                    )
+                }
+            }
+
+            Divider()
+                .opacity(0.35)
 
             Button {
                 if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {

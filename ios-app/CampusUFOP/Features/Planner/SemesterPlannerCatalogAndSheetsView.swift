@@ -10,6 +10,7 @@ public struct SemesterPlannerCatalogPaneView: View {
     public let curriculumMap: [String: PlannerCourseCurriculumInfo]
     @Binding public var searchQuery: String
     @Binding public var catalogFilter: PlannerCatalogFilter
+    @Binding public var showOnlyMatrixPending: Bool
     @Binding public var departmentFilter: String
     @Binding public var slotFilter: PlannerSlotFilter?
     @Binding public var expandedCourseCode: String?
@@ -28,6 +29,7 @@ public struct SemesterPlannerCatalogPaneView: View {
         curriculumMap: [String: PlannerCourseCurriculumInfo],
         searchQuery: Binding<String>,
         catalogFilter: Binding<PlannerCatalogFilter>,
+        showOnlyMatrixPending: Binding<Bool> = .constant(false),
         departmentFilter: Binding<String>,
         slotFilter: Binding<PlannerSlotFilter?>,
         expandedCourseCode: Binding<String?>,
@@ -42,6 +44,7 @@ public struct SemesterPlannerCatalogPaneView: View {
         self.curriculumMap = curriculumMap
         self._searchQuery = searchQuery
         self._catalogFilter = catalogFilter
+        self._showOnlyMatrixPending = showOnlyMatrixPending
         self._departmentFilter = departmentFilter
         self._slotFilter = slotFilter
         self._expandedCourseCode = expandedCourseCode
@@ -93,13 +96,19 @@ public struct SemesterPlannerCatalogPaneView: View {
             let isBlocked = info?.gradeStatus == .blocked
             let isCompleted = info?.gradeStatus == .completed
             let selectedItem = selectedByCode[course.code.uppercased()]
+            let isMatrixPendingScope = showOnlyMatrixPending && !curriculumMap.isEmpty
 
             switch catalogFilter {
             case .available:
-                if isBlocked || isCompleted { return false }
+                if isMatrixPendingScope {
+                    guard info != nil, !isCompleted else { return false }
+                } else {
+                    if isBlocked || isCompleted { return false }
+                }
             case .selected:
                 if selectedItem == nil { return false }
             case .noConflict:
+                if isMatrixPendingScope && info == nil { return false }
                 if isBlocked || isCompleted { return false }
                 let hasFreeTurma = course.turmas.contains { turma in
                     SemesterPlannerEngine.turmaConflictsWithPlan(
@@ -138,12 +147,14 @@ public struct SemesterPlannerCatalogPaneView: View {
                     .font(CampusTypography.labelSmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                 Spacer()
-                if departmentFilter != "ALL" || !searchQuery.isEmpty || slotFilter != nil || catalogFilter != .available {
+                let defaultScopeActive = catalogFilter == .available && (curriculumMap.isEmpty || showOnlyMatrixPending)
+                if departmentFilter != "ALL" || !searchQuery.isEmpty || slotFilter != nil || !defaultScopeActive {
                     Button {
                         searchQuery = ""
                         departmentFilter = "ALL"
                         slotFilter = nil
                         catalogFilter = .available
+                        showOnlyMatrixPending = !curriculumMap.isEmpty
                     } label: {
                         Text("Limpar filtros")
                             .font(CampusTypography.labelSmall(boldBoost: boldBoost))
@@ -222,23 +233,79 @@ public struct SemesterPlannerCatalogPaneView: View {
         .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: false, highContrast: hc)
     }
 
+    private var activeScopeLabel: String {
+        if catalogFilter == .available && showOnlyMatrixPending && !curriculumMap.isEmpty {
+            return "Pendentes da matriz"
+        }
+        if catalogFilter == .all {
+            return "Todas as disciplinas"
+        }
+        return catalogFilter.title
+    }
+
     private var filterControlsRow: some View {
         HStack(spacing: CampusSpacing.sm) {
             Menu {
-                ForEach(PlannerCatalogFilter.allCases) { option in
+                if !curriculumMap.isEmpty {
                     Button {
-                        catalogFilter = option
+                        catalogFilter = .available
+                        showOnlyMatrixPending = true
                     } label: {
-                        if option == catalogFilter {
-                            Label(option.title, systemImage: "checkmark")
+                        if catalogFilter == .available && showOnlyMatrixPending {
+                            Label("Pendentes da matriz", systemImage: "checkmark")
                         } else {
-                            Text(option.title)
+                            Text("Pendentes da matriz")
                         }
+                    }
+                }
+
+                Button {
+                    catalogFilter = .all
+                    showOnlyMatrixPending = false
+                } label: {
+                    if catalogFilter == .all {
+                        Label("Todas as disciplinas", systemImage: "checkmark")
+                    } else {
+                        Text("Todas as disciplinas")
+                    }
+                }
+
+                Divider()
+
+                Button {
+                    catalogFilter = .available
+                    showOnlyMatrixPending = false
+                } label: {
+                    if catalogFilter == .available && !showOnlyMatrixPending {
+                        Label("Disponíveis (geral)", systemImage: "checkmark")
+                    } else {
+                        Text("Disponíveis (geral)")
+                    }
+                }
+
+                Button {
+                    catalogFilter = .noConflict
+                } label: {
+                    if catalogFilter == .noConflict {
+                        Label("Sem conflito", systemImage: "checkmark")
+                    } else {
+                        Text("Sem conflito")
+                    }
+                }
+
+                Button {
+                    catalogFilter = .selected
+                    showOnlyMatrixPending = false
+                } label: {
+                    if catalogFilter == .selected {
+                        Label("No plano", systemImage: "checkmark")
+                    } else {
+                        Text("No plano")
                     }
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Text(catalogFilter.title)
+                    Text(activeScopeLabel)
                         .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
@@ -251,7 +318,7 @@ public struct SemesterPlannerCatalogPaneView: View {
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Filtro de situação, atual \(catalogFilter.title)")
+            .accessibilityLabel("Filtro do catálogo, atual \(activeScopeLabel)")
 
             Menu {
                 Button {
@@ -531,16 +598,34 @@ public struct SemesterPlannerCatalogPaneView: View {
     }
 
     private var emptyCatalogState: some View {
-        CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.md) {
+        let isMatrixFiltered = !offerings.isEmpty && showOnlyMatrixPending && !curriculumMap.isEmpty
+        return CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.md) {
             CampusEmptyState(
                 systemImage: "books.vertical",
-                title: offerings.isEmpty ? "Catálogo sem ofertas carregadas" : "Nenhuma turma encontrada",
+                title: offerings.isEmpty
+                    ? "Catálogo sem ofertas carregadas"
+                    : (isMatrixFiltered ? "Nenhuma pendente da matriz encontrada" : "Nenhuma turma encontrada"),
                 description: offerings.isEmpty
                     ? "Atualize as ofertas online ou importe um arquivo JSON para montar sua grade."
-                    : "Limpe os filtros ativos ou atualize o catálogo de ofertas da UFOP.",
-                actionTitle: offerings.isEmpty ? "Atualizar ofertas" : "Importar ofertas JSON",
-                actionSystemImage: offerings.isEmpty ? "arrow.clockwise" : "square.and.arrow.down",
-                onAction: offerings.isEmpty ? onOpenUpdateOfferings : onOpenImportJson
+                    : (isMatrixFiltered
+                        ? "Nenhuma disciplina pendente da sua matriz corresponde aos filtros atuais. Você pode alternar para todas as disciplinas da UFOP."
+                        : "Limpe os filtros ativos ou atualize o catálogo de ofertas da UFOP."),
+                actionTitle: offerings.isEmpty
+                    ? "Atualizar ofertas"
+                    : (isMatrixFiltered ? "Ver todas as disciplinas" : "Importar ofertas JSON"),
+                actionSystemImage: offerings.isEmpty
+                    ? "arrow.clockwise"
+                    : (isMatrixFiltered ? "books.vertical" : "square.and.arrow.down"),
+                onAction: {
+                    if offerings.isEmpty {
+                        onOpenUpdateOfferings()
+                    } else if isMatrixFiltered {
+                        catalogFilter = .all
+                        showOnlyMatrixPending = false
+                    } else {
+                        onOpenImportJson()
+                    }
+                }
             )
         }
     }

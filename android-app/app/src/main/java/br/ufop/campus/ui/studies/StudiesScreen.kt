@@ -157,12 +157,11 @@ fun StudiesScreen(
         StudiesSegment.TIMETABLE -> {
             val header = displayedTimetableHeader
             val sem = header?.semester?.ifBlank { activeSemester } ?: activeSemester
-            val days = header?.daysCount ?: timetableDaysCount
             val friend = header?.friendName?.takeIf { it.isNotBlank() }
             if (friend != null) {
-                "Grade de $friend · $sem ($days dias)"
+                "Grade de $friend · $sem"
             } else {
-                "Semestre $sem · Grade semanal ($days dias)"
+                "Semestre $sem"
             }
         }
     }

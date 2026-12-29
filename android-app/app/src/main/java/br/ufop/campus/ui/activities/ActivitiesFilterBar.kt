@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,27 +23,39 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSheetScaffold
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
@@ -54,10 +68,20 @@ internal fun countActiveActivityFilters(
     selectedTypes: Set<String>,
     onlyCompleted: Boolean,
     selectedCourseId: String?
+): Int = countActiveActivityFilters(
+    selectedTypes = selectedTypes,
+    onlyCompleted = onlyCompleted,
+    selectedCourseIds = setOfNotNull(selectedCourseId?.takeIf { it.isNotBlank() })
+)
+
+internal fun countActiveActivityFilters(
+    selectedTypes: Set<String>,
+    onlyCompleted: Boolean,
+    selectedCourseIds: Set<String>
 ): Int {
     var count = selectedTypes.size
     if (onlyCompleted) count += 1
-    if (!selectedCourseId.isNullOrBlank()) count += 1
+    count += selectedCourseIds.size
     return count
 }
 
@@ -91,6 +115,22 @@ internal fun filterActivityEntries(
     selectedCourseId: String?,
     searchQuery: String = "",
     courseCodeById: Map<String, String> = emptyMap()
+): List<AssessmentWithCourse> = filterActivityEntries(
+    entries = entries,
+    selectedTypes = selectedTypes,
+    onlyCompleted = onlyCompleted,
+    selectedCourseIds = setOfNotNull(selectedCourseId?.takeIf { it.isNotBlank() }),
+    searchQuery = searchQuery,
+    courseCodeById = courseCodeById
+)
+
+internal fun filterActivityEntries(
+    entries: List<AssessmentWithCourse>,
+    selectedTypes: Set<String>,
+    onlyCompleted: Boolean,
+    selectedCourseIds: Set<String>,
+    searchQuery: String = "",
+    courseCodeById: Map<String, String> = emptyMap()
 ): List<AssessmentWithCourse> {
     val normalizedQuery = normalizeActivitySearchText(searchQuery)
     return entries.filter { entry ->
@@ -104,7 +144,7 @@ internal fun filterActivityEntries(
             }
         }
         val matchesCompleted = !onlyCompleted || assessment.completed
-        val matchesCourse = selectedCourseId == null || assessment.courseId == selectedCourseId
+        val matchesCourse = selectedCourseIds.isEmpty() || assessment.courseId in selectedCourseIds
         val matchesQuery = if (normalizedQuery.isEmpty()) {
             true
         } else {
@@ -118,60 +158,63 @@ internal fun filterActivityEntries(
     }
 }
 
+private fun formatSelectedDisciplinesSummary(
+    disciplines: List<DisciplineSummaryCard>,
+    selectedCourseIds: Set<String>
+): String {
+    if (selectedCourseIds.isEmpty()) return "Todas as disciplinas"
+    val selected = disciplines.filter { it.courseId in selectedCourseIds }
+    if (selected.isEmpty()) return "Todas as disciplinas"
+    val labels = selected.map { course ->
+        course.code.trim().ifBlank { stripLeadingCourseCodePrefix(course.name, course.code) }
+    }
+    val preview = labels.take(2).joinToString(", ") + if (labels.size > 2) " +${labels.size - 2}" else ""
+    return if (selected.size == 1) {
+        "1 selecionada · $preview"
+    } else {
+        "${selected.size} selecionadas · $preview"
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ActivitiesFilterBottomSheet(
     selectedTypes: Set<String>,
     onlyCompleted: Boolean,
     disciplines: List<DisciplineSummaryCard>,
-    selectedFilterCourseId: String?,
+    selectedFilterCourseIds: Set<String>,
     onToggleTypeFilter: (String) -> Unit,
     onToggleOnlyCompleted: () -> Unit,
-    onSelectCourseId: (String?) -> Unit,
+    onToggleCourseId: (String) -> Unit,
+    onClearCourseIds: () -> Unit,
     onClearAllFilters: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val activeFilterCount = countActiveActivityFilters(
         selectedTypes = selectedTypes,
         onlyCompleted = onlyCompleted,
-        selectedCourseId = selectedFilterCourseId
+        selectedCourseIds = selectedFilterCourseIds
     )
     val touchTarget = campusTouchTargetSize()
+    val density = LocalDensity.current
+    var disciplineMenuExpanded by remember { mutableStateOf(false) }
+    var disciplineAnchorWidthPx by remember { mutableIntStateOf(0) }
+    val selectedDisciplinesSummary = remember(disciplines, selectedFilterCourseIds) {
+        formatSelectedDisciplinesSummary(disciplines, selectedFilterCourseIds)
+    }
 
     CampusSheetScaffold(
         title = "Filtros de atividades",
-        subtitle = "Refine por tipo, status e disciplina",
-        onDismiss = onDismiss,
-        primaryActionLabel = "Concluir",
-        onPrimaryAction = onDismiss
+        subtitle = null,
+        onDismiss = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Lg)
         ) {
-            if (activeFilterCount > 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = onClearAllFilters,
-                        modifier = Modifier.defaultMinSize(
-                            minWidth = touchTarget,
-                            minHeight = touchTarget
-                        )
-                    ) {
-                        Text(
-                            text = "Limpar filtros",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
             Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
                 Text(
                     text = "Tipo de atividade",
@@ -226,33 +269,201 @@ internal fun ActivitiesFilterBottomSheet(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
-                    ) {
-                        CampusFilterChip(
-                            label = "Todas as disciplinas",
-                            selected = selectedFilterCourseId == null,
-                            onClick = { onSelectCourseId(null) }
-                        )
-                        disciplines.forEach { discipline ->
-                            CampusFilterChip(
-                                label = discipline.name,
-                                selected = selectedFilterCourseId == discipline.courseId,
-                                onClick = { onSelectCourseId(discipline.courseId) },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(parseHexColor(discipline.colorHex))
+
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            onClick = { disciplineMenuExpanded = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = touchTarget)
+                                .onGloballyPositioned { coords ->
+                                    disciplineAnchorWidthPx = coords.size.width
+                                },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selectedFilterCourseIds.isNotEmpty()) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = campusCardBorder(
+                                if (selectedFilterCourseIds.isNotEmpty()) 1.2.dp else 1.dp
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = selectedDisciplinesSummary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (selectedFilterCourseIds.isNotEmpty()) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Selecionar disciplinas",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = disciplineMenuExpanded,
+                            onDismissRequest = { disciplineMenuExpanded = false },
+                            modifier = (if (disciplineAnchorWidthPx > 0) {
+                                Modifier.width(with(density) { disciplineAnchorWidthPx.toDp() })
+                            } else {
+                                Modifier
+                            }).heightIn(max = 320.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Todas as disciplinas",
+                                        fontWeight = if (selectedFilterCourseIds.isEmpty()) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        }
                                     )
+                                },
+                                trailingIcon = if (selectedFilterCourseIds.isEmpty()) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    onClearCourseIds()
                                 }
                             )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+
+                            disciplines.forEach { discipline ->
+                                val isSelected = discipline.courseId in selectedFilterCourseIds
+                                val cleanTitle = remember(discipline.name, discipline.code) {
+                                    val stripped = stripLeadingCourseCodePrefix(discipline.name, discipline.code)
+                                    if (discipline.code.isNotBlank()) "${discipline.code} · $stripped" else stripped
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(parseHexColor(discipline.colorHex))
+                                            )
+                                            Text(
+                                                text = cleanTitle,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isSelected) {
+                                                Icons.Default.CheckBox
+                                            } else {
+                                                Icons.Default.CheckBoxOutlineBlank
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = { onToggleCourseId(discipline.courseId) }
+                                )
+                            }
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = { disciplineMenuExpanded = false }) {
+                                    Text(
+                                        text = "Pronto",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.padding(top = CampusSpacing.Lg))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = onClearAllFilters,
+                enabled = activeFilterCount > 0,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = touchTarget),
+                shape = CampusRadius.ChipShape
+            ) {
+                Text(
+                    text = "Limpar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .weight(1.35f)
+                    .defaultMinSize(minHeight = touchTarget),
+                shape = CampusRadius.ChipShape
+            ) {
+                Text(
+                    text = "Concluir",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

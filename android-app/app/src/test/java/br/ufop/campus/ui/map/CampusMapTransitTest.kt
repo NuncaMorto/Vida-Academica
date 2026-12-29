@@ -5,6 +5,12 @@ import br.ufop.campus.core.map.isCampusTransitFeature
 import br.ufop.campus.core.map.localizeCampusMapCategory
 import br.ufop.campus.core.map.localizeMapLayer
 import br.ufop.campus.core.map.resolveCampusFeatureCategoryLabel
+import br.ufop.campus.core.transit.BusDaySchedule
+import br.ufop.campus.core.transit.BusDayType
+import br.ufop.campus.core.transit.BusDeparture
+import br.ufop.campus.core.transit.BusDirectionSchedule
+import br.ufop.campus.core.transit.BusLine
+import br.ufop.campus.core.transit.NextBusLookup
 import br.ufop.campus.core.uniffi.FeatureInfo
 import br.ufop.campus.core.uniffi.IndoorStatus
 import br.ufop.campus.core.uniffi.MapLayer
@@ -187,5 +193,149 @@ class CampusMapTransitTest {
         assertTrue(isBusRouteHighlighted(routeId, selectedFeatureId = null, activePoiFilter = PoiType.BUS_STOP))
         assertTrue(isBusRouteHighlighted(routeId, selectedFeatureId = routeId, activePoiFilter = null))
         assertTrue(isBusRouteHighlighted(routeId, selectedFeatureId = routeId, activePoiFilter = PoiType.DINING))
+    }
+
+    @Test
+    fun busLinePreviewPillText_formatsCountdownAndNonTodayOperationLabel() {
+        val direction = BusDirectionSchedule(
+            id = "campus",
+            label = "Centro → Campus",
+            origin = "Centro",
+            destination = "Campus",
+            stops = emptyList(),
+            departures = listOf(BusDeparture("14:45"))
+        )
+        val todayNext = direction to NextBusLookup(
+            departure = BusDeparture("14:45"),
+            adjustedTime = "14:45",
+            departureMinutes = 14 * 60 + 45,
+            minutesUntil = 12,
+            isTomorrow = false,
+            offsetMinutes = 0
+        )
+        val tomorrowNext = direction to NextBusLookup(
+            departure = BusDeparture("06:00"),
+            adjustedTime = "06:00",
+            departureMinutes = 6 * 60,
+            minutesUntil = 480,
+            isTomorrow = true,
+            offsetMinutes = 0
+        )
+
+        assertEquals(
+            "Próx. 14:45 · em 12min",
+            formatBusLinePreviewPillText(todayNext, BusDayType.WEEKDAY, BusDayType.WEEKDAY)
+        )
+        assertEquals(
+            "Amanhã 06:00",
+            formatBusLinePreviewPillText(tomorrowNext, BusDayType.WEEKDAY, BusDayType.WEEKDAY)
+        )
+        assertEquals(
+            "Sem operação hoje",
+            formatBusLinePreviewPillText(null, BusDayType.SUNDAY, BusDayType.SUNDAY)
+        )
+        assertEquals(
+            "Sem operação (domingo)",
+            formatBusLinePreviewPillText(null, BusDayType.SUNDAY, BusDayType.WEEKDAY)
+        )
+        assertEquals(
+            "Sem operação (sábado)",
+            formatBusLinePreviewPillText(null, BusDayType.SATURDAY, BusDayType.WEEKDAY)
+        )
+
+        val line = BusLine(
+            id = "line_100",
+            code = "100",
+            name = "Campus / Centro",
+            operatorId = "rota_real",
+            operatorName = "Rota Real",
+            category = "urbana_op",
+            campusHighlight = true,
+            sourceUrl = "",
+            notices = emptyList(),
+            dayGroups = mapOf(
+                BusDayType.WEEKDAY to BusDaySchedule(available = true, directions = listOf(direction))
+            )
+        )
+        assertEquals(
+            "Centro → Campus",
+            resolveBusLineDirectionLabel(line, BusDayType.WEEKDAY, todayNext)
+        )
+        assertEquals(
+            "Centro → Campus",
+            resolveBusLineDirectionLabel(line, BusDayType.WEEKDAY, null)
+        )
+    }
+
+    @Test
+    fun mapLabelDeduplicationAndElevatedHudCullingWorkAsExpected() {
+        assertTrue(shouldDeduplicateMapLabel(MapLayer.BUILDING))
+        assertTrue(shouldDeduplicateMapLabel(MapLayer.CAMPUS_ZONE))
+        assertFalse(shouldDeduplicateMapLabel(MapLayer.POI))
+        assertFalse(shouldDeduplicateMapLabel(MapLayer.ROOM))
+        assertFalse(shouldDeduplicateMapLabel(MapLayer.WALKWAY))
+        assertFalse(shouldDeduplicateMapLabel(MapLayer.BUS_ROUTE))
+
+        // Elevated building label colliding with top HUD inset (0..200) is culled
+        assertFalse(
+            isMapLabelVisibleInCanvas(
+                left = 100f,
+                top = 150f,
+                right = 240f,
+                bottom = 180f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 1920f,
+                topHudInsetPx = 200f,
+                bottomHudInsetPx = 180f,
+                elevateAbovePolygon = true
+            )
+        )
+        // Elevated building label colliding with bottom HUD inset (1740..1920) is culled
+        assertFalse(
+            isMapLabelVisibleInCanvas(
+                left = 100f,
+                top = 1720f,
+                right = 240f,
+                bottom = 1760f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 1920f,
+                topHudInsetPx = 200f,
+                bottomHudInsetPx = 180f,
+                elevateAbovePolygon = true
+            )
+        )
+        // Elevated building label inside safe HUD bounds is visible
+        assertTrue(
+            isMapLabelVisibleInCanvas(
+                left = 100f,
+                top = 400f,
+                right = 240f,
+                bottom = 430f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 1920f,
+                topHudInsetPx = 200f,
+                bottomHudInsetPx = 180f,
+                elevateAbovePolygon = true
+            )
+        )
+        // Non-elevated label near top edge stays visible within canvas
+        assertTrue(
+            isMapLabelVisibleInCanvas(
+                left = 100f,
+                top = 120f,
+                right = 240f,
+                bottom = 150f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 1920f,
+                topHudInsetPx = 200f,
+                bottomHudInsetPx = 180f,
+                elevateAbovePolygon = false
+            )
+        )
+
+        assertEquals(8f, resolveCampusInitialPaddingDp("OP_MC"), 0.001f)
+        assertEquals(8f, resolveCampusInitialPaddingDp("op_cruzeiro"), 0.001f)
+        assertEquals(18f, resolveCampusInitialPaddingDp("JM_ICEA"), 0.001f)
+        assertEquals(18f, resolveCampusInitialPaddingDp("MA_ICHS"), 0.001f)
     }
 }

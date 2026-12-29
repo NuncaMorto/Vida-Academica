@@ -262,14 +262,6 @@ public struct ActivitiesView: View {
                     )
                     .id("activities_filter_bar")
 
-                    if !syllabusBannerItems.isEmpty {
-                        CampusBannerHost(
-                            items: syllabusBannerItems,
-                            onDismiss: { _ in syllabusBannerMessage = nil }
-                        )
-                        .id("activities_banners")
-                    }
-
                     ActivitiesListSectionView(
                         filteredItems: filtered,
                         completedItems: completed,
@@ -296,6 +288,26 @@ public struct ActivitiesView: View {
                 .campusReadableWidth(isRegular ? 1040 : .infinity)
             }
             .scrollPosition(id: scrollAnchorBinding)
+
+            if !syllabusBannerItems.isEmpty {
+                VStack {
+                    CampusBannerHost(
+                        items: syllabusBannerItems,
+                        onDismiss: { _ in
+                            withAnimation(.snappy) {
+                                syllabusBannerMessage = nil
+                            }
+                        }
+                    )
+                    .padding(.horizontal, isRegular ? CampusSpacing.xxl : CampusSpacing.lg)
+                    .padding(.top, CampusSpacing.sm)
+                    .campusReadableWidth(isRegular ? 760 : .infinity)
+
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(20)
+            }
         }
         .sheet(isPresented: $isFiltersSheetPresented) {
             ActivitiesFilterSheetView(

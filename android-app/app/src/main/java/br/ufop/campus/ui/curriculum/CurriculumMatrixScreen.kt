@@ -190,6 +190,15 @@ internal fun extractCodeToken(raw: String): String {
     return SUBJECT_CODE_EXTRACT_REGEX.find(upper)?.groupValues?.getOrNull(1) ?: upper
 }
 
+internal fun convertClassHoursToClockHours(cha: Int): Int =
+    if (cha <= 0) 0 else (cha * 50 + 30) / 60
+
+internal fun resolveMatrixSubjectClockHours(chs: Int, cha: Int): Int =
+    chs.takeIf { it > 0 } ?: convertClassHoursToClockHours(cha).takeIf { it > 0 } ?: 60
+
+internal fun resolveMatrixSubjectDisplayClockHours(chs: Int, cha: Int): Int =
+    chs.takeIf { it > 0 } ?: convertClassHoursToClockHours(cha)
+
 @Composable
 fun CurriculumMatrixModal(
     repository: CampusCoreRepository,
@@ -563,6 +572,7 @@ fun CurriculumMatrixModal(
                                 isDark = isDark,
                                 creReport = creReport,
                                 allowCourseSelection = allowCourseSelection,
+                                catalogCourseCount = catalogCourses.size,
                                 reduceMotion = a11y.reduceMotion,
                                 minTouchTarget = minTouchTarget,
                                 availableVersions = availableVersions,
@@ -572,6 +582,11 @@ fun CurriculumMatrixModal(
                                     baseCourse?.code?.let { code ->
                                         repository.setSelectedCurriculumVersion(code, version)
                                     }
+                                },
+                                onOpenCoursePicker = if (allowCourseSelection) {
+                                    { showCoursePickerDialog = true }
+                                } else {
+                                    null
                                 }
                             )
                         }
@@ -652,7 +667,8 @@ fun CurriculumMatrixModal(
                                         isDark = isDark,
                                         minTouchTarget = minTouchTarget,
                                         onToggleExpand = { expandedGroups[groupKey] = !isExpanded },
-                                        onSelectSubject = { selectedSubject = it }
+                                        onSelectSubject = { selectedSubject = it },
+                                        reduceMotion = a11y.reduceMotion
                                     )
                                 }
                             }
@@ -671,11 +687,21 @@ fun CurriculumMatrixModal(
         CourseCatalogSwitcherDialog(
             courses = catalogCourses,
             selectedCourseCode = selectedCourseCode,
+            selectedCurriculumVersion = selectedCourse?.curriculumVersion,
             isDark = isDark,
             minTouchTarget = minTouchTarget,
             onDismiss = { showCoursePickerDialog = false },
             onSelectCourse = { chosen ->
                 selectedCourseCode = chosen.code
+                searchQuery = ""
+                showCoursePickerDialog = false
+            },
+            onSelectCourseVersion = { chosenCourse, chosenVersion ->
+                selectedCourseCode = chosenCourse.code
+                if (chosenVersion != null) {
+                    selectedCurriculumVersion = chosenVersion.curriculumVersion
+                    repository.setSelectedCurriculumVersion(chosenCourse.code, chosenVersion.curriculumVersion)
+                }
                 searchQuery = ""
                 showCoursePickerDialog = false
             }
@@ -700,7 +726,7 @@ fun CurriculumMatrixModal(
                         departmentId = deptId,
                         name = "${subject.code} - $cleanName",
                         professor = "",
-                        workloadHours = subject.cha.takeIf { it > 0 } ?: 60
+                        workloadHours = resolveMatrixSubjectClockHours(subject.chs, subject.cha)
                     )
                     repository.updateDisciplineNotes(
                         courseId = created.courseId,

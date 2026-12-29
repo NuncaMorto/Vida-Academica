@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,16 +31,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.ufop.campus.core.ffi.AcademicCreReport
 import br.ufop.campus.core.ffi.AcademicProfileSummary
@@ -49,24 +44,29 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
 import br.ufop.campus.core.ffi.SemesterCreSummary
 import br.ufop.campus.core.ffi.TranscriptCourseEntry
-import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
-import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.ui.designsystem.CampusGroupedList
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
-import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
-import br.ufop.campus.ui.theme.parseHexColor
-import br.ufop.campus.ui.theme.semanticAbsenceRiskColor
-import br.ufop.campus.ui.theme.semanticAbsenceRiskLabel
 import br.ufop.campus.ui.theme.semanticAbsenceRiskLevel
 import br.ufop.campus.ui.theme.tabularNums
+import java.util.Locale
+
+internal fun isMatchingActiveSemester(
+    summarySemester: String,
+    activeSemesterDisplay: String
+): Boolean {
+    val normalizedSummary = summarySemester.trim().replace('.', '/')
+    val normalizedActive = activeSemesterDisplay.trim().replace('.', '/')
+    return normalizedSummary.isNotEmpty() && normalizedSummary == normalizedActive
+}
 
 @Composable
 internal fun ProfileMetricsAndCreTab(
@@ -81,30 +81,24 @@ internal fun ProfileMetricsAndCreTab(
     onSelectTranscriptEntry: (TranscriptCourseEntry) -> Unit
 ) {
     val expandedSemesters = remember { mutableStateMapOf<String, Boolean>() }
-    val isDark = LocalCampusThemeController.current.isDark
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val a11y = LocalCampusAccessibility.current.settings
+    val effectiveFontScale = maxOf(a11y.fontScaleMultiplier, LocalDensity.current.fontScale)
+    val isLargeFont = effectiveFontScale >= 1.25f
     val isCreHidden by CampusRepositoryHolder.crePrivacyHidden.collectAsStateWithLifecycle()
     val semesterDisplay = remember(profileSummary.semester) {
         profileSummary.semester.replace('.', '/')
     }
-    val riskStatusLabel = remember(profileSummary.coursesAtRisk, currentDisciplines) {
-        val attentionCount = currentDisciplines.count { semanticAbsenceRiskLevel(it.currentAbsences, it.maxAbsences) == 1 }
+    val coursesInAttention = remember(currentDisciplines) {
+        currentDisciplines.count { semanticAbsenceRiskLevel(it.currentAbsences, it.maxAbsences) == 1 }
+    }
+    val riskStatusLabel = remember(profileSummary.coursesAtRisk, coursesInAttention) {
         when {
             profileSummary.coursesAtRisk > 0 -> "Crítica"
-            attentionCount > 0 -> "Atenção"
+            coursesInAttention > 0 -> "Atenção"
             else -> "Controlada"
         }
     }
     val totalDeadlines = profileSummary.pendingAssessments + profileSummary.completedAssessments
-    val transcriptGradeByCode = remember(creReport.semesters, profileSummary.semester) {
-        val currentSem = creReport.semesters.firstOrNull {
-            it.semester.replace('.', '/') == semesterDisplay
-        }
-        currentSem?.courses
-            ?.filter { it.code.isNotBlank() && it.grade != null }
-            ?.associate { it.code.trim().uppercase() to it.grade!! }
-            .orEmpty()
-    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -117,42 +111,72 @@ internal fun ProfileMetricsAndCreTab(
             transcriptFeedbackIsError = transcriptFeedbackIsError
         )
 
-        // 2. Linha de 3 KPIs iguais em square redondo 16.dp (Figma 26:2)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            MetricsKpiSquareCard(
-                label = "Faltas",
-                value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
-                caption = riskStatusLabel,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-            MetricsKpiSquareCard(
-                label = "Disciplinas",
-                value = "${profileSummary.totalCourses}",
-                caption = "em $semesterDisplay",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-            MetricsKpiSquareCard(
-                label = "Prazos",
-                value = "$totalDeadlines",
-                caption = if (profileSummary.completedAssessments == 1) {
-                    "1 concluído"
-                } else {
-                    "${profileSummary.completedAssessments} concluídos"
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
+        // 2. Linha de 3 KPIs iguais em square redondo 16.dp (adaptável a fontes 130–145% sem ellipsis)
+        val deadlinesCaption = if (profileSummary.completedAssessments == 1) {
+            "1 concluído"
+        } else {
+            "${profileSummary.completedAssessments} concluídos"
         }
+        if (isLargeFont) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetricsKpiCompactRowCard(
+                    label = "Faltas",
+                    value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
+                    caption = riskStatusLabel
+                )
+                MetricsKpiCompactRowCard(
+                    label = "Disciplinas",
+                    value = "${profileSummary.totalCourses}",
+                    caption = "em $semesterDisplay"
+                )
+                MetricsKpiCompactRowCard(
+                    label = "Prazos",
+                    value = "$totalDeadlines",
+                    caption = deadlinesCaption
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MetricsKpiSquareCard(
+                    label = "Faltas",
+                    value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
+                    caption = riskStatusLabel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                MetricsKpiSquareCard(
+                    label = "Disciplinas",
+                    value = "${profileSummary.totalCourses}",
+                    caption = "em $semesterDisplay",
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                MetricsKpiSquareCard(
+                    label = "Prazos",
+                    value = "$totalDeadlines",
+                    caption = deadlinesCaption,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+        }
+
+        // 2.1 Resumo compacto de risco de faltas do semestre atual
+        MetricsAbsenceRiskSummaryBanner(
+            coursesAtRisk = profileSummary.coursesAtRisk,
+            coursesInAttention = coursesInAttention
+        )
 
         // 3. HISTÓRICO POR SEMESTRE agrupado num único card com divisórias (Figma 26:2)
         Text(
@@ -193,12 +217,17 @@ internal fun ProfileMetricsAndCreTab(
                 }
             }
         } else {
-            CampusGroupedList(items = creReport.semesters) { idx, semesterSummary ->
-                val isExpanded = expandedSemesters[semesterSummary.semester] ?: false
+            CampusGroupedList(items = creReport.semesters) { _, semesterSummary ->
+                val isCurrent = isMatchingActiveSemester(semesterSummary.semester, semesterDisplay)
+                val isExpanded = expandedSemesters[semesterSummary.semester] ?: isCurrent
                 GroupedSemesterHistoryRow(
                     summary = semesterSummary,
-                    isCurrent = idx == 0 || semesterSummary.semester.replace('.', '/') == semesterDisplay,
-                    currentAbsencesText = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas",
+                    isCurrent = isCurrent,
+                    currentAbsencesText = if (isCurrent) {
+                        "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences} faltas"
+                    } else {
+                        null
+                    },
                     isCreHidden = isCreHidden,
                     isExpanded = isExpanded,
                     onToggleExpand = {
@@ -209,89 +238,9 @@ internal fun ProfileMetricsAndCreTab(
             }
         }
 
-        // 4. PROGRESSO EM 2026/2 agrupado num único card com divisórias (Figma 26:2)
-        if (currentDisciplines.isNotEmpty()) {
-            Text(
-                text = "PROGRESSO EM $semesterDisplay",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .semantics { heading() }
-            )
-
-            CampusGroupedList(items = currentDisciplines) { _, discipline ->
-                val cleanName = stripLeadingCourseCodePrefix(
-                    normalizeUfopPortugueseText(discipline.name),
-                    discipline.code
-                )
-                val deptColor = parseHexColor(discipline.colorHex)
-                val badgeTextColor = accessibleTextColor(deptColor, isDark, surfaceColor)
-                val gradeValue = transcriptGradeByCode[discipline.code.trim().uppercase()]
-                val totalClasses = ((discipline.workloadHours * 60) / 50).coerceAtLeast(1)
-                val freqPct = (((totalClasses - discipline.currentAbsences).coerceAtLeast(0).toDouble() / totalClasses.toDouble()) * 100.0)
-                    .coerceIn(0.0, 100.0)
-                val rightValue = if (gradeValue != null && !isCreHidden) {
-                    String.format(java.util.Locale("pt", "BR"), "%.1f", gradeValue)
-                } else {
-                    String.format(java.util.Locale("pt", "BR"), "%.0f%%", freqPct)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (discipline.code.isNotBlank()) {
-                        Surface(
-                            shape = CampusRadius.ChipShape,
-                            color = deptColor.copy(alpha = if (isDark) 0.22f else 0.14f)
-                        ) {
-                            Text(
-                                text = discipline.code,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = badgeTextColor,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = cleanName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${discipline.currentAbsences}/${discipline.maxAbsences} faltas",
-                            style = MaterialTheme.typography.bodySmall.tabularNums(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    Text(
-                        text = rightValue,
-                        style = MaterialTheme.typography.titleMedium.tabularNums(),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-
-        // 5. Ações compactas no rodapé (Importar Histórico PDF & Matriz Curricular)
+        // 4. Ações compactas no rodapé (Importar Histórico PDF & Matriz Curricular)
         MetricsCreFooterActionsCard(
+            activeSemester = semesterDisplay,
             isImportingTranscript = isImportingTranscript,
             onImportTranscriptPdf = onImportTranscriptPdf,
             onOpenCurriculumMatrix = onOpenCurriculumMatrix
@@ -326,8 +275,7 @@ private fun MetricsKpiSquareCard(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -336,16 +284,148 @@ private fun MetricsKpiSquareCard(
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2
             )
+        }
+    }
+}
+
+@Composable
+private fun MetricsKpiCompactRowCard(
+    label: String,
+    value: String,
+    caption: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation(1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.tabularNums(),
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricsAbsenceRiskSummaryBanner(
+    coursesAtRisk: Int,
+    coursesInAttention: Int
+) {
+    if (coursesAtRisk <= 0 && coursesInAttention <= 0) return
+
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val riskRedText = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
+    val amberWarningBase = if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
+    val amberWarningText = accessibleTextColor(amberWarningBase, isDark, surfaceColor)
+
+    when {
+        coursesAtRisk > 0 -> {
+            val riskText = if (coursesAtRisk == 1) {
+                "Alerta de risco: 1 disciplina atingiu 75% ou mais do limite máximo de faltas."
+            } else {
+                "Alerta de risco: $coursesAtRisk disciplinas atingiram 75% ou mais do limite máximo de faltas."
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CampusRadius.ControlShape,
+                color = StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.10f),
+                border = campusCardBorder()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = riskRedText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = riskText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = riskRedText
+                    )
+                }
+            }
+        }
+        coursesInAttention > 0 -> {
+            val attentionText = if (coursesInAttention == 1) {
+                "Atenção: 1 disciplina atingiu 50% ou mais do limite máximo de faltas."
+            } else {
+                "Atenção: $coursesInAttention disciplinas atingiram 50% ou mais do limite máximo de faltas."
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CampusRadius.ControlShape,
+                color = amberWarningBase.copy(alpha = if (isDark) 0.18f else 0.12f),
+                border = campusCardBorder()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = amberWarningText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = attentionText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = amberWarningText
+                    )
+                }
+            }
         }
     }
 }
@@ -354,7 +434,7 @@ private fun MetricsKpiSquareCard(
 private fun GroupedSemesterHistoryRow(
     summary: SemesterCreSummary,
     isCurrent: Boolean,
-    currentAbsencesText: String,
+    currentAbsencesText: String?,
     isCreHidden: Boolean,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -368,15 +448,17 @@ private fun GroupedSemesterHistoryRow(
         summary.courses.isNotEmpty() &&
             summary.courses.all { it.status.equals("CS", ignoreCase = true) && it.grade == null }
     }
-    val summaryText = if (isCurrent && summary.inProgressCount > 0) {
+    val summaryText = if (isCurrent && summary.inProgressCount > 0 && currentAbsencesText != null) {
         "Em curso · ${summary.courses.size} disciplinas · $currentAbsencesText"
+    } else if (summary.inProgressCount > 0 && isAllInProgressWithoutGrades) {
+        "Em curso · ${summary.courses.size} disciplinas · ${summary.totalWorkloadHours}h"
     } else {
         "${summary.approvedCount} aprovadas · ${summary.totalWorkloadHours}h concluídas"
     }
     val scoreText = when {
         isCreHidden -> "••"
         isAllInProgressWithoutGrades -> "—"
-        else -> String.format(java.util.Locale("pt", "BR"), "%.2f", summary.cre)
+        else -> String.format(Locale.forLanguageTag("pt-BR"), "%.2f", summary.cre)
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -441,329 +523,44 @@ private fun GroupedSemesterHistoryRow(
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
             ) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Text(
-                    text = "Toque em uma disciplina para editar ou simular nota e faltas",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                summary.courses.forEach { entry ->
-                    TranscriptCourseRow(
-                        entry = entry,
-                        onClick = { onSelectCourse(entry) }
-                    )
-                }
-            }
-        }
-    }
-}
-@Composable
-private fun CurrentSemesterAbsencesCard(
-    profileSummary: AcademicProfileSummary,
-    currentDisciplines: List<DisciplineSummaryCard>
-) {
-    val isDark = LocalCampusThemeController.current.isDark
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val absenceRatio = remember(profileSummary.totalAbsences, profileSummary.totalMaxAbsences) {
-        (profileSummary.totalAbsences.toFloat() /
-            profileSummary.totalMaxAbsences.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    }
-    val normalizedDisciplineNames = remember(currentDisciplines) {
-        currentDisciplines.associate {
-            it.courseId to stripLeadingCourseCodePrefix(normalizeUfopPortugueseText(it.name), it.code)
-        }
-    }
-    val coursesInAttention = remember(currentDisciplines) {
-        currentDisciplines.count { semanticAbsenceRiskLevel(it.currentAbsences, it.maxAbsences) == 1 }
-    }
-    val hasCourseAtRisk = profileSummary.coursesAtRisk > 0
-    val overallBarColor = if (hasCourseAtRisk) {
-        semanticAbsenceRiskColor(1, 1, isDark)
-    } else if (coursesInAttention > 0) {
-        if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
-    } else {
-        semanticAbsenceRiskColor(profileSummary.totalAbsences, profileSummary.totalMaxAbsences, isDark)
-    }
-    val riskRedText = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
-    val amberWarningBase = if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
-    val amberWarningText = accessibleTextColor(amberWarningBase, isDark, surfaceColor)
-    val safeGreenText = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CampusRadius.CardShape,
-        color = surfaceColor,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Faltas do Semestre Atual · ${profileSummary.semester.replace('.', '/')}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() }
-            )
-
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(
-                        SpanStyle(
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontFeatureSettings = "tnum"
-                        )
+                if (isAllInProgressWithoutGrades) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        append("${profileSummary.totalAbsences}")
-                    }
-                    withStyle(
-                        SpanStyle(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
+                        Text(
+                            text = "Sem notas lançadas ainda",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontFeatureSettings = "tnum"
+                            modifier = Modifier.weight(1f)
                         )
-                    ) {
-                        append(" / ${profileSummary.totalMaxAbsences}")
-                    }
-                    withStyle(
-                        SpanStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        append(" faltas no semestre")
-                    }
-                }
-            )
-
-            LinearProgressIndicator(
-                progress = { absenceRatio },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(7.dp)
-                    .clip(CampusRadius.ChipShape),
-                color = overallBarColor,
-                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StatSummaryBox(
-                    value = "${profileSummary.totalCourses}",
-                    label = "Disciplinas",
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                StatSummaryBox(
-                    value = "${profileSummary.pendingAssessments}",
-                    label = "Prazos pendentes",
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                StatSummaryBox(
-                    value = "${profileSummary.completedAssessments}",
-                    label = "Prazos concluídos",
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-            }
-
-            if (hasCourseAtRisk) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CampusRadius.ControlShape,
-                    color = StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.10f),
-                    border = campusCardBorder()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.WarningAmber,
-                            contentDescription = null,
-                            tint = riskRedText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Alerta de risco: ${profileSummary.coursesAtRisk} disciplina(s) atingiu(ram) >= 75% do limite máximo de faltas.",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = riskRedText
-                        )
-                    }
-                }
-            } else if (coursesInAttention > 0) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CampusRadius.ControlShape,
-                    color = amberWarningBase.copy(alpha = if (isDark) 0.18f else 0.12f),
-                    border = campusCardBorder()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.WarningAmber,
-                            contentDescription = null,
-                            tint = amberWarningText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Atenção: $coursesInAttention disciplina(s) atingiu(ram) >= 50% do limite máximo de faltas.",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = amberWarningText
-                        )
-                    }
-                }
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CampusRadius.ControlShape,
-                    color = StatusAttendingGreen.copy(alpha = if (isDark) 0.16f else 0.10f)
-                ) {
-                    Text(
-                        text = "Frequência controlada: nenhuma disciplina está na faixa crítica (>= 50% do limite).",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = safeGreenText,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                    )
-                }
-            }
-
-            if (currentDisciplines.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "Progresso por disciplina",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    currentDisciplines.forEach { discipline ->
-                        val ratio = if (discipline.maxAbsences > 0) {
-                            (discipline.currentAbsences.toFloat() / discipline.maxAbsences.toFloat()).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        val riskLevel = semanticAbsenceRiskLevel(discipline.currentAbsences, discipline.maxAbsences)
-                        val riskColor = semanticAbsenceRiskColor(
-                            discipline.currentAbsences,
-                            discipline.maxAbsences,
-                            isDark
-                        )
-                        val riskLabel = semanticAbsenceRiskLabel(discipline.currentAbsences, discipline.maxAbsences)
-                        val deptColor = parseHexColor(discipline.colorHex)
-                        val deptBadgeTextColor = accessibleTextColor(deptColor, isDark, surfaceColor)
-
-                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (discipline.code.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = deptColor.copy(alpha = if (isDark) 0.22f else 0.14f)
-                                        ) {
-                                            Text(
-                                                text = discipline.code,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = deptBadgeTextColor,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = normalizedDisciplineNames[discipline.courseId] ?: discipline.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(CampusSpacing.Sm))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (riskLevel >= 1) {
-                                        Surface(
-                                            shape = CampusRadius.ChipShape,
-                                            color = riskColor.copy(alpha = 0.16f)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.WarningAmber,
-                                                    contentDescription = null,
-                                                    tint = riskColor,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = riskLabel,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = riskColor
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        text = "${discipline.currentAbsences}/${discipline.maxAbsences}",
-                                        style = MaterialTheme.typography.labelMedium.tabularNums(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (riskLevel >= 1) riskColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            LinearProgressIndicator(
-                                progress = { ratio },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(CampusRadius.ChipShape),
-                                color = riskColor,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FilledTonalButton(
+                            onClick = { summary.courses.firstOrNull()?.let(onSelectCourse) },
+                            modifier = Modifier.heightIn(min = minTouchTarget),
+                            shape = CampusRadius.ChipShape
+                        ) {
+                            Text(
+                                text = "Simular notas",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
+                } else {
+                    Text(
+                        text = "Toque em uma disciplina para editar ou simular nota e faltas",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                summary.courses.forEach { entry ->
+                    TranscriptCourseRow(
+                        entry = entry,
+                        isCreHidden = isCreHidden,
+                        onClick = { onSelectCourse(entry) }
+                    )
                 }
             }
         }

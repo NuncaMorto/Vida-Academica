@@ -32,7 +32,6 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SettingsAccessibility
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -285,11 +284,11 @@ internal fun ProfileSettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.Security,
                     iconTint = if (lockStatus.lockEnabled) StatusAttendingGreen else MaterialTheme.colorScheme.primary,
-                    title = "Segurança & Privacidade",
+                    title = "Segurança, Privacidade & Backup",
                     subtitle = if (lockStatus.lockEnabled) {
-                        "Bloqueio ativo · Dados protegidos no aparelho e cópia de segurança"
+                        "Bloqueio ativo · Backups locais e proteção de dados"
                     } else {
-                        "Bloqueio por senha/digital, proteção local e cópia de segurança"
+                        "Senha/digital, backups locais e proteção de dados"
                     },
                     onClick = { onSelectSection(SettingsSection.SECURITY) }
                 )
@@ -313,17 +312,6 @@ internal fun ProfileSettingsTab(
                     title = "Campus & Clima Online",
                     subtitle = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.weatherTempC} °C",
                     onClick = { onSelectSection(SettingsSection.CAMPUS_WEATHER) }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                )
-                SettingsMenuRow(
-                    icon = Icons.Outlined.Storage,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Backup e Armazenamento",
-                    subtitle = formatFriendlyExportFolderLabel(exportFolderLabel),
-                    onClick = { onSelectSection(SettingsSection.STORAGE_SHARE) }
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -357,14 +345,17 @@ internal fun ProfileSettingsTab(
                     )
                 }
 
-                SettingsSection.SECURITY -> {
+                SettingsSection.SECURITY,
+                SettingsSection.STORAGE_SHARE -> {
                     SecurityAndPrivacySubView(
                         repository = repository,
                         activeSemester = activeSemester,
                         themeController = themeController,
                         accessibilityController = accessibilityController,
                         onAppSecurityChanged = onAppSecurityChanged,
-                        onBackupRestored = onBackupRestored
+                        onBackupRestored = onBackupRestored,
+                        backupStatusMessage = backupStatusMessage,
+                        onExportLocalBackup = onExportLocalBackup
                     )
                 }
 
@@ -688,15 +679,6 @@ internal fun ProfileSettingsTab(
                         adminFeedbackIsError = adminFeedbackIsError
                     )
                 }
-
-                SettingsSection.STORAGE_SHARE -> {
-                    BackupAndStorageSubView(
-                        repository = repository,
-                        activeSemester = activeSemester,
-                        backupStatusMessage = backupStatusMessage,
-                        onExportLocalBackup = onExportLocalBackup
-                    )
-                }
             }
         }
     }
@@ -750,7 +732,7 @@ internal fun BackupAndStorageSubView(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Seus dados ficam salvos offline neste aparelho. Para backup criptografado por senha (.ufopbackup), acesse Segurança & Privacidade.",
+                        text = "Seus dados ficam salvos offline neste aparelho. Para backup criptografado por senha (.ufopbackup), acesse Segurança, Privacidade & Backup.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -790,7 +772,7 @@ internal fun BackupAndStorageSubView(
 }
 
 @Composable
-private fun ExportFolderSettingBlock(
+internal fun ExportFolderSettingBlock(
     repository: CampusCoreRepository
 ) {
     val context = LocalContext.current

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -197,6 +198,60 @@ private fun DynamicLegendChip(
     }
 }
 
+internal data class DynamicCourseA11yCopy(
+    val statusDescription: String,
+    val clickActionLabel: String
+)
+
+internal fun formatDynamicCourseWorkloadLabel(
+    workloadHours: Int,
+    isElective: Boolean
+): String = if (isElective) "${workloadHours}h · Eletiva" else "${workloadHours}h"
+
+internal fun shouldRelaxDynamicCardHeight(
+    fontScaleMultiplier: Float,
+    systemFontScale: Float
+): Boolean = maxOf(fontScaleMultiplier, systemFontScale) > 1.05f
+
+internal fun resolveDynamicCourseA11yCopy(
+    code: String,
+    status: DynamicCourseStatus,
+    isEnrolled: Boolean,
+    missingPrerequisitesText: String
+): DynamicCourseA11yCopy {
+    val cleanMissing = missingPrerequisitesText.trim()
+    return when {
+        status == DynamicCourseStatus.COMPLETED -> DynamicCourseA11yCopy(
+            statusDescription = "Concluída. Toque para desmarcar",
+            clickActionLabel = "Desmarcar $code"
+        )
+        isEnrolled && status == DynamicCourseStatus.LOCKED -> DynamicCourseA11yCopy(
+            statusDescription = if (cleanMissing.isNotEmpty()) {
+                "Cursando neste semestre, com pré-requisitos pendentes: $cleanMissing. Toque para ver pré-requisitos"
+            } else {
+                "Cursando neste semestre, bloqueada por pré-requisitos. Toque para ver pré-requisitos"
+            },
+            clickActionLabel = "Ver pré-requisitos de $code"
+        )
+        isEnrolled -> DynamicCourseA11yCopy(
+            statusDescription = "Cursando neste semestre. Toque para marcar como concluída",
+            clickActionLabel = "Marcar $code como concluída"
+        )
+        status == DynamicCourseStatus.AVAILABLE -> DynamicCourseA11yCopy(
+            statusDescription = "Disponível. Toque para marcar como concluída",
+            clickActionLabel = "Marcar $code como concluída"
+        )
+        else -> DynamicCourseA11yCopy(
+            statusDescription = if (cleanMissing.isNotEmpty()) {
+                "Bloqueada. Pré-requisitos pendentes: $cleanMissing"
+            } else {
+                "Bloqueada"
+            },
+            clickActionLabel = "Ver pré-requisitos de $code"
+        )
+    }
+}
+
 @Composable
 internal fun DynamicCourseCard(
     course: DynamicCourseNode,
@@ -215,26 +270,23 @@ internal fun DynamicCourseCard(
         isDark = isDark,
         highContrast = highContrast
     )
-    val statusDescription = when {
-        status == DynamicCourseStatus.COMPLETED -> "Concluída. Toque para desmarcar"
-        isEnrolled -> "Cursando neste semestre. Toque para marcar como concluída"
-        status == DynamicCourseStatus.AVAILABLE -> "Disponível. Toque para marcar como concluída"
-        else -> if (missingPrerequisitesText.isNotBlank()) "Bloqueada. Pré-requisitos pendentes: $missingPrerequisitesText" else "Bloqueada"
-    }
+    val a11yCopy = resolveDynamicCourseA11yCopy(
+        code = course.code,
+        status = status,
+        isEnrolled = isEnrolled,
+        missingPrerequisitesText = missingPrerequisitesText
+    )
     val electiveText = if (course.isElective) ", eletiva" else ""
     val a11yDescription =
-        "${course.code}, ${course.name}, ${course.workloadHours} horas, ${course.period}º período$electiveText. $statusDescription"
-    val clickActionLabel = when (status) {
-        DynamicCourseStatus.COMPLETED -> "Desmarcar ${course.code}"
-        DynamicCourseStatus.AVAILABLE -> "Marcar ${course.code} como concluída"
-        DynamicCourseStatus.LOCKED -> "Ver pré-requisitos de ${course.code}"
-    }
+        "${course.code}, ${course.name}, ${course.workloadHours} horas, ${course.period}º período$electiveText. ${a11yCopy.statusDescription}"
+    val clickActionLabel = a11yCopy.clickActionLabel
 
     val cardShape = RoundedCornerShape(14.dp)
-    val sizeModifier = if (fontScaleMultiplier > 1.05f) {
+    val systemFontScale = LocalDensity.current.fontScale
+    val sizeModifier = if (shouldRelaxDynamicCardHeight(fontScaleMultiplier, systemFontScale)) {
         Modifier
             .width(176.dp)
-            .heightIn(min = 76.dp)
+            .heightIn(min = 74.dp)
     } else {
         Modifier
             .width(176.dp)
@@ -304,7 +356,7 @@ internal fun DynamicCourseCard(
                         maxLines = 1,
                         softWrap = false
                     )
-                    if (status == DynamicCourseStatus.LOCKED && !isEnrolled) {
+                    if (status == DynamicCourseStatus.LOCKED) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
@@ -314,7 +366,7 @@ internal fun DynamicCourseCard(
                     }
                 }
                 Text(
-                    text = "${course.workloadHours}h",
+                    text = formatDynamicCourseWorkloadLabel(course.workloadHours, course.isElective),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -24,12 +24,6 @@ public struct DisciplineDetailSheetView: View {
     @State private var newAssessmentDueTime: String = "18:00"
 
     @State private var isAddingSlot: Bool = false
-    @State private var newSlotDayOfWeek: Int = 5
-    @State private var newSlotStartTime: String = "08:00"
-    @State private var newSlotEndTime: String = "09:40"
-    @State private var newSlotBuilding: String = ""
-    @State private var newSlotRoom: String = ""
-    @State private var newSlotShortLocation: String = ""
     @State private var slotConflictError: String?
 
     @State private var showSyllabusImporter: Bool = false
@@ -259,15 +253,9 @@ public struct DisciplineDetailSheetView: View {
                     highContrast: hc,
                     minTouch: minTouch,
                     isAddingSlot: $isAddingSlot,
-                    newSlotDayOfWeek: $newSlotDayOfWeek,
-                    newSlotStartTime: $newSlotStartTime,
-                    newSlotEndTime: $newSlotEndTime,
-                    newSlotBuilding: $newSlotBuilding,
-                    newSlotRoom: $newSlotRoom,
-                    newSlotShortLocation: $newSlotShortLocation,
                     slotConflictError: $slotConflictError,
-                    onSubmitSlot: {
-                        submitNewSlot(courseId: currentDetail.summary.id)
+                    onSubmitSlots: { entries in
+                        submitNewSlots(courseId: currentDetail.summary.id, entries: entries)
                     },
                     onDeleteSlot: { slotId in
                         deleteSlot(slotId)
@@ -393,7 +381,9 @@ public struct DisciplineDetailSheetView: View {
                 let added = activeStore?.applySyllabusImport(report, forCourseId: currentDetail.summary.id) ?? 0
                 syllabusWarningMessage = report.warningMessage
                 syllabusReportMessage = added > 0
-                    ? "Plano importado: \(added) avaliação(ões) adicionada(s) em Prazos e Atividades."
+                    ? (added == 1
+                        ? "Plano importado: 1 avaliação adicionada em Prazos e Atividades."
+                        : "Plano importado: \(added) avaliações adicionadas em Prazos e Atividades.")
                     : "Plano verificado sem novas datas/avaliações para adicionar."
             } catch {
                 syllabusErrorMessage = error.localizedDescription
@@ -401,30 +391,28 @@ public struct DisciplineDetailSheetView: View {
         }
     }
 
-    private func submitNewSlot(courseId: String) {
+    private func submitNewSlots(courseId: String, entries: [DisciplineSlotBatchEntry]) {
         slotConflictError = nil
-        let resolvedBuilding = isEadCourse ? "A distância (EAD)" : newSlotBuilding.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedRoom = isEadCourse ? "" : newSlotRoom.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedShort = isEadCourse
-            ? "EAD"
-            : (newSlotShortLocation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? (resolvedRoom.isEmpty ? resolvedBuilding : resolvedRoom)
-                : newSlotShortLocation.trimmingCharacters(in: .whitespacesAndNewlines))
+        let dayLabels = [1: "SEG", 2: "TER", 3: "QUA", 4: "QUI", 5: "SEX", 6: "SÁB"]
 
         if let activeStore {
             do {
-                _ = try activeStore.addScheduleSlot(
-                    courseId: courseId,
-                    dayOfWeek: newSlotDayOfWeek,
-                    startTime: newSlotStartTime,
-                    endTime: newSlotEndTime,
-                    building: resolvedBuilding,
-                    room: resolvedRoom,
-                    shortLocation: resolvedShort
-                )
+                for entry in entries {
+                    let resolvedShort = isEadCourse
+                        ? "EAD"
+                        : (entry.room.isEmpty ? entry.building : entry.room)
+                    _ = try activeStore.addScheduleSlot(
+                        courseId: courseId,
+                        dayOfWeek: entry.dayOfWeek,
+                        startTime: entry.startTime,
+                        endTime: entry.endTime,
+                        building: entry.building,
+                        room: entry.room,
+                        shortLocation: resolvedShort
+                    )
+                }
                 withAnimation(.snappy) {
                     isAddingSlot = false
-                    newSlotShortLocation = ""
                 }
             } catch {
                 withAnimation(.snappy) {
@@ -432,19 +420,23 @@ public struct DisciplineDetailSheetView: View {
                 }
             }
         } else {
-            let dayLabels = [1: "SEG", 2: "TER", 3: "QUA", 4: "QUI", 5: "SEX", 6: "SÁB"]
-            let slot = CourseScheduleSlotItem(
-                slotId: UUID().uuidString,
-                courseId: courseId,
-                dayOfWeek: newSlotDayOfWeek,
-                dayLabel: dayLabels[newSlotDayOfWeek] ?? "SEG",
-                startTime: newSlotStartTime,
-                endTime: newSlotEndTime,
-                building: resolvedBuilding,
-                room: resolvedRoom,
-                shortLocation: resolvedShort
-            )
-            localSlots.append(slot)
+            for entry in entries {
+                let resolvedShort = isEadCourse
+                    ? "EAD"
+                    : (entry.room.isEmpty ? entry.building : entry.room)
+                let slot = CourseScheduleSlotItem(
+                    slotId: UUID().uuidString,
+                    courseId: courseId,
+                    dayOfWeek: entry.dayOfWeek,
+                    dayLabel: dayLabels[entry.dayOfWeek] ?? "SEG",
+                    startTime: entry.startTime,
+                    endTime: entry.endTime,
+                    building: entry.building,
+                    room: entry.room,
+                    shortLocation: resolvedShort
+                )
+                localSlots.append(slot)
+            }
             withAnimation(.snappy) { isAddingSlot = false }
         }
     }

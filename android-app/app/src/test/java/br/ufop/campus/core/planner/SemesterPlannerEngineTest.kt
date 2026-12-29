@@ -595,4 +595,86 @@ class SemesterPlannerEngineTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun buildApplyToStudiesPreview_avoidsFalseDuplicateOnHyphenatedTitles_andSignaturesAreOrderIndependent() {
+        val repo = InMemoryCampusRepository()
+        val semester = "2026.2"
+        repo.createCourse(
+            semester = semester,
+            departmentId = "decom",
+            name = "Introdução - Parte I",
+            professor = "Prof. A",
+            workloadHours = 60
+        )
+
+        val hyphenOffering = PlannerOffering(
+            code = "BCC888",
+            name = "Projeto - Parte I",
+            department = "DECOM",
+            departmentName = "Computação",
+            modality = "PRESENCIAL",
+            hoursWeek = 4,
+            turmas = listOf(
+                PlannerTurma(
+                    id = "11",
+                    label = "11T",
+                    type = "T",
+                    professors = listOf("Prof. B"),
+                    building = "ICEB",
+                    rawSchedule = "SEG 15:20-17:00(T)",
+                    slots = UfopOfferingsCatalog.parseZeppelinScheduleString("SEG 15:20-17:00(T)")
+                )
+            )
+        )
+        val scenario = PlannerScenario(
+            id = "hyphen-test",
+            name = "Teste",
+            items = listOf(PlannerItem("BCC888", "11", PlannerItemStatus.PLANNED))
+        )
+        val preview = SemesterPlannerEngine.buildApplyToStudiesPreview(
+            scenario = scenario,
+            offerings = listOf(hyphenOffering),
+            existingDisciplines = repo.listDisciplines(semester, null)
+        )
+        assertEquals(1, preview.toAdd.size)
+        assertTrue(preview.skippedAlreadyEnrolledCodes.isEmpty())
+
+        // Assinaturas devem ser independentes da ordem dos itens
+        val sigA = SemesterPlannerEngine.combinationSignature(
+            listOf(
+                PlannerCombinationAssignment("CAT141", "11"),
+                PlannerCombinationAssignment("BCC342", "12")
+            )
+        )
+        val sigB = SemesterPlannerEngine.combinationSignature(
+            listOf(
+                PlannerCombinationAssignment("BCC342", "12"),
+                PlannerCombinationAssignment("CAT141", "11")
+            )
+        )
+        assertEquals(sigA, sigB)
+
+        val scen = PlannerScenario(
+            id = "order-test",
+            name = "Ordem",
+            items = listOf(
+                PlannerItem("CAT141", "11", PlannerItemStatus.PLANNED),
+                PlannerItem("BCC342", "12", PlannerItemStatus.ENROLLED)
+            )
+        )
+        assertEquals(sigB, SemesterPlannerEngine.scenarioSignature(scen))
+        assertEquals(
+            0,
+            SemesterPlannerEngine.currentCombinationIndex(
+                scen,
+                listOf(
+                    listOf(
+                        PlannerCombinationAssignment("BCC342", "12"),
+                        PlannerCombinationAssignment("CAT141", "11")
+                    )
+                )
+            )
+        )
+    }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.core.ffi.extractDepartmentAcronym
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.parseHexColor
 
@@ -164,31 +165,23 @@ internal fun buildShortLocationPreview(building: String, room: String): String {
 @Composable
 internal fun DepartmentSelectorCard(
     selectedDepartment: DepartmentColorOption,
-    totalDepartments: Int,
+    @Suppress("UNUSED_PARAMETER") totalDepartments: Int,
     accentColor: Color,
     accessibleAccent: Color,
     minTouchTarget: Dp,
     onOpenPicker: () -> Unit
 ) {
-    // Seletor Material 3 Expressive para os 48 Departamentos Oficiais da UFOP
+    val departmentAcronym = remember(selectedDepartment.id, selectedDepartment.name) {
+        extractDepartmentAcronym(selectedDepartment.name)
+            .ifBlank { selectedDepartment.id.trim().uppercase() }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Departamento",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "$totalDepartments departamentos disponíveis",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = "Departamento",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         Surface(
             onClick = onOpenPicker,
@@ -213,25 +206,18 @@ internal fun DepartmentSelectorCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
+                            .size(14.dp)
                             .clip(CircleShape)
                             .background(accentColor)
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = selectedDepartment.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Toque para pesquisar entre $totalDepartments departamentos",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = departmentAcronym,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))

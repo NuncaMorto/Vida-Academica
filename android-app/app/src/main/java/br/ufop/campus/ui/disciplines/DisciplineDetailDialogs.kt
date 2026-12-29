@@ -482,7 +482,7 @@ internal fun DisciplineDeleteCourseSection(
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StatusAbsentRed,
-                            contentColor = Color.White
+                            contentColor = accessibleContentColorOn(StatusAbsentRed)
                         )
                     ) {
                         Text("Confirmar remoção")

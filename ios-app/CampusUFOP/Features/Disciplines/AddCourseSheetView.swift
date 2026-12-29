@@ -34,12 +34,12 @@ public struct AddCourseSheetView: View {
     @State private var inlineErrorMessage: String?
 
     private let departmentOptions: [(id: String, label: String, defaultColor: DepartmentColorKey)] = [
-        ("math", "Matemática", .mathBlue),
-        ("comp", "Computação", .compPurple),
-        ("phys", "Física", .physicsAmber)
+        ("math", "DEMAT", .mathBlue),
+        ("comp", "DECOM", .compPurple),
+        ("phys", "DEFIS", .physicsAmber)
     ]
 
-    private let workloadOptions: [Int] = [30, 60, 90]
+    private let workloadOptions: [Int] = [30, 45, 60, 75, 90]
 
     private let weekdayOptions: [(day: Int, label: String)] = [
         (1, "SEG"), (2, "TER"), (3, "QUA"), (4, "QUI"), (5, "SEX"), (6, "SÁB")
@@ -92,10 +92,6 @@ public struct AddCourseSheetView: View {
 
     private var hc: Bool {
         appearance?.accessibility.highContrastMode ?? false
-    }
-
-    private var previewMaxAbsences: Int {
-        CampusStore.calculateMaxAbsences(workloadHours: workloadHours)
     }
 
     public var body: some View {
@@ -245,10 +241,6 @@ public struct AddCourseSheetView: View {
                     .buttonStyle(.plain)
                 }
             }
-
-            Text("Limite de 25%: até \(previewMaxAbsences) faltas.")
-                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
         }
     }
 

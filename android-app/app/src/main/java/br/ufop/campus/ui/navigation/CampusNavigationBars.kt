@@ -535,7 +535,7 @@ private fun PrimaryNavTabItem(
                 } else {
                     Icon(
                         imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                        contentDescription = tab.label,
+                        contentDescription = null,
                         tint = itemColor,
                         modifier = Modifier
                             .size(21.dp)
@@ -552,9 +552,9 @@ private fun PrimaryNavTabItem(
 
             Text(
                 text = tab.label,
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
-                letterSpacing = (-0.3).sp,
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+                letterSpacing = (-0.25).sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = itemColor,
                 maxLines = 1,

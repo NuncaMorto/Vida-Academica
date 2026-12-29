@@ -298,7 +298,6 @@ public struct AddAssessmentSheetView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                     syllabusImportCard(
-                        semesterLabel: semesterLabel,
                         accentObj: accentObj,
                         accent: accent,
                         hc: hc,
@@ -324,18 +323,41 @@ public struct AddAssessmentSheetView: View {
                             .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
-                        CampusFilterBar {
+                        let selectedDisc = disciplines.first(where: { $0.id == selectedCourseId }) ?? disciplines.first
+                        Menu {
                             ForEach(disciplines) { disc in
-                                let dColor = CampusTheme.departmentColor(for: disc.colorKey)
-                                CampusFilterChip(
-                                    title: disc.name,
-                                    isSelected: selectedCourseId == disc.id,
-                                    accentColor: dColor
-                                ) {
+                                Button {
                                     selectedCourseId = disc.id
+                                } label: {
+                                    if selectedCourseId == disc.id {
+                                        Label("\(disc.code) · \(disc.name)", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(disc.code) · \(disc.name)")
+                                    }
                                 }
                             }
+                        } label: {
+                            HStack(spacing: CampusSpacing.sm) {
+                                if let selectedDisc {
+                                    Circle()
+                                        .fill(CampusTheme.departmentColor(for: selectedDisc.colorKey))
+                                        .frame(width: 8, height: 8)
+                                }
+                                Text(selectedDisc.map { "\($0.code) · \($0.name)" } ?? "Selecionar disciplina")
+                                    .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                    .lineLimit(1)
+                                Spacer(minLength: CampusSpacing.sm)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
+                            .padding(.horizontal, CampusSpacing.md)
+                            .padding(.vertical, CampusSpacing.sm + 4)
+                            .liquidGlassCard(cornerRadius: CampusRadius.control - 2, highContrast: hc)
                         }
+                        .minimumTouchTarget(minTouch)
+                        .accessibilityLabel("Disciplina: \(selectedDisc?.name ?? "nenhuma selecionada")")
                     }
 
                     Picker("Categoria", selection: $selectedKind) {
@@ -386,7 +408,6 @@ public struct AddAssessmentSheetView: View {
     }
 
     private func syllabusImportCard(
-        semesterLabel: String,
         accentObj: CampusAccentColor,
         accent: Color,
         hc: Bool,
@@ -406,21 +427,16 @@ public struct AddAssessmentSheetView: View {
                         .font(CampusTheme.iconFont(size: 18, weight: .bold))
                         .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: accentObj))
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Importar Plano de Ensino (PDF)")
-                            .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        Text("Identifica automaticamente sua disciplina de \(semesterLabel)")
-                            .font(CampusTheme.font(size: 12, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    }
+                    Text("Importar Plano de Ensino")
+                        .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                     Spacer(minLength: CampusSpacing.xs)
 
                     Button {
                         showSyllabusPicker = true
                     } label: {
-                        Text("Importar PDF")
+                        Text("Importar")
                             .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
                             .foregroundStyle(accentObj.onPrimary(for: colorScheme))
                             .padding(.horizontal, CampusSpacing.md + 2)
@@ -467,7 +483,10 @@ public struct AddAssessmentSheetView: View {
                 let courseName = report.matchedCourseTitle ?? "disciplina identificada"
                 var bannerParts: [String] = []
                 if importedCount > 0 {
-                    bannerParts.append("\(importedCount) avaliação(ões) importada(s) do Plano de Ensino de \(courseName).")
+                    let countLabel = importedCount == 1
+                        ? "1 avaliação importada"
+                        : "\(importedCount) avaliações importadas"
+                    bannerParts.append("\(countLabel) do Plano de Ensino de \(courseName).")
                 } else {
                     bannerParts.append("Plano de Ensino de \(courseName) analisado (nenhuma nova data pendente).")
                 }

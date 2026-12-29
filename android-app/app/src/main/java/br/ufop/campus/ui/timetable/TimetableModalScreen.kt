@@ -4,7 +4,17 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,18 +27,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,7 +56,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +115,8 @@ fun TimetableModalScreen(
     initialFriendId: String? = null,
     onInitialFriendConsumed: () -> Unit = {},
     shareTriggerNonce: Int = 0,
-    onShareTriggerConsumed: () -> Unit = {}
+    onShareTriggerConsumed: () -> Unit = {},
+    onDisplayedHeaderChanged: ((TimetableDisplayedHeaderState) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isDark = LocalCampusThemeController.current.isDark
@@ -219,20 +240,30 @@ fun TimetableModalScreen(
     val displayDays = remember(timetable.rows, showFullDayGrid) {
         resolveDisplayedWeekDays(timetable.rows, showFullDayGrid)
     }
+    LaunchedEffect(timetable.semester, displayDays.size, activeFriend?.friendName) {
+        onDisplayedHeaderChanged?.invoke(
+            TimetableDisplayedHeaderState(
+                semester = timetable.semester.ifBlank { effectiveSemester },
+                daysCount = displayDays.size,
+                friendName = activeFriend?.friendName
+            )
+        )
+    }
     val displayRows = remember(timetable.rows, displayDays, showFullDayGrid) {
         buildDisplayedTimetableRows(timetable.rows, displayDays, showFullDayGrid)
     }
+    val fitAllDaysInWidth = isLandscape || displayDays.size <= 5
     var isAfternoonGapExpanded by rememberSaveable(effectiveSemester, selectedFriendId) {
         mutableStateOf(false)
     }
-    val hasCollapsibleGap = remember(displayRows, showFullDayGrid) {
-        !showFullDayGrid && buildTimetableGridBands(displayRows, collapseEmptyGaps = true)
+    val hasCollapsibleGap = remember(displayRows, showFullDayGrid, fitAllDaysInWidth) {
+        fitAllDaysInWidth && !showFullDayGrid && buildTimetableGridBands(displayRows, collapseEmptyGaps = true)
             .any { it is TimetableGridBand.CollapsedEmptyGap }
     }
-    val displayBands = remember(displayRows, showFullDayGrid, isAfternoonGapExpanded) {
+    val displayBands = remember(displayRows, showFullDayGrid, isAfternoonGapExpanded, fitAllDaysInWidth) {
         buildTimetableGridBands(
             displayRows = displayRows,
-            collapseEmptyGaps = !showFullDayGrid && !isAfternoonGapExpanded
+            collapseEmptyGaps = fitAllDaysInWidth && !showFullDayGrid && !isAfternoonGapExpanded
         )
     }
 
@@ -244,28 +275,39 @@ fun TimetableModalScreen(
     val friendPendingRemoval: FriendScheduleInfo? = remember(friendPendingRemovalId, friendSchedules) {
         friendPendingRemovalId?.let { id -> friendSchedules.find { it.id == id } }
     }
-    val defaultInspectedCell = remember(displayRows, displayDays, mutationVersion, activeFriend) {
-        var firstDetail: SelectedTimetableCellDetail? = null
-        outer@ for (row in displayRows) {
-            for ((dayNum, _) in displayDays) {
-                val cell = row.cellsByDay[dayNum]
-                if (cell != null) {
-                    firstDetail = resolveSelectedTimetableCellDetail(
-                        repository = repository,
-                        activeFriend = activeFriend,
-                        cell = cell,
-                        dayOfWeek = dayNum,
-                        startTime = row.startTime,
-                        endTime = row.endTime
-                    )
-                    break@outer
-                }
-            }
-        }
-        firstDetail
+    var selectedCellKey by rememberSaveable(effectiveSemester, selectedFriendId) {
+        mutableStateOf<String?>(null)
     }
-    var inspectedCellDetail by remember(effectiveSemester, selectedFriendId, mutationVersion) {
-        mutableStateOf(defaultInspectedCell)
+    val inspectedCellDetail = remember(displayRows, displayDays, selectedCellKey, mutationVersion, activeFriend) {
+        findSelectedTimetableCellDetail(
+            repository = repository,
+            activeFriend = activeFriend,
+            displayRows = displayRows,
+            displayDays = displayDays,
+            preferredSelectionKey = selectedCellKey,
+            fallbackToFirst = true
+        )
+    }
+    var friendCellDetailDialogKey by rememberSaveable(effectiveSemester, selectedFriendId) {
+        mutableStateOf<String?>(null)
+    }
+    val activeFriendCellDetailDialog = remember(
+        friendCellDetailDialogKey,
+        displayRows,
+        displayDays,
+        mutationVersion,
+        activeFriend
+    ) {
+        friendCellDetailDialogKey?.let { key ->
+            findSelectedTimetableCellDetail(
+                repository = repository,
+                activeFriend = activeFriend,
+                displayRows = displayRows,
+                displayDays = displayDays,
+                preferredSelectionKey = key,
+                fallbackToFirst = false
+            )
+        }
     }
     var activeCourseDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     val activeCourseDetail = remember(activeCourseDetailId, mutationVersion) {
@@ -273,7 +315,21 @@ fun TimetableModalScreen(
             runCatching { repository.getDisciplineDetail(id) }.getOrNull()
         }
     }
-    var pendingExportJson by remember { mutableStateOf("") }
+    val shouldExportFreshBundle = showShareDialog || activeQrSheetTab != null
+    val freshExportBundleJson by produceState(
+        initialValue = "",
+        key1 = shouldExportFreshBundle,
+        key2 = effectiveSemester,
+        key3 = mutationVersion
+    ) {
+        value = if (shouldExportFreshBundle) {
+            withContext(Dispatchers.IO) {
+                repository.exportMyGradeBundleJson(effectiveSemester)
+            }
+        } else {
+            ""
+        }
+    }
     var pendingSuggestedFilename by remember { mutableStateOf("grade_ufop.ufopgrade") }
     var feedbackBannerMessage by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
@@ -328,15 +384,8 @@ fun TimetableModalScreen(
     val handleStartShareGrade: () -> Unit = {
         val rawName = studentProfile.fullName.ifBlank { "estudante_ufop" }
         val sanitizedName = sanitizeFilenameToken(rawName)
-        val suggestedFilename = "grade_${sanitizedName}.ufopgrade"
-        pendingSuggestedFilename = suggestedFilename
-        coroutineScope.launch {
-            val bundleJson = withContext(Dispatchers.IO) {
-                repository.exportMyGradeBundleJson(effectiveSemester)
-            }
-            pendingExportJson = bundleJson
-            showShareDialog = true
-        }
+        pendingSuggestedFilename = "grade_${sanitizedName}.ufopgrade"
+        showShareDialog = true
     }
 
     LaunchedEffect(shareTriggerNonce) {
@@ -356,7 +405,20 @@ fun TimetableModalScreen(
     val selectedGradeLabel = activeFriend?.let { "Grade · ${it.friendName}" } ?: "Minha grade"
     val verticalScrollState = rememberScrollState()
     val horizontalGridScrollState = rememberScrollState()
-    var inspectorCardOffsetPx by remember { mutableIntStateOf(0) }
+    var inspectorCardBottomPx by remember { mutableIntStateOf(0) }
+    var scrollViewportHeightPx by remember { mutableIntStateOf(0) }
+    val showScrollMoreIndicator by remember(inspectedCellDetail != null) {
+        derivedStateOf {
+            if (!verticalScrollState.canScrollForward) return@derivedStateOf false
+            if (inspectedCellDetail != null) {
+                inspectorCardBottomPx > 0 &&
+                    scrollViewportHeightPx > 0 &&
+                    inspectorCardBottomPx > (verticalScrollState.value + scrollViewportHeightPx - 12)
+            } else {
+                verticalScrollState.maxValue > 64
+            }
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -393,38 +455,15 @@ fun TimetableModalScreen(
                         largeTouchTargets = a11y.largeTouchTargets,
                         minTouchTarget = minTouchTarget,
                         toolbarVisualHeight = toolbarVisualHeight,
-                        isLandscape = isLandscape,
-                        isReducedMode = isReducedMode,
                         showFullDayGrid = showFullDayGrid,
                         onSelectMyGrade = { selectedFriendId = null },
                         onSelectFriend = { friendId -> selectedFriendId = friendId },
                         onRequestRemoveFriend = { friend -> friendPendingRemovalId = friend.id },
-                        onImportFile = {
-                            openUfopGradeLauncher.launch(
-                                arrayOf("*/*", "application/json", "application/octet-stream")
-                            )
-                        },
-                        onOpenImportTextDialog = { showImportFriendDialog = true },
-                        onOpenQrScanner = { activeQrSheetTab = GradeQrTab.SCAN_QR },
                         onSelectSemester = { semesterOption ->
                             selectedSemester = semesterOption
                             selectedFriendId = null
                         },
                         onShareGrade = handleStartShareGrade,
-                        onToggleLandscape = {
-                            val nextLandscape = !isLandscape
-                            isLandscape = nextLandscape
-                            CampusRepositoryHolder.saveTimetableLandscapeForContext(
-                                context = context,
-                                isEmbedded = isEmbedded,
-                                isLandscape = nextLandscape
-                            )
-                        },
-                        onToggleReducedMode = {
-                            val nextReduced = !isReducedMode
-                            isReducedMode = nextReduced
-                            CampusRepositoryHolder.saveTimetableReducedMode(context, nextReduced)
-                        },
                         onToggleFullDayGrid = {
                             val nextFullDay = !showFullDayGrid
                             showFullDayGrid = nextFullDay
@@ -433,37 +472,30 @@ fun TimetableModalScreen(
                         onDismiss = handleDismiss,
                         isEmbedded = false
                     )
-                } else if (activeFriend != null) {
-                    Surface(
-                        onClick = { selectedFriendId = null },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                        border = campusCardBorder()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Grade de ${activeFriend.friendName}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "Voltar para minha grade",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                } else {
+                    TimetableEmbeddedControlsRow(
+                        effectiveSemester = effectiveSemester,
+                        activeFriend = activeFriend,
+                        studentProfile = studentProfile,
+                        friendSchedules = friendSchedules,
+                        availableSemesters = availableSemesters,
+                        selectedGradeLabel = selectedGradeLabel,
+                        isDark = isDark,
+                        toolbarVisualHeight = toolbarVisualHeight,
+                        showFullDayGrid = showFullDayGrid,
+                        onSelectMyGrade = { selectedFriendId = null },
+                        onSelectFriend = { friendId -> selectedFriendId = friendId },
+                        onRequestRemoveFriend = { friend -> friendPendingRemovalId = friend.id },
+                        onSelectSemester = { semesterOption ->
+                            selectedSemester = semesterOption
+                            selectedFriendId = null
+                        },
+                        onToggleFullDayGrid = {
+                            val nextFullDay = !showFullDayGrid
+                            showFullDayGrid = nextFullDay
+                            CampusRepositoryHolder.saveTimetableFullDayGrid(context, nextFullDay)
                         }
-                    }
+                    )
                 }
 
                 if (showShareDialog) {
@@ -473,9 +505,7 @@ fun TimetableModalScreen(
                         courseTitle = studentProfile.courseName,
                         coursesCount = myCoursesCount,
                         weeklySlotsCount = myWeeklySlotsCount,
-                        friendSchedules = friendSchedules,
-                        activeFriendId = selectedFriendId,
-                        pendingExportJson = pendingExportJson,
+                        pendingExportJson = freshExportBundleJson,
                         pendingSuggestedFilename = pendingSuggestedFilename,
                         minTouchTarget = minTouchTarget,
                         coroutineScope = coroutineScope,
@@ -488,29 +518,16 @@ fun TimetableModalScreen(
                                 arrayOf("*/*", "application/json", "application/octet-stream")
                             )
                         },
-                        onOpenImportTextDialog = { showImportFriendDialog = true },
-                        onSelectFriend = { friendId -> selectedFriendId = friendId }
+                        onOpenImportTextDialog = { showImportFriendDialog = true }
                     )
                 }
 
                 activeQrSheetTab?.let { initialTab ->
-                    val bundleJsonForQr by produceState(
-                        initialValue = pendingExportJson,
-                        key1 = pendingExportJson,
-                        key2 = effectiveSemester,
-                        key3 = mutationVersion
-                    ) {
-                        value = pendingExportJson.ifBlank {
-                            withContext(Dispatchers.IO) {
-                                repository.exportMyGradeBundleJson(effectiveSemester)
-                            }
-                        }
-                    }
                     GradeQrCodeSheet(
                         studentName = studentProfile.fullName,
                         semester = effectiveSemester,
                         coursesCount = myCoursesCount,
-                        bundleJson = bundleJsonForQr,
+                        bundleJson = freshExportBundleJson,
                         minTouchTarget = minTouchTarget,
                         initialTab = initialTab,
                         onQrScanned = { rawQr ->
@@ -602,46 +619,62 @@ fun TimetableModalScreen(
                             }
                         },
                         onToggleAssessmentCompleted = { assessmentId, completed ->
-                            runCatching {
-                                repository.toggleAssessmentCompleted(
-                                    assessmentId = assessmentId,
-                                    completed = completed
-                                )
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.toggleAssessmentCompleted(
+                                        assessmentId = assessmentId,
+                                        completed = completed
+                                    )
+                                }
                             }
                         },
                         onCreateAssessment = { title, kind, dueDate, dueTime ->
-                            runCatching {
-                                repository.createAssessment(
-                                    courseId = detailCourseId,
-                                    title = title,
-                                    kind = kind,
-                                    dueDate = dueDate,
-                                    dueTime = dueTime
-                                )
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.createAssessment(
+                                        courseId = detailCourseId,
+                                        title = title,
+                                        kind = kind,
+                                        dueDate = dueDate,
+                                        dueTime = dueTime
+                                    )
+                                }
                             }
                         },
                         onDeleteAssessment = { assessmentId ->
-                            repository.deleteAssessment(assessmentId)
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.deleteAssessment(assessmentId)
+                                }
+                            }
                         },
                         onUpdateCourseDetails = { name, professor, departmentId, workloadHours ->
-                            repository.updateCourse(
-                                courseId = detailCourseId,
-                                name = name,
-                                professor = professor,
-                                departmentId = departmentId,
-                                workloadHours = workloadHours
-                            )
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.updateCourse(
+                                        courseId = detailCourseId,
+                                        name = name,
+                                        professor = professor,
+                                        departmentId = departmentId,
+                                        workloadHours = workloadHours
+                                    )
+                                }
+                            }
                         },
                         onUpdateAssessment = { assessmentId, courseId, title, kind, dueDate, dueTime, completed ->
-                            repository.updateAssessment(
-                                assessmentId = assessmentId,
-                                courseId = courseId,
-                                title = title,
-                                kind = kind,
-                                dueDate = dueDate,
-                                dueTime = dueTime,
-                                completed = completed
-                            )
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                runCatching {
+                                    repository.updateAssessment(
+                                        assessmentId = assessmentId,
+                                        courseId = courseId,
+                                        title = title,
+                                        kind = kind,
+                                        dueDate = dueDate,
+                                        dueTime = dueTime,
+                                        completed = completed
+                                    )
+                                }
+                            }
                         },
                         onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
                             { request ->
@@ -653,125 +686,195 @@ fun TimetableModalScreen(
                     )
                 }
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(verticalScrollState)
-                ) {
-                    feedbackBannerMessage?.let { message ->
-                        TimetableFeedbackBanner(
-                            message = message,
-                            onDismiss = { feedbackBannerMessage = null }
-                        )
-                    }
-
-                    TimetableWeeklyGrid(
-                        displayDays = displayDays,
-                        displayBands = displayBands,
-                        isReducedMode = isReducedMode,
-                        largeTouchTargets = a11y.largeTouchTargets,
-                        isLandscape = isLandscape,
+                activeFriendCellDetailDialog?.let { friendCellDetail ->
+                    TimetableCellDetailDialog(
+                        detailInfo = friendCellDetail,
                         isDark = isDark,
-                        horizontalGridScrollState = horizontalGridScrollState,
-                        selectedCellKey = inspectedCellDetail?.selectionKey,
-                        hasExpandableGap = hasCollapsibleGap,
-                        isGapExpanded = isAfternoonGapExpanded,
-                        onToggleGapExpanded = { isAfternoonGapExpanded = !isAfternoonGapExpanded },
-                        onCellClick = { cell, dayOfWeek, startTime, endTime ->
-                            val resolved = resolveSelectedTimetableCellDetail(
-                                repository = repository,
-                                activeFriend = activeFriend,
-                                cell = cell,
-                                dayOfWeek = dayOfWeek,
-                                startTime = startTime,
-                                endTime = endTime
-                            )
-                            if (inspectedCellDetail?.selectionKey == resolved.selectionKey) {
-                                if (activeFriend == null && resolved.cell.courseId.isNotBlank()) {
-                                    activeCourseDetailId = resolved.cell.courseId
-                                }
-                            } else {
-                                inspectedCellDetail = resolved
+                        minTouchTarget = minTouchTarget,
+                        onDismiss = { friendCellDetailDialogKey = null },
+                        onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
+                            { request ->
+                                friendCellDetailDialogKey = null
+                                handleDismiss()
+                                openInMap(request)
                             }
                         }
                     )
+                }
 
-                    inspectedCellDetail?.let { activeInspection ->
-                        val canOpenCourseDetail = activeFriend == null &&
-                            activeInspection.cell.courseId.isNotBlank()
-                        Spacer(modifier = Modifier.height(10.dp))
-                        TimetableSelectedBelowHintPill(
-                            courseCode = activeInspection.cell.code,
-                            isDark = isDark,
-                            minTouchTarget = minTouchTarget,
-                            onClick = {
-                                coroutineScope.launch {
-                                    val target = if (inspectorCardOffsetPx > 0) {
-                                        (inspectorCardOffsetPx - 16).coerceIn(0, verticalScrollState.maxValue)
-                                    } else {
-                                        verticalScrollState.maxValue
-                                    }
-                                    verticalScrollState.animateScrollTo(target)
-                                }
-                            },
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { coords ->
-                                    inspectorCardOffsetPx = coords.positionInParent().y.roundToInt()
-                                }
-                        ) {
-                            SelectedTimetableInspectorCard(
-                                detailInfo = activeInspection,
-                                isDark = isDark,
-                                minTouchTarget = minTouchTarget,
-                                canOpenCourse = canOpenCourseDetail,
-                                onOpenDetailsDialog = {
-                                    if (canOpenCourseDetail) {
-                                        activeCourseDetailId = activeInspection.cell.courseId
-                                    }
-                                },
-                                onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
-                                    { request ->
-                                        handleDismiss()
-                                        openInMap(request)
-                                    }
-                                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .onSizeChanged { scrollViewportHeightPx = it.height }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(verticalScrollState)
+                    ) {
+                        feedbackBannerMessage?.let { message ->
+                            TimetableFeedbackBanner(
+                                message = message,
+                                onDismiss = { feedbackBannerMessage = null }
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(if (isReducedMode) 10.dp else 14.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    TimetableDepartmentLegend(
-                        legend = timetable.legend,
-                        semester = timetable.semester,
-                        isReducedMode = isReducedMode
-                    )
-
-                    // Card inferior do amigo ao rolar a grade para baixo (Foto circular + Nome + Curso)
-                    if (activeFriend != null) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        FriendScheduleFooterCard(
-                            friend = activeFriend,
-                            semester = timetable.semester,
-                            minTouchTarget = minTouchTarget,
-                            onBackToMyGrade = { selectedFriendId = null }
+                        TimetableWeeklyGrid(
+                            displayDays = displayDays,
+                            displayBands = displayBands,
+                            isReducedMode = isReducedMode,
+                            largeTouchTargets = a11y.largeTouchTargets,
+                            isLandscape = isLandscape,
+                            isDark = isDark,
+                            horizontalGridScrollState = horizontalGridScrollState,
+                            selectedCellKey = inspectedCellDetail?.selectionKey,
+                            hasExpandableGap = hasCollapsibleGap,
+                            isGapExpanded = isAfternoonGapExpanded,
+                            onToggleGapExpanded = { isAfternoonGapExpanded = !isAfternoonGapExpanded },
+                            onCellClick = { cell, dayOfWeek, startTime, _ ->
+                                val tappedKey = buildTimetableCellSelectionKey(
+                                    dayOfWeek = dayOfWeek,
+                                    rowStartTime = startTime,
+                                    cell = cell
+                                )
+                                if (inspectedCellDetail?.selectionKey == tappedKey) {
+                                    if (activeFriend == null && cell.courseId.isNotBlank()) {
+                                        activeCourseDetailId = cell.courseId
+                                    } else {
+                                        friendCellDetailDialogKey = tappedKey
+                                    }
+                                } else {
+                                    selectedCellKey = tappedKey
+                                }
+                            }
                         )
+
+                        inspectedCellDetail?.let { activeInspection ->
+                            val canOpenOwnCourse = activeFriend == null &&
+                                activeInspection.cell.courseId.isNotBlank()
+                            val canOpenDetails = canOpenOwnCourse || activeFriend != null
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { coords ->
+                                        inspectorCardBottomPx =
+                                            (coords.positionInParent().y + coords.size.height).roundToInt()
+                                    }
+                            ) {
+                                SelectedTimetableInspectorCard(
+                                    detailInfo = activeInspection,
+                                    isDark = isDark,
+                                    minTouchTarget = minTouchTarget,
+                                    canOpenCourse = canOpenDetails,
+                                    actionLabel = if (canOpenOwnCourse) "Abrir matéria" else "Ver detalhes",
+                                    onOpenDetailsDialog = {
+                                        if (canOpenOwnCourse) {
+                                            activeCourseDetailId = activeInspection.cell.courseId
+                                        } else if (activeFriend != null) {
+                                            friendCellDetailDialogKey = activeInspection.selectionKey
+                                        }
+                                    },
+                                    onOpenLocationInMap = onOpenLocationInMap?.let { openInMap ->
+                                        { request ->
+                                            handleDismiss()
+                                            openInMap(request)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(if (isReducedMode) 10.dp else 14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        TimetableDepartmentLegend(
+                            legend = timetable.legend,
+                            semester = timetable.semester,
+                            isReducedMode = isReducedMode
+                        )
+
+                        // Card inferior do amigo ao rolar a grade para baixo (Foto circular + Nome + Curso)
+                        if (activeFriend != null) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            FriendScheduleFooterCard(
+                                friend = activeFriend,
+                                semester = timetable.semester,
+                                minTouchTarget = minTouchTarget,
+                                onBackToMyGrade = { selectedFriendId = null }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(if (isEmbedded) adaptive.bottomContentPaddingDp.dp else 24.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(if (isEmbedded) (adaptive.bottomContentPaddingDp + 48).dp else 24.dp))
-                    if (isEmbedded) {
-                        Spacer(modifier = Modifier.navigationBarsPadding())
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showScrollMoreIndicator,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                    ) {
+                        TimetableScrollMoreIndicator(
+                            reduceMotion = a11y.reduceMotion,
+                            bottomPadding = if (isEmbedded) 6.dp else 8.dp
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TimetableScrollMoreIndicator(
+    reduceMotion: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp
+) {
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val bobOffsetY = if (reduceMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "timetable_scroll_hint")
+        val value by transition.animateFloat(
+            initialValue = -3f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "timetable_scroll_hint_y"
+        )
+        value
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        backgroundColor.copy(alpha = 0.86f),
+                        backgroundColor
+                    )
+                )
+            )
+            .padding(bottom = bottomPadding),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer { translationY = bobOffsetY }
+        )
     }
 }
 
@@ -806,10 +909,11 @@ private fun TimetableFeedbackBanner(
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "✕",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Fechar aviso",
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

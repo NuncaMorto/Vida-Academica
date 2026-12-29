@@ -66,6 +66,7 @@ import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,7 @@ internal fun CrashReportDialog(
     val scope = rememberCoroutineScope()
     val a11y = LocalCampusAccessibility.current.settings
     val minTouch = if (a11y.largeTouchTargets) 56.dp else 48.dp
+    val accentText = campusAccentTextColor()
 
     var userNotes by rememberSaveable(report.id) { mutableStateOf("") }
     var senderName by rememberSaveable(report.id) { mutableStateOf("") }
@@ -217,7 +219,7 @@ internal fun CrashReportDialog(
                             Icon(
                                 imageVector = Icons.Outlined.Shield,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = accentText,
                                 modifier = Modifier
                                     .padding(top = 2.dp)
                                     .size(18.dp)
@@ -345,7 +347,7 @@ internal fun CrashReportDialog(
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = accentText,
                                 modifier = Modifier.weight(1f)
                             )
                             Icon(
@@ -355,7 +357,7 @@ internal fun CrashReportDialog(
                                     Icons.Outlined.ExpandMore
                                 },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = accentText
                             )
                         }
                     }

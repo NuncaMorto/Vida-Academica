@@ -16,6 +16,7 @@ internal struct TimetableCellDetailSheet: View {
     var body: some View {
         let accent = appearance?.accentColor ?? .green
         let hc = appearance?.accessibility.highContrastMode ?? false
+        let minTouch = appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
         let deptColor = CampusTheme.departmentColor(for: cell.colorKey)
         let detail = store.getDisciplineDetail(disciplineId: cell.disciplineId)
         let isEad = store.isCourseEad(cell.disciplineId)
@@ -34,16 +35,26 @@ internal struct TimetableCellDetailSheet: View {
         ZStack {
             LiquidGlassBackdrop(accent: accent, highContrast: hc)
 
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(detail?.summary.code ?? cell.weekdayShort)
-                        .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(CampusTheme.departmentSoftTint(for: cell.colorKey, scheme: colorScheme)))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text((detail?.summary.code ?? cell.weekdayShort).uppercased())
+                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                            .tracking(0.8)
+                            .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
 
-                    Spacer()
+                        Text(detail?.summary.name ?? cell.disciplineShortName)
+                            .font(CampusTheme.font(size: 20, weight: .bold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(2)
+
+                        Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
+                            .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .padding(.top, 2)
+                    }
+
+                    Spacer(minLength: 4)
 
                     Button {
                         onClose()
@@ -54,58 +65,59 @@ internal struct TimetableCellDetailSheet: View {
                             .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
                     }
                     .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Fechar")
                 }
 
-                Text(detail?.summary.name ?? cell.disciplineShortName)
-                    .font(CampusTheme.font(size: 23, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "mappin.and.ellipse")
+                                .font(CampusTheme.font(size: 14, weight: .medium))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(2)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
-                        .font(CampusTheme.tabularFont(size: 14, weight: .semibold))
-
-                    if !isEad, let onOpenLocationInMap {
-                        Button {
-                            onOpenLocationInMap()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
-                                    .foregroundStyle(accent.primary(for: colorScheme))
-
-                                Text(roomDesc)
-                                    .font(CampusTheme.font(size: 14, weight: .medium))
-                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-
-                                Spacer(minLength: 6)
-
-                                HStack(spacing: 4) {
-                                    Text("Ver no mapa")
-                                        .font(CampusTheme.font(size: 12, weight: .bold))
-                                    Image(systemName: "chevron.right")
-                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                                }
-                                .foregroundStyle(accent.primary(for: colorScheme))
+                            if let summary = detail?.summary {
+                                Label(
+                                    "\(summary.currentAbsences)/\(summary.maxAbsences) faltas",
+                                    systemImage: "exclamationmark.circle"
+                                )
+                                .font(CampusTheme.tabularFont(size: 13, weight: .medium))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             }
-                            .frame(minHeight: 36)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .campusHoverLift()
-                        .accessibilityLabel("Ver \(roomDesc) no mapa")
-                    } else {
-                        Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "building.2.fill")
-                            .font(CampusTheme.font(size: 14, weight: .medium))
-                    }
 
-                    if !prof.isEmpty {
-                        Label(prof, systemImage: "person.fill")
-                            .font(CampusTheme.font(size: 14, weight: .medium))
+                            if !prof.isEmpty {
+                                Label(prof, systemImage: "person.fill")
+                                    .font(CampusTheme.font(size: 13, weight: .medium))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
+                        }
+
+                        Spacer(minLength: 6)
+
+                        if !isEad, let onOpenLocationInMap {
+                            Button {
+                                onOpenLocationInMap()
+                            } label: {
+                                Image(systemName: "map.fill")
+                                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                                    .foregroundStyle(accent.textOnHighlightSurface(for: colorScheme))
+                                    .frame(width: 42, height: 42)
+                                    .background(Circle().fill(accent.surface2(for: colorScheme)))
+                                    .overlay {
+                                        if hc {
+                                            Circle()
+                                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .minimumTouchTarget(minTouch)
+                            .campusHoverLift()
+                            .accessibilityLabel("Ver \(roomDesc) no mapa")
+                        }
                     }
                 }
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .liquidGlassCard(cornerRadius: 18, tint: deptColor, highContrast: hc)
@@ -113,7 +125,7 @@ internal struct TimetableCellDetailSheet: View {
                 Spacer()
 
                 VStack(spacing: 10) {
-                    LiquidGlassPrimaryButton(tint: accent.primary(for: colorScheme), foreground: accent.onPrimary(for: colorScheme), minHeight: 48) {
+                    LiquidGlassPrimaryButton(tint: accent.primary(for: colorScheme), foreground: accent.onPrimary(for: colorScheme), minHeight: max(48, minTouch)) {
                         onQuickCheckIn()
                     } label: {
                         Label("Fazer check-in desta aula", systemImage: "checkmark.circle.fill")
@@ -123,11 +135,15 @@ internal struct TimetableCellDetailSheet: View {
                     Button {
                         onOpenDiscipline()
                     } label: {
-                        Text("Abrir detalhes da disciplina")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .liquidGlassCapsule(selected: false, accent: deptColor, interactive: true, highContrast: hc)
+                        HStack(spacing: 6) {
+                            Text("Abrir matéria")
+                                .font(CampusTheme.font(size: 14, weight: .bold))
+                            Image(systemName: "chevron.right")
+                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                        }
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
+                        .liquidGlassCapsule(selected: false, accent: deptColor, interactive: true, highContrast: hc)
                     }
                     .buttonStyle(.plain)
                 }
@@ -150,6 +166,7 @@ internal struct FriendTimetableCellDetailSheet: View {
     var body: some View {
         let accent = appearance?.accentColor ?? .green
         let hc = appearance?.accessibility.highContrastMode ?? false
+        let minTouch = appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
         let deptColor = CampusTheme.departmentColor(for: cell.colorKey)
         let isEad = CampusStore.isEadText(cell.roomLabel)
         let roomDesc = isEad ? "A distância (EAD)" : (cell.roomLabel.isEmpty ? "Local não informado" : cell.roomLabel)
@@ -158,23 +175,32 @@ internal struct FriendTimetableCellDetailSheet: View {
         ZStack {
             LiquidGlassBackdrop(accent: accent, highContrast: hc)
 
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(badgeText)
-                        .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(CampusTheme.departmentSoftTint(for: cell.colorKey, scheme: colorScheme)))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(badgeText.uppercased())
+                                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                                .tracking(0.8)
+                                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
 
-                    Text("Grade de \(friend.friendName)")
-                        .font(CampusTheme.font(size: 11, weight: .semibold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .liquidGlassCapsule(selected: false, accent: deptColor, interactive: false, highContrast: hc)
+                            Text("· Grade de \(friend.friendName)")
+                                .font(CampusTheme.font(size: 11, weight: .semibold))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        }
 
-                    Spacer()
+                        Text(course?.name ?? cell.disciplineShortName)
+                            .font(CampusTheme.font(size: 20, weight: .bold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(2)
+
+                        Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
+                            .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .padding(.top, 2)
+                    }
+
+                    Spacer(minLength: 4)
 
                     Button {
                         onClose()
@@ -185,56 +211,48 @@ internal struct FriendTimetableCellDetailSheet: View {
                             .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
                     }
                     .buttonStyle(.plain)
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Fechar")
                 }
-
-                Text(course?.name ?? cell.disciplineShortName)
-                    .font(CampusTheme.font(size: 22, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
-                        .font(CampusTheme.tabularFont(size: 14, weight: .semibold))
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "mappin.and.ellipse")
+                                .font(CampusTheme.font(size: 14, weight: .medium))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                .lineLimit(2)
 
-                    if !isEad, let onOpenLocationInMap {
-                        Button {
-                            onOpenLocationInMap()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
-                                    .foregroundStyle(accent.primary(for: colorScheme))
-
-                                Text(roomDesc)
-                                    .font(CampusTheme.font(size: 14, weight: .medium))
-                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-
-                                Spacer(minLength: 6)
-
-                                HStack(spacing: 4) {
-                                    Text("Ver no mapa")
-                                        .font(CampusTheme.font(size: 12, weight: .bold))
-                                    Image(systemName: "chevron.right")
-                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                                }
-                                .foregroundStyle(accent.primary(for: colorScheme))
-                            }
-                            .frame(minHeight: 36)
-                            .contentShape(Rectangle())
+                            Label("Modo somente leitura (grade de amigo)", systemImage: "eye")
+                                .font(CampusTheme.font(size: 12, weight: .medium))
+                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                         }
-                        .buttonStyle(.plain)
-                        .campusHoverLift()
-                    } else {
-                        Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "building.2.fill")
-                            .font(CampusTheme.font(size: 14, weight: .medium))
-                    }
 
-                    Label("Modo somente leitura (grade de amigo)", systemImage: "eye")
-                        .font(CampusTheme.font(size: 12, weight: .medium))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                        Spacer(minLength: 6)
+
+                        if !isEad, let onOpenLocationInMap {
+                            Button {
+                                onOpenLocationInMap()
+                            } label: {
+                                Image(systemName: "map.fill")
+                                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                                    .foregroundStyle(accent.textOnHighlightSurface(for: colorScheme))
+                                    .frame(width: 42, height: 42)
+                                    .background(Circle().fill(accent.surface2(for: colorScheme)))
+                                    .overlay {
+                                        if hc {
+                                            Circle()
+                                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .minimumTouchTarget(minTouch)
+                            .campusHoverLift()
+                            .accessibilityLabel("Ver \(roomDesc) no mapa")
+                        }
+                    }
                 }
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .liquidGlassCard(cornerRadius: 16, tint: deptColor, highContrast: hc)
@@ -247,7 +265,7 @@ internal struct FriendTimetableCellDetailSheet: View {
                     Text("Fechar")
                         .font(CampusTheme.font(size: 14, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
                         .liquidGlassCapsule(selected: false, accent: deptColor, interactive: true, highContrast: hc)
                 }
                 .buttonStyle(.plain)

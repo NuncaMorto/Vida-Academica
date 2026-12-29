@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -262,33 +263,25 @@ internal fun DaySummaryHeader(
         )
     }
 
+    val addButtonVisualSize = if (largeTouchTargets) 48.dp else 40.dp
     val addButton: @Composable () -> Unit = {
         Surface(
+            onClick = onAddCommitmentClick,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
-                .defaultMinSize(minHeight = if (largeTouchTargets) 52.dp else 38.dp)
-                .clip(RoundedCornerShape(CampusPillRadius))
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "Adicionar compromisso",
-                    onClick = onAddCommitmentClick
-                ),
-            shape = RoundedCornerShape(CampusPillRadius),
+                .size(addButtonVisualSize)
+                .clip(CircleShape)
+                .semantics { role = Role.Button },
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             border = campusCardBorder()
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = "+ Compromisso",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(
-                        horizontal = 14.dp,
-                        vertical = if (largeTouchTargets) 12.dp else 7.dp
-                    )
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Adicionar compromisso",
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -592,7 +585,7 @@ internal fun AgendaEmptyStateCard(
                     text = if (hasCoursesInSemester) {
                         "Nenhuma aula ou compromisso agendado para este dia."
                     } else {
-                        "Adicione um compromisso aqui ou importe seu Atestado de Matrícula (PDF) nas abas Disciplinas ou Perfil para preencher suas aulas."
+                        "Adicione um compromisso aqui ou importe seu Atestado de Matrícula (PDF) na aba Estudos (Matérias) ou Perfil para preencher suas aulas."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -685,6 +678,7 @@ private fun attendanceStatusBorderColor(
     AttendanceStatus.CANCELLED -> if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgendaTimelineCard(
     item: AgendaTimelineItem,
@@ -821,10 +815,10 @@ internal fun AgendaTimelineCard(
                 )
 
                 // Horário tabular + badge de status + pílula viva (AGORA / EM X MIN) ou compromisso
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "${item.startTime}–${item.endTime}",
@@ -832,22 +826,26 @@ internal fun AgendaTimelineCard(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        softWrap = false
+                        softWrap = false,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
 
                     if (!useBorderIndicator) {
                         item.status?.let { status ->
-                            AttendanceStatusBadge(
-                                status = status,
-                                isDark = isDark,
-                                isExamDay = isExamDay
-                            )
+                            Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                                AttendanceStatusBadge(
+                                    status = status,
+                                    isDark = isDark,
+                                    isExamDay = isExamDay
+                                )
+                            }
                         }
                     }
 
                     if (inlineNextClassLabel != null) {
                         val isNowBadge = inlineNextClassLabel.equals("AGORA", ignoreCase = true)
                         Surface(
+                            modifier = Modifier.align(Alignment.CenterVertically),
                             shape = RoundedCornerShape(CampusPillRadius),
                             color = if (isNowBadge) {
                                 MaterialTheme.colorScheme.primary
@@ -874,6 +872,7 @@ internal fun AgendaTimelineCard(
 
                     if (item.kind == TimelineItemKind.COMMITMENT) {
                         Surface(
+                            modifier = Modifier.align(Alignment.CenterVertically),
                             shape = RoundedCornerShape(CampusPillRadius),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {

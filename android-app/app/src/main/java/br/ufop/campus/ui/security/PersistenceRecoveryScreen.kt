@@ -78,6 +78,8 @@ import br.ufop.campus.ui.profile.syncThemeAndA11yAfterBackupRestore
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +100,8 @@ fun PersistenceRecoveryScreen(
     val themeController = LocalCampusThemeController.current
     val accessibilityController = LocalCampusAccessibility.current
     val minTouchTarget = if (accessibilityController.settings.largeTouchTargets) 56.dp else 48.dp
+    val accentText = campusAccentTextColor()
+    val accessibleRed = accessibleTextColor(StatusAbsentRed, themeController.isDark, MaterialTheme.colorScheme.surface)
 
     var isBusy by remember { mutableStateOf(false) }
     var feedbackMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,7 +195,7 @@ fun PersistenceRecoveryScreen(
                     Icon(
                         imageVector = Icons.Outlined.Shield,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = accentText,
                         modifier = Modifier.size(20.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -380,7 +384,7 @@ fun PersistenceRecoveryScreen(
                 Icon(
                     imageVector = Icons.Outlined.LockReset,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = accentText
                 )
             },
             title = {
@@ -442,7 +446,7 @@ fun PersistenceRecoveryScreen(
                         Text(
                             text = backupErrorMessage!!,
                             style = MaterialTheme.typography.bodySmall,
-                            color = StatusAbsentRed
+                            color = accessibleRed
                         )
                     }
                 }

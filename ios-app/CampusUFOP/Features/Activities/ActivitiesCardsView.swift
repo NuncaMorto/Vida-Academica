@@ -283,7 +283,8 @@ internal struct ActivityRowCardView: View {
             AccentBarCardContainer(
                 accentColor: badgeTint,
                 highContrast: hc,
-                useSurface2: isOverdue
+                useSurface2: false,
+                borderOverrideColor: isOverdue ? overdueRed.opacity(colorScheme == .dark ? 0.45 : 0.30) : nil
             ) {
                 HStack(spacing: CampusSpacing.md) {
                     VStack(spacing: 1) {

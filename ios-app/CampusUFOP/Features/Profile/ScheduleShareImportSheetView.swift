@@ -12,6 +12,7 @@ public struct ScheduleShareImportSheetView: View {
 
     @State private var exportedJson: String = ""
     @State private var importJson: String = ""
+    @State private var showManualPasteBox: Bool = false
     @State private var statusBanner: String?
     @State private var errorBanner: String?
     @State private var showFileImporter: Bool = false
@@ -90,14 +91,32 @@ public struct ScheduleShareImportSheetView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Exportar grade (\(store.selectedSemesterFilter))")
-                                .font(CampusTheme.tabularFont(size: 15, weight: .bold))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Enviar minha grade")
+                                    .font(CampusTheme.font(size: 15, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                Text("Semestre \(store.selectedSemesterFilter) · compatível com iOS e Android")
+                                    .font(CampusTheme.font(size: 12))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
 
-                            Text("Compatível com iOS e Android via arquivo da grade ou QR Code.")
-                                .font(CampusTheme.font(size: 12))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            HStack(spacing: 10) {
+                                Button {
+                                    qrSheetMode = .myQr
+                                } label: {
+                                    shareActionTile(
+                                        icon: "qrcode",
+                                        title: "QR Code",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: true,
+                                        onPrimary: onPrimary
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Mostrar QR Code da minha grade")
 
-                            VStack(spacing: 8) {
                                 ShareLink(
                                     item: UfopGradeTransferable(
                                         jsonPayload: bundleJson,
@@ -109,103 +128,173 @@ public struct ScheduleShareImportSheetView: View {
                                         icon: Image(systemName: "calendar.badge.plus")
                                     )
                                 ) {
-                                    Label("Enviar arquivo da grade", systemImage: "square.and.arrow.up")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
-                                        .foregroundStyle(onPrimary)
-                                        .frame(maxWidth: .infinity, minHeight: 44)
-                                        .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
+                                    shareActionTile(
+                                        icon: "square.and.arrow.up",
+                                        title: "Arquivo",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: false,
+                                        onPrimary: onPrimary
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Enviar arquivo da grade")
 
                                 Button {
-                                    qrSheetMode = .myQr
-                                } label: {
-                                    Label("Mostrar QR Code", systemImage: "qrcode")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                        .frame(maxWidth: .infinity, minHeight: 44)
-                                        .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
-                                }
-                                .buttonStyle(.plain)
-                                .minimumTouchTarget(minTouch)
-                            }
-
-                            HStack(spacing: 8) {
-                                Button("Salvar arquivo") {
-                                    exportedJson = bundleJson
-                                    showFileExporter = true
-                                }
-                                .buttonStyle(.bordered)
-                                .frame(minHeight: 40)
-
-                                Button("Copiar código de backup") {
                                     exportedJson = bundleJson
                                     UIPasteboard.general.string = exportedJson
                                     errorBanner = nil
-                                    statusBanner = "Código de backup copiado para a área de transferência!"
+                                    statusBanner = "Código da grade copiado para a área de transferência!"
+                                } label: {
+                                    shareActionTile(
+                                        icon: "doc.on.doc",
+                                        title: "Copiar",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: false,
+                                        onPrimary: onPrimary
+                                    )
                                 }
-                                .buttonStyle(.bordered)
-                                .frame(minHeight: 40)
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Copiar código da grade")
                             }
                         }
                         .padding(14)
                         .liquidGlassCard(cornerRadius: 18, tint: primary, highContrast: hc)
 
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Importar grade de colega")
-                                .font(CampusTheme.font(size: 15, weight: .bold))
+                        VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Importar de amigo")
+                                    .font(CampusTheme.font(size: 15, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                Text("Leia um QR Code, selecione um arquivo ou cole o código recebido.")
+                                    .font(CampusTheme.font(size: 12))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
 
-                            TextEditor(text: $importJson)
-                                .font(CampusTheme.tabularFont(size: 12, weight: .regular))
-                                .scrollContentBackground(.hidden)
-                                .frame(minHeight: 110)
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc)))
-
-                            HStack(spacing: 8) {
+                            HStack(spacing: 10) {
                                 Button {
-                                    handlePreviewFromInput(importJson, sourceLabel: "Texto colado")
+                                    qrSheetMode = .scanQr
                                 } label: {
-                                    Label("Importar amigo", systemImage: "person.badge.plus")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
-                                        .foregroundStyle(onPrimary)
-                                        .frame(maxWidth: .infinity, minHeight: 42)
-                                        .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
+                                    shareActionTile(
+                                        icon: "qrcode.viewfinder",
+                                        title: "Ler QR",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: true,
+                                        onPrimary: onPrimary
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Ler QR Code de amigo")
 
                                 Button {
                                     showFileImporter = true
                                 } label: {
-                                    Label("Abrir arquivo", systemImage: "folder")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                        .frame(maxWidth: .infinity, minHeight: 42)
-                                        .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
+                                    shareActionTile(
+                                        icon: "folder",
+                                        title: "Arquivo",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: false,
+                                        onPrimary: onPrimary
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Importar arquivo de grade")
+
+                                Button {
+                                    let pasted = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                                    if !pasted.isEmpty {
+                                        importJson = pasted
+                                        handlePreviewFromInput(pasted, sourceLabel: "Área de transferência")
+                                    } else {
+                                        withAnimation(.snappy) {
+                                            showManualPasteBox = true
+                                        }
+                                        statusBanner = nil
+                                        errorBanner = "Área de transferência vazia. Cole o código manualmente abaixo."
+                                    }
+                                } label: {
+                                    shareActionTile(
+                                        icon: "doc.on.clipboard",
+                                        title: "Colar",
+                                        accent: primary,
+                                        highContrast: hc,
+                                        emphasized: false,
+                                        onPrimary: onPrimary
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                                .accessibilityLabel("Colar código da grade da área de transferência")
                             }
 
-                            HStack(spacing: 8) {
-                                Button("Ler QR Code") {
-                                    qrSheetMode = .scanQr
-                                }
-                                .buttonStyle(.bordered)
+                            if showManualPasteBox {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    TextEditor(text: $importJson)
+                                        .font(CampusTheme.tabularFont(size: 12, weight: .regular))
+                                        .scrollContentBackground(.hidden)
+                                        .frame(minHeight: 96)
+                                        .padding(10)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
+                                        )
+                                        .accessibilityLabel("Código da grade para importar")
 
-                                Button("Mesclar na minha grade") {
-                                    let count = store.importSchedulePayload(json: importJson)
-                                    if count > 0 {
-                                        errorBanner = nil
-                                        statusBanner = "\(count) disciplina(s) importada(s) na sua grade!"
-                                    } else {
-                                        statusBanner = nil
-                                        errorBanner = "Conteúdo inválido ou vazio."
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            handlePreviewFromInput(importJson, sourceLabel: "Texto colado")
+                                        } label: {
+                                            Label("Importar amigo", systemImage: "person.badge.plus")
+                                                .font(CampusTheme.font(size: 12.5, weight: .bold))
+                                                .foregroundStyle(onPrimary)
+                                                .frame(maxWidth: .infinity, minHeight: 40)
+                                                .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .minimumTouchTarget(minTouch)
+
+                                        Button {
+                                            let count = store.importSchedulePayload(json: importJson)
+                                            if count > 0 {
+                                                errorBanner = nil
+                                                statusBanner = count == 1
+                                                    ? "1 disciplina importada na sua grade!"
+                                                    : "\(count) disciplinas importadas na sua grade!"
+                                            } else {
+                                                statusBanner = nil
+                                                errorBanner = "Conteúdo inválido ou vazio."
+                                            }
+                                        } label: {
+                                            Text("Mesclar na minha")
+                                                .font(CampusTheme.font(size: 12.5, weight: .bold))
+                                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                                .frame(maxWidth: .infinity, minHeight: 40)
+                                                .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .minimumTouchTarget(minTouch)
                                     }
                                 }
-                                .buttonStyle(.bordered)
+                            } else {
+                                Button {
+                                    withAnimation(.snappy) {
+                                        showManualPasteBox = true
+                                    }
+                                } label: {
+                                    Text("Colar código manualmente ou mesclar na minha grade")
+                                        .font(CampusTheme.font(size: 12, weight: .semibold))
+                                        .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
                             }
                         }
                         .padding(14)
@@ -266,6 +355,56 @@ public struct ScheduleShareImportSheetView: View {
                 }
             )
         }
+    }
+
+    private func shareActionTile(
+        icon: String,
+        title: String,
+        accent: Color,
+        highContrast: Bool,
+        emphasized: Bool,
+        onPrimary: Color
+    ) -> some View {
+        let fgColor = emphasized
+            ? onPrimary
+            : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
+        let iconColor = emphasized
+            ? onPrimary
+            : CampusTheme.accessibleTextColor(accent, scheme: colorScheme)
+
+        return VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(CampusTheme.iconFont(size: 20, weight: .semibold))
+                .foregroundStyle(iconColor)
+                .accessibilityHidden(true)
+
+            Text(title)
+                .font(CampusTheme.font(size: 12.5, weight: .bold))
+                .foregroundStyle(fgColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity, minHeight: 82)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    emphasized
+                        ? accent
+                        : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(
+                    emphasized
+                        ? accent.opacity(0.6)
+                        : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                    lineWidth: highContrast ? 2 : 1
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func handlePreviewFromInput(_ rawText: String, sourceLabel: String) {

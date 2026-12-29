@@ -1,10 +1,17 @@
 package br.ufop.campus
 
 import br.ufop.campus.core.ffi.FriendScheduleInfo
+import br.ufop.campus.core.ffi.InMemoryCampusCoreRepository
 import br.ufop.campus.core.ffi.StudentProfile
+import br.ufop.campus.core.ffi.TimetableCell
+import br.ufop.campus.core.ffi.TimetableRow
 import br.ufop.campus.core.ffi.WeeklyTimetable
+import br.ufop.campus.ui.timetable.TimetableGridBand
 import br.ufop.campus.ui.timetable.buildInitials
+import br.ufop.campus.ui.timetable.buildTimetableCellSelectionKey
+import br.ufop.campus.ui.timetable.buildTimetableGridBands
 import br.ufop.campus.ui.timetable.buildTimetableHeaderSubtitle
+import br.ufop.campus.ui.timetable.findSelectedTimetableCellDetail
 import br.ufop.campus.ui.timetable.resolveGradeSelectorAvatarSource
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -189,7 +196,7 @@ class TimetableSharedScheduleTest {
             activeFriend = null
         )
         assertEquals(
-            "Semestre 2026.2 · Toque em uma aula para ver detalhes",
+            "Semestre 2026.2",
             myGradeSubtitle
         )
 
@@ -233,5 +240,103 @@ class TimetableSharedScheduleTest {
         assertFalse(subtitleWithoutCourse.contains("Fernanda"))
         assertFalse(subtitleWithoutCourse.contains("Alves"))
         assertTrue(subtitleWithoutCourse.contains("2027.1"))
+    }
+
+    @Test
+    fun buildTimetableGridBands_usesRealEmptyGapStartTimeAndRespectsCollapseFlag() {
+        val sampleCell = TimetableCell(
+            slotId = "slot-1",
+            courseId = "course-1",
+            courseName = "Algoritmos",
+            shortLocation = "ICEB · Sala 104",
+            departmentId = "decom",
+            departmentName = "DECOM",
+            colorHex = "#7A1C32",
+            code = "BCC202"
+        )
+        val nightCell = sampleCell.copy(slotId = "slot-2", courseId = "course-2", code = "MTM123")
+        val rows = listOf(
+            TimetableRow("09:20", "11:00", mapOf(1 to sampleCell)),
+            TimetableRow("13:30", "15:10", emptyMap()),
+            TimetableRow("15:20", "17:00", emptyMap()),
+            TimetableRow("17:10", "18:50", emptyMap()),
+            TimetableRow("19:00", "20:40", mapOf(3 to nightCell))
+        )
+
+        val collapsed = buildTimetableGridBands(rows, collapseEmptyGaps = true)
+        assertEquals(3, collapsed.size)
+        val gap = collapsed[1] as TimetableGridBand.CollapsedEmptyGap
+        assertEquals("13:30", gap.startTime)
+        assertEquals("18:50", gap.endTime)
+        assertEquals(3, gap.hiddenRowCount)
+
+        val uncollapsed = buildTimetableGridBands(rows, collapseEmptyGaps = false)
+        assertEquals(5, uncollapsed.size)
+        assertTrue(uncollapsed.all { it is TimetableGridBand.SlotRow })
+    }
+
+    @Test
+    fun findSelectedTimetableCellDetail_preservesPreferredCellKeyAcrossReloads() {
+        val repo = InMemoryCampusCoreRepository()
+        val firstCell = TimetableCell(
+            slotId = "slot-mon",
+            courseId = "course-mon",
+            courseName = "Cálculo I",
+            shortLocation = "ICEB · 101",
+            departmentId = "demat",
+            departmentName = "DEMAT",
+            colorHex = "#2563EB",
+            code = "MTM122"
+        )
+        val secondCell = TimetableCell(
+            slotId = "slot-wed",
+            courseId = "course-wed",
+            courseName = "Estrutura de Dados",
+            shortLocation = "ICEB · 204",
+            departmentId = "decom",
+            departmentName = "DECOM",
+            colorHex = "#7A1C32",
+            code = "BCC202"
+        )
+        val rows = listOf(
+            TimetableRow("08:20", "10:00", mapOf(1 to firstCell, 3 to secondCell))
+        )
+        val days = listOf(1 to "SEG", 2 to "TER", 3 to "QUA", 4 to "QUI", 5 to "SEX")
+        val preferredKey = buildTimetableCellSelectionKey(
+            dayOfWeek = 3,
+            rowStartTime = "08:20",
+            cell = secondCell
+        )
+
+        val resolved = findSelectedTimetableCellDetail(
+            repository = repo,
+            activeFriend = null,
+            displayRows = rows,
+            displayDays = days,
+            preferredSelectionKey = preferredKey,
+            fallbackToFirst = true
+        )
+        assertEquals(preferredKey, resolved?.selectionKey)
+        assertEquals("BCC202", resolved?.cell?.code)
+
+        val fallback = findSelectedTimetableCellDetail(
+            repository = repo,
+            activeFriend = null,
+            displayRows = rows,
+            displayDays = days,
+            preferredSelectionKey = "nonexistent-key",
+            fallbackToFirst = true
+        )
+        assertEquals("MTM122", fallback?.cell?.code)
+
+        val strictMissing = findSelectedTimetableCellDetail(
+            repository = repo,
+            activeFriend = null,
+            displayRows = rows,
+            displayDays = days,
+            preferredSelectionKey = "nonexistent-key",
+            fallbackToFirst = false
+        )
+        assertNull(strictMissing)
     }
 }

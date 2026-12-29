@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AbsenceHistoryEntry
+import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.accessibleContentColorOn
@@ -49,10 +50,60 @@ internal fun formatCompactDayMonth(isoDate: String, fallback: String): String {
     }
 }
 
+internal fun formatAbsenceHistoryPreview(absenceHistory: List<AbsenceHistoryEntry>): String {
+    val latest = absenceHistory.firstOrNull() ?: return "Nenhuma falta registrada"
+    val shortDate = formatCompactDayMonth(latest.sessionDate, latest.formattedDate)
+    val detailLabel = when {
+        latest.status == AttendanceStatus.CANCELLED && latest.isExamDay -> "prova adiada"
+        latest.status == AttendanceStatus.CANCELLED -> "cancelada"
+        latest.isExamDay -> "prova"
+        latest.classWeight == 1 -> "1 aula"
+        else -> "${latest.classWeight} aulas"
+    }
+    return "Última: $shortDate ($detailLabel)"
+}
+
+internal fun formatAbsenceHistoryHeaderSummary(absenceHistory: List<AbsenceHistoryEntry>): String {
+    if (absenceHistory.isEmpty()) return "0 reg."
+    val absenceClasses = absenceHistory
+        .filter { it.status == AttendanceStatus.ABSENT && !it.isExamDay }
+        .sumOf { it.classWeight }
+    val cancelledCount = absenceHistory.count { it.status == AttendanceStatus.CANCELLED && !it.isExamDay }
+    val examCount = absenceHistory.count { it.isExamDay }
+    val parts = buildList {
+        if (absenceClasses > 0) add("${absenceClasses}f")
+        if (cancelledCount > 0) add("$cancelledCount canc.")
+        if (examCount > 0) add(if (examCount == 1) "1 prova" else "$examCount provas")
+    }
+    return parts.joinToString(" · ").ifEmpty { "${absenceHistory.size} reg." }
+}
+
+internal fun formatAbsenceHistoryExpandedSummary(absenceHistory: List<AbsenceHistoryEntry>): String {
+    if (absenceHistory.isEmpty()) return "Nenhuma sessão marcada como falta ou cancelada"
+    val absenceClasses = absenceHistory
+        .filter { it.status == AttendanceStatus.ABSENT && !it.isExamDay }
+        .sumOf { it.classWeight }
+    val cancelledCount = absenceHistory.count { it.status == AttendanceStatus.CANCELLED && !it.isExamDay }
+    val examCount = absenceHistory.count { it.isExamDay }
+    val parts = buildList {
+        if (absenceClasses > 0) {
+            add(if (absenceClasses == 1) "1 falta" else "$absenceClasses faltas")
+        }
+        if (cancelledCount > 0) {
+            add(if (cancelledCount == 1) "1 aula cancelada" else "$cancelledCount aulas canceladas")
+        }
+        if (examCount > 0) {
+            add(if (examCount == 1) "1 prova" else "$examCount provas")
+        }
+    }
+    val summary = parts.joinToString(" · ").ifEmpty { "${absenceHistory.size} registro(s)" }
+    return "$summary em sessões de aula"
+}
+
 @Composable
 internal fun DisciplineAbsenceHistoryAccordion(
     absenceHistory: List<AbsenceHistoryEntry>,
-    historySummaryText: String,
+    @Suppress("UNUSED_PARAMETER") historySummaryText: String,
     accentColor: Color,
     accessibleAccent: Color,
     isDark: Boolean,
@@ -61,15 +112,13 @@ internal fun DisciplineAbsenceHistoryAccordion(
     minTouchTarget: Dp,
     onToggle: () -> Unit
 ) {
-    val historyPreview = absenceHistory.firstOrNull()?.let { latest ->
-        val aulasLabel = if (latest.classWeight == 1) "1 aula" else "${latest.classWeight} aulas"
-        val shortDate = formatCompactDayMonth(latest.sessionDate, latest.formattedDate)
-        "Última: $shortDate ($aulasLabel)"
-    } ?: "Nenhuma falta registrada"
+    val historyPreview = formatAbsenceHistoryPreview(absenceHistory)
+    val resolvedHeaderSummary = formatAbsenceHistoryHeaderSummary(absenceHistory)
+    val resolvedExpandedSummary = formatAbsenceHistoryExpandedSummary(absenceHistory)
 
     DisciplineAccordionCard(
         title = "Histórico de faltas",
-        summaryPillText = historySummaryText,
+        summaryPillText = resolvedHeaderSummary,
         accentColor = accentColor,
         accessibleAccent = accessibleAccent,
         expanded = expanded,
@@ -80,11 +129,7 @@ internal fun DisciplineAbsenceHistoryAccordion(
         onToggle = onToggle
     ) {
         Text(
-            text = if (absenceHistory.isEmpty()) {
-                "Nenhuma sessão marcada como falta ou cancelada"
-            } else {
-                "$historySummaryText em sessões de aula"
-            },
+            text = resolvedExpandedSummary,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -167,20 +212,9 @@ internal fun DisciplineScheduleSlotsAccordion(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = if (scheduleSlots.size == 1) {
-                    "1 horário na semana"
-                } else {
-                    "${scheduleSlots.size} horários na semana"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-
             FilledTonalButton(
                 onClick = onToggleAddSlotForm,
                 modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),

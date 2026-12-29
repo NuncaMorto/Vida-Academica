@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.IncomingGradePreview
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
@@ -183,13 +184,13 @@ internal fun IncomingGradeConfirmSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = campusAccentTextColor(),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${preview.courseCount} disciplina(s)",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.tabularNums(),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -203,13 +204,13 @@ internal fun IncomingGradeConfirmSheet(
                         Icon(
                             imageVector = Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = campusAccentTextColor(),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${preview.slotCount} horário(s)",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.tabularNums(),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -237,7 +238,7 @@ internal fun IncomingGradeConfirmSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Esta grade será adicionada apenas em 'Grades de amigos' e não altera suas disciplinas.",
+                        text = "Esta grade será salva no seletor da aba Grade e não altera suas disciplinas.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )

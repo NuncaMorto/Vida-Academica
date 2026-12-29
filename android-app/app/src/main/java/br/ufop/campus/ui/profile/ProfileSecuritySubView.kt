@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Share
@@ -70,6 +71,7 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +83,9 @@ internal fun SecurityAndPrivacySubView(
     themeController: br.ufop.campus.ui.theme.CampusThemeController,
     accessibilityController: br.ufop.campus.ui.theme.CampusAccessibilityController,
     onAppSecurityChanged: () -> Unit,
-    onBackupRestored: () -> Unit
+    onBackupRestored: () -> Unit,
+    backupStatusMessage: String? = null,
+    onExportLocalBackup: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,6 +95,7 @@ internal fun SecurityAndPrivacySubView(
     val minTouchTarget = campusMinTouchTarget()
     val safeGreenText = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
     val accessibleRed = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
+    val accentText = campusAccentTextColor()
 
     var lockStatus by remember { mutableStateOf(AppLockManager.getStatus(context)) }
     var securityFeedbackMessage by remember { mutableStateOf<String?>(null) }
@@ -145,6 +150,16 @@ internal fun SecurityAndPrivacySubView(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Text(
+            text = "BLOQUEIO E PRIVACIDADE",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .semantics { heading() }
+        )
+
         // 1. Card de status da proteção ativa
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -235,7 +250,7 @@ internal fun SecurityAndPrivacySubView(
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = accentText,
                         modifier = Modifier.size(22.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -353,7 +368,7 @@ internal fun SecurityAndPrivacySubView(
                                 Icon(
                                     imageVector = Icons.Rounded.Fingerprint,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = accentText,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Column {
@@ -442,6 +457,16 @@ internal fun SecurityAndPrivacySubView(
                 }
             }
         }
+
+        Text(
+            text = "BACKUP E ARMAZENAMENTO",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 6.dp, end = 6.dp, top = 4.dp)
+                .semantics { heading() }
+        )
 
         // 3. Cópia de segurança protegida da conta (.ufopbackup)
         Surface(
@@ -547,6 +572,91 @@ internal fun SecurityAndPrivacySubView(
                         message = backupFeedbackMessage!!,
                         isError = backupFeedbackIsError,
                         onDismiss = { backupFeedbackMessage = null }
+                    )
+                }
+            }
+        }
+
+        // 4. Armazenamento local e pasta de exportação
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Armazenamento local e pasta de exportação",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = "Gerencie a pasta padrão onde suas grades e backups são salvos e atualize a cópia local dos dados do semestre $activeSemester neste aparelho.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudOff,
+                            contentDescription = null,
+                            tint = safeGreenText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Seus dados ficam salvos offline neste aparelho. Use o backup protegido acima quando quiser levar sua conta para outro celular.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                ExportFolderSettingBlock(repository = repository)
+
+                if (onExportLocalBackup != null) {
+                    OutlinedButton(
+                        onClick = onExportLocalBackup,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = minTouchTarget),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Salvar cópia local ($activeSemester)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                if (backupStatusMessage != null) {
+                    StatusFeedbackBanner(
+                        message = backupStatusMessage,
+                        isError = false
                     )
                 }
             }

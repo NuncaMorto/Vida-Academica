@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 
@@ -80,6 +81,7 @@ fun AccessibilitySettingsPanel(
     modifier: Modifier = Modifier
 ) {
     val rowMinHeight = if (settings.largeTouchTargets) 56.dp else 48.dp
+    val accentText = campusAccentTextColor()
 
     val accessibleSwitchColors = SwitchDefaults.colors(
         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -235,7 +237,7 @@ fun AccessibilitySettingsPanel(
                     Icon(
                         imageVector = Icons.Outlined.FormatSize,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = accentText,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -266,7 +268,7 @@ fun AccessibilitySettingsPanel(
                         Text(
                             text = "Prévia de Legibilidade:",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = accentText,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -342,7 +344,7 @@ fun AccessibilitySettingsPanel(
                                             Icon(
                                                 imageVector = Icons.Outlined.Check,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -543,7 +545,7 @@ private fun AccessibilitySwitchRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (checked) {
-                    MaterialTheme.colorScheme.primary
+                    campusAccentTextColor()
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

@@ -49,9 +49,16 @@ import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
+internal fun formatTranscriptCourseGrade(grade: Double?, isCreHidden: Boolean): String = when {
+    isCreHidden -> "••"
+    grade != null -> formatScore(grade, 1)
+    else -> "--"
+}
+
 @Composable
 internal fun TranscriptCourseRow(
     entry: TranscriptCourseEntry,
+    isCreHidden: Boolean = false,
     onClick: () -> Unit
 ) {
     val isDark = LocalCampusThemeController.current.isDark
@@ -162,10 +169,10 @@ internal fun TranscriptCourseRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = entry.grade?.let { formatScore(it, 1) } ?: "--",
+                        text = formatTranscriptCourseGrade(entry.grade, isCreHidden),
                         style = MaterialTheme.typography.titleMedium.tabularNums(),
                         fontWeight = FontWeight.Bold,
-                        color = if (entry.grade != null) {
+                        color = if (!isCreHidden && entry.grade != null) {
                             accessibleTextColor(
                                 if (entry.grade >= 6.0) StatusAttendingGreen else StatusAbsentRed,
                                 isDark,

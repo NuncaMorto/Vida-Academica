@@ -129,6 +129,14 @@ internal fun departmentAccentColor(departmentCode: String): Color {
     }
 }
 
+internal enum class PlannerCatalogScopeFilter(val label: String) {
+    MATRIX_PENDING("Pendentes da matriz"),
+    AVAILABLE("Disponíveis (UFOP)"),
+    NO_CONFLICT("Sem conflito"),
+    SELECTED("No plano"),
+    ALL("Todas as disciplinas")
+}
+
 @Composable
 internal fun SemesterPlannerCatalogPane(
     offerings: List<PlannerOffering>,
@@ -138,8 +146,12 @@ internal fun SemesterPlannerCatalogPane(
     evaluationsByCode: Map<String, PlannerCurriculumEvaluation>,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    catalogFilter: PlannerCatalogFilter,
-    onCatalogFilterChange: (PlannerCatalogFilter) -> Unit,
+    catalogScopeFilter: PlannerCatalogScopeFilter,
+    onCatalogScopeFilterChange: (PlannerCatalogScopeFilter) -> Unit,
+    hasStudentMatrix: Boolean,
+    matrixCourseCodes: Set<String>,
+    completedCodes: Set<String>,
+    enrolledCourseCodes: Set<String>,
     deptFilter: String,
     onDeptFilterChange: (String) -> Unit,
     slotFilter: PlannerSlotFilter?,
@@ -152,6 +164,19 @@ internal fun SemesterPlannerCatalogPane(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val minTouch = campusTouchTargetSize()
+    val canFilterByStudentMatrix = hasStudentMatrix && matrixCourseCodes.isNotEmpty()
+    val effectiveScopeFilter = if (catalogScopeFilter == PlannerCatalogScopeFilter.MATRIX_PENDING && !canFilterByStudentMatrix) {
+        PlannerCatalogScopeFilter.AVAILABLE
+    } else {
+        catalogScopeFilter
+    }
+    val availableScopeOptions = remember(canFilterByStudentMatrix) {
+        if (canFilterByStudentMatrix) {
+            PlannerCatalogScopeFilter.entries
+        } else {
+            PlannerCatalogScopeFilter.entries.filter { it != PlannerCatalogScopeFilter.MATRIX_PENDING }
+        }
+    }
 
     val filtered = remember(
         offerings,
@@ -159,20 +184,42 @@ internal fun SemesterPlannerCatalogPane(
         occupancy,
         evaluationsByCode,
         searchQuery,
-        catalogFilter,
+        effectiveScopeFilter,
+        matrixCourseCodes,
+        completedCodes,
+        enrolledCourseCodes,
         deptFilter,
         slotFilter
     ) {
-        SemesterPlannerEngine.filterOfferings(
+        val engineFilter = when (effectiveScopeFilter) {
+            PlannerCatalogScopeFilter.MATRIX_PENDING -> PlannerCatalogFilter.ALL
+            PlannerCatalogScopeFilter.AVAILABLE -> PlannerCatalogFilter.AVAILABLE
+            PlannerCatalogScopeFilter.NO_CONFLICT -> PlannerCatalogFilter.NO_CONFLICT
+            PlannerCatalogScopeFilter.SELECTED -> PlannerCatalogFilter.SELECTED
+            PlannerCatalogScopeFilter.ALL -> PlannerCatalogFilter.ALL
+        }
+        val baseFiltered = SemesterPlannerEngine.filterOfferings(
             offerings = offerings,
             scenario = scenario,
             occupancy = occupancy,
             evaluationsByCode = evaluationsByCode,
             query = searchQuery,
-            catalogFilter = catalogFilter,
+            catalogFilter = engineFilter,
             deptFilter = deptFilter,
             slotFilter = slotFilter
         )
+        if (effectiveScopeFilter == PlannerCatalogScopeFilter.MATRIX_PENDING) {
+            baseFiltered.filter { offering ->
+                val normCode = SemesterPlannerEngine.normalizeCode(offering.code)
+                val evalStatus = evaluationsByCode[normCode]?.status
+                normCode in matrixCourseCodes &&
+                    normCode !in completedCodes &&
+                    normCode !in enrolledCourseCodes &&
+                    evalStatus != PlannerAvailabilityStatus.COMPLETED
+            }
+        } else {
+            baseFiltered
+        }
     }
 
     val itemsByCode = remember(scenario.items) {
@@ -203,19 +250,27 @@ internal fun SemesterPlannerCatalogPane(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 CompactSelectorPill(
-                    label = catalogFilter.label,
+                    label = effectiveScopeFilter.label,
                     onClick = { showStatusMenu = true },
                     modifier = Modifier.fillMaxWidth()
                 )
                 DropdownMenu(
                     expanded = showStatusMenu,
-                    onDismissRequest = { showStatusMenu = false }
+                    onDismissRequest = { showStatusMenu = false },
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder()
                 ) {
-                    PlannerCatalogFilter.entries.forEach { option ->
+                    availableScopeOptions.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.label) },
+                            text = {
+                                Text(
+                                    text = option.label,
+                                    fontWeight = if (option == effectiveScopeFilter) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
                             onClick = {
-                                onCatalogFilterChange(option)
+                                onCatalogScopeFilterChange(option)
                                 showStatusMenu = false
                             }
                         )
@@ -237,7 +292,10 @@ internal fun SemesterPlannerCatalogPane(
                 DropdownMenu(
                     expanded = showDeptMenu,
                     onDismissRequest = { showDeptMenu = false },
-                    modifier = Modifier.heightIn(max = 320.dp)
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder()
                 ) {
                     DropdownMenuItem(
                         text = { Text("Todos os departamentos") },
@@ -265,8 +323,21 @@ internal fun SemesterPlannerCatalogPane(
             }
         }
 
+        val countLabel = if (effectiveScopeFilter == PlannerCatalogScopeFilter.MATRIX_PENDING) {
+            if (filtered.size == 1) {
+                "1 disciplina pendente da sua matriz"
+            } else {
+                "${filtered.size} disciplinas pendentes da sua matriz"
+            }
+        } else {
+            if (filtered.size == 1) {
+                "1 disciplina encontrada"
+            } else {
+                "${filtered.size} disciplinas encontradas"
+            }
+        }
         Text(
-            text = "${filtered.size} ${if (filtered.size == 1) "disciplina" else "disciplinas"} encontradas",
+            text = countLabel,
             style = MaterialTheme.typography.labelSmall.tabularNums(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -9,17 +9,26 @@ import CampusCoreFFI
 public enum CampusPortugueseTextNormalizer {
 
     private static let extraPreservedAcronyms: Set<String> = [
-        "AB", "CD", "EF", "QA", "TI", "BD", "SO", "UI", "UX", "IA", "AI", "ML", "DL",
-        "IC", "CG", "RC", "SD", "LP", "ES", "SI", "RH", "CI",
+        "AB", "CD", "EF", "QA", "BD", "UI", "UX", "ML", "DL",
+        "CG", "RC", "RH", "CI",
         "TCC", "EAD", "POO", "PID", "CLP", "PLC", "CAD", "CAM", "CNC",
         "API", "SQL", "HTTP", "HTTPS", "JSON", "HTML", "CSS", "XML", "PDF", "JWT",
         "SSH", "TCP", "UDP", "DNS", "CLI", "SDK", "FFI", "JVM", "CPU", "GPU", "RAM", "ROM",
-        "LED", "IOT", "NLP", "LLM", "RU", "PET", "ENEM", "SISU", "ABNT", "NBR", "ISO",
+        "LED", "IOT", "NLP", "LLM", "RU", "ENEM", "SISU", "ABNT", "NBR", "ISO",
         "IEEE", "ACM", "DNA", "RNA", "ATP", "SUS", "OMS", "ONU", "OAB", "CREA",
         "BCC", "UFOP", "ICEB", "ICEA", "ICHS", "ICSA", "NTI", "CGTI",
         "PROGRAD", "PROPP", "PROEX", "PRACE",
         "DECOM", "DECAT", "DEFIS", "DEMAT", "DEQUI", "DEPRO", "DECIV", "DEMEC",
         "DEGEO", "DEMIN", "DEMET", "DEAMB", "DEELT", "DECEA", "DECSI", "DEENP"
+    ]
+
+    private static let ambiguousPreservedAcronyms: Set<String> = [
+        "IA", "TI", "SI", "AI", "ES", "LP", "SD", "IC", "DOU", "SO", "SUB", "PET"
+    ]
+
+    private static let nonCourseCodePrefixes: Set<String> = [
+        "CEP", "CPF", "CNPJ", "UFOP", "ICEB", "ICEA", "ICHS", "ICSA",
+        "MEC", "SISU", "ENEM", "SALA", "BLOC", "BLOCO", "LAB"
     ]
 
     private static let portugueseLowercaseParticles: Set<String> = [
@@ -132,6 +141,52 @@ public enum CampusPortugueseTextNormalizer {
         return core.unicodeScalars.allSatisfy { $0.value >= 65 && $0.value <= 90 }
     }
 
+    private static func isAllCapsText(_ value: String) -> Bool {
+        var hasLetter = false
+        for ch in value where ch.isLetter {
+            hasLetter = true
+            if ch.isLowercase {
+                return false
+            }
+        }
+        return hasLetter
+    }
+
+    private static func isExcludedNonCourseCode(_ code: String) -> Bool {
+        let prefix = String(code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().prefix { $0.isASCII && $0.isLetter })
+        return nonCourseCodePrefixes.contains(prefix)
+    }
+
+    /// Remove prefixo redundante de código de disciplina do título (ex.: `"BCC704 - Algoritmos"` -> `"Algoritmos"`).
+    public static func stripLeadingCourseCodePrefix(_ courseName: String, courseCode: String = "") -> String {
+        let trimmed = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return trimmed }
+        let cleanCode = courseCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanCode.isEmpty && !isExcludedNonCourseCode(cleanCode) {
+            let escaped = NSRegularExpression.escapedPattern(for: cleanCode)
+            if let regex = try? NSRegularExpression(pattern: #"^\#(escaped)\s*[-–—·:|]\s*(.+)$"#, options: [.caseInsensitive]),
+               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+               match.numberOfRanges > 1,
+               let restRange = Range(match.range(at: 1), in: trimmed) {
+                let rest = String(trimmed[restRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !rest.isEmpty { return rest }
+            }
+        }
+        if let regex = try? NSRegularExpression(pattern: #"^([A-Z]{2,4}\d{3,4}[A-Z]?)\s*[-–—·:|]\s*(.+)$"#, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+           match.numberOfRanges > 2,
+           let codeRange = Range(match.range(at: 1), in: trimmed),
+           let restRange = Range(match.range(at: 2), in: trimmed) {
+            let detected = String(trimmed[codeRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rest = String(trimmed[restRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !isExcludedNonCourseCode(detected) && !rest.isEmpty &&
+                (cleanCode.isEmpty || detected.caseInsensitiveCompare(cleanCode) == .orderedSame) {
+                return rest
+            }
+        }
+        return trimmed
+    }
+
     private static func hasMixedCaseProseContext(_ rawTokens: [String]) -> Bool {
         rawTokens.contains { token in
             guard let core = extractAlnumCore(token) else { return false }
@@ -146,7 +201,8 @@ public enum CampusPortugueseTextNormalizer {
     private static func restoreSingleTokenAcronym(
         rawToken: String,
         normalizedToken: String,
-        preserveUserShortUpper: Bool
+        preserveUserShortUpper: Bool,
+        rawIsAllCaps: Bool
     ) -> String {
         guard let first = normalizedToken.firstIndex(where: { $0.isLetter || $0.isNumber }),
               let last = normalizedToken.lastIndex(where: { $0.isLetter || $0.isNumber }) else {
@@ -161,8 +217,17 @@ public enum CampusPortugueseTextNormalizer {
             return "\(normPrefix)\(normCoreUpper)\(normSuffix)"
         }
 
+        let rawCore = extractAlnumCore(rawToken)
+        if ambiguousPreservedAcronyms.contains(normCoreUpper) &&
+            (rawIsAllCaps || (rawCore.map(isAllCapsText) ?? false)) {
+            if normCore != normCoreUpper {
+                return "\(normPrefix)\(normCoreUpper)\(normSuffix)"
+            }
+            return normalizedToken
+        }
+
         if preserveUserShortUpper,
-           let rawCore = extractAlnumCore(rawToken),
+           let rawCore,
            isAsciiUpperAcronymCore(rawCore),
            !portugueseLowercaseParticles.contains(rawCore),
            normCore.caseInsensitiveCompare(rawCore) == .orderedSame {
@@ -191,7 +256,8 @@ public enum CampusPortugueseTextNormalizer {
     private static func restoreAcronymsInSubTokens(
         rawToken: String,
         normalizedToken: String,
-        preserveUserShortUpper: Bool
+        preserveUserShortUpper: Bool,
+        rawIsAllCaps: Bool
     ) -> String {
         if rawToken == normalizedToken { return normalizedToken }
         let rawSplit = splitWithDelimiters(rawToken)
@@ -200,7 +266,8 @@ public enum CampusPortugueseTextNormalizer {
             return restoreSingleTokenAcronym(
                 rawToken: rawToken,
                 normalizedToken: normalizedToken,
-                preserveUserShortUpper: preserveUserShortUpper
+                preserveUserShortUpper: preserveUserShortUpper,
+                rawIsAllCaps: rawIsAllCaps
             )
         }
         var rebuilt = ""
@@ -212,7 +279,8 @@ public enum CampusPortugueseTextNormalizer {
                 restoreSingleTokenAcronym(
                     rawToken: rawSplit.parts[idx],
                     normalizedToken: normSplit.parts[idx],
-                    preserveUserShortUpper: preserveUserShortUpper
+                    preserveUserShortUpper: preserveUserShortUpper,
+                    rawIsAllCaps: rawIsAllCaps
                 )
             )
         }
@@ -226,6 +294,7 @@ public enum CampusPortugueseTextNormalizer {
             return normalized
         }
         let preserveUserShortUpper = hasMixedCaseProseContext(rawTokens)
+        let rawIsAllCaps = isAllCapsText(raw)
         var changed = false
         var result: [String] = []
         result.reserveCapacity(normTokens.count)
@@ -233,7 +302,8 @@ public enum CampusPortugueseTextNormalizer {
             let updated = restoreAcronymsInSubTokens(
                 rawToken: rawTokens[idx],
                 normalizedToken: normTokens[idx],
-                preserveUserShortUpper: preserveUserShortUpper
+                preserveUserShortUpper: preserveUserShortUpper,
+                rawIsAllCaps: rawIsAllCaps
             )
             if updated != normTokens[idx] { changed = true }
             result.append(updated)

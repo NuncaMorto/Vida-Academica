@@ -57,6 +57,7 @@ object CampusRepositoryHolder {
     const val KEY_NOTIF_MORNING_SUMMARY = "notif_morning_summary_enabled"
     const val KEY_CRE_PRIVACY_HIDDEN = "cre_privacy_hidden"
 
+    private val crePrivacyLock = Any()
     private val _crePrivacyHidden = MutableStateFlow(false)
     val crePrivacyHidden: StateFlow<Boolean> = _crePrivacyHidden.asStateFlow()
 
@@ -65,25 +66,31 @@ object CampusRepositoryHolder {
 
     fun loadCrePrivacyHidden(context: Context): Boolean {
         if (!crePrivacyLoaded) {
-            val prefs = runCatching {
-                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            }.getOrNull()
-            val saved = runCatching { prefs?.getBoolean(KEY_CRE_PRIVACY_HIDDEN, false) }.getOrNull() ?: false
-            _crePrivacyHidden.value = saved
-            crePrivacyLoaded = true
+            synchronized(crePrivacyLock) {
+                if (!crePrivacyLoaded) {
+                    val prefs = runCatching {
+                        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    }.getOrNull()
+                    val saved = runCatching { prefs?.getBoolean(KEY_CRE_PRIVACY_HIDDEN, false) }.getOrNull() ?: false
+                    _crePrivacyHidden.value = saved
+                    crePrivacyLoaded = true
+                }
+            }
         }
         return _crePrivacyHidden.value
     }
 
     fun setCrePrivacyHidden(context: Context, hidden: Boolean) {
-        _crePrivacyHidden.value = hidden
-        crePrivacyLoaded = true
-        runCatching {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_CRE_PRIVACY_HIDDEN, hidden)
-                .apply()
+        synchronized(crePrivacyLock) {
+            _crePrivacyHidden.value = hidden
+            crePrivacyLoaded = true
+            runCatching {
+                context.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_CRE_PRIVACY_HIDDEN, hidden)
+                    .apply()
+            }
         }
     }
 
@@ -1006,8 +1013,10 @@ object CampusRepositoryHolder {
                 ?.clear()
                 ?.apply()
         }
-        _crePrivacyHidden.value = false
-        crePrivacyLoaded = false
+        synchronized(crePrivacyLock) {
+            _crePrivacyHidden.value = false
+            crePrivacyLoaded = false
+        }
     }
 
     fun clearAllLocalPreferences(context: Context) {

@@ -46,11 +46,12 @@ internal struct TimetableControlsBarView: View {
     @Binding var hideEmptyHours: Bool
     @Binding var isReducedMode: Bool
     let myBundleJson: String
+    let canShareMyBundle: Bool
     let mySuggestedFilename: String
     let myShareTitle: String
-    let onSelectTemplate: (UfopCurriculumTemplate) -> Void
     let onShowFileImporter: () -> Void
     let onOpenQr: (GradeQrMode) -> Void
+    let onRequestRemoveFriend: (FriendSchedule) -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
@@ -62,45 +63,96 @@ internal struct TimetableControlsBarView: View {
 
     var body: some View {
         let primary = resolvedAccent.primary(for: colorScheme)
-        let templates = store.listUfopTemplates()
         let controlSize: CGFloat = minTouch >= 56 ? 52 : 40
+        let semesters = store.availableSemesters
+        let showFreeSlots = !hideEmptyHours
 
-        // Máximo de 3 ações visíveis na toolbar: (1) Seletor de grade, (2) Compartilhar, (3) Overflow (⋯)
+        // Controles compactos da grade: Seletor de perfil, Semestre (quando >1), Horários livres, Compartilhar e Overflow (⋯)
         HStack(spacing: CampusSpacing.sm) {
-            ownerPickerMenu(primary: primary, activeFriend: activeFriend, templates: templates)
+            ownerPickerMenu(primary: primary, activeFriend: activeFriend)
                 .layoutPriority(0)
 
-            Spacer(minLength: CampusSpacing.xs)
+            if activeFriend == nil && semesters.count > 1 {
+                semesterPickerMenu(primary: primary, semesters: semesters)
+                    .layoutPriority(1)
+            }
 
-            ShareLink(
-                item: UfopGradeTransferable(
-                    jsonPayload: myBundleJson,
-                    suggestedFilename: mySuggestedFilename,
-                    displayTitle: myShareTitle
-                ),
-                preview: SharePreview(
-                    mySuggestedFilename,
-                    icon: Image(systemName: "calendar.badge.plus")
+            Button {
+                applyToolbarAnimation {
+                    hideEmptyHours.toggle()
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: showFreeSlots ? "clock.fill" : "clock")
+                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                    Text("Horários livres")
+                        .font(CampusTheme.font(size: 11, weight: .bold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(
+                    showFreeSlots
+                        ? resolvedAccent.onPrimary(for: colorScheme)
+                        : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: resolvedAccent)
                 )
-            ) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(CampusTheme.iconFont(size: 15, weight: .bold))
-                    .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
-                    .frame(width: controlSize, height: controlSize)
-                    .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
-                    .overlay {
-                        if highContrast {
-                            Circle()
-                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                        }
-                    }
+                .padding(.horizontal, 10)
+                .frame(minHeight: controlSize)
+                .liquidGlassCapsule(selected: showFreeSlots, accent: primary, interactive: true, highContrast: highContrast)
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(2)
+            .layoutPriority(1)
             .minimumTouchTarget(minTouch)
             .campusHoverLift()
-            .accessibilityLabel("Compartilhar minha grade em arquivo .ufopgrade")
+            .accessibilityLabel("Horários livres")
+            .accessibilityValue(showFreeSlots ? "Ativado" : "Desativado")
+
+            Spacer(minLength: CampusSpacing.xs)
+
+            if canShareMyBundle {
+                ShareLink(
+                    item: UfopGradeTransferable(
+                        jsonPayload: myBundleJson,
+                        suggestedFilename: mySuggestedFilename,
+                        displayTitle: myShareTitle
+                    ),
+                    preview: SharePreview(
+                        mySuggestedFilename,
+                        icon: Image(systemName: "calendar.badge.plus")
+                    )
+                ) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
+                        .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
+                        .frame(width: controlSize, height: controlSize)
+                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
+                        .overlay {
+                            if highContrast {
+                                Circle()
+                                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
+                .minimumTouchTarget(minTouch)
+                .campusHoverLift()
+                .accessibilityLabel("Compartilhar minha grade em arquivo .ufopgrade")
+            } else {
+                Button {} label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: controlSize, height: controlSize)
+                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme).opacity(0.6)))
+                }
+                .buttonStyle(.plain)
+                .disabled(true)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel("Adicione disciplinas para compartilhar sua grade")
+            }
 
             CampusOverflowMenu(actions: buildOverflowActions())
                 .layoutPriority(2)
@@ -133,36 +185,48 @@ internal struct TimetableControlsBarView: View {
                 }
             },
             CampusOverflowAction(
-                id: "time-range",
-                title: hideEmptyHours ? "Grade completa (07:30–22:40)" : "Só meus horários",
-                systemImage: "clock"
-            ) {
-                applyToolbarAnimation {
-                    hideEmptyHours.toggle()
-                }
-            },
-            CampusOverflowAction(
                 id: "qr-code",
                 title: "QR Code da grade",
                 systemImage: "qrcode"
             ) {
                 onOpenQr(activeFriend == nil ? .myQr : .scanQr)
+            },
+            CampusOverflowAction(
+                id: "import-file",
+                title: "Importar arquivo (.ufopgrade)",
+                systemImage: "doc.badge.plus"
+            ) {
+                onShowFileImporter()
             }
         ]
 
         if activeFriend == nil && timetable.availableFilters.count > 1 {
             for filter in timetable.availableFilters {
                 let isSelected = selectedFilter == filter
+                    || (filter == "Minha grade" && selectedFilter == "Todas")
                 actions.append(
                     CampusOverflowAction(
                         id: "dept-\(filter)",
                         title: "Filtrar: \(filter)",
                         systemImage: isSelected ? "checkmark" : "line.3.horizontal.decrease.circle"
                     ) {
-                        selectedFilter = filter
+                        selectedFilter = (filter == "Minha grade") ? "Todas" : filter
                     }
                 )
             }
+        }
+
+        if let friend = activeFriend {
+            actions.append(
+                CampusOverflowAction(
+                    id: "remove-active-friend",
+                    title: "Remover grade de \(friend.friendName)",
+                    systemImage: "trash",
+                    role: .destructive
+                ) {
+                    onRequestRemoveFriend(friend)
+                }
+            )
         }
 
         return actions
@@ -178,7 +242,41 @@ internal struct TimetableControlsBarView: View {
         }
     }
 
-    private func ownerPickerMenu(primary: Color, activeFriend: FriendSchedule?, templates: [UfopCurriculumTemplate]) -> some View {
+    private func semesterPickerMenu(primary: Color, semesters: [String]) -> some View {
+        Menu {
+            ForEach(semesters, id: \.self) { sem in
+                Button {
+                    store.selectedSemesterFilter = sem
+                } label: {
+                    if sem == store.selectedSemesterFilter {
+                        Label(sem.replacingOccurrences(of: ".", with: "/"), systemImage: "checkmark")
+                    } else {
+                        Text(sem.replacingOccurrences(of: ".", with: "/"))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(store.selectedSemesterFilter.replacingOccurrences(of: ".", with: "/"))
+                    .font(CampusTheme.tabularFont(size: 12, weight: .bold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(CampusTheme.iconFont(size: 9, weight: .bold))
+            }
+            .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme, accent: resolvedAccent))
+            .padding(.horizontal, 10)
+            .frame(minHeight: minTouch >= 56 ? 52 : 40)
+            .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: highContrast)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .minimumTouchTarget(minTouch)
+        .accessibilityLabel("Selecionar semestre \(store.selectedSemesterFilter)")
+    }
+
+    private func ownerPickerMenu(
+        primary: Color,
+        activeFriend: FriendSchedule?
+    ) -> some View {
         Menu {
             Button {
                 store.selectedFriendScheduleId = nil
@@ -204,32 +302,8 @@ internal struct TimetableControlsBarView: View {
                         }
                     }
                 }
-            }
-
-            if activeFriend == nil && !templates.isEmpty {
-                Menu("Modelos prontos UFOP") {
-                    ForEach(templates) { tpl in
-                        Button {
-                            onSelectTemplate(tpl)
-                        } label: {
-                            Text("\(tpl.code) · \(tpl.name)")
-                        }
-                    }
-                }
-            }
-
-            Divider()
-
-            Button {
-                onShowFileImporter()
-            } label: {
-                Label("Importar arquivo (.ufopgrade)", systemImage: "doc.badge.plus")
-            }
-
-            Button {
-                onOpenQr(.scanQr)
-            } label: {
-                Label("Ler QR Code", systemImage: "qrcode.viewfinder")
+            } else {
+                Text("Nenhuma grade de amigo salva ainda")
             }
         } label: {
             HStack(spacing: 6) {

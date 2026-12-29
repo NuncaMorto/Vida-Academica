@@ -368,6 +368,7 @@ private fun PeriodHeaderCard(
 
     Row(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClickLabel = clickActionLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {

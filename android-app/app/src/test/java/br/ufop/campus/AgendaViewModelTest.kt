@@ -158,7 +158,7 @@ class AgendaViewModelTest {
         )
         vm.selectDay("2026-08-25")
 
-        // Horário inválido (término antes do início)
+        // Horário inválido (término antes do início) mantém o sheet aberto com erro inline
         vm.openAddCommitmentSheet()
         vm.saveCommitment(
             title = "Reunião inválida",
@@ -168,12 +168,12 @@ class AgendaViewModelTest {
             endTime = "14:00",
             location = "ICEB"
         )
-        assertNotNull(vm.uiState.value.actionErrorMessage)
-        vm.clearActionError()
-        assertNull(vm.uiState.value.actionErrorMessage)
+        assertTrue("Sheet deve permanecer aberto em erro de validação", vm.uiState.value.isAddCommitmentSheetOpen)
+        assertNotNull(vm.uiState.value.commitmentSaveError)
+        vm.clearCommitmentSaveError()
+        assertNull(vm.uiState.value.commitmentSaveError)
 
-        // Criação válida
-        vm.openAddCommitmentSheet()
+        // Criação válida atualiza lista do dia e weekDaysWithEvents
         vm.saveCommitment(
             title = "Monitoria de Cálculo",
             description = "Sala de estudos",
@@ -182,11 +182,27 @@ class AgendaViewModelTest {
             endTime = "15:30",
             location = "ICEB"
         )
+        assertFalse(vm.uiState.value.isAddCommitmentSheetOpen)
+        assertNull(vm.uiState.value.commitmentSaveError)
         val created = vm.uiState.value.dayOverview.items.firstOrNull { it.title == "Monitoria de Cálculo" }
         assertNotNull(created)
+        assertTrue("weekDaysWithEvents deve incluir o dia do compromisso criado", "2026-08-25" in vm.uiState.value.weekDaysWithEvents)
 
-        // Edição
+        // Erro em modo edição preserva sheet aberto e editingCommitment
         vm.openEditCommitmentSheet(created!!)
+        vm.saveCommitment(
+            title = "Monitoria com horário inválido",
+            description = "Biblioteca",
+            commitmentDate = "2026-08-25",
+            startTime = "18:00",
+            endTime = "17:00",
+            location = "Biblioteca"
+        )
+        assertTrue("Sheet de edição deve permanecer aberto em falha", vm.uiState.value.isAddCommitmentSheetOpen)
+        assertEquals("editingCommitment não deve ser zerado em falha", created.id, vm.uiState.value.editingCommitment?.id)
+        assertNotNull(vm.uiState.value.commitmentSaveError)
+
+        // Edição válida
         vm.saveCommitment(
             title = "Monitoria de Cálculo II",
             description = "Biblioteca",
@@ -195,12 +211,100 @@ class AgendaViewModelTest {
             endTime = "16:30",
             location = "Biblioteca"
         )
+        assertFalse(vm.uiState.value.isAddCommitmentSheetOpen)
+        assertNull(vm.uiState.value.editingCommitment)
         val edited = vm.uiState.value.dayOverview.items.firstOrNull { it.id == created.id }
         assertEquals("Monitoria de Cálculo II", edited?.title)
 
-        // Exclusão
+        // Exclusão atualiza lista e remove o dia vazio de weekDaysWithEvents
         vm.deleteCommitment(created.id, "Monitoria de Cálculo II")
         assertFalse(vm.uiState.value.dayOverview.items.any { it.id == created.id })
+        assertFalse("weekDaysWithEvents deve remover o dia quando não restam eventos", "2026-08-25" in vm.uiState.value.weekDaysWithEvents)
+    }
+
+    @Test
+    fun saveEditedClassDetails_refreshesWeekDaysWithEventsAndMonthIndicatorsWhenWeekdayChanges() {
+        val repo = InMemoryCampusRepository()
+        repo.saveStudentProfile(
+            StudentProfile(
+                fullName = "Elena Torres",
+                activeSemester = "2026.2",
+                semesterStartDate = "2026-08-24",
+                semesterEndDate = "2026-12-23",
+                onboardingCompleted = true
+            )
+        )
+        val course = repo.createCourse("2026.2", "decom", "Estruturas de Dados", "Prof. Lucas", 60)
+        // 2026-08-25 é terça (dayOfWeek = 2); 2026-08-26 é quarta (dayOfWeek = 3)
+        val slot = repo.addScheduleSlot(course.courseId, 2, "08:00", "09:40", "ICEB", "Sala 101", "ICEB-101")
+
+        val vm = AgendaViewModel(
+            repository = repo,
+            observerDispatcher = Dispatchers.Unconfined,
+            enableWeatherLoop = false
+        )
+        vm.selectDay("2026-08-25")
+        assertTrue("2026-08-25" in vm.uiState.value.weekDaysWithEvents)
+        assertFalse("2026-08-26" in vm.uiState.value.weekDaysWithEvents)
+        assertTrue(vm.uiState.value.monthIndicators[25]?.hasClasses == true)
+        assertFalse(vm.uiState.value.monthIndicators[26]?.hasClasses == true)
+
+        val saved = vm.saveEditedClassDetails(
+            courseId = course.courseId,
+            slotId = slot.slotId,
+            courseName = "Estruturas de Dados",
+            professor = "Prof. Lucas",
+            departmentId = "decom",
+            workloadHours = 60,
+            dayOfWeek = 3,
+            startTime = "10:00",
+            endTime = "11:40",
+            building = "ICEB",
+            room = "Sala 205"
+        )
+        assertTrue(saved)
+        assertFalse("Terça sem aulas deve sair de weekDaysWithEvents", "2026-08-25" in vm.uiState.value.weekDaysWithEvents)
+        assertTrue("Quarta com aula movida deve entrar em weekDaysWithEvents", "2026-08-26" in vm.uiState.value.weekDaysWithEvents)
+        assertFalse("Indicador mensal de terça deve atualizar", vm.uiState.value.monthIndicators[25]?.hasClasses == true)
+        assertTrue("Indicador mensal de quarta deve atualizar", vm.uiState.value.monthIndicators[26]?.hasClasses == true)
+    }
+
+    @Test
+    fun refreshDayOverview_updatesActiveCheckInSlotOnExternalMutation() {
+        val repo = InMemoryCampusRepository()
+        repo.saveStudentProfile(
+            StudentProfile(
+                fullName = "Felipe Lima",
+                activeSemester = "2026.2",
+                semesterStartDate = "2026-08-24",
+                semesterEndDate = "2026-12-23",
+                onboardingCompleted = true
+            )
+        )
+        val course = repo.createCourse("2026.2", "decom", "Redes", "Prof. André", 60)
+        val slot = repo.addScheduleSlot(course.courseId, 2, "08:00", "09:40", "ICEB", "Sala 104", "ICEB-104")
+
+        val vm = AgendaViewModel(
+            repository = repo,
+            observerDispatcher = Dispatchers.Unconfined,
+            enableWeatherLoop = false
+        )
+        vm.selectDay("2026-08-25")
+        vm.openClassCheckIn(slot.slotId)
+        assertEquals("Sala 104", vm.uiState.value.activeCheckInSlot?.room)
+
+        // Mutação externa no horário enquanto o sheet de check-in está aberto
+        repo.updateScheduleSlot(
+            slotId = slot.slotId,
+            dayOfWeek = 2,
+            startTime = "10:00",
+            endTime = "11:40",
+            building = "ICEB",
+            room = "Sala 309",
+            shortLocation = "ICEB-309"
+        )
+        assertEquals("Sala 309", vm.uiState.value.activeCheckInSlot?.room)
+        assertEquals("10:00", vm.uiState.value.activeCheckInSlot?.startTime)
     }
 
     @Test

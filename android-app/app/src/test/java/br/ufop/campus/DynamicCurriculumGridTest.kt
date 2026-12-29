@@ -8,6 +8,7 @@ import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.core.curriculum.DynamicGridEngine
 import br.ufop.campus.core.curriculum.DynamicGridSummary
 import br.ufop.campus.core.curriculum.DynamicGridToggleAction
+import br.ufop.campus.core.curriculum.DynamicSemesterTerm
 import br.ufop.campus.core.curriculum.UfopCourseCurriculum
 import br.ufop.campus.core.curriculum.UfopCurriculumCatalog
 import br.ufop.campus.core.curriculum.UfopCurriculumSubject
@@ -115,7 +116,8 @@ class DynamicCurriculumGridTest {
         val matrix = DynamicCurriculumCatalog.engControleAutomacao2026_1
         assertEquals("eng_controle_automacao_2026_1", matrix.id)
         assertEquals("Eng. de Controle e Automação", matrix.courseName)
-        assertEquals("2026/2 · Currículo 3", matrix.curriculumLabel)
+        assertEquals("2026/1 · Currículo 3", matrix.curriculumLabel)
+        assertEquals(DynamicSemesterTerm(2026, 1), matrix.effectiveFrom)
         assertEquals(10, matrix.totalPeriods)
         assertEquals(510, matrix.requiredActivitiesHours)
         assertEquals(3390, matrix.totalCourseHours)
@@ -1010,5 +1012,21 @@ class DynamicCurriculumGridTest {
                 flush()
             }
         }
+    }
+
+    @Test
+    fun persistence_loadsStateFileContainingOnlyDynamicGridCompletedByMatrix() {
+        val stateFile = File(tempFolder.root, "only_dynamic_grid_state.json")
+        stateFile.writeText(
+            """{"dynamicGridCompletedByMatrix":{"eng_controle_automacao_2024_1":["BCC701","MTM122"]}}""",
+            Charsets.UTF_8
+        )
+
+        val repo = InMemoryCampusRepository(stateFile = stateFile, asyncPersistence = false)
+        assertFalse(repo.persistenceLoadError.value.hasError)
+        assertEquals(
+            setOf("BCC701", "MTM122"),
+            repo.getDynamicGridCompletedCodes("eng_controle_automacao_2024_1")
+        )
     }
 }

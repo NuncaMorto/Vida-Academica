@@ -111,6 +111,7 @@ public extension CampusStore {
         UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableModalHorizontal")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableEmbeddedHorizontal")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.mapInactivityResetPrefs")
+        UserDefaults.standard.removeObject(forKey: "cre_privacy_hidden")
         CampusWidgetSnapshotStore.clear()
         CampusNotificationScheduler.shared.cancelAllAndClearTracking()
         friendSchedules = []
@@ -206,6 +207,7 @@ public extension CampusStore {
         UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableModalHorizontal")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.timetableEmbeddedHorizontal")
         UserDefaults.standard.removeObject(forKey: "campus.ufop.mapInactivityResetPrefs")
+        UserDefaults.standard.removeObject(forKey: "cre_privacy_hidden")
         CampusWidgetSnapshotStore.clear()
         CampusNotificationScheduler.shared.cancelAllAndClearTracking()
         friendSchedules = []

@@ -368,8 +368,6 @@ public struct CourseHubView: View {
         let completedHrs = cachedCreReport.completedHours > 0 ? cachedCreReport.completedHours : cachedGridSummary.completedHours
         let requiredHrs = cachedCreReport.completedHours > 0 ? max(1, cachedCreReport.totalRequiredHours) : max(1, cachedGridSummary.totalGridHours)
         let progressFraction = min(1.0, max(0.0, Double(completedHrs) / Double(requiredHrs)))
-        let semesterAbsences = store.totalAbsencesInSemester
-        let semesterMaxAbsences = store.totalMaxAbsencesInSemester
 
         return CampusSurfaceCard(tint: primaryAccent) {
             VStack(alignment: .leading, spacing: CampusSpacing.sm + 2) {
@@ -398,7 +396,7 @@ public struct CourseHubView: View {
                 .frame(height: 7)
                 .accessibilityHidden(true)
 
-                Text("Integralizado: \(completedHrs)h / \(requiredHrs)h · Aprovadas: \(cachedCreReport.totalApproved) · Faltas no semestre: \(semesterAbsences)/\(semesterMaxAbsences)")
+                Text("Integralizado: \(completedHrs)h / \(requiredHrs)h · Aprovadas: \(cachedCreReport.totalApproved)")
                     .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .fixedSize(horizontal: false, vertical: true)
@@ -571,9 +569,10 @@ public struct CourseHubView: View {
                         .accessibilityLabel("Fechar grade dinâmica")
                     }
                 }
-                .padding(.horizontal, CampusSpacing.xl)
+                .padding(.horizontal, CampusSpacing.lg)
                 .padding(.top, CampusSpacing.md)
                 .padding(.bottom, CampusSpacing.sm)
+                .campusReadableWidth(isRegular ? 1040 : .infinity)
 
                 DynamicCurriculumGridView(store: store, isFullScreenModal: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

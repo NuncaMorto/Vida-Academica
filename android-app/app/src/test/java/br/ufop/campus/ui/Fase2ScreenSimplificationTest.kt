@@ -12,7 +12,6 @@ import br.ufop.campus.ui.disciplines.countActiveDisciplineFilters
 import br.ufop.campus.ui.disciplines.formatDisciplineFiltersChipLabel
 import br.ufop.campus.ui.map.countActiveMapPoiFilters
 import br.ufop.campus.ui.map.formatMapFiltersChipLabel
-import br.ufop.campus.ui.timetable.buildTimetableOverflowActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -83,42 +82,6 @@ class Fase2ScreenSimplificationTest {
 
         assertEquals(1, countActiveMapPoiFilters(PoiType.LIBRARY))
         assertEquals("Filtros (1) ▾", formatMapFiltersChipLabel(PoiType.LIBRARY))
-    }
-
-    @Test
-    fun timetableOverflowActions_includeSecondaryControlsAndConditionalSemesterAction() {
-        val singleSemesterActions = buildTimetableOverflowActions(
-            effectiveSemester = "2026.2",
-            availableSemesters = listOf("2026.2"),
-            isLandscape = false,
-            isReducedMode = false,
-            showFullDayGrid = false,
-            onToggleLandscape = {},
-            onToggleReducedMode = {},
-            onToggleFullDayGrid = {},
-            onOpenSemesterSheet = {}
-        )
-        assertEquals(
-            listOf("timetable_orientation", "timetable_density", "timetable_hours"),
-            singleSemesterActions.map { it.id }
-        )
-
-        val multiSemesterActions = buildTimetableOverflowActions(
-            effectiveSemester = "2026.2",
-            availableSemesters = listOf("2026.2", "2026.1"),
-            isLandscape = true,
-            isReducedMode = true,
-            showFullDayGrid = true,
-            onToggleLandscape = {},
-            onToggleReducedMode = {},
-            onToggleFullDayGrid = {},
-            onOpenSemesterSheet = {}
-        )
-        assertEquals(4, multiSemesterActions.size)
-        assertEquals("Orientação vertical", multiSemesterActions[0].label)
-        assertEquals("Densidade normal", multiSemesterActions[1].label)
-        assertEquals("Mostrar só meus horários", multiSemesterActions[2].label)
-        assertEquals("Semestre (2026.2)", multiSemesterActions[3].label)
     }
 
     @Test

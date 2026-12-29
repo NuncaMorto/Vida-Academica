@@ -22,6 +22,7 @@ public struct CurriculumMatrixView: View {
     @State private var selectedCurriculumVersion: String = ""
     @State private var searchQuery: String = ""
     @State private var isSummaryExpanded: Bool = false
+    @State private var showCoursePickerSheet: Bool = false
     @State private var showTranscriptPicker: Bool = false
     @State private var showLegacyReferencesExpanded: Bool = false
     @State private var importError: String?
@@ -234,7 +235,37 @@ public struct CurriculumMatrixView: View {
         .onChange(of: selectedCourseCode) { _, newCode in
             let matched = UfopCurriculumCatalog.allCourses.first(where: { $0.code == newCode })
             showLegacyReferencesExpanded = false
-            resolveInitialVersion(for: matched)
+            if let matched {
+                let versions = UfopCurriculumCatalog.courseVersions(for: matched)
+                if !versions.contains(where: { $0.curriculumVersion == selectedCurriculumVersion }) {
+                    resolveInitialVersion(for: matched)
+                }
+            } else {
+                selectedCurriculumVersion = ""
+            }
+        }
+        .sheet(isPresented: $showCoursePickerSheet) {
+            CurriculumCoursePickerSheet(
+                selectedCourseCode: selectedCourseCode,
+                selectedCurriculumVersion: selectedCurriculumVersion,
+                registrationNumber: store.studentProfile.registrationNumber,
+                earliestTranscriptSemester: earliestTranscriptSemester,
+                primaryAccent: accent,
+                onPrimaryAccent: appearance.accentColor.onPrimary(for: colorScheme),
+                highContrast: hc,
+                minTouch: appearance.accessibility.minTouchHeight,
+                onSelect: { chosenCourse, chosenVersion in
+                    selectedCourseCode = chosenCourse.code
+                    selectedCurriculumVersion = chosenVersion.curriculumVersion
+                    store.setSelectedCurriculumVersion(chosenVersion.curriculumVersion, for: chosenCourse.code)
+                    showLegacyReferencesExpanded = false
+                    showCoursePickerSheet = false
+                },
+                onClose: {
+                    showCoursePickerSheet = false
+                }
+            )
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .fileImporter(
             isPresented: $showTranscriptPicker,
@@ -340,28 +371,51 @@ public struct CurriculumMatrixView: View {
             .accessibilityValue(isSummaryExpanded ? "Expandido" : "Recolhido")
             .accessibilityHint(isSummaryExpanded ? "Toque para recolher" : "Toque para expandir")
 
-            if isSummaryExpanded {
-                Divider()
-
-                if allowCourseSelection {
-                    HStack {
-                        Text("Curso selecionado")
-                            .font(CampusTheme.font(size: 13, weight: .semibold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        Spacer()
-                        Text("\(UfopCurriculumCatalog.allCourses.count) cursos no catálogo")
-                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+            if allowCourseSelection {
+                Button {
+                    showCoursePickerSheet = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(CampusTheme.iconFont(size: 12.5, weight: .bold))
                             .foregroundStyle(accessibleAccent)
-                    }
+                            .accessibilityHidden(true)
 
-                    Picker("Curso de graduação", selection: $selectedCourseCode) {
-                        ForEach(UfopCurriculumCatalog.allCourses) { c in
-                            Text("\(c.name) · \(c.campus)").tag(c.code)
+                        Text("Trocar curso")
+                            .font(CampusTheme.font(size: 13, weight: .bold))
+                            .foregroundStyle(accessibleAccent)
+
+                        Spacer(minLength: 4)
+
+                        Text("\(UfopCurriculumCatalog.allCourses.count) cursos")
+                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                        Image(systemName: "chevron.right")
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                    )
+                    .overlay {
+                        if highContrast {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
                         }
                     }
-                    .pickerStyle(.menu)
-                    .tint(accent)
                 }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
+                .accessibilityLabel("Trocar curso de graduação")
+            }
+
+            if isSummaryExpanded {
+                Divider()
 
                 if availableVersions.count > 1 {
                     VStack(alignment: .leading, spacing: 6) {
@@ -579,7 +633,7 @@ public struct CurriculumMatrixView: View {
                 }
             }
             .padding(14)
-            .liquidGlassCard(cornerRadius: 16, tint: isLegacyMismatch ? CampusSemanticColors.warningVivid(for: colorScheme) : accent, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: isLegacyMismatch ? CampusSemanticColors.warningVivid(for: colorScheme) : accent, highContrast: highContrast)
         }
     }
 
@@ -836,6 +890,228 @@ public struct CurriculumMatrixView: View {
                             }
                             .padding(12)
                             .liquidGlassCard(cornerRadius: 14, highContrast: highContrast)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Seletor de Curso em 2 Etapas (Curso -> Currículo se houver mais de 1)
+
+private struct CurriculumCoursePickerSheet: View {
+    let selectedCourseCode: String
+    let selectedCurriculumVersion: String
+    let registrationNumber: String
+    let earliestTranscriptSemester: String?
+    let primaryAccent: Color
+    let onPrimaryAccent: Color
+    let highContrast: Bool
+    let minTouch: CGFloat
+    let onSelect: (UfopCourseCurriculum, UfopCourseCurriculum) -> Void
+    let onClose: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(CampusAppearanceController.self) private var appearance
+
+    @State private var searchQuery: String = ""
+    @State private var pendingCourseForVersionStep: UfopCourseCurriculum? = nil
+
+    private var filteredCourses: [UfopCourseCurriculum] {
+        let needle = searchQuery
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .lowercased()
+        let courses = UfopCurriculumCatalog.allCourses
+        guard !needle.isEmpty else { return courses }
+        return courses.filter { course in
+            let haystack = "\(course.code) \(course.name) \(course.campus) \(course.degree)"
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                .lowercased()
+            return haystack.contains(needle)
+        }
+    }
+
+    private func formatVersionLabel(_ version: UfopCourseCurriculum) -> String {
+        let trimmed = version.curriculumVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = trimmed.isEmpty ? "\(version.effectiveFromYear)/\(version.effectiveFromSemester)" : trimmed
+        return base
+            .replacingOccurrences(of: "\\bcurr[ií]culo\\b", with: "Currículo", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "\\bvers[aã]o\\b", with: "Versão", options: [.regularExpression, .caseInsensitive])
+    }
+
+    var body: some View {
+        let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
+
+        NavigationStack {
+            Group {
+                if let chosenCourse = pendingCourseForVersionStep {
+                    let versions = UfopCurriculumCatalog.courseVersions(for: chosenCourse)
+                    let recommended = UfopCurriculumCatalog.resolveCourseForStudent(
+                        baseCourse: chosenCourse,
+                        registrationNumber: registrationNumber,
+                        earliestTranscriptSemester: earliestTranscriptSemester
+                    )
+
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("ETAPA 2 DE 2 · SELECIONE O CURRÍCULO")
+                                    .font(CampusTheme.font(size: 10.5, weight: .bold))
+                                    .tracking(0.8)
+                                    .foregroundStyle(accessibleAccent)
+
+                                Text(chosenCourse.name)
+                                    .font(CampusTheme.font(size: 17, weight: .bold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+
+                                Text("\(chosenCourse.campus) · \(chosenCourse.degree) · \(versions.count) currículos disponíveis")
+                                    .font(CampusTheme.font(size: 12, weight: .medium))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            }
+                            .padding(.bottom, 4)
+
+                            ForEach(versions, id: \.curriculumVersion) { version in
+                                let isCurrent = chosenCourse.code == selectedCourseCode
+                                    && version.curriculumVersion == selectedCurriculumVersion
+                                let isRecommended = version.curriculumVersion == recommended.curriculumVersion
+
+                                Button {
+                                    onSelect(chosenCourse, version)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 6) {
+                                                Text(formatVersionLabel(version))
+                                                    .font(CampusTheme.tabularFont(size: 14.5, weight: .bold))
+                                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+
+                                                if isRecommended {
+                                                    Text("Recomendado")
+                                                        .font(CampusTheme.font(size: 10, weight: .bold))
+                                                        .foregroundStyle(onPrimaryAccent)
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 2)
+                                                        .background(Capsule(style: .continuous).fill(primaryAccent))
+                                                }
+                                            }
+
+                                            Text("Vigência a partir de \(version.effectiveFromYear)/\(version.effectiveFromSemester) · \(version.chTotal)h totais")
+                                                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                        }
+
+                                        Spacer(minLength: 8)
+
+                                        Image(systemName: isCurrent ? "checkmark.circle.fill" : "chevron.right")
+                                            .font(CampusTheme.iconFont(size: isCurrent ? 18 : 13, weight: .bold))
+                                            .foregroundStyle(isCurrent ? accessibleAccent : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                                            .accessibilityHidden(true)
+                                    }
+                                    .padding(14)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .liquidGlassCard(cornerRadius: 16, tint: isCurrent ? primaryAccent : nil, highContrast: highContrast)
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                            }
+                        }
+                        .padding(20)
+                        .campusReadableWidth(720)
+                    }
+                    .navigationTitle("Selecionar currículo")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cursos") {
+                                withAnimation(.snappy) {
+                                    pendingCourseForVersionStep = nil
+                                }
+                            }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Fechar", action: onClose)
+                        }
+                    }
+                } else {
+                    List {
+                        if filteredCourses.isEmpty {
+                            ContentUnavailableView(
+                                "Nenhum curso encontrado",
+                                systemImage: "magnifyingglass",
+                                description: Text("Busque pelo nome, sigla ou campus do curso.")
+                            )
+                        } else {
+                            ForEach(filteredCourses) { course in
+                                let versions = UfopCurriculumCatalog.courseVersions(for: course)
+                                let isSelected = course.code == selectedCourseCode
+
+                                Button {
+                                    if versions.count > 1 {
+                                        withAnimation(.snappy) {
+                                            pendingCourseForVersionStep = course
+                                        }
+                                    } else {
+                                        let single = versions.first ?? course
+                                        onSelect(course, single)
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(course.name)
+                                                .font(CampusTheme.font(size: 14.5, weight: .bold))
+                                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                                .lineLimit(2)
+
+                                            HStack(spacing: 6) {
+                                                Text("\(course.campus) · \(course.chTotal)h")
+                                                    .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+
+                                                if versions.count > 1 {
+                                                    Text("\(versions.count) currículos")
+                                                        .font(CampusTheme.tabularFont(size: 10.5, weight: .bold))
+                                                        .foregroundStyle(accessibleAccent)
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 2)
+                                                        .background(Capsule(style: .continuous).fill(primaryAccent.opacity(0.14)))
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(minLength: 8)
+
+                                        if versions.count > 1 {
+                                            Image(systemName: "chevron.right")
+                                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                                                .accessibilityHidden(true)
+                                        } else if isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(CampusTheme.iconFont(size: 18, weight: .bold))
+                                                .foregroundStyle(accessibleAccent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .padding(.vertical, 4)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .minimumTouchTarget(minTouch)
+                            }
+                        }
+                    }
+                    .navigationTitle("Trocar curso (\(UfopCurriculumCatalog.allCourses.count))")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .searchable(
+                        text: $searchQuery,
+                        placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Buscar curso ou campus..."
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Fechar", action: onClose)
                         }
                     }
                 }

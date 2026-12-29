@@ -9,8 +9,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -66,7 +65,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,13 +72,23 @@ import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.theme.OnestFontFamily
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
+import java.text.Normalizer
+import java.util.Locale
 
-private enum class FaqTopicCategory(val label: String) {
+private val FAQ_DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+internal fun normalizeFaqSearchText(raw: String): String {
+    val decomposed = Normalizer.normalize(raw.trim(), Normalizer.Form.NFD)
+    return FAQ_DIACRITICS_REGEX.replace(decomposed, "").lowercase(Locale.ROOT)
+}
+
+internal enum class FaqTopicCategory(val label: String) {
     ALL("Tudo"),
     ABSENCES_CRE("Faltas & CRE"),
     GRID_PDF("Grade & PDF"),
@@ -88,7 +96,7 @@ private enum class FaqTopicCategory(val label: String) {
     WIDGETS_MAP("Widgets & Mapa")
 }
 
-private data class FaqAccordionItem(
+internal data class FaqAccordionItem(
     val id: String,
     val topic: FaqTopicCategory,
     val badge: String,
@@ -135,7 +143,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
         topic = FaqTopicCategory.BACKUP,
         badge = "PRIVACIDADE",
         question = "Backup criptografado por senha e exclusão local",
-        answer = "Ao tocar em \"Sair da conta\" no Perfil, o app oferece primeiro a criação de um backup protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança & Privacidade.",
+        answer = "Ao tocar em \"Sair da conta\" no Perfil, o app oferece primeiro a criação de um backup protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança, Privacidade & Backup.",
         keywords = "backup senha criptografado sair conta restaurar"
     ),
     FaqAccordionItem(
@@ -143,7 +151,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
         topic = FaqTopicCategory.BACKUP,
         badge = "SEGURANÇA",
         question = "Como ativar o bloqueio por senha e digital?",
-        answer = "Acesse Perfil → Configurações → Segurança & Privacidade e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas, o app aplica um intervalo de proteção progressivo.",
+        answer = "Acesse Perfil → Configurações → Segurança, Privacidade & Backup e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas, o app aplica um intervalo de proteção progressivo.",
         keywords = "bloqueio senha digital biometria seguranca"
     ),
     FaqAccordionItem(
@@ -151,7 +159,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
         topic = FaqTopicCategory.WIDGETS_MAP,
         badge = "CALENDÁRIO",
         question = "Como consultar o calendário acadêmico de 2026/2 e 2027/1?",
-        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026/2, 2027/1 e 2027/2 e use os filtros de categoria ou a busca para encontrar qualquer marco letivo, feriado ou recesso.",
+        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026/2, 2027/1 e 2027/2 e use os filtros de categoria para encontrar qualquer marco letivo, feriado ou recesso.",
         keywords = "calendario academico feriado recesso 2026 2027"
     ),
     FaqAccordionItem(
@@ -179,6 +187,22 @@ private val PROFILE_FAQ_ITEMS = listOf(
         keywords = "tema escuro paleta cores onix papel acessibilidade talkback fonte"
     )
 )
+internal fun filterProfileFaqItems(
+    query: String,
+    topic: FaqTopicCategory = FaqTopicCategory.ALL
+): List<FaqAccordionItem> {
+    val normalizedQuery = normalizeFaqSearchText(query)
+    return PROFILE_FAQ_ITEMS.filter { item ->
+        val matchesTopic = topic == FaqTopicCategory.ALL || item.topic == topic
+        val matchesQuery = normalizedQuery.isEmpty() ||
+            normalizeFaqSearchText(item.question).contains(normalizedQuery) ||
+            normalizeFaqSearchText(item.answer).contains(normalizedQuery) ||
+            normalizeFaqSearchText(item.badge).contains(normalizedQuery) ||
+            normalizeFaqSearchText(item.keywords).contains(normalizedQuery)
+        matchesTopic && matchesQuery
+    }
+}
+
 private val GitHubOctocatIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "GitHubOctocat",
@@ -432,7 +456,6 @@ private data class TechStackBadgeSpec(
     val accentHex: Color
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileFaqSubView() {
     val context = LocalContext.current
@@ -454,17 +477,9 @@ internal fun ProfileFaqSubView() {
         )
     }
 
-    val normalizedQuery = searchQuery.trim().lowercase()
+    val normalizedQuery = normalizeFaqSearchText(searchQuery)
     val filteredGuides = remember(normalizedQuery, selectedTopic) {
-        PROFILE_FAQ_ITEMS.filter { item ->
-            val matchesTopic = selectedTopic == FaqTopicCategory.ALL || item.topic == selectedTopic
-            val matchesQuery = normalizedQuery.isEmpty() ||
-                item.question.lowercase().contains(normalizedQuery) ||
-                item.answer.lowercase().contains(normalizedQuery) ||
-                item.badge.lowercase().contains(normalizedQuery) ||
-                item.keywords.lowercase().contains(normalizedQuery)
-            matchesTopic && matchesQuery
-        }
+        filterProfileFaqItems(query = searchQuery, topic = selectedTopic)
     }
     val showFeaturedFormulaCard = normalizedQuery.isEmpty() &&
         (selectedTopic == FaqTopicCategory.ALL || selectedTopic == FaqTopicCategory.ABSENCES_CRE)
@@ -698,19 +713,19 @@ internal fun ProfileFaqSubView() {
                                 Text(
                                     text = "60h = 72h/a → 18 faltas",
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = OnestFontFamily
                                     ).tabularNums(),
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isDark) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        accentText
                                     }
                                 )
                                 Text(
                                     text = "30h = 36h/a → 9 faltas\n90h = 108h/a → 27 faltas",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = OnestFontFamily
                                     ).tabularNums(),
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -841,7 +856,7 @@ internal fun ProfileFaqSubView() {
             }
         }
 
-        // 5. Rodapé Compacto: Projeto Estudantil Independente + Link GitHub + Stack
+        // 5. Rodapé Editorial: Projeto Estudantil Independente + Stack 2x2 + CTA GitHub
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(CampusCardRadius),
@@ -853,98 +868,123 @@ internal fun ProfileFaqSubView() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Projeto estudantil independente",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Sem vínculo oficial UFOP · Código aberto e 100% offline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    FilledTonalButton(
-                        onClick = {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/NuncaMorto/Vida-Academica")
-                            )
-                            runCatching { context.startActivity(intent) }
-                        },
-                        modifier = Modifier.heightIn(min = minTouchTarget),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(CampusPillRadius),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = accentText
-                        ),
-                        border = campusCardBorder()
-                    ) {
-                        Icon(
-                            imageVector = GitHubOctocatIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "GitHub",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Text(
+                        text = "Projeto estudantil independente",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Sem vínculo oficial UFOP · Código aberto e 100% offline",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
-                FlowRow(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    techStackItems.forEach { tech ->
-                        val chipTint = accessibleTextColor(tech.accentHex, isDark)
-                        Surface(
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = "${tech.name}: ${tech.role}"
-                            },
-                            shape = RoundedCornerShape(CampusPillRadius),
-                            color = tech.accentHex.copy(alpha = if (isDark) 0.16f else 0.10f),
-                            border = campusCardBorder()
+                    techStackItems.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = tech.icon,
-                                    contentDescription = null,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = tech.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = chipTint
-                                )
+                            rowItems.forEach { tech ->
+                                val chipTint = accessibleTextColor(tech.accentHex, isDark)
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = "${tech.name}: ${tech.role}"
+                                        },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = tech.accentHex.copy(alpha = if (isDark) 0.14f else 0.09f),
+                                    border = campusCardBorder()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = tech.icon,
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                                        ) {
+                                            Text(
+                                                text = tech.name,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = chipTint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = tech.role,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://github.com/NuncaMorto/Vida-Academica")
+                        )
+                        runCatching { context.startActivity(intent) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouchTarget),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = GitHubOctocatIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ver código no GitHub",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }

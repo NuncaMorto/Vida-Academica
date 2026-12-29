@@ -80,7 +80,7 @@ internal fun ProfileOverviewPane(
             destination = ProfileDestination.SETTINGS,
             icon = Icons.Outlined.Settings,
             title = "Configurações",
-            subtitle = "Aparência, notificações, segurança, acessibilidade, campus e backup"
+            subtitle = "Aparência, notificações, segurança, backup, acessibilidade e campus"
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.SURVEYS,

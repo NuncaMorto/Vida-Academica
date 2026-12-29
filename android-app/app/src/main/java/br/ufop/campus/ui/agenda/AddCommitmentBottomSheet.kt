@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +69,7 @@ import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
@@ -104,6 +107,8 @@ fun AddCommitmentBottomSheet(
     campusLabel: String,
     weatherTempC: Int,
     editingCommitment: AgendaTimelineItem? = null,
+    saveError: String? = null,
+    onClearSaveError: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -259,6 +264,7 @@ fun AddCommitmentBottomSheet(
                             .clickable(role = Role.Button) {
                                 selectedCategory = if (isSelected) null else chip.label
                                 showTitleError = false
+                                onClearSaveError()
                             },
                         shape = RoundedCornerShape(CampusPillRadius),
                         color = if (isSelected) {
@@ -295,6 +301,7 @@ fun AddCommitmentBottomSheet(
                 onValueChange = {
                     title = it
                     if (it.isNotBlank()) showTitleError = false
+                    onClearSaveError()
                 },
                 label = { Text("Título") },
                 placeholder = { Text(activeTitlePlaceholder) },
@@ -315,7 +322,10 @@ fun AddCommitmentBottomSheet(
             CampusDatePickerField(
                 label = "Data",
                 isoDate = commitmentDate,
-                onIsoDateSelected = { commitmentDate = it },
+                onIsoDateSelected = {
+                    commitmentDate = it
+                    onClearSaveError()
+                },
                 minHeight = minFieldHeight,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -330,7 +340,10 @@ fun AddCommitmentBottomSheet(
                 CampusTimePickerField(
                     label = "Horário início",
                     time24h = startTime,
-                    onTimeSelected = { startTime = it },
+                    onTimeSelected = {
+                        startTime = it
+                        onClearSaveError()
+                    },
                     minHeight = minFieldHeight,
                     modifier = Modifier.weight(1f)
                 )
@@ -338,7 +351,10 @@ fun AddCommitmentBottomSheet(
                 CampusTimePickerField(
                     label = "Horário fim",
                     time24h = endTime,
-                    onTimeSelected = { endTime = it },
+                    onTimeSelected = {
+                        endTime = it
+                        onClearSaveError()
+                    },
                     isError = !isTimeRangeValid,
                     minHeight = minFieldHeight,
                     modifier = Modifier.weight(1f)
@@ -360,7 +376,10 @@ fun AddCommitmentBottomSheet(
             // Campo: Local
             OutlinedTextField(
                 value = location,
-                onValueChange = { location = it },
+                onValueChange = {
+                    location = it
+                    onClearSaveError()
+                },
                 label = { Text("Local") },
                 placeholder = { Text("Ex.: Biblioteca · Sala 02") },
                 singleLine = true,
@@ -373,7 +392,10 @@ fun AddCommitmentBottomSheet(
             // Campo: Descrição
             OutlinedTextField(
                 value = description,
-                onValueChange = { description = it },
+                onValueChange = {
+                    description = it
+                    onClearSaveError()
+                },
                 label = { Text("Descrição") },
                 placeholder = { Text("Detalhes opcionais do compromisso") },
                 minLines = 2,
@@ -381,6 +403,24 @@ fun AddCommitmentBottomSheet(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (!saveError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.10f),
+                    border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = saveError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = errorTextColor,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(22.dp))
 
@@ -471,6 +511,55 @@ fun CommitmentDetailBottomSheet(
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val accentColor = parseHexColor(item.colorHex)
     val deleteColor = accessibleTextColor(StatusAbsentRed, isDark)
+    var showDeleteConfirmDialog by remember(item.id) { mutableStateOf(false) }
+
+    if (showDeleteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Excluir compromisso?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Deseja excluir \"${item.title}\" da agenda?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget)
+                ) {
+                    Text(
+                        text = "Cancelar",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmDialog = false
+                        onDelete()
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusAbsentRed,
+                        contentColor = accessibleContentColorOn(StatusAbsentRed)
+                    )
+                ) {
+                    Text("Excluir")
+                }
+            }
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -594,7 +683,7 @@ fun CommitmentDetailBottomSheet(
 
             // Opção de excluir compromisso
             OutlinedButton(
-                onClick = onDelete,
+                onClick = { showDeleteConfirmDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(minTouchTarget),

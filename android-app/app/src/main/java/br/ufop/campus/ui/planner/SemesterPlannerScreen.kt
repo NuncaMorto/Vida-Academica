@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
@@ -58,8 +62,8 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +90,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -118,6 +123,7 @@ import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusCancelledAmber
+import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.Dispatchers
@@ -138,19 +144,79 @@ private sealed interface ActivePlannerSheet {
     data object ImportJson : ActivePlannerSheet
 }
 
-private data class PlannerInitialSnapshot(
+private data class PlannerRepoDerivedSnapshot(
     val activeSemester: String,
     val enrolledDisciplines: List<DisciplineSummaryCard>,
+    val activeMatrix: DynamicCurriculumMatrix,
+    val hasMatchedStudentMatrix: Boolean,
+    val completedCodes: Set<String>
+)
+
+private data class PlannerInitialSnapshot(
+    val repoDerived: PlannerRepoDerivedSnapshot,
     val baseCatalog: UfopOfferingsCatalogData,
     val customOfferings: List<PlannerOffering>,
     val scenarios: List<PlannerScenario>,
     val activeScenarioId: String,
-    val activeMatrix: DynamicCurriculumMatrix,
-    val completedCodes: Set<String>,
     val combinations: List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>,
     val evaluationsByCode: Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>,
-    val shouldPersistInitial: Boolean
+    val shouldPersistInitial: Boolean,
+    val syncedMutationVersion: Long
 )
+
+private fun loadPlannerRepoDerivedSnapshot(
+    context: android.content.Context,
+    repository: CampusCoreRepository
+): PlannerRepoDerivedSnapshot {
+    val studentProfile = runCatching { repository.getStudentProfile() }.getOrNull()
+    val resolvedSemester = studentProfile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2"
+    val disciplines = runCatching { repository.listDisciplines(resolvedSemester, null) }.getOrDefault(emptyList())
+    val creReport = runCatching { repository.getAcademicCreReport() }.getOrNull()
+    val curriculumCourses = runCatching {
+        UfopCurriculumCatalog.peekCachedCourses() ?: UfopCurriculumCatalog.getAllCourses(context)
+    }.getOrDefault(emptyList())
+
+    val earliestSemester = creReport?.semesters.orEmpty()
+        .mapNotNull { it.semester.trim().takeIf { s -> s.isNotEmpty() } }
+        .minByOrNull { raw ->
+            DynamicCurriculumCatalog.parseSemesterTerm(raw)
+                ?.let { (year, sem) -> year * 10 + sem }
+                ?: Int.MAX_VALUE
+        }
+    val matrixResolution = runCatching {
+        DynamicCurriculumCatalog.resolveMatrixForStudent(
+            courseName = studentProfile?.courseName.orEmpty(),
+            registrationNumber = studentProfile?.registrationNumber.orEmpty(),
+            earliestTranscriptSemester = earliestSemester,
+            catalogCourses = curriculumCourses,
+            campusHint = studentProfile?.campusName.orEmpty()
+        )
+    }.getOrNull()
+    val resolvedMatrix = matrixResolution?.matrix ?: DynamicCurriculumCatalog.defaultMatrix
+    val hasMatchedStudentMatrix = (matrixResolution?.isCourseMatched == true) && resolvedMatrix.courses.isNotEmpty()
+
+    val gridCompleted = runCatching {
+        DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(
+            matrix = resolvedMatrix,
+            reader = repository::getDynamicGridCompletedCodes
+        )
+    }.getOrDefault(emptySet())
+    val approvedStatuses = setOf("AP", "AE", "DE", "DJ", "DI")
+    val transcriptApproved = creReport?.semesters.orEmpty()
+        .flatMap { it.courses }
+        .filter { it.status.trim().uppercase() in approvedStatuses }
+        .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
+        .toSet()
+    val resolvedCompleted = gridCompleted + transcriptApproved
+
+    return PlannerRepoDerivedSnapshot(
+        activeSemester = resolvedSemester,
+        enrolledDisciplines = disciplines,
+        activeMatrix = resolvedMatrix,
+        hasMatchedStudentMatrix = hasMatchedStudentMatrix,
+        completedCodes = resolvedCompleted
+    )
+}
 
 @Composable
 fun SemesterPlannerScreen(
@@ -165,7 +231,8 @@ fun SemesterPlannerScreen(
     val scope = rememberCoroutineScope()
     val isDark = LocalCampusThemeController.current.isDark
     val minTouch = campusTouchTargetSize()
-    val mutationVersion by repository.mutationVersion.collectAsState()
+    val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
+    var lastSyncedMutationVersion by remember { mutableStateOf<Long?>(null) }
 
     var activeSemester by remember { mutableStateOf("2026.2") }
     var enrolledDisciplines by remember { mutableStateOf<List<DisciplineSummaryCard>>(emptyList()) }
@@ -176,6 +243,7 @@ fun SemesterPlannerScreen(
     var activeScenarioId by remember { mutableStateOf("plan-principal") }
 
     var activeMatrix by remember { mutableStateOf<DynamicCurriculumMatrix?>(null) }
+    var hasMatchedStudentMatrix by remember { mutableStateOf(false) }
     var completedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
     var combinations by remember { mutableStateOf<List<List<br.ufop.campus.core.planner.PlannerCombinationAssignment>>>(emptyList()) }
     var evaluationsByCode by remember { mutableStateOf<Map<String, br.ufop.campus.core.planner.PlannerCurriculumEvaluation>>(emptyMap()) }
@@ -184,7 +252,7 @@ fun SemesterPlannerScreen(
     var portraitTab by rememberSaveable { mutableStateOf(PortraitPlannerTab.GRID) }
     var headerCollapsed by rememberSaveable { mutableStateOf(false) }
     var turnoFilter by rememberSaveable { mutableStateOf(PlannerTurnoFilter.ALL) }
-    var catalogFilter by rememberSaveable { mutableStateOf(PlannerCatalogFilter.AVAILABLE) }
+    var catalogScopeFilter by rememberSaveable { mutableStateOf(PlannerCatalogScopeFilter.MATRIX_PENDING) }
     var deptFilter by rememberSaveable { mutableStateOf("ALL") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var slotFilter by remember { mutableStateOf<PlannerSlotFilter?>(null) }
@@ -214,50 +282,15 @@ fun SemesterPlannerScreen(
         )
     }
 
-    // Carregamento inicial em snapshot único assíncrono (perfil + disciplinas + histórico + catálogo + matriz + combinações + avaliações)
-    // Só libera isInitialLoading quando todos os cálculos iniciais estão prontos juntos, evitando flicker.
-    LaunchedEffect(context, mutationVersion) {
+    // Carregamento inicial em snapshot único assíncrono (catálogo + cenários persistidos + dados do repositório).
+    // Executado apenas na montagem da tela (chaveado por context) para evitar reler o disco e sobrescrever
+    // cenários/customOfferings em memória quando mutationVersion mudar (ex.: após saveAsync + apply).
+    LaunchedEffect(context) {
         val snapshot = withContext(Dispatchers.IO) {
-            val studentProfile = runCatching { repository.getStudentProfile() }.getOrNull()
-            val resolvedSemester = studentProfile?.activeSemester?.ifBlank { "2026.2" } ?: "2026.2"
-            val disciplines = runCatching { repository.listDisciplines(resolvedSemester, null) }.getOrDefault(emptyList())
-            val creReport = runCatching { repository.getAcademicCreReport() }.getOrNull()
+            val capturedVersion = repository.mutationVersion.value
+            val repoDerived = loadPlannerRepoDerivedSnapshot(context, repository)
             val catalog = UfopOfferingsCatalog.loadCatalog(context)
             val persisted = SemesterPlannerStore.load(context)
-            val curriculumCourses = runCatching {
-                UfopCurriculumCatalog.peekCachedCourses() ?: UfopCurriculumCatalog.getAllCourses(context)
-            }.getOrDefault(emptyList())
-
-            val earliestSemester = creReport?.semesters.orEmpty()
-                .mapNotNull { it.semester.trim().takeIf { s -> s.isNotEmpty() } }
-                .minByOrNull { raw ->
-                    DynamicCurriculumCatalog.parseSemesterTerm(raw)
-                        ?.let { (year, sem) -> year * 10 + sem }
-                        ?: Int.MAX_VALUE
-                }
-            val resolvedMatrix = runCatching {
-                DynamicCurriculumCatalog.resolveMatrixForStudent(
-                    courseName = studentProfile?.courseName.orEmpty(),
-                    registrationNumber = studentProfile?.registrationNumber.orEmpty(),
-                    earliestTranscriptSemester = earliestSemester,
-                    catalogCourses = curriculumCourses,
-                    campusHint = studentProfile?.campusName.orEmpty()
-                ).matrix
-            }.getOrDefault(DynamicCurriculumCatalog.defaultMatrix)
-
-            val gridCompleted = runCatching {
-                DynamicCurriculumCatalog.loadCompletedCodesWithLegacyFallback(
-                    matrix = resolvedMatrix,
-                    reader = repository::getDynamicGridCompletedCodes
-                )
-            }.getOrDefault(emptySet())
-            val approvedStatuses = setOf("AP", "AE", "DE", "DJ", "DI")
-            val transcriptApproved = creReport?.semesters.orEmpty()
-                .flatMap { it.courses }
-                .filter { it.status.trim().uppercase() in approvedStatuses }
-                .mapNotNull { it.code.trim().takeIf { c -> c.isNotEmpty() }?.uppercase() }
-                .toSet()
-            val resolvedCompleted = gridCompleted + transcriptApproved
 
             val resolvedCustom: List<PlannerOffering>
             val resolvedScenarios: List<PlannerScenario>
@@ -268,12 +301,12 @@ fun SemesterPlannerScreen(
                 resolvedScenarios = persisted.scenarios
                 resolvedActiveId = persisted.activeScenarioId
             } else {
-                val slotsByCourse = disciplines.associate { disc ->
+                val slotsByCourse = repoDerived.enrolledDisciplines.associate { disc ->
                     disc.courseId to runCatching { repository.listCourseSlots(disc.courseId) }.getOrDefault(emptyList())
                 }
                 val initialScenario = SemesterPlannerEngine.buildInitialScenarioFromEnrolled(
-                    semester = resolvedSemester,
-                    enrolledDisciplines = disciplines,
+                    semester = repoDerived.activeSemester,
+                    enrolledDisciplines = repoDerived.enrolledDisciplines,
                     slotsByCourseId = slotsByCourse,
                     offerings = catalog.offerings
                 )
@@ -302,42 +335,60 @@ fun SemesterPlannerScreen(
                 )
                 val evals = SemesterPlannerEngine.evaluateCurriculumStatusesBatch(
                     offerings = resolvedAllOfferings,
-                    matrix = resolvedMatrix,
-                    completedCodes = resolvedCompleted,
+                    matrix = repoDerived.activeMatrix,
+                    completedCodes = repoDerived.completedCodes,
                     planItems = resolvedActiveScenario.items
                 )
                 combos to evals
             }
 
             PlannerInitialSnapshot(
-                activeSemester = resolvedSemester,
-                enrolledDisciplines = disciplines,
+                repoDerived = repoDerived,
                 baseCatalog = catalog,
                 customOfferings = resolvedCustom,
                 scenarios = resolvedScenarios,
                 activeScenarioId = resolvedActiveId,
-                activeMatrix = resolvedMatrix,
-                completedCodes = resolvedCompleted,
                 combinations = initialCombinations,
                 evaluationsByCode = initialEvaluations,
-                shouldPersistInitial = shouldPersistInitial
+                shouldPersistInitial = shouldPersistInitial,
+                syncedMutationVersion = capturedVersion
             )
         }
 
-        activeSemester = snapshot.activeSemester
-        enrolledDisciplines = snapshot.enrolledDisciplines
+        activeSemester = snapshot.repoDerived.activeSemester
+        enrolledDisciplines = snapshot.repoDerived.enrolledDisciplines
         baseCatalog = snapshot.baseCatalog
         customOfferings = snapshot.customOfferings
         scenarios = snapshot.scenarios
         activeScenarioId = snapshot.activeScenarioId
-        activeMatrix = snapshot.activeMatrix
-        completedCodes = snapshot.completedCodes
+        activeMatrix = snapshot.repoDerived.activeMatrix
+        hasMatchedStudentMatrix = snapshot.repoDerived.hasMatchedStudentMatrix
+        completedCodes = snapshot.repoDerived.completedCodes
+        if (!snapshot.repoDerived.hasMatchedStudentMatrix && catalogScopeFilter == PlannerCatalogScopeFilter.MATRIX_PENDING) {
+            catalogScopeFilter = PlannerCatalogScopeFilter.AVAILABLE
+        }
         combinations = snapshot.combinations
         evaluationsByCode = snapshot.evaluationsByCode
+        lastSyncedMutationVersion = snapshot.syncedMutationVersion
         if (snapshot.shouldPersistInitial) {
             persistCurrentState(snapshot.activeScenarioId, snapshot.scenarios, snapshot.customOfferings)
         }
         isInitialLoading = false
+    }
+
+    // Atualização leve em mutações do repositório: recarrega apenas dados derivados do repositório
+    // sem reler SemesterPlannerStore nem sobrescrever cenários/customOfferings em memória.
+    LaunchedEffect(isInitialLoading, mutationVersion) {
+        if (isInitialLoading || mutationVersion == lastSyncedMutationVersion) return@LaunchedEffect
+        val derived = withContext(Dispatchers.IO) {
+            loadPlannerRepoDerivedSnapshot(context, repository)
+        }
+        activeSemester = derived.activeSemester
+        enrolledDisciplines = derived.enrolledDisciplines
+        activeMatrix = derived.activeMatrix
+        hasMatchedStudentMatrix = derived.hasMatchedStudentMatrix
+        completedCodes = derived.completedCodes
+        lastSyncedMutationVersion = mutationVersion
     }
 
     val allOfferings = remember(baseCatalog.offerings, customOfferings) {
@@ -409,6 +460,25 @@ fun SemesterPlannerScreen(
     val totalWeeklyHours = remember(activeScenario, allOfferings) {
         SemesterPlannerEngine.computeTotalWeeklyHours(activeScenario, allOfferings)
     }
+    val matrixCourseCodes = remember(activeMatrix) {
+        activeMatrix?.courses
+            ?.mapTo(HashSet()) { SemesterPlannerEngine.normalizeCode(it.code) }
+            .orEmpty()
+    }
+    val enrolledCourseCodes = remember(enrolledDisciplines, activeScenario.items) {
+        buildSet {
+            enrolledDisciplines.forEach { disc ->
+                val code = SemesterPlannerEngine.normalizeCode(disc.code)
+                if (code.isNotEmpty()) add(code)
+            }
+            activeScenario.items.forEach { item ->
+                if (item.status == PlannerItemStatus.ENROLLED) {
+                    val code = SemesterPlannerEngine.normalizeCode(item.code)
+                    if (code.isNotEmpty()) add(code)
+                }
+            }
+        }
+    }
     val enrolledCount = remember(activeScenario.items) {
         activeScenario.items.count { it.status == PlannerItemStatus.ENROLLED }
     }
@@ -451,7 +521,8 @@ fun SemesterPlannerScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
-            val isLandscapeSplit = maxWidth >= 640.dp
+            val availableScreenWidth = maxWidth
+            val isLandscapeSplit = availableScreenWidth >= 640.dp
 
             Column(
                 modifier = Modifier
@@ -461,6 +532,7 @@ fun SemesterPlannerScreen(
             ) {
                 // Barra superior adaptativa
                 PlannerTopBar(
+                    availableWidth = availableScreenWidth,
                     isLandscapeSplit = isLandscapeSplit,
                     scenarios = scenarios,
                     activeScenario = activeScenario,
@@ -626,7 +698,7 @@ fun SemesterPlannerScreen(
                             },
                             onClickEmptyCell = { day, time ->
                                 slotFilter = PlannerSlotFilter(day = day, time = time)
-                                catalogFilter = PlannerCatalogFilter.ALL
+                                catalogScopeFilter = PlannerCatalogScopeFilter.ALL
                             },
                             onToggleBlockSlot = { day, time ->
                                 val (nextScenario, nowBlocked) = SemesterPlannerEngine.toggleBlockedSlot(
@@ -653,8 +725,12 @@ fun SemesterPlannerScreen(
                             evaluationsByCode = evaluationsByCode,
                             searchQuery = searchQuery,
                             onSearchQueryChange = { searchQuery = it },
-                            catalogFilter = catalogFilter,
-                            onCatalogFilterChange = { catalogFilter = it },
+                            catalogScopeFilter = catalogScopeFilter,
+                            onCatalogScopeFilterChange = { catalogScopeFilter = it },
+                            hasStudentMatrix = hasMatchedStudentMatrix,
+                            matrixCourseCodes = matrixCourseCodes,
+                            completedCodes = completedCodes,
+                            enrolledCourseCodes = enrolledCourseCodes,
                             deptFilter = deptFilter,
                             onDeptFilterChange = { deptFilter = it },
                             slotFilter = slotFilter,
@@ -717,7 +793,7 @@ fun SemesterPlannerScreen(
                                 },
                                 onClickEmptyCell = { day, time ->
                                     slotFilter = PlannerSlotFilter(day = day, time = time)
-                                    catalogFilter = PlannerCatalogFilter.ALL
+                                    catalogScopeFilter = PlannerCatalogScopeFilter.ALL
                                     portraitTab = PortraitPlannerTab.CATALOG
                                 },
                                 onToggleBlockSlot = { day, time ->
@@ -740,8 +816,12 @@ fun SemesterPlannerScreen(
                                 evaluationsByCode = evaluationsByCode,
                                 searchQuery = searchQuery,
                                 onSearchQueryChange = { searchQuery = it },
-                                catalogFilter = catalogFilter,
-                                onCatalogFilterChange = { catalogFilter = it },
+                                catalogScopeFilter = catalogScopeFilter,
+                                onCatalogScopeFilterChange = { catalogScopeFilter = it },
+                                hasStudentMatrix = hasMatchedStudentMatrix,
+                                matrixCourseCodes = matrixCourseCodes,
+                                completedCodes = completedCodes,
+                                enrolledCourseCodes = enrolledCourseCodes,
                                 deptFilter = deptFilter,
                                 onDeptFilterChange = { deptFilter = it },
                                 slotFilter = slotFilter,
@@ -956,7 +1036,7 @@ fun SemesterPlannerScreen(
                             customOfferings = mergedCustom
                             persistCurrentState(activeScenario.id, scenarios, mergedCustom)
                             expandedDisciplineCode = imported.firstOrNull()?.code
-                            catalogFilter = PlannerCatalogFilter.ALL
+                            catalogScopeFilter = PlannerCatalogScopeFilter.ALL
                             deptFilter = "ALL"
                             portraitTab = PortraitPlannerTab.CATALOG
                             feedbackBanner = "${imported.size} ${if (imported.size == 1) "disciplina importada" else "disciplinas importadas"} para o catálogo." to false
@@ -1071,37 +1151,44 @@ fun SemesterPlannerScreen(
                 if (preview.toAdd.isNotEmpty()) {
                     Button(
                         onClick = {
-                            val result = SemesterPlannerEngine.applyPlannedDraftsToRepository(
-                                repository = repository,
-                                semester = activeSemester,
-                                preview = preview
-                            )
-                            val appliedCodes = preview.toAdd.mapTo(HashSet()) {
-                                SemesterPlannerEngine.normalizeCode(it.code)
-                            }
-                            updateActiveScenario { sc ->
-                                sc.copy(
-                                    items = sc.items.map { item ->
-                                        if (SemesterPlannerEngine.normalizeCode(item.code) in appliedCodes) {
-                                            item.copy(status = PlannerItemStatus.ENROLLED)
-                                        } else {
-                                            item
-                                        }
-                                    }
+                            runCatching {
+                                SemesterPlannerEngine.applyPlannedDraftsToRepository(
+                                    repository = repository,
+                                    semester = activeSemester,
+                                    preview = preview
                                 )
-                            }
-                            val msg = buildString {
-                                append("${result.addedCoursesCount} ${if (result.addedCoursesCount == 1) "matéria adicionada" else "matérias adicionadas"} em Estudos")
-                                if (result.addedSlotsCount > 0) {
-                                    append(" (${result.addedSlotsCount} horários)")
+                            }.onSuccess { result ->
+                                val appliedCodes = preview.toAdd.mapTo(HashSet()) {
+                                    SemesterPlannerEngine.normalizeCode(it.code)
                                 }
-                                append(".")
-                                if (result.slotConflictWarnings.isNotEmpty()) {
-                                    append(" ${result.slotConflictWarnings.size} horário(s) ignorado(s) por choque.")
+                                updateActiveScenario { sc ->
+                                    sc.copy(
+                                        items = sc.items.map { item ->
+                                            if (SemesterPlannerEngine.normalizeCode(item.code) in appliedCodes) {
+                                                item.copy(status = PlannerItemStatus.ENROLLED)
+                                            } else {
+                                                item
+                                            }
+                                        }
+                                    )
                                 }
+                                val msg = buildString {
+                                    append("${result.addedCoursesCount} ${if (result.addedCoursesCount == 1) "matéria adicionada" else "matérias adicionadas"} em Estudos")
+                                    if (result.addedSlotsCount > 0) {
+                                        append(" (${result.addedSlotsCount} horários)")
+                                    }
+                                    append(".")
+                                    if (result.slotConflictWarnings.isNotEmpty()) {
+                                        append(" ${result.slotConflictWarnings.size} horário(s) ignorado(s) por choque.")
+                                    }
+                                }
+                                feedbackBanner = msg to result.slotConflictWarnings.isNotEmpty()
+                                pendingApplyPreview = null
+                            }.onFailure { err ->
+                                feedbackBanner = (err.message?.takeIf { it.isNotBlank() }
+                                    ?: "Não foi possível aplicar as inclusões em Estudos. Tente novamente.") to true
+                                pendingApplyPreview = null
                             }
-                            feedbackBanner = msg to result.slotConflictWarnings.isNotEmpty()
-                            pendingApplyPreview = null
                         },
                         modifier = Modifier.heightIn(min = minTouch)
                     ) {
@@ -1121,8 +1208,10 @@ fun SemesterPlannerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlannerTopBar(
+    availableWidth: Dp,
     isLandscapeSplit: Boolean,
     scenarios: List<PlannerScenario>,
     activeScenario: PlannerScenario,
@@ -1139,127 +1228,176 @@ private fun PlannerTopBar(
 ) {
     val isDark = LocalCampusThemeController.current.isDark
     val minTouch = campusTouchTargetSize()
+    val compactRefreshButton = availableWidth < 400.dp
+    val showInlineLandscapeMeta = isLandscapeSplit && availableWidth >= 900.dp
+    val showStackedLandscapeMeta = isLandscapeSplit && availableWidth < 900.dp
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Voltar para Curso"
-            )
-        }
-
-        Text(
-            text = "Planejador",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1
+    val renderLandscapeMetaContent: @Composable () -> Unit = {
+        ScenarioDropdownPill(
+            scenarios = scenarios,
+            activeScenario = activeScenario,
+            onSelectScenario = onSelectScenario,
+            modifier = Modifier.widthIn(min = 160.dp, max = 230.dp)
         )
 
-        if (isLandscapeSplit) {
-            Spacer(modifier = Modifier.width(4.dp))
-            ScenarioDropdownPill(
-                scenarios = scenarios,
-                activeScenario = activeScenario,
-                onSelectScenario = onSelectScenario,
-                modifier = Modifier.widthIn(min = 170.dp, max = 240.dp)
+        val ratio = (totalWeeklyHours.toFloat() / activeScenario.maxHours.coerceAtLeast(1).toFloat())
+            .coerceIn(0f, 1f)
+        val barColor = hoursProgressColor(totalWeeklyHours, activeScenario.maxHours, isDark)
+        Column(
+            modifier = Modifier.width(72.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = "$totalWeeklyHours/${activeScenario.maxHours}h",
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
-
-            // Carga compacta + contadores filtráveis no modo horizontal/tablet
-            val ratio = (totalWeeklyHours.toFloat() / activeScenario.maxHours.coerceAtLeast(1).toFloat())
-                .coerceIn(0f, 1f)
-            val barColor = hoursProgressColor(totalWeeklyHours, activeScenario.maxHours, isDark)
-            Column(
-                modifier = Modifier.width(72.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = "$totalWeeklyHours/${activeScenario.maxHours}h",
-                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                LinearProgressIndicator(
-                    progress = { ratio },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(CampusRadius.ChipShape),
-                    color = barColor,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {}
-                )
-            }
-
-            LegendCounterPill(
-                label = "Incl.",
-                count = plannedCount,
-                accentColor = plannerPlannedColor(isDark),
-                selected = highlightLegend == PlannerLegendHighlight.PLANNED,
-                onClick = { onToggleLegend(PlannerLegendHighlight.PLANNED) }
-            )
-            LegendCounterPill(
-                label = "Matr.",
-                count = enrolledCount,
-                accentColor = plannerEnrolledColor(isDark),
-                selected = highlightLegend == PlannerLegendHighlight.ENROLLED,
-                onClick = { onToggleLegend(PlannerLegendHighlight.ENROLLED) }
-            )
-            LegendCounterPill(
-                label = "Confl.",
-                count = conflictsCount,
-                accentColor = plannerConflictColor(isDark),
-                selected = highlightLegend == PlannerLegendHighlight.CONFLICT,
-                onClick = { onToggleLegend(PlannerLegendHighlight.CONFLICT) }
+            LinearProgressIndicator(
+                progress = { ratio },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(CampusRadius.ChipShape),
+                color = barColor,
+                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        LegendCounterPill(
+            label = "Incl.",
+            count = plannedCount,
+            accentColor = plannerPlannedColor(isDark),
+            selected = highlightLegend == PlannerLegendHighlight.PLANNED,
+            onClick = { onToggleLegend(PlannerLegendHighlight.PLANNED) }
+        )
+        LegendCounterPill(
+            label = "Matr.",
+            count = enrolledCount,
+            accentColor = plannerEnrolledColor(isDark),
+            selected = highlightLegend == PlannerLegendHighlight.ENROLLED,
+            onClick = { onToggleLegend(PlannerLegendHighlight.ENROLLED) }
+        )
+        LegendCounterPill(
+            label = "Confl.",
+            count = conflictsCount,
+            accentColor = plannerConflictColor(isDark),
+            selected = highlightLegend == PlannerLegendHighlight.CONFLICT,
+            onClick = { onToggleLegend(PlannerLegendHighlight.CONFLICT) }
+        )
+    }
 
-        // Botão "Atualizar ofertas" sempre visível
-        Surface(
-            onClick = onOpenRefresh,
-            shape = CampusRadius.ChipShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.minimumInteractiveComponentSize()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Voltar para Curso"
+                    )
+                }
+
+                Text(
+                    text = "Planejador",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+
+                if (showInlineLandscapeMeta) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    renderLandscapeMetaContent()
+                }
+            }
+
+            if (compactRefreshButton) {
+                IconButton(
+                    onClick = onOpenRefresh,
+                    modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Atualizar ofertas",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    onClick = onOpenRefresh,
+                    shape = CampusRadius.ChipShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Atualizar ofertas",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            IconButton(
+                onClick = onOpenOptions,
+                modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Refresh,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "Atualizar ofertas",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 1
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "Opções do Planejador"
                 )
             }
         }
 
-        IconButton(
-            onClick = onOpenOptions,
-            modifier = Modifier.defaultMinSize(minWidth = minTouch, minHeight = minTouch)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = "Opções do Planejador"
-            )
+        if (showStackedLandscapeMeta) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                renderLandscapeMetaContent()
+            }
         }
     }
 }
@@ -1450,7 +1588,10 @@ private fun ScenarioDropdownPill(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder()
         ) {
             scenarios.forEach { sc ->
                 DropdownMenuItem(
@@ -1725,9 +1866,10 @@ private fun PortraitTabBar(
 private fun hoursProgressColor(totalHours: Int, maxHours: Int, isDark: Boolean): Color {
     val safeMax = maxHours.coerceAtLeast(1)
     val pct = (totalHours * 100) / safeMax
-    return when {
+    val base = when {
         totalHours > safeMax -> plannerConflictColor(isDark)
         pct >= 90 -> StatusCancelledAmber
         else -> plannerPlannedColor(isDark)
     }
+    return accessibleTextColor(base, isDark)
 }

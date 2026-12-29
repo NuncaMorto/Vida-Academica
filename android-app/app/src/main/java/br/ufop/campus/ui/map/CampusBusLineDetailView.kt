@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import br.ufop.campus.core.transit.NextBusLookup
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
@@ -80,18 +82,20 @@ internal fun resolveInitialBusDirectionIndex(
 internal fun BusLineDetailView(
     line: BusLine,
     isFavorite: Boolean,
-    initialDayType: BusDayType,
+    selectedDayType: BusDayType,
     initialDirectionId: String? = null,
     nowMinutes: Int,
     isDark: Boolean,
+    onDayTypeSelect: (BusDayType) -> Unit,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenOfficialSource: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedDayType by remember(line.id) { mutableStateOf(initialDayType) }
+    val initialEntryDayType = remember(line.id) { selectedDayType }
+    val starAmber = if (isDark) DarkStatusCancelledAmber else Color(0xFFB37400)
     var selectedDirectionIndex by remember(line.id, selectedDayType) {
-        val preferredId = if (selectedDayType == initialDayType) initialDirectionId else null
+        val preferredId = if (selectedDayType == initialEntryDayType) initialDirectionId else null
         mutableIntStateOf(
             resolveInitialBusDirectionIndex(
                 line = line,
@@ -198,7 +202,7 @@ internal fun BusLineDetailView(
                     imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                     contentDescription = if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
                     tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.primary
+                        starAmber
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -250,7 +254,7 @@ internal fun BusLineDetailView(
                             label = dayType.label,
                             isSelected = selectedDayType == dayType,
                             isDark = isDark,
-                            onClick = { selectedDayType = dayType }
+                            onClick = { onDayTypeSelect(dayType) }
                         )
                     }
                 }

@@ -166,7 +166,9 @@ internal struct CampusMapSearchAndFiltersView: View {
                     Capsule(style: .continuous)
                         .fill(activePalette.surface2(for: colorScheme))
                 )
+                .contentShape(Capsule(style: .continuous))
             }
+            .minimumTouchTarget(minTouch)
             .accessibilityLabel("Selecionar campus: \(activeCampusDisplayName)")
         }
         .padding(.leading, 14)
@@ -310,7 +312,9 @@ internal struct CampusMapSearchAndFiltersView: View {
                 Text(
                     bridge.searchResults.isEmpty
                         ? "Nenhum resultado"
-                        : "\(bridge.searchResults.count) resultado(s) no mapa"
+                        : (bridge.searchResults.count == 1
+                            ? "1 resultado no mapa"
+                            : "\(bridge.searchResults.count) resultados no mapa")
                 )
                 .font(CampusTheme.tabularFont(size: 11, weight: .bold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))

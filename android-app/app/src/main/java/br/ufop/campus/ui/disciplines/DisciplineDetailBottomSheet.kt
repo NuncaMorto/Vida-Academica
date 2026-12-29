@@ -319,55 +319,74 @@ fun DisciplineDetailBottomSheet(
     var newTimeText by remember(detail.summary.courseId) { mutableStateOf("") }
 
     val handleAddScheduleSlot: () -> Unit = {
-        val cleanStart = slotDraft.startTime.trim().ifBlank { "08:00" }
-        val cleanEnd = slotDraft.endTime.trim().ifBlank { "09:40" }
         val cleanBuilding = slotDraft.building.trim().ifBlank { "ICEB (III)" }
         val cleanRoom = slotDraft.room.trim()
         val cleanShort = buildShortLocationPreview(cleanBuilding, cleanRoom)
-        val result = if (onAddScheduleSlot != null) {
-            onAddScheduleSlot(
-                slotDraft.dayOfWeek,
-                cleanStart,
-                cleanEnd,
-                cleanBuilding,
-                cleanRoom,
-                cleanShort
-            )
-        } else {
-            runCatching {
-                val repo = localRepo
-                    ?: throw IllegalStateException("Repositório indisponível.")
-                repo.addScheduleSlot(
-                    courseId = detail.summary.courseId,
-                    dayOfWeek = slotDraft.dayOfWeek,
-                    startTime = cleanStart,
-                    endTime = cleanEnd,
-                    building = cleanBuilding,
-                    room = cleanRoom,
-                    shortLocation = cleanShort
-                )
+        val daysToSave = slotDraft.effectiveDays
+        val blocksToSave = slotDraft.allTimeBlocks
+        var firstError: String? = null
+
+        for (day in daysToSave) {
+            for (block in blocksToSave) {
+                val cleanStart = block.startTime.trim().ifBlank { "08:00" }
+                val cleanEnd = block.endTime.trim().ifBlank { "09:40" }
+                val result = if (onAddScheduleSlot != null) {
+                    onAddScheduleSlot(
+                        day,
+                        cleanStart,
+                        cleanEnd,
+                        cleanBuilding,
+                        cleanRoom,
+                        cleanShort
+                    )
+                } else {
+                    runCatching {
+                        val repo = localRepo
+                            ?: throw IllegalStateException("Repositório indisponível.")
+                        repo.addScheduleSlot(
+                            courseId = detail.summary.courseId,
+                            dayOfWeek = day,
+                            startTime = cleanStart,
+                            endTime = cleanEnd,
+                            building = cleanBuilding,
+                            room = cleanRoom,
+                            shortLocation = cleanShort
+                        )
+                    }
+                }
+                result.onFailure { throwable ->
+                    if (firstError == null) {
+                        firstError = throwable.message ?: "Conflito de horário ao adicionar aula."
+                    }
+                }
             }
         }
-        result.onSuccess {
+
+        if (firstError == null) {
             slotErrorMessage = null
             showAddSlotForm = false
-        }.onFailure { throwable ->
-            slotErrorMessage = throwable.message ?: "Conflito de horário ao adicionar aula."
+        } else {
+            slotErrorMessage = firstError
         }
     }
 
     val handleUpdateScheduleSlot: (CourseScheduleSlotItem) -> Unit = { originalSlot ->
-        val cleanStart = editSlotDraft.startTime.trim().ifBlank { originalSlot.startTime }
-        val cleanEnd = editSlotDraft.endTime.trim().ifBlank { originalSlot.endTime }
         val cleanBuilding = editSlotDraft.building.trim().ifBlank { originalSlot.building }
         val cleanRoom = editSlotDraft.room.trim()
         val cleanShort = buildShortLocationPreview(cleanBuilding, cleanRoom)
-        val result = if (onUpdateScheduleSlot != null) {
+        val daysToSave = editSlotDraft.effectiveDays
+        val blocksToSave = editSlotDraft.allTimeBlocks
+        val primaryDay = daysToSave.first()
+        val primaryBlock = blocksToSave.first()
+        val primaryStart = primaryBlock.startTime.trim().ifBlank { originalSlot.startTime }
+        val primaryEnd = primaryBlock.endTime.trim().ifBlank { originalSlot.endTime }
+
+        val primaryResult = if (onUpdateScheduleSlot != null) {
             onUpdateScheduleSlot(
                 originalSlot.slotId,
-                editSlotDraft.dayOfWeek,
-                cleanStart,
-                cleanEnd,
+                primaryDay,
+                primaryStart,
+                primaryEnd,
                 cleanBuilding,
                 cleanRoom,
                 cleanShort
@@ -378,20 +397,63 @@ fun DisciplineDetailBottomSheet(
                     ?: throw IllegalStateException("Repositório indisponível.")
                 repo.updateScheduleSlot(
                     slotId = originalSlot.slotId,
-                    dayOfWeek = editSlotDraft.dayOfWeek,
-                    startTime = cleanStart,
-                    endTime = cleanEnd,
+                    dayOfWeek = primaryDay,
+                    startTime = primaryStart,
+                    endTime = primaryEnd,
                     building = cleanBuilding,
                     room = cleanRoom,
                     shortLocation = cleanShort
                 )
             }
         }
-        result.onSuccess {
+
+        var firstError: String? = primaryResult.exceptionOrNull()?.message
+            ?: if (primaryResult.isFailure) "Conflito de horário ao atualizar aula." else null
+
+        if (primaryResult.isSuccess) {
+            for (day in daysToSave) {
+                for ((blockIdx, block) in blocksToSave.withIndex()) {
+                    if (day == primaryDay && blockIdx == 0) continue
+                    val cleanStart = block.startTime.trim().ifBlank { primaryStart }
+                    val cleanEnd = block.endTime.trim().ifBlank { primaryEnd }
+                    val extraResult = if (onAddScheduleSlot != null) {
+                        onAddScheduleSlot(
+                            day,
+                            cleanStart,
+                            cleanEnd,
+                            cleanBuilding,
+                            cleanRoom,
+                            cleanShort
+                        )
+                    } else {
+                        runCatching {
+                            val repo = localRepo
+                                ?: throw IllegalStateException("Repositório indisponível.")
+                            repo.addScheduleSlot(
+                                courseId = detail.summary.courseId,
+                                dayOfWeek = day,
+                                startTime = cleanStart,
+                                endTime = cleanEnd,
+                                building = cleanBuilding,
+                                room = cleanRoom,
+                                shortLocation = cleanShort
+                            )
+                        }
+                    }
+                    extraResult.onFailure { throwable ->
+                        if (firstError == null) {
+                            firstError = throwable.message ?: "Conflito de horário ao adicionar bloco extra."
+                        }
+                    }
+                }
+            }
+        }
+
+        if (firstError == null) {
             editSlotErrorMessage = null
             editingSlotId = null
-        }.onFailure { throwable ->
-            editSlotErrorMessage = throwable.message ?: "Conflito de horário ao atualizar aula."
+        } else {
+            editSlotErrorMessage = firstError
         }
     }
 
@@ -719,6 +781,11 @@ private fun formatSyllabusImportFeedback(
     report: SyllabusImportReport,
     courseName: String
 ): Pair<SyllabusFeedbackTone, String> {
+    val importedPhrase = if (report.importedCount == 1) {
+        "1 avaliação adicionada"
+    } else {
+        "${report.importedCount} avaliações adicionadas"
+    }
     if (!report.matchedCourse) {
         val message = report.errorMessage
             ?: "Este PDF parece ser de outra disciplina e não de $courseName. Nenhuma alteração foi feita."
@@ -727,7 +794,7 @@ private fun formatSyllabusImportFeedback(
     if (!report.warningMessage.isNullOrBlank()) {
         val prefix = buildList {
             if (report.importedCount > 0) {
-                add("${report.importedCount} avaliação(ões) adicionada(s).")
+                add("$importedPhrase.")
             }
             if (report.extractedProfessor.isNotBlank()) {
                 add("Docente: ${report.extractedProfessor}.")
@@ -742,7 +809,7 @@ private fun formatSyllabusImportFeedback(
         ""
     }
     val message = if (report.importedCount > 0) {
-        "Plano de Ensino importado! ${report.importedCount} avaliação(ões) adicionada(s) em $courseName.$profSuffix"
+        "Plano de Ensino importado! $importedPhrase em $courseName.$profSuffix"
     } else {
         "Plano de Ensino verificado para $courseName (nenhuma nova data pendente).$profSuffix"
     }

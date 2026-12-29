@@ -5,6 +5,7 @@ import br.ufop.campus.core.curriculum.DynamicCurriculumMatrix
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
+import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import java.util.Locale
 
 enum class PlannerItemStatus {
@@ -648,10 +649,16 @@ object SemesterPlannerEngine {
     }
 
     fun combinationSignature(items: List<PlannerCombinationAssignment>): String =
-        items.joinToString("|") { "${normalizeCode(it.code)}:${it.turmaId.uppercase(Locale.ROOT)}" }
+        items
+            .map { "${normalizeCode(it.code)}:${it.turmaId.uppercase(Locale.ROOT)}" }
+            .sorted()
+            .joinToString("|")
 
     fun scenarioSignature(scenario: PlannerScenario): String =
-        scenario.items.joinToString("|") { "${normalizeCode(it.code)}:${it.turmaId.uppercase(Locale.ROOT)}" }
+        scenario.items
+            .map { "${normalizeCode(it.code)}:${it.turmaId.uppercase(Locale.ROOT)}" }
+            .sorted()
+            .joinToString("|")
 
     fun currentCombinationIndex(
         scenario: PlannerScenario,
@@ -862,7 +869,7 @@ object SemesterPlannerEngine {
         for (disc in existingDisciplines) {
             disc.code.trim().takeIf { it.isNotEmpty() }?.let { existingCodes.add(normalizeCode(it)) }
             extractCourseCode(disc.name)?.let { existingCodes.add(it) }
-            val strippedName = disc.name.substringAfter(" - ", disc.name)
+            val strippedName = stripLeadingCourseCodePrefix(disc.name, disc.code)
             existingNormNames.add(UfopOfferingsCatalog.normalizeSearch(strippedName))
         }
 
@@ -881,7 +888,9 @@ object SemesterPlannerEngine {
                 continue
             }
 
-            val normOfferingName = UfopOfferingsCatalog.normalizeSearch(offering.name)
+            val normOfferingName = UfopOfferingsCatalog.normalizeSearch(
+                stripLeadingCourseCodePrefix(offering.name, offering.code)
+            )
             if (cleanCode in existingCodes || (normOfferingName.isNotEmpty() && normOfferingName in existingNormNames)) {
                 skippedDuplicates.add(cleanCode)
                 continue

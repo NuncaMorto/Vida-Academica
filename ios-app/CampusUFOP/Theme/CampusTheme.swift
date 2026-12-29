@@ -106,15 +106,18 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xFCF4F8)
         case (.blue, .dark): return Color(hex: 0x101318)
         case (.blue, _): return Color(hex: 0xF3F7FC)
-        case (.onyx, .dark): return Color(hex: 0x0E0E10)
-        case (.onyx, _): return Color(hex: 0xF4F4F5)
-        case (.paper, .dark): return Color(hex: 0x121112)
-        case (.paper, _): return Color(hex: 0xFAF9F8)
+        case (.onyx, .dark): return Color(hex: 0x111110)
+        case (.onyx, _): return Color(hex: 0xECEEF1)
+        case (.paper, .dark): return Color(hex: 0x1F1C1A)
+        case (.paper, _): return Color(hex: 0xF6F4EF)
         }
     }
 
     public func surface1(for scheme: ColorScheme) -> Color {
         if scheme != .dark {
+            if self == .onyx {
+                return Color(hex: 0xF8F9FA)
+            }
             return Color(hex: 0xFFFFFF)
         }
         switch self {
@@ -127,8 +130,8 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return Color(hex: 0x241E1B)
         case .pink: return Color(hex: 0x261B21)
         case .blue: return Color(hex: 0x1A212D)
-        case .onyx: return Color(hex: 0x19191D)
-        case .paper: return Color(hex: 0x1E1C1E)
+        case .onyx: return Color(hex: 0x1B1A18)
+        case .paper: return Color(hex: 0x2B2724)
         }
     }
 
@@ -152,9 +155,9 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xF4E2EB)
         case (.blue, .dark): return Color(hex: 0x252F40)
         case (.blue, _): return Color(hex: 0xE2EBF8)
-        case (.onyx, .dark): return Color(hex: 0x27272C)
+        case (.onyx, .dark): return Color(hex: 0x262522)
         case (.onyx, _): return Color(hex: 0xE4E4E7)
-        case (.paper, .dark): return Color(hex: 0x2C292C)
+        case (.paper, .dark): return Color(hex: 0x3A3430)
         case (.paper, _): return Color(hex: 0xEFECEE)
         }
     }
@@ -179,9 +182,9 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case (.pink, _): return Color(hex: 0xA62660)
         case (.blue, .dark): return Color(hex: 0x356AD1)
         case (.blue, _): return Color(hex: 0x2557B8)
-        case (.onyx, .dark): return Color(hex: 0xD4D4D8)
+        case (.onyx, .dark): return Color(hex: 0xE4E4E7)
         case (.onyx, _): return Color(hex: 0x18181B)
-        case (.paper, .dark): return Color(hex: 0xF6F4F5)
+        case (.paper, .dark): return Color(hex: 0xF5EFE8)
         case (.paper, _): return Color(hex: 0x1C191B)
         }
     }
@@ -189,9 +192,9 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
     public func onPrimary(for scheme: ColorScheme) -> Color {
         switch (self, scheme) {
         case (.yellow, .dark): return Color(hex: 0x211602)
-        case (.onyx, .dark): return Color(hex: 0x141417)
-        case (.paper, .dark): return Color(hex: 0x161415)
-        default: return .white
+        case (.onyx, .dark): return Color(hex: 0x111110)
+        case (.paper, .dark): return Color(hex: 0x231F1C)
+        default: return Color(hex: 0xFAF9F7)
         }
     }
 
@@ -209,14 +212,18 @@ public enum CampusAccentColor: String, CaseIterable, Codable, Identifiable, Send
         case .brown: return Color(hex: 0xDFC2B2)
         case .pink: return Color(hex: 0xF5B8D2)
         case .blue: return Color(hex: 0xB3CCF8)
-        case .onyx: return Color(hex: 0xE4E4E7)
-        case .paper: return Color(hex: 0xFFFFFF)
+        case .onyx: return Color(hex: 0xECEAE4)
+        case .paper: return Color(hex: 0xFAF5EE)
         }
     }
 
     public func ink(for scheme: ColorScheme) -> Color {
         if scheme == .dark {
-            return Color(hex: 0xF6F4F5)
+            switch self {
+            case .onyx: return Color(hex: 0xECEAE4)
+            case .paper: return Color(hex: 0xF7F2EC)
+            default: return Color(hex: 0xF6F4F5)
+            }
         }
         switch self {
         case .green: return Color(hex: 0x11291F)
@@ -471,7 +478,7 @@ public enum CampusTheme {
         accent: CampusAccentColor = .red
     ) -> Color {
         if highContrast {
-            return scheme == .dark ? Color(hex: 0x050607) : Color(hex: 0xFFFFFF)
+            return scheme == .dark ? Color(hex: 0x0E0E0D) : Color(hex: 0xFAF9F6)
         }
         return accent.canvas(for: scheme)
     }
@@ -482,7 +489,7 @@ public enum CampusTheme {
         accent: CampusAccentColor = .red
     ) -> Color {
         if highContrast {
-            return scheme == .dark ? Color(hex: 0x050607) : Color(hex: 0xFFFFFF)
+            return scheme == .dark ? Color(hex: 0x141413) : Color(hex: 0xFFFFFF)
         }
         return accent.surface1(for: scheme)
     }
@@ -493,16 +500,16 @@ public enum CampusTheme {
         accent: CampusAccentColor = .red
     ) -> Color {
         if highContrast {
-            return scheme == .dark ? Color(hex: 0x181A1D) : Color(hex: 0xEEEEEE)
+            return scheme == .dark ? Color(hex: 0x1F1E1C) : Color(hex: 0xEEEEEE)
         }
         return accent.surface2(for: scheme)
     }
 
     public static func cardBorder(for scheme: ColorScheme, highContrast: Bool = false) -> Color {
         if highContrast {
-            return scheme == .dark ? Color.white.opacity(0.90) : Color.black.opacity(0.90)
+            return scheme == .dark ? Color(hex: 0xF2F0EB).opacity(0.90) : Color(hex: 0x111110).opacity(0.90)
         }
-        return scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.06)
+        return scheme == .dark ? Color(hex: 0xF2F0EB).opacity(0.10) : Color(hex: 0x111110).opacity(0.06)
     }
 
     public static func primaryText(
@@ -511,7 +518,7 @@ public enum CampusTheme {
         accent: CampusAccentColor = .red
     ) -> Color {
         if highContrast {
-            return scheme == .dark ? .white : .black
+            return scheme == .dark ? Color(hex: 0xF5F4F0) : Color(hex: 0x111110)
         }
         return accent.ink(for: scheme)
     }
@@ -615,7 +622,7 @@ public enum CampusTheme {
         if contrastRatio(base, against: surface) >= minContrast {
             resolved = base
         } else {
-            let target: (r: Double, g: Double, b: Double) = scheme == .dark ? (1, 1, 1) : (0.07, 0.08, 0.09)
+            let target: (r: Double, g: Double, b: Double) = scheme == .dark ? (0.95, 0.94, 0.92) : (0.07, 0.08, 0.09)
             var found: Color? = nil
             for step in 1...100 {
                 let t = Double(step) / 100.0
@@ -631,7 +638,7 @@ public enum CampusTheme {
                     break
                 }
             }
-            resolved = found ?? (scheme == .dark ? .white : Color(hex: 0x111315))
+            resolved = found ?? (scheme == .dark ? Color(hex: 0xF2F0EB) : Color(hex: 0x111315))
         }
 
         accessibleColorCache.set(resolved, for: cacheKey)

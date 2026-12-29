@@ -7,6 +7,7 @@ public struct DynamicCurriculumGridView: View {
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @State private var selectedMatrixId: String = DynamicCurriculumCatalog.defaultMatrix.id
     @State private var didAutoResolveMatrix: Bool = false
@@ -45,7 +46,7 @@ public struct DynamicCurriculumGridView: View {
         let summary = DynamicGridEngine.summarize(matrix: matrix, completedCodes: completedSet)
         let palette = DynamicGridSemanticPalette.resolve(for: colorScheme)
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: verticalSizeClass == .compact ? 6 : 10) {
             DynamicGridHeaderCard(
                 matrix: matrix,
                 summary: summary,
@@ -70,7 +71,8 @@ public struct DynamicCurriculumGridView: View {
                 },
                 onRequestClear: { showClearConfirmation = true }
             )
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CampusSpacing.lg)
+            .campusReadableWidth(isRegular ? 1040 : .infinity)
 
             CampusBannerHost(
                 items: bannerItems(for: feedbackBanner),
@@ -80,7 +82,8 @@ public struct DynamicCurriculumGridView: View {
                     }
                 }
             )
-            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.horizontal, CampusSpacing.lg)
+            .campusReadableWidth(isRegular ? 1040 : .infinity)
 
             ScrollView([.horizontal, .vertical], showsIndicators: true) {
                 DynamicGridContentView(
@@ -150,6 +153,7 @@ public struct DynamicCurriculumGridView: View {
                 }
                 showMatrixPicker = false
             }
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .confirmationDialog(
             "Limpar progresso da grade?",
@@ -309,9 +313,11 @@ public struct DynamicCurriculumGridView: View {
                 )
             case .unmarkedWithCascade:
                 if !result.cascadeRemovedCodes.isEmpty {
+                    let depCount = result.cascadeRemovedCodes.count
+                    let depLabel = depCount == 1 ? "1 dependente removida" : "\(depCount) dependentes removidas"
                     feedbackBanner = DynamicGridFeedbackBanner(
                         kind: .cascade,
-                        title: "\(result.affectedCode) desmarcada · \(result.cascadeRemovedCodes.count) dependente(s) removida(s) em cascata",
+                        title: "\(result.affectedCode) desmarcada · \(depLabel) em cascata",
                         detail: "Também desmarcadas: \(result.cascadeRemovedCodes.joined(separator: ", "))"
                     )
                 } else {

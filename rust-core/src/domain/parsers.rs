@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use regex_lite::Regex;
 
 use crate::CampusError;
@@ -223,29 +223,24 @@ fn month_short_pt(month: u32) -> &'static str {
         10 => "OUT",
         11 => "NOV",
         12 => "DEZ",
-        _ => "NOV",
+        _ => "",
     }
 }
 
-fn parse_due_date_parts(iso_date: &str) -> (String, String, String) {
+fn parse_due_date_parts(iso_date: &str) -> Option<(String, String, String)> {
     let trimmed = iso_date.trim();
-    if let Ok(d) = NaiveDate::parse_from_str(trimmed.get(..10).unwrap_or(trimmed), "%Y-%m-%d") {
-        let day = format!(
-            "{:02}",
-            d.format("%d").to_string().parse::<u32>().unwrap_or(1)
-        );
-        let month_num = d.format("%m").to_string().parse::<u32>().unwrap_or(11);
-        return (
-            d.format("%Y-%m-%d").to_string(),
-            day,
-            month_short_pt(month_num).to_string(),
-        );
+    let prefix = trimmed.get(..10).unwrap_or(trimmed);
+    let d = NaiveDate::parse_from_str(prefix, "%Y-%m-%d").ok()?;
+    let day = format!("{:02}", d.day());
+    let month_short = month_short_pt(d.month());
+    if month_short.is_empty() {
+        return None;
     }
-    (
-        "2026-11-28".to_string(),
-        "28".to_string(),
-        "NOV".to_string(),
-    )
+    Some((
+        d.format("%Y-%m-%d").to_string(),
+        day,
+        month_short.to_string(),
+    ))
 }
 
 fn parse_portuguese_long_date(day_str: &str, month_str: &str, year_str: &str) -> Option<String> {
@@ -2328,7 +2323,9 @@ pub fn parse_syllabus_text(
             if !seen_keys.insert(dedup) {
                 return;
             }
-            let (norm_iso, day_number, month_short) = parse_due_date_parts(&iso_date);
+            let Some((norm_iso, day_number, month_short)) = parse_due_date_parts(&iso_date) else {
+                return;
+            };
             assessments.push(ParsedSyllabusAssessment {
                 title: formatted_title,
                 kind: kind.to_string(),
@@ -3058,22 +3055,17 @@ pub fn parse_academic_calendar_text(
     filtered
         .into_iter()
         .enumerate()
-        .map(|(idx, item)| {
-            let (_, day_number, month_short) = parse_due_date_parts(&item.iso_date);
-            ParsedCalendarEvent {
-                id: format!(
-                    "cal_{}_{}_{}",
-                    sem_slug,
-                    idx + 1,
-                    item.iso_date.replace('-', "")
-                ),
+        .filter_map(|(idx, item)| {
+            let (norm_iso, day_number, month_short) = parse_due_date_parts(&item.iso_date)?;
+            Some(ParsedCalendarEvent {
+                id: format!("cal_{}_{}_{}", sem_slug, idx + 1, norm_iso.replace('-', "")),
                 semester: semester.to_string(),
-                event_date: item.iso_date,
+                event_date: norm_iso,
                 day_number,
                 month_short,
                 title: item.title,
                 category: item.category,
-            }
+            })
         })
         .collect()
 }
@@ -3305,5 +3297,20 @@ Novembro 2026
         assert_eq!(events[2].category, "Feriado");
         assert_eq!(events[3].event_date, "2026-12-18");
         assert_eq!(events[3].category, "Avaliação");
+    }
+
+    #[test]
+    fn parse_due_date_parts_rejects_invalid_dates_without_hardcoded_fallback() {
+        assert_eq!(
+            Some((
+                "2026-09-15".to_string(),
+                "15".to_string(),
+                "SET".to_string()
+            )),
+            parse_due_date_parts("2026-09-15")
+        );
+        assert_eq!(None, parse_due_date_parts(""));
+        assert_eq!(None, parse_due_date_parts("invalid-date"));
+        assert_eq!(None, parse_due_date_parts("2026-02-31"));
     }
 }

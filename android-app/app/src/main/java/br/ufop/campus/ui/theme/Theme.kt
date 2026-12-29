@@ -255,16 +255,16 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFFD2DFF2)
         )
         ONYX to true -> CampusTonalPalette(
-            canvas = Color(0xFF09090B),
-            surface1 = Color(0xFF141417),
+            canvas = Color(0xFF111110),
+            surface1 = Color(0xFF1B1A18),
             surface2 = DarkPrimaryContainerOnyx,
             primary = DarkPrimaryOnyx,
             onPrimary = DarkOnPrimaryOnyx,
             highlight = DarkOnPrimaryContainerOnyx,
-            ink = Color(0xFFFAFAFA),
-            onSurfaceVariant = Color(0xFFB4B4BE),
-            outline = Color(0xFF4A4A55),
-            outlineVariant = Color(0xFF2C2C33)
+            ink = Color(0xFFECEAE4),
+            onSurfaceVariant = Color(0xFFB5B2AA),
+            outline = Color(0xFF4F4D47),
+            outlineVariant = Color(0xFF31302C)
         )
         ONYX to false -> CampusTonalPalette(
             canvas = Color(0xFFECEEF1),
@@ -291,8 +291,8 @@ enum class CampusAccentColor(
             outlineVariant = Color(0xFF47403B)
         )
         else -> CampusTonalPalette(
-            canvas = Color(0xFFFFFFFF),
-            surface1 = Color(0xFFFAF9F7),
+            canvas = Color(0xFFF6F4EF),
+            surface1 = Color(0xFFFFFFFF),
             surface2 = LightPrimaryContainerPaper,
             primary = LightPrimaryPaper,
             onPrimary = LightOnPrimaryPaper,
@@ -385,11 +385,27 @@ fun campusCardElevation(lightElevation: Dp = 1.dp): Dp {
 @Composable
 fun campusAccentTextColor(): Color {
     val controller = LocalCampusThemeController.current
+    val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
     val palette = controller.accentColor.palette(controller.isDark)
-    return if (controller.isDark) palette.highlight else palette.primary
+    return when {
+        controller.isDark && highContrast -> accessibleTextColor(
+            baseColor = palette.highlight,
+            isDarkSurface = true,
+            surfaceColor = HighContrastDarkSurface,
+            minContrast = 7.0
+        )
+        controller.isDark -> palette.highlight
+        highContrast -> accessibleTextColor(
+            baseColor = palette.primary,
+            isDarkSurface = false,
+            surfaceColor = HighContrastLightBackground,
+            minContrast = 7.0
+        )
+        else -> palette.primary
+    }
 }
 
-private fun campusColorSchemeFor(
+internal fun campusColorSchemeFor(
     darkTheme: Boolean,
     accentColor: CampusAccentColor,
     highContrast: Boolean = false
@@ -426,14 +442,29 @@ private fun campusColorSchemeFor(
             outlineVariant = if (highContrast) HighContrastDarkOutlineVariant else pal.outlineVariant
         )
     } else {
+        val resolvedPrimary = if (highContrast) {
+            accessibleTextColor(
+                baseColor = pal.primary,
+                isDarkSurface = false,
+                surfaceColor = HighContrastLightBackground,
+                minContrast = 7.0
+            )
+        } else {
+            pal.primary
+        }
+        val resolvedOnPrimary = if (highContrast) {
+            accessibleContentColorOn(resolvedPrimary)
+        } else {
+            pal.onPrimary
+        }
         lightColorScheme(
-            primary = pal.primary,
-            onPrimary = pal.onPrimary,
+            primary = resolvedPrimary,
+            onPrimary = resolvedOnPrimary,
             primaryContainer = pal.surface2,
             onPrimaryContainer = pal.ink,
             inversePrimary = inverse,
-            secondary = pal.primary,
-            onSecondary = pal.onPrimary,
+            secondary = resolvedPrimary,
+            onSecondary = resolvedOnPrimary,
             secondaryContainer = pal.surface2,
             onSecondaryContainer = pal.ink,
             tertiary = DepartmentCompPurple,

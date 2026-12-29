@@ -330,7 +330,9 @@ internal struct TimetableFriendBottomCardView: View {
                             .lineLimit(1)
                     }
 
-                    Text("\(friend.semester) · \(friend.courses.count) disciplina(s) · \(friend.slots.count) horário(s)")
+                    let coursesLabel = friend.courses.count == 1 ? "1 disciplina" : "\(friend.courses.count) disciplinas"
+                    let slotsLabel = friend.slots.count == 1 ? "1 horário" : "\(friend.slots.count) horários"
+                    Text("\(friend.semester) · \(coursesLabel) · \(slotsLabel)")
                         .font(CampusTheme.tabularFont(size: 11, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }

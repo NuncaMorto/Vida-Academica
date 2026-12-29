@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -47,7 +49,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -75,6 +80,7 @@ import br.ufop.campus.ui.theme.tabularNums
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DisciplineDetailHeaderSection(
     detail: DisciplineDetail,
@@ -92,27 +98,34 @@ internal fun DisciplineDetailHeaderSection(
         verticalAlignment = Alignment.Top
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(accentColor)
-                )
-                Text(
-                    text = extractDepartmentAcronym(summary.departmentName),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accessibleAccent,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Text(
+                        text = extractDepartmentAcronym(summary.departmentName),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accessibleAccent,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (courseCode.isNotBlank()) {
                     Surface(
+                        modifier = Modifier.align(Alignment.CenterVertically),
                         shape = RoundedCornerShape(999.dp),
                         color = accentColor.copy(alpha = 0.14f)
                     ) {
@@ -128,11 +141,12 @@ internal fun DisciplineDetailHeaderSection(
                     }
                 }
                 Text(
-                    text = "· ${summary.workloadHours}h · ${detail.semester}",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "${summary.workloadHours}h · ${detail.semester}",
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
             }
 
@@ -310,13 +324,14 @@ internal fun DisciplineDetailInfoCard(
             DisciplineInfoDetailRow(
                 icon = Icons.Outlined.School,
                 label = "Carga horária e limite",
-                value = "${summary.workloadHours}h (${totalClasses} aulas de 50 min) · Limite ${summary.maxAbsences} faltas (25%)",
+                value = "${summary.workloadHours}h · Limite ${summary.maxAbsences} faltas",
                 accentColor = accessibleAccent
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DisciplineDetailAbsenceCard(
     currentAbsences: Int,
@@ -363,17 +378,24 @@ internal fun DisciplineDetailAbsenceCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier
-                        .weight(1f)
+                        .align(Alignment.CenterVertically)
                         .defaultMinSize(minHeight = minTouchTarget)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenEditAbsences)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = "$currentAbsences de $maxAbsences faltas. Toque para editar manualmente"
+                        }
+                        .clickable(
+                            onClickLabel = "Editar faltas manualmente",
+                            onClick = onOpenEditAbsences
+                        )
                         .padding(vertical = 4.dp, horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -400,7 +422,7 @@ internal fun DisciplineDetailAbsenceCard(
                             }
                         },
                         style = MaterialTheme.typography.headlineMedium.tabularNums(),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Surface(
@@ -411,7 +433,7 @@ internal fun DisciplineDetailAbsenceCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Editar faltas manualmente",
+                                contentDescription = null,
                                 tint = accessibleAccent,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -419,9 +441,8 @@ internal fun DisciplineDetailAbsenceCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
                 Row(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -474,12 +495,13 @@ internal fun DisciplineDetailAbsenceCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Surface(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     shape = RoundedCornerShape(CampusPillRadius),
                     color = indicatorColor.copy(alpha = 0.14f),
                     border = campusCardBorder(1.dp)
@@ -512,7 +534,8 @@ internal fun DisciplineDetailAbsenceCard(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
             }
 
@@ -539,25 +562,6 @@ internal fun DisciplineDetailAbsenceCard(
                 color = animatedIndicatorColor,
                 trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = accessibleAccent.copy(alpha = 0.85f),
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = "Use − / + ou toque no lápis ao lado do número para ajustar.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }

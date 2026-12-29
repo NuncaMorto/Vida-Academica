@@ -106,6 +106,7 @@ data class AgendaUiState(
     val activeCommitmentDetail: AgendaTimelineItem? = null,
     val editingCommitment: AgendaTimelineItem? = null,
     val isAddCommitmentSheetOpen: Boolean = false,
+    val commitmentSaveError: String? = null,
     val statusBannerMessage: String? = null,
     val weekDaysWithEvents: Set<String> = emptySet(),
     val urgentDeadlines: List<UrgentDeadlineItem> = emptyList()
@@ -278,6 +279,7 @@ class AgendaViewModel(
                 activeCommitmentDetail = null,
                 editingCommitment = null,
                 isAddCommitmentSheetOpen = false,
+                commitmentSaveError = null,
                 statusBannerMessage = null,
                 weekDaysWithEvents = updatedWeekEvents
             )
@@ -389,6 +391,7 @@ class AgendaViewModel(
                 activeCommitmentDetail = null,
                 editingCommitment = null,
                 isAddCommitmentSheetOpen = false,
+                commitmentSaveError = null,
                 statusBannerMessage = null
             )
         }
@@ -543,10 +546,16 @@ class AgendaViewModel(
             }.getOrNull()
             val refreshedDay = repository.getAgendaDay(currentIso)
             val nextPreview = computeNextClassPreview()
+            val semester = _uiState.value.studentProfile.activeSemester.ifBlank { "2026.2" }
+            val ym = _uiState.value.displayedYearMonth
+            val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, semester)
+            val weekEvents = computeWeekDaysWithEvents(refreshedDay.weekDays)
             _uiState.update { latest ->
                 latest.copy(
                     dayOverview = refreshedDay,
                     nextClassPreview = nextPreview,
+                    monthIndicators = if (latest.displayedYearMonth == ym) indicators else latest.monthIndicators,
+                    weekDaysWithEvents = if (latest.selectedIsoDate == currentIso) weekEvents else latest.weekDaysWithEvents,
                     activeCheckIn = if (latest.activeCheckIn != null) updatedDetail else null,
                     activeCheckInSlot = if (latest.activeCheckIn != null) updatedSlot else null,
                     checkInEditError = null,
@@ -573,6 +582,7 @@ class AgendaViewModel(
                 activeCheckInSlot = null,
                 editingCommitment = null,
                 isAddCommitmentSheetOpen = false,
+                commitmentSaveError = null,
                 statusBannerMessage = null
             )
         }
@@ -587,6 +597,7 @@ class AgendaViewModel(
             latest.copy(
                 isAddCommitmentSheetOpen = true,
                 editingCommitment = null,
+                commitmentSaveError = null,
                 activeCommitmentDetail = null,
                 activeCheckIn = null,
                 activeCheckInSlot = null,
@@ -601,6 +612,7 @@ class AgendaViewModel(
                 activeCommitmentDetail = null,
                 editingCommitment = item,
                 isAddCommitmentSheetOpen = true,
+                commitmentSaveError = null,
                 activeCheckIn = null,
                 activeCheckInSlot = null,
                 statusBannerMessage = null
@@ -612,9 +624,14 @@ class AgendaViewModel(
         _uiState.update { latest ->
             latest.copy(
                 isAddCommitmentSheetOpen = false,
-                editingCommitment = null
+                editingCommitment = null,
+                commitmentSaveError = null
             )
         }
+    }
+
+    fun clearCommitmentSaveError() {
+        _uiState.update { it.copy(commitmentSaveError = null) }
     }
 
     fun saveCommitment(
@@ -662,14 +679,23 @@ class AgendaViewModel(
             val semester = currentState.studentProfile.activeSemester.ifBlank { "2026.2" }
             val ym = currentState.displayedYearMonth
             val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, semester)
-            Triple(refreshedDay, indicators, feedback)
-        }.onSuccess { (refreshedDay, indicators, feedback) ->
+            val weekEvents = computeWeekDaysWithEvents(refreshedDay.weekDays)
+            arrayOf<Any>(refreshedDay, indicators, weekEvents, feedback)
+        }.onSuccess { payload ->
+            val refreshedDay = payload[0] as AgendaDayOverview
+            @Suppress("UNCHECKED_CAST")
+            val indicators = payload[1] as Map<Int, DayActivityIndicator>
+            @Suppress("UNCHECKED_CAST")
+            val weekEvents = payload[2] as Set<String>
+            val feedback = payload[3] as String
             _uiState.update { latest ->
                 latest.copy(
                     dayOverview = refreshedDay,
                     monthIndicators = indicators,
+                    weekDaysWithEvents = weekEvents,
                     isAddCommitmentSheetOpen = false,
                     editingCommitment = null,
+                    commitmentSaveError = null,
                     actionErrorMessage = null,
                     statusBannerMessage = feedback
                 )
@@ -677,9 +703,7 @@ class AgendaViewModel(
         }.onFailure { err ->
             _uiState.update { latest ->
                 latest.copy(
-                    isAddCommitmentSheetOpen = false,
-                    editingCommitment = null,
-                    actionErrorMessage = err.message ?: "Não foi possível salvar o compromisso. Tente novamente."
+                    commitmentSaveError = err.message ?: "Não foi possível salvar o compromisso. Tente novamente."
                 )
             }
         }
@@ -694,12 +718,14 @@ class AgendaViewModel(
             val semester = currentState.studentProfile.activeSemester.ifBlank { "2026.2" }
             val ym = currentState.displayedYearMonth
             val indicators = repository.getMonthActivityIndicators(ym.year, ym.monthValue, semester)
-            refreshedDay to indicators
-        }.onSuccess { (refreshedDay, indicators) ->
+            val weekEvents = computeWeekDaysWithEvents(refreshedDay.weekDays)
+            Triple(refreshedDay, indicators, weekEvents)
+        }.onSuccess { (refreshedDay, indicators, weekEvents) ->
             _uiState.update { latest ->
                 latest.copy(
                     dayOverview = refreshedDay,
                     monthIndicators = indicators,
+                    weekDaysWithEvents = weekEvents,
                     activeCommitmentDetail = if (latest.activeCommitmentDetail?.id == commitmentId) null else latest.activeCommitmentDetail,
                     actionErrorMessage = null,
                     statusBannerMessage = "\"$title\" removido da agenda."
@@ -732,6 +758,15 @@ class AgendaViewModel(
                 repository.getClassCheckIn(slotId = slotId, isoDate = currentIso)
             }.getOrNull()
         }
+        val updatedCheckInSlot = updatedCheckIn?.let { detail ->
+            if (detail.courseId.isNotBlank()) {
+                runCatching {
+                    repository.listCourseSlots(detail.courseId).find { it.slotId == detail.slotId }
+                }.getOrNull()
+            } else {
+                null
+            }
+        }
         val ym = snapshot.displayedYearMonth
         val semesterMonths = computeSemesterMonths(profile)
         val hasCourses = repository.listDisciplines(activeSemester, null).isNotEmpty()
@@ -761,7 +796,7 @@ class AgendaViewModel(
                 monthIndicators = if (latest.displayedYearMonth == ym) indicators else latest.monthIndicators,
                 academicEvents = academicEvents,
                 activeCheckIn = if (keepCheckIn) updatedCheckIn else latest.activeCheckIn,
-                activeCheckInSlot = if (keepCheckIn) latest.activeCheckInSlot else latest.activeCheckInSlot,
+                activeCheckInSlot = if (keepCheckIn) updatedCheckInSlot else latest.activeCheckInSlot,
                 weekDaysWithEvents = if (latest.selectedIsoDate == currentIso) weekDaysWithEvents else latest.weekDaysWithEvents,
                 urgentDeadlines = urgentDeadlines
             )

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -143,7 +145,7 @@ internal fun GradeQrCodeSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val displayName = studentName.ifBlank { "Estudante UFOP" }
 
-    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
+    var activeTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var copiedInline by remember(bundleJson) { mutableStateOf(false) }
     var cameraPermissionGranted by remember {
         mutableStateOf(
@@ -236,7 +238,7 @@ internal fun GradeQrCodeSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.statusBarsPadding(),
-        scrimColor = Color.Black.copy(alpha = 0.68f),
+        scrimColor = Color.Black.copy(alpha = 0.56f),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
@@ -351,7 +353,6 @@ internal fun GradeQrCodeSheet(
                 }
             }
 
-            val isDarkTheme = LocalCampusThemeController.current.isDark
             OutlinedButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -359,24 +360,12 @@ internal fun GradeQrCodeSheet(
                     .defaultMinSize(minHeight = minTouchTarget),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isDarkTheme) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    contentColor = if (isDarkTheme) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (isDarkTheme) {
-                        MaterialTheme.colorScheme.outline
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
                 Text(
@@ -531,7 +520,7 @@ private fun MyGradeQrTabContent(
     }
 
     Text(
-        text = "Escaneie em outro dispositivo pelo menu\nEstudos → Importar grade.",
+        text = "Escaneie em outro dispositivo em\nEstudos → Grade → Compartilhar → Ler QR Code.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
@@ -542,13 +531,24 @@ private fun MyGradeQrTabContent(
             shape = RoundedCornerShape(999.dp),
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
-            Text(
-                text = "✓ Código QR copiado para a área de transferência",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "Código QR copiado para a área de transferência",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
     }
 

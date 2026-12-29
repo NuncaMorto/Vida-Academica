@@ -51,7 +51,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +75,7 @@ import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
 private sealed interface GridColumnSegment {
@@ -246,7 +246,6 @@ internal fun SemesterPlannerGridPane(
                             Text(
                                 text = slot.time,
                                 style = MaterialTheme.typography.labelSmall.tabularNums().copy(
-                                    fontFamily = FontFamily.Monospace,
                                     fontSize = 10.sp
                                 ),
                                 fontWeight = if (isTurnoBoundary) FontWeight.Bold else FontWeight.Normal,
@@ -453,7 +452,10 @@ private fun TurnoDropdownPill(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder()
         ) {
             PlannerTurnoFilter.entries.forEach { turno ->
                 DropdownMenuItem(

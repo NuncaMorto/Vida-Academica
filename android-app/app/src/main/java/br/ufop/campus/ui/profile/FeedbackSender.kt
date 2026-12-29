@@ -52,6 +52,12 @@ data class FeedbackSendResult(
     val isError: Boolean get() = !sentImmediately && !queuedOffline
 }
 
+internal fun resolveFeedbackAppVersionField(includeAppVersion: Boolean): String =
+    if (includeAppVersion) FEEDBACK_APP_VERSION else "Omitida"
+
+internal fun resolveFeedbackUserAgent(includeAppVersion: Boolean): String =
+    if (includeAppVersion) "VidaAcademica-Android/$FEEDBACK_APP_VERSION" else "VidaAcademica-Android"
+
 internal class FeedbackPayload(
     val category: String,
     val message: String,
@@ -62,7 +68,8 @@ internal class FeedbackPayload(
     val subjectOverride: String? = null,
     val technicalSummary: String? = null,
     val technicalLogFilename: String? = null,
-    val technicalLogText: String? = null
+    val technicalLogText: String? = null,
+    val includeAppVersion: Boolean = true
 )
 
 internal sealed interface QueuedPayloadReadResult {
@@ -126,7 +133,7 @@ internal fun buildMultipartBody(payload: FeedbackPayload, boundary: String): Byt
     field("categoria", payload.category)
     field("mensagem", payload.message)
     field("remetente", payload.senderName.ifBlank { "Anônimo" })
-    field("versao_app", FEEDBACK_APP_VERSION)
+    field("versao_app", resolveFeedbackAppVersionField(payload.includeAppVersion))
     field("dispositivo", payload.device)
     field("campus", payload.campusLabel)
 
@@ -184,7 +191,7 @@ private fun postPayload(payload: FeedbackPayload) {
         connection.readTimeout = READ_TIMEOUT_MS
         connection.doOutput = true
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("User-Agent", "VidaAcademica-Android/$FEEDBACK_APP_VERSION")
+        connection.setRequestProperty("User-Agent", resolveFeedbackUserAgent(payload.includeAppVersion))
         connection.setRequestProperty("Origin", "https://nuncamorto.github.io")
         connection.setRequestProperty("Referer", "https://nuncamorto.github.io/Vida-Academica/")
         connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
@@ -224,6 +231,7 @@ internal fun enqueuePayloadToDir(queueRoot: File, payload: FeedbackPayload): Boo
             .put("device", payload.device)
             .put("screenshots", payload.screenshots.size)
             .put("hasTechnicalLog", hasLog)
+            .put("includeAppVersion", payload.includeAppVersion)
         payload.subjectOverride?.takeIf { it.isNotBlank() }?.let { meta.put("subjectOverride", it) }
         payload.technicalSummary?.takeIf { it.isNotBlank() }?.let { meta.put("technicalSummary", it) }
         payload.technicalLogFilename?.takeIf { it.isNotBlank() }?.let { meta.put("technicalLogFilename", it) }
@@ -334,7 +342,8 @@ internal fun readQueuedPayload(dir: File): QueuedPayloadReadResult {
             subjectOverride = meta.optString("subjectOverride").takeIf { it.isNotBlank() },
             technicalSummary = meta.optString("technicalSummary").takeIf { it.isNotBlank() },
             technicalLogFilename = meta.optString("technicalLogFilename").takeIf { it.isNotBlank() },
-            technicalLogText = technicalLogText
+            technicalLogText = technicalLogText,
+            includeAppVersion = meta.optBoolean("includeAppVersion", true)
         )
     )
 }
@@ -352,7 +361,8 @@ suspend fun sendFeedback(
     senderName: String,
     campusLabel: String,
     screenshotUris: List<Uri>,
-    includeRecentDiagnosticLog: Boolean = false
+    includeRecentDiagnosticLog: Boolean = false,
+    includeAppVersion: Boolean = true
 ): FeedbackSendResult = withContext(Dispatchers.IO) {
     if (feedbackEndpoint().isBlank()) {
         return@withContext FeedbackSendResult(
@@ -378,7 +388,8 @@ suspend fun sendFeedback(
         device = deviceDescription(),
         screenshots = screenshots,
         technicalLogFilename = if (recentDiagnosticLog != null) DIAGNOSTIC_LOG_FILENAME else null,
-        technicalLogText = recentDiagnosticLog
+        technicalLogText = recentDiagnosticLog,
+        includeAppVersion = includeAppVersion
     )
     try {
         postPayload(payload)

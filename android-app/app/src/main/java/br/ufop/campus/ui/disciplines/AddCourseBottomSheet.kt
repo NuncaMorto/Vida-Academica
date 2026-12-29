@@ -105,8 +105,6 @@ fun AddCourseBottomSheet(
     var selectedDepartmentId by rememberSaveable { mutableStateOf(normalizedInitialDeptId) }
     var showDepartmentPickerDialog by rememberSaveable { mutableStateOf(false) }
     var selectedWorkloadHours by rememberSaveable { mutableIntStateOf(60) }
-    var isCustomWorkload by rememberSaveable { mutableStateOf(false) }
-    var customWorkloadText by rememberSaveable { mutableStateOf("60") }
     var includeInitialSlot by rememberSaveable { mutableStateOf(false) }
     var slotDraft by rememberSaveable(stateSaver = slotDraftSaver) { mutableStateOf(ScheduleSlotDraft()) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -117,15 +115,6 @@ fun AddCourseBottomSheet(
     val accessibleAccent = remember(accentColor, isDark) {
         accessibleTextColor(accentColor, isDark)
     }
-    val parsedCustomHours = customWorkloadText.toIntOrNull()
-    val isCustomWorkloadValid = !isCustomWorkload || (parsedCustomHours != null && parsedCustomHours in 15..360)
-    val effectiveWorkloadHours = if (isCustomWorkload) {
-        (parsedCustomHours ?: selectedWorkloadHours).coerceIn(15, 360)
-    } else {
-        selectedWorkloadHours
-    }
-    val previewMaxAbsences = (effectiveWorkloadHours * 3) / 10
-    val previewTotalClasses = ((effectiveWorkloadHours * 60) / 50).coerceAtLeast(1)
 
     if (showDepartmentPickerDialog) {
         UfopDepartmentPickerDialog(
@@ -188,30 +177,12 @@ fun AddCourseBottomSheet(
             )
 
             AddCourseWorkloadSection(
-                selectedDepartmentName = selectedDepartment.name,
                 selectedWorkloadHours = selectedWorkloadHours,
-                isCustomWorkload = isCustomWorkload,
-                customWorkloadText = customWorkloadText,
-                parsedCustomHours = parsedCustomHours,
-                effectiveWorkloadHours = effectiveWorkloadHours,
-                previewMaxAbsences = previewMaxAbsences,
-                previewTotalClasses = previewTotalClasses,
                 accentColor = accentColor,
                 accessibleAccent = accessibleAccent,
                 minTouchTarget = minTouchTarget,
                 onSelectPresetWorkload = { hours ->
-                    isCustomWorkload = false
                     selectedWorkloadHours = hours
-                },
-                onSelectCustomWorkload = {
-                    isCustomWorkload = true
-                    if (customWorkloadText.isBlank()) {
-                        customWorkloadText = selectedWorkloadHours.toString()
-                    }
-                },
-                onCustomWorkloadTextChange = { raw ->
-                    customWorkloadText = raw.filter { it.isDigit() }.take(3)
-                    errorMessage = null
                 }
             )
 
@@ -272,7 +243,7 @@ fun AddCourseBottomSheet(
                             selectedDepartmentId,
                             name.trim(),
                             professor.trim(),
-                            effectiveWorkloadHours,
+                            selectedWorkloadHours,
                             null,
                             initialSlot
                         )
@@ -281,7 +252,7 @@ fun AddCourseBottomSheet(
                                 ?: "Não foi possível criar a disciplina."
                         }
                     },
-                    enabled = name.trim().isNotEmpty() && isCustomWorkloadValid,
+                    enabled = name.trim().isNotEmpty(),
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
                     shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.buttonColors(

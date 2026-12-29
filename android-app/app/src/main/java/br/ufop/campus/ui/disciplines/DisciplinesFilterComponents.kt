@@ -24,13 +24,14 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DepartmentColorOption
+import br.ufop.campus.core.ffi.extractDepartmentAcronym
 import br.ufop.campus.ui.designsystem.CampusFilterBar
 import br.ufop.campus.ui.designsystem.CampusFilterChip
 import br.ufop.campus.ui.designsystem.CampusLimits
@@ -94,43 +96,16 @@ internal fun DisciplinesFilterBottomSheet(
 
     CampusSheetScaffold(
         title = "Filtros e exibição",
-        subtitle = "Refine departamento, semestre e visualização",
-        onDismiss = onDismiss,
-        primaryActionLabel = "Concluir",
-        onPrimaryAction = onDismiss
+        subtitle = null,
+        onDismiss = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Lg)
         ) {
-            if (activeFilterCount > 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = {
-                            onSelectDepartment(null)
-                            if (defaultSemester != null && selectedSemester != defaultSemester) {
-                                onSelectSemester(defaultSemester)
-                            }
-                        },
-                        modifier = Modifier.defaultMinSize(
-                            minWidth = touchTarget,
-                            minHeight = touchTarget
-                        )
-                    ) {
-                        Text(
-                            text = "Limpar filtros",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
             Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
                 Text(
                     text = "Departamento",
@@ -146,8 +121,10 @@ internal fun DisciplinesFilterBottomSheet(
                         contentDescription = "Todos os departamentos"
                     )
                     departments.forEach { dept ->
+                        val acronym = extractDepartmentAcronym(dept.name)
+                            .ifBlank { dept.id.trim().uppercase() }
                         CampusFilterChip(
-                            label = dept.name,
+                            label = acronym,
                             selected = selectedDepartmentId == dept.id,
                             onClick = { onSelectDepartment(dept.id) },
                             leadingIcon = {
@@ -157,7 +134,8 @@ internal fun DisciplinesFilterBottomSheet(
                                         .clip(CircleShape)
                                         .background(parseHexColor(dept.colorHex))
                                 )
-                            }
+                            },
+                            contentDescription = dept.name
                         )
                     }
                 }
@@ -218,6 +196,47 @@ internal fun DisciplinesFilterBottomSheet(
                         contentDescription = "Visualizar disciplinas em barras"
                     )
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.padding(top = CampusSpacing.Lg))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = {
+                    onSelectDepartment(null)
+                    if (defaultSemester != null && selectedSemester != defaultSemester) {
+                        onSelectSemester(defaultSemester)
+                    }
+                },
+                enabled = activeFilterCount > 0,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = touchTarget),
+                shape = CampusRadius.ChipShape
+            ) {
+                Text(
+                    text = "Limpar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .weight(1.35f)
+                    .defaultMinSize(minHeight = touchTarget),
+                shape = CampusRadius.ChipShape
+            ) {
+                Text(
+                    text = "Concluir",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

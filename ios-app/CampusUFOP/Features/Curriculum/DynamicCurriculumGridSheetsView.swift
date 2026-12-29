@@ -10,6 +10,7 @@ internal struct DynamicMatrixPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
 
     @State private var searchQuery: String = ""
@@ -113,11 +114,14 @@ internal struct DynamicMatrixPickerSheet: View {
                     }
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("Cursos (\(availableMatrices.count))")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(
                 text: $searchQuery,
-                placement: .navigationBarDrawer(displayMode: .always),
+                placement: verticalSizeClass == .compact
+                    ? .automatic
+                    : .navigationBarDrawer(displayMode: .always),
                 prompt: "Buscar curso, código ou campus..."
             )
             .toolbar {
@@ -128,5 +132,6 @@ internal struct DynamicMatrixPickerSheet: View {
                 }
             }
         }
+        .campusReadableWidth(760)
     }
 }

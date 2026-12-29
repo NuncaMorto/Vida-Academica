@@ -28,17 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,9 +61,11 @@ import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.parseHexColor
+import br.ufop.campus.ui.theme.tabularNums
 
 @Composable
 internal fun TimetableWeeklyGrid(
@@ -208,8 +207,8 @@ internal fun TimetableWeeklyGrid(
                                     Column(verticalArrangement = Arrangement.Center) {
                                         Text(
                                             text = row.startTime,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = if (compactFiveDayFit) 9.5.sp else 11.sp,
+                                            style = MaterialTheme.typography.labelSmall.tabularNums().copy(
+                                                fontSize = if (compactFiveDayFit) 10.sp else 11.sp,
                                                 lineHeight = 12.sp
                                             ),
                                             fontWeight = FontWeight.Bold,
@@ -220,7 +219,7 @@ internal fun TimetableWeeklyGrid(
                                         if (!compactFiveDayFit) {
                                             Text(
                                                 text = row.endTime,
-                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                style = MaterialTheme.typography.labelSmall.tabularNums().copy(
                                                     fontSize = 10.5.sp,
                                                     lineHeight = 13.sp
                                                 ),
@@ -237,7 +236,11 @@ internal fun TimetableWeeklyGrid(
                                     val fullDayName = fullDayNamePt(dayNumber)
                                     Box(modifier = Modifier.weight(1f)) {
                                         if (cell != null) {
-                                            val cellKey = "${dayNumber}_${row.startTime}_${cell.slotId.ifBlank { cell.courseId }}"
+                                            val cellKey = buildTimetableCellSelectionKey(
+                                                dayOfWeek = dayNumber,
+                                                rowStartTime = row.startTime,
+                                                cell = cell
+                                            )
                                             OccupiedTimetableCellCard(
                                                 cell = cell,
                                                 dayFullName = fullDayName,
@@ -319,13 +322,13 @@ internal fun TimetableWeeklyGrid(
                                 Column {
                                     Text(
                                         text = row.startTime,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLarge.tabularNums(),
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = row.endTime,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.tabularNums(),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -367,7 +370,11 @@ internal fun TimetableWeeklyGrid(
                                 slotRows.forEach { row ->
                                     val cell = row.cellsByDay[dayNumber]
                                     if (cell != null) {
-                                        val cellKey = "${dayNumber}_${row.startTime}_${cell.slotId.ifBlank { cell.courseId }}"
+                                        val cellKey = buildTimetableCellSelectionKey(
+                                            dayOfWeek = dayNumber,
+                                            rowStartTime = row.startTime,
+                                            cell = cell
+                                        )
                                         OccupiedTimetableCellCard(
                                             cell = cell,
                                             dayFullName = fullDayName,
@@ -444,67 +451,21 @@ private fun CollapsedAfternoonGapBar(
 }
 
 @Composable
-internal fun TimetableSelectedBelowHintPill(
-    courseCode: String,
-    isDark: Boolean,
-    minTouchTarget: Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accentText = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize(),
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.92f else 0.95f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.45f else 0.25f)
-        ),
-        shadowElevation = campusCardElevation(2.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (minTouchTarget > 48.dp) 12.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            val prefix = if (courseCode.isNotBlank()) "$courseCode selecionada" else "Aula selecionada"
-            Text(
-                text = "$prefix · Deslize para sala e mapa",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else accentText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = "Rolar para ver aula selecionada",
-                tint = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else accentText,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
 internal fun SelectedTimetableInspectorCard(
     detailInfo: SelectedTimetableCellDetail,
     isDark: Boolean,
     minTouchTarget: Dp,
     onOpenDetailsDialog: () -> Unit,
     canOpenCourse: Boolean = true,
+    actionLabel: String = "Abrir matéria",
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
     val accentColor = remember(detailInfo.cell.colorHex) { parseHexColor(detailInfo.cell.colorHex) }
     val readableAccent = remember(accentColor, isDark) { accessibleTextColor(accentColor, isDark) }
     val canOpenInMap = onOpenLocationInMap != null && !detailInfo.isEad && detailInfo.fullLocation.isNotBlank()
+    val scheduleText = detailInfo.scheduleDaysSummary.ifBlank {
+        "${detailInfo.dayFullName} · ${detailInfo.startTime}–${detailInfo.endTime}"
+    }
 
     Surface(
         onClick = onOpenDetailsDialog,
@@ -519,107 +480,91 @@ internal fun SelectedTimetableInspectorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
+                Column(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     if (detailInfo.cell.code.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
-                        ) {
-                            Text(
-                                text = detailInfo.cell.code,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = readableAccent,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
+                        Text(
+                            text = detailInfo.cell.code.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                letterSpacing = 0.6.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = readableAccent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Text(
-                        text = detailInfo.scheduleDaysSummary.ifBlank {
-                            "${detailInfo.dayFullName} · ${detailInfo.startTime}–${detailInfo.endTime}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = detailInfo.cell.courseName,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 if (canOpenInMap) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    CompositionLocalProvider(
-                        LocalMinimumInteractiveComponentSize provides if (minTouchTarget > 48.dp) minTouchTarget else Dp.Unspecified
+                    Spacer(modifier = Modifier.width(10.dp))
+                    val mapButtonVisualSize = if (minTouchTarget > 48.dp) 44.dp else 40.dp
+                    Surface(
+                        onClick = {
+                            onOpenLocationInMap?.invoke(
+                                MapMeetingFocusRequest(
+                                    courseCode = detailInfo.cell.code,
+                                    section = detailInfo.section,
+                                    weekday = detailInfo.dayOfWeek,
+                                    startTime = detailInfo.startTime,
+                                    fallbackBuildingRaw = detailInfo.rawLocationForMap
+                                )
+                            )
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(mapButtonVisualSize),
+                        shape = CircleShape,
+                        color = accentColor.copy(alpha = if (isDark) 0.22f else 0.13f),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.42f else 0.26f))
                     ) {
-                        Surface(
-                            onClick = {
-                                onOpenLocationInMap?.invoke(
-                                    MapMeetingFocusRequest(
-                                        courseCode = detailInfo.cell.code,
-                                        section = detailInfo.section,
-                                        weekday = detailInfo.dayOfWeek,
-                                        startTime = detailInfo.startTime,
-                                        fallbackBuildingRaw = detailInfo.rawLocationForMap
-                                    )
-                                )
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            color = accentColor.copy(alpha = if (isDark) 0.22f else 0.13f),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.42f else 0.26f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp,
-                                    vertical = if (minTouchTarget > 48.dp) 8.dp else 5.dp
-                                ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
-                                    contentDescription = "Ver sala no mapa",
-                                    tint = readableAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Mapa",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = readableAccent,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocationOn,
+                                contentDescription = "Ver sala no mapa",
+                                tint = readableAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
             }
 
             Text(
-                text = detailInfo.cell.courseName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                text = scheduleText,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
 
             val metaParts = buildList {
                 if (detailInfo.fullLocation.isNotBlank()) add(detailInfo.fullLocation)
+                if (detailInfo.professor.isNotBlank()) add(detailInfo.professor)
                 if (detailInfo.currentAbsences != null && detailInfo.maxAbsences != null) {
                     add("${detailInfo.currentAbsences} de ${detailInfo.maxAbsences} faltas")
                 }
@@ -643,22 +588,23 @@ internal fun SelectedTimetableInspectorCard(
                         Spacer(modifier = Modifier.weight(1f))
                     }
                     if (canOpenCourse) {
+                        val actionTint = campusAccentTextColor()
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Abrir matéria",
+                                text = actionLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = actionTint,
                                 maxLines = 1,
                                 softWrap = false
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = actionTint,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -958,8 +904,8 @@ private fun OccupiedTimetableCellCard(
                 Text(
                     text = shortCode,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
-                        lineHeight = 11.sp,
+                        fontSize = 10.sp,
+                        lineHeight = 11.5.sp,
                         letterSpacing = (-0.2).sp
                     ),
                     fontWeight = FontWeight.Bold,
@@ -973,8 +919,8 @@ private fun OccupiedTimetableCellCard(
                 Text(
                     text = compactLocation,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.8.sp,
-                        lineHeight = 10.5.sp
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,

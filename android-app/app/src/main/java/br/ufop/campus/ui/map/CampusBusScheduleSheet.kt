@@ -112,6 +112,7 @@ internal fun CampusBusScheduleSheet(
                     categoryFilter = categoryFilter,
                     favoriteIds = favoriteIds,
                     selectedDayType = selectedDayType,
+                    actualTodayType = todayType,
                     nowMinutes = nowMinutes,
                     isDark = isDark,
                     onSearchQueryChange = { searchQuery = it },
@@ -153,10 +154,11 @@ internal fun CampusBusScheduleSheet(
                 BusLineDetailView(
                     line = selectedLine,
                     isFavorite = selectedLine.id in favoriteIds,
-                    initialDayType = selectedDayType,
+                    selectedDayType = selectedDayType,
                     initialDirectionId = selectedInitialDirectionId,
                     nowMinutes = nowMinutes,
                     isDark = isDark,
+                    onDayTypeSelect = { selectedDayType = it },
                     onBack = {
                         selectedLineId = null
                         selectedInitialDirectionId = null

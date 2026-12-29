@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -257,7 +258,7 @@ internal fun ActivitiesEmptyCoursesBanner() {
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     ) {
         Text(
-            text = "Adicione ou importe disciplinas primeiro na aba Disciplinas ou no Perfil para cadastrar prazos.",
+            text = "Adicione ou importe disciplinas primeiro na aba Estudos ou no Perfil para cadastrar prazos.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -458,16 +459,27 @@ internal fun ConsolidatedAssessmentCard(
         else -> accessibleAccent
     }
 
+    val overdueContainerColor = if (isDark) {
+        Color(0xFF2B1C1E)
+    } else {
+        Color(0xFFFFF5F5)
+    }
+    val cardBorder = if (isOverdue) {
+        BorderStroke(1.dp, StatusAbsentRed.copy(alpha = if (isDark) 0.36f else 0.28f))
+    } else {
+        campusCardBorder()
+    }
+
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
         color = when {
             isCompleted -> MaterialTheme.colorScheme.surfaceContainerLow
-            isOverdue -> StatusAbsentRed.copy(alpha = if (isDark) 0.14f else 0.08f)
+            isOverdue -> overdueContainerColor
             else -> MaterialTheme.colorScheme.surface
         },
-        border = campusCardBorder(),
+        border = cardBorder,
         shadowElevation = if (isCompleted) 0.dp else campusCardElevation()
     ) {
         Row(

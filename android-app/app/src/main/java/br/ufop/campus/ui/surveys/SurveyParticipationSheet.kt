@@ -3,6 +3,7 @@ package br.ufop.campus.ui.surveys
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Poll
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,8 +76,11 @@ import br.ufop.campus.core.surveys.SurveyVoteOutcome
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -91,6 +96,10 @@ fun SurveyParticipationSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val a11y = LocalCampusAccessibility.current.settings
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val accentText = campusAccentTextColor()
+    val safeGreen = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
     val minTouch = if (a11y.largeTouchTargets) 56.dp else 48.dp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -129,308 +138,328 @@ fun SurveyParticipationSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = CampusSpacing.Xl)
-                .padding(bottom = CampusSpacing.Xl)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CampusSpacing.Xl)
+                    .padding(bottom = CampusSpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = if (showResultsMode) "Resultados da Pesquisa" else "Pesquisa da Comunidade",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = survey.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                IconButton(
-                    onClick = { if (!isSubmitting) onDismiss() },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Fechar pesquisa"
-                    )
-                }
-            }
-
-            if (survey.description.isNotBlank()) {
-                Text(
-                    text = survey.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            statusNotice?.let { notice ->
-                Surface(
+                // Header
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = StatusAttendingGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.35f))
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = StatusAttendingGreen,
-                            modifier = Modifier.size(20.dp)
+                        Text(
+                            text = if (showResultsMode) "Resultados da Pesquisa" else "Pesquisa da Comunidade",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentText
                         )
                         Text(
-                            text = notice,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = survey.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
+                    IconButton(
+                        onClick = { if (!isSubmitting) onDismiss() },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Fechar pesquisa"
                         )
                     }
                 }
-            }
 
-            errorMessage?.let { err ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = StatusAbsentRed.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.35f))
-                ) {
+                if (survey.description.isNotBlank()) {
                     Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
+                        text = survey.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            when {
-                showResultsMode -> {
-                    if (activeResults != null) {
-                        SurveyResultsContent(results = activeResults!!)
-                    } else {
+                statusNotice?.let { notice ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = StatusAttendingGreen.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = safeGreen,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = notice,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                errorMessage?.let { err ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = StatusAbsentRed.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                when {
+                    showResultsMode -> {
+                        if (activeResults != null) {
+                            SurveyResultsContent(results = activeResults!!)
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(CampusSpacing.Lg),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = safeGreen,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Text(
+                                        text = if (localHasVoted) {
+                                            "Sua resposta já foi registrada!"
+                                        } else {
+                                            "Pesquisa encerrada"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Obrigado por participar. Os resultados consolidados desta pesquisa serão divulgados pela equipe do app.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    !hasValidRa -> {
+                        SurveyMissingRaGuardCard(
+                            minTouch = minTouch,
+                            onCompleteRa = {
+                                onDismiss()
+                                onRequestCompleteRa()
+                            }
+                        )
+                    }
+
+                    else -> {
+                        // Formulário interativo
+                        survey.questions.forEachIndexed { idx, question ->
+                            SurveyQuestionBlock(
+                                index = idx + 1,
+                                question = question,
+                                draft = drafts[question.id],
+                                minTouch = minTouch,
+                                onDraftChanged = { updated ->
+                                    drafts[question.id] = updated
+                                    errorMessage = null
+                                }
+                            )
+                            if (idx < survey.questions.lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+
+                        // Aviso de privacidade + opt-out de metadados agregados
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            )
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(CampusSpacing.Lg),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                                    .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    tint = StatusAttendingGreen,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Text(
-                                    text = if (localHasVoted) {
-                                        "Sua resposta já foi registrada!"
-                                    } else {
-                                        "Pesquisa encerrada"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = "Obrigado por participar. Os resultados consolidados desta pesquisa serão divulgados pela equipe do app.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = minTouch)
-                    ) {
-                        Text("Concluir")
-                    }
-                }
-
-                !hasValidRa -> {
-                    SurveyMissingRaGuardCard(
-                        minTouch = minTouch,
-                        onCompleteRa = {
-                            onDismiss()
-                            onRequestCompleteRa()
-                        }
-                    )
-                }
-
-                else -> {
-                    // Formulário interativo
-                    survey.questions.forEachIndexed { idx, question ->
-                        SurveyQuestionBlock(
-                            index = idx + 1,
-                            question = question,
-                            draft = drafts[question.id],
-                            minTouch = minTouch,
-                            onDraftChanged = { updated ->
-                                drafts[question.id] = updated
-                                errorMessage = null
-                            }
-                        )
-                        if (idx < survey.questions.lastIndex) {
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
-
-                    // Aviso de privacidade + opt-out de metadados agregados
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Voto anônimo protegido por RA único",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = "Seu RA é convertido em um código irreversível no próprio aparelho apenas para garantir 1 voto por estudante. Seu nome e sua matrícula nunca são enviados.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        role = Role.Switch,
-                                        onClick = { includeCampusCourse = !includeCampusCourse }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lock,
+                                        contentDescription = null,
+                                        tint = accentText,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    .heightIn(min = minTouch),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                                    Text(
+                                        text = "Voto anônimo protegido por RA único",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Text(
-                                    text = "Incluir campus e curso nas estatísticas agregadas",
+                                    text = "Seu RA é convertido em um código irreversível no próprio aparelho apenas para garantir 1 voto por estudante. Seu nome e sua matrícula nunca são enviados.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 12.dp)
-                                )
-                                Switch(
-                                    checked = includeCampusCourse,
-                                    onCheckedChange = { includeCampusCourse = it }
-                                )
-                            }
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            if (!allRequiredAnswered) {
-                                errorMessage = "Responda todas as perguntas obrigatórias (*) antes de enviar."
-                                return@Button
-                            }
-                            isSubmitting = true
-                            errorMessage = null
-                            scope.launch {
-                                val outcome = CommunitySurveyController.submitVote(
-                                    context = context,
-                                    profile = studentProfile,
-                                    surveyId = survey.id,
-                                    answers = drafts.toMap(),
-                                    includeCampusAndCourseMetadata = includeCampusCourse
-                                )
-                                isSubmitting = false
-                                when (outcome) {
-                                    is SurveyVoteOutcome.Recorded -> {
-                                        localHasVoted = true
-                                        activeResults = outcome.results
-                                        statusNotice = "Voto registrado com sucesso! Obrigado por contribuir."
-                                    }
-
-                                    is SurveyVoteOutcome.AlreadyVoted -> {
-                                        localHasVoted = true
-                                        activeResults = outcome.results
-                                        statusNotice = outcome.message
-                                    }
-
-                                    is SurveyVoteOutcome.SurveyClosed -> {
-                                        errorMessage = outcome.message
-                                    }
-
-                                    is SurveyVoteOutcome.ValidationFailed -> {
-                                        errorMessage = outcome.message
-                                    }
-
-                                    is SurveyVoteOutcome.NetworkError -> {
-                                        errorMessage = outcome.message
-                                    }
+                                        .fillMaxWidth()
+                                        .clickable(
+                                            role = Role.Switch,
+                                            onClick = { includeCampusCourse = !includeCampusCourse }
+                                        )
+                                        .heightIn(min = minTouch),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Incluir campus e curso nas estatísticas agregadas",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp)
+                                    )
+                                    Switch(
+                                        checked = includeCampusCourse,
+                                        onCheckedChange = { includeCampusCourse = it }
+                                    )
                                 }
                             }
-                        },
-                        enabled = !isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = minTouch)
-                    ) {
-                        if (isSubmitting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Enviando resposta...")
-                        } else {
-                            Text(
-                                text = "Enviar resposta anônima",
-                                fontWeight = FontWeight.SemiBold
-                            )
+                        }
+                    }
+                }
+            }
+
+            // Rodapé sticky fora do verticalScroll
+            if (showResultsMode || hasValidRa) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Md)
+                ) {
+                    if (showResultsMode) {
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouch)
+                        ) {
+                            Text("Concluir")
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (!allRequiredAnswered) {
+                                    errorMessage = "Responda todas as perguntas obrigatórias (*) antes de enviar."
+                                    return@Button
+                                }
+                                isSubmitting = true
+                                errorMessage = null
+                                scope.launch {
+                                    val outcome = CommunitySurveyController.submitVote(
+                                        context = context,
+                                        profile = studentProfile,
+                                        surveyId = survey.id,
+                                        answers = drafts.toMap(),
+                                        includeCampusAndCourseMetadata = includeCampusCourse
+                                    )
+                                    isSubmitting = false
+                                    when (outcome) {
+                                        is SurveyVoteOutcome.Recorded -> {
+                                            localHasVoted = true
+                                            activeResults = outcome.results
+                                            statusNotice = "Voto registrado com sucesso! Obrigado por contribuir."
+                                        }
+
+                                        is SurveyVoteOutcome.AlreadyVoted -> {
+                                            localHasVoted = true
+                                            activeResults = outcome.results
+                                            statusNotice = outcome.message
+                                        }
+
+                                        is SurveyVoteOutcome.SurveyClosed -> {
+                                            errorMessage = outcome.message
+                                        }
+
+                                        is SurveyVoteOutcome.ValidationFailed -> {
+                                            errorMessage = outcome.message
+                                        }
+
+                                        is SurveyVoteOutcome.NetworkError -> {
+                                            errorMessage = outcome.message
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !isSubmitting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = minTouch)
+                        ) {
+                            if (isSubmitting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Enviando resposta...")
+                            } else {
+                                Text(
+                                    text = "Enviar resposta anônima",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
@@ -460,7 +489,7 @@ private fun SurveyMissingRaGuardCard(
             Icon(
                 imageVector = Icons.Outlined.Badge,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = campusAccentTextColor(),
                 modifier = Modifier.size(32.dp)
             )
             Text(
@@ -700,6 +729,7 @@ private fun SurveyQuestionBlock(
 
 @Composable
 internal fun SurveyResultsContent(results: SurveyResultsSummary) {
+    val accentText = campusAccentTextColor()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
@@ -711,7 +741,7 @@ internal fun SurveyResultsContent(results: SurveyResultsSummary) {
             Icon(
                 imageVector = Icons.Outlined.Poll,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = accentText,
                 modifier = Modifier.size(18.dp)
             )
             Text(
@@ -722,7 +752,7 @@ internal fun SurveyResultsContent(results: SurveyResultsSummary) {
                 },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
+                color = accentText
             )
         }
 
@@ -734,6 +764,7 @@ internal fun SurveyResultsContent(results: SurveyResultsSummary) {
 
 @Composable
 private fun SurveyQuestionResultCard(question: QuestionResultSummary) {
+    val accentText = campusAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -780,7 +811,7 @@ private fun SurveyQuestionResultCard(question: QuestionResultSummary) {
                                     ),
                                     style = MaterialTheme.typography.labelSmall.tabularNums(),
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = accentText
                                 )
                             }
                             LinearProgressIndicator(
@@ -802,7 +833,7 @@ private fun SurveyQuestionResultCard(question: QuestionResultSummary) {
                         text = "Média geral: $avgText (${question.count} avaliações)",
                         style = MaterialTheme.typography.bodyMedium.tabularNums(),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = accentText
                     )
                     if (question.distribution.isNotEmpty()) {
                         val total = question.count.coerceAtLeast(1)
@@ -813,11 +844,27 @@ private fun SurveyQuestionResultCard(question: QuestionResultSummary) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "$score ★",
-                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                    modifier = Modifier.width(34.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .width(38.dp)
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = "$score estrelas"
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "$score",
+                                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = accentText,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                                 LinearProgressIndicator(
                                     progress = { ratio.coerceIn(0f, 1f) },
                                     modifier = Modifier

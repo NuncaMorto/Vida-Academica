@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,21 +26,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,8 +85,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.transit.BusCategoryFilter
 import br.ufop.campus.core.transit.BusDayType
+import br.ufop.campus.core.transit.BusDirectionSchedule
 import br.ufop.campus.core.transit.BusLine
 import br.ufop.campus.core.transit.BusScheduleCatalog
+import br.ufop.campus.core.transit.NextBusLookup
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.ui.designsystem.CampusLimits
 import br.ufop.campus.ui.designsystem.CampusRadius
@@ -101,6 +105,34 @@ import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
 
+internal fun formatBusLinePreviewPillText(
+    preview: Pair<BusDirectionSchedule, NextBusLookup>?,
+    selectedDayType: BusDayType,
+    actualTodayType: BusDayType
+): String {
+    if (preview == null) {
+        return if (selectedDayType == actualTodayType) {
+            "Sem operação hoje"
+        } else {
+            "Sem operação (${selectedDayType.label.lowercase()})"
+        }
+    }
+    val lookup = preview.second
+    return if (lookup.isTomorrow) {
+        "Amanhã ${lookup.adjustedTime}"
+    } else {
+        "Próx. ${lookup.adjustedTime} · ${formatCompactCountdownPtBr(lookup.minutesUntil)}"
+    }
+}
+
+internal fun resolveBusLineDirectionLabel(
+    line: BusLine,
+    dayType: BusDayType,
+    preview: Pair<BusDirectionSchedule, NextBusLookup>?
+): String? =
+    preview?.first?.label?.trim()?.takeIf { it.isNotEmpty() }
+        ?: line.daySchedule(dayType).directions.firstOrNull()?.label?.trim()?.takeIf { it.isNotEmpty() }
+
 @Composable
 internal fun BusLinesListView(
     catalog: BusScheduleCatalog,
@@ -112,6 +144,7 @@ internal fun BusLinesListView(
     categoryFilter: BusCategoryFilter,
     favoriteIds: Set<String>,
     selectedDayType: BusDayType,
+    actualTodayType: BusDayType = UfopBusScheduleCatalog.resolveDefaultDayType(),
     nowMinutes: Int,
     isDark: Boolean,
     onSearchQueryChange: (String) -> Unit,
@@ -127,6 +160,7 @@ internal fun BusLinesListView(
         UfopBusScheduleCatalog.formatUpdatedTimestampPtBr(catalog.generatedAt)
     }
     val starAmber = if (isDark) DarkStatusCancelledAmber else Color(0xFFB37400)
+    var filterMenuExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -155,8 +189,8 @@ internal fun BusLinesListView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Voltar",
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Fechar",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
@@ -247,12 +281,14 @@ internal fun BusLinesListView(
             }
         }
 
-        // Busca square redondo 14.dp em superfície branca (Figma 25:268)
+        // Busca em pílula totalmente redonda com filtro embutido à direita (padrão Estudos/Mapa)
+        val hasActiveCategoryFilter = categoryFilter != BusCategoryFilter.ALL
+        val filterChipLabel = if (hasActiveCategoryFilter) categoryFilter.label else "Filtros"
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = CampusLimits.MinTouchTarget),
-            shape = CampusRadius.InputShape,
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
             border = campusCardBorder()
         ) {
@@ -260,7 +296,7 @@ internal fun BusLinesListView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = CampusLimits.MinTouchTarget)
-                    .padding(horizontal = 14.dp),
+                    .padding(start = 14.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -306,60 +342,123 @@ internal fun BusLinesListView(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Limpar busca",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-            }
-        }
 
-        // Chips de filtro com destaque de borda vinho + estrela âmbar em Favoritas (Figma 25:268)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BusCategoryFilter.entries.forEach { filter ->
-                val isSelected = categoryFilter == filter
-                Surface(
-                    onClick = { onCategorySelect(filter) },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .semantics { selected = isSelected },
-                    shape = CampusRadius.ChipShape,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                Box {
+                    val activeAccent = campusAccentTextColor()
+                    Surface(
+                        onClick = { filterMenuExpanded = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics {
+                                contentDescription = "Filtrar linhas de ônibus. Atual: ${categoryFilter.label}"
+                            },
+                        shape = CircleShape,
+                        color = if (hasActiveCategoryFilter) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = if (hasActiveCategoryFilter) {
+                            BorderStroke(
+                                width = 1.25.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.42f)
+                            )
+                        } else {
+                            campusCardBorder()
+                        }
                     ) {
-                        if (filter == BusCategoryFilter.FAVORITES) {
+                        Row(
+                            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Icon(
-                                imageVector = Icons.Filled.Star,
+                                imageVector = if (categoryFilter == BusCategoryFilter.FAVORITES) {
+                                    Icons.Filled.Star
+                                } else {
+                                    Icons.Outlined.FilterList
+                                },
                                 contentDescription = null,
-                                tint = starAmber,
-                                modifier = Modifier.size(14.dp)
+                                tint = when {
+                                    categoryFilter == BusCategoryFilter.FAVORITES -> starAmber
+                                    hasActiveCategoryFilter -> activeAccent
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = filterChipLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (hasActiveCategoryFilter) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (hasActiveCategoryFilter) {
+                                    activeAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = null,
+                                tint = if (hasActiveCategoryFilter) {
+                                    activeAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(
-                            text = filter.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) campusAccentTextColor() else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = filterMenuExpanded,
+                        onDismissRequest = { filterMenuExpanded = false },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = campusCardBorder()
+                    ) {
+                        BusCategoryFilter.entries.forEach { filter ->
+                            val isSelected = categoryFilter == filter
+                            DropdownMenuItem(
+                                leadingIcon = if (filter == BusCategoryFilter.FAVORITES) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Filled.Star,
+                                            contentDescription = null,
+                                            tint = starAmber,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                text = {
+                                    Text(
+                                        text = filter.label,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                trailingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = "Selecionado",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    filterMenuExpanded = false
+                                    onCategorySelect(filter)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -438,6 +537,7 @@ internal fun BusLinesListView(
                         line = line,
                         isFavorite = line.id in favoriteIds,
                         todayType = selectedDayType,
+                        actualTodayType = actualTodayType,
                         nowMinutes = nowMinutes,
                         isDark = isDark,
                         onToggleFavorite = { onToggleFavorite(line.id) },
@@ -454,6 +554,7 @@ private fun BusLineListCard(
     line: BusLine,
     isFavorite: Boolean,
     todayType: BusDayType,
+    actualTodayType: BusDayType,
     nowMinutes: Int,
     isDark: Boolean,
     onToggleFavorite: () -> Unit,
@@ -465,6 +566,9 @@ private fun BusLineListCard(
             dayType = todayType,
             nowMinutes = nowMinutes
         )
+    }
+    val directionLabel = remember(line, todayType, preview) {
+        resolveBusLineDirectionLabel(line = line, dayType = todayType, preview = preview)
     }
     val surfaceColor = MaterialTheme.colorScheme.surface
     val campusColor = accessibleTextColor(
@@ -495,10 +599,10 @@ private fun BusLineListCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Linha 1: badge código + nome completo sem corte + estrela favorita (Figma 25:268)
+            // Linha 1: badge código + nome completo sem corte + estrela favorita (>= 48dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -531,7 +635,7 @@ private fun BusLineListCard(
 
                 IconButton(
                     onClick = onToggleFavorite,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -546,11 +650,22 @@ private fun BusLineListCard(
                 }
             }
 
-            // Linha 2: metadados (operadora · Atende Campus) + pílula semântica à direita (Figma 25:268)
+            if (directionLabel != null) {
+                Text(
+                    text = "Sentido: $directionLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+            }
+
+            // Linha 2: metadados (operadora · Atende Campus) + pílula semântica à direita
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 6.dp),
+                    .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -582,21 +697,23 @@ private fun BusLineListCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                val (pillBg, pillFg, pillText) = when {
-                    preview == null -> Triple(
+                val pillText = formatBusLinePreviewPillText(
+                    preview = preview,
+                    selectedDayType = todayType,
+                    actualTodayType = actualTodayType
+                )
+                val (pillBg, pillFg) = when {
+                    preview == null -> Pair(
                         MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                        "Sem operação hoje"
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    preview.second.isTomorrow -> Triple(
+                    preview.second.isTomorrow -> Pair(
                         amberBase.copy(alpha = if (isDark) 0.22f else 0.14f),
-                        amberText,
-                        "Amanhã ${preview.second.adjustedTime}"
+                        amberText
                     )
-                    else -> Triple(
+                    else -> Pair(
                         StatusAttendingGreen.copy(alpha = if (isDark) 0.22f else 0.14f),
-                        campusColor,
-                        "Próx. ${preview.second.adjustedTime}"
+                        campusColor
                     )
                 }
 
@@ -682,69 +799,37 @@ private fun BusDayTypeSegmentedSelector(
         label = "BusDaySegmentPillScale"
     )
 
-    val pillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
+    val visualPillHeight = if (a11y.largeTouchTargets) minTouchTarget.coerceAtLeast(48.dp) else 38.dp
+    val trackPadding = 4.dp
+    val visualTrackHeight = visualPillHeight + trackPadding * 2
+    val interactiveHeight = maxOf(minTouchTarget.coerceAtLeast(48.dp), visualTrackHeight)
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = CampusRadius.ChipShape,
-        color = trackBg,
-        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(interactiveHeight),
+        contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(
+        val gapDp = CampusSpacing.Xs
+        val gapPx = with(density) { gapDp.toPx() }
+        val padPx = with(density) { trackPadding.toPx() }
+        val innerWidthPx = (constraints.maxWidth.toFloat() - padPx * 2f).coerceAtLeast(0f)
+        val slotWidthPx = ((innerWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
+        val slotWidthDp = with(density) { slotWidthPx.toDp() }
+        val rtlSign = if (isRtl) -1f else 1f
+
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp)
+                .height(visualTrackHeight),
+            shape = CampusRadius.ChipShape,
+            color = trackBg,
+            border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
         ) {
-            val gapDp = CampusSpacing.Xs
-            val gapPx = with(density) { gapDp.toPx() }
-            val totalWidthPx = constraints.maxWidth.toFloat()
-            val slotWidthPx = ((totalWidthPx - gapPx * (segmentCount - 1)) / segmentCount).coerceAtLeast(0f)
-            val slotWidthDp = with(density) { slotWidthPx.toDp() }
-            val rtlSign = if (isRtl) -1f else 1f
-
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(pillHeight)
-                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
-                        val stepPx = slotWidthPx + gapPx
-                        if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
-                        fun computeIndexFloat(x: Float): Float {
-                            val visualX = if (isRtl) totalWidthPx - x else x
-                            return ((visualX - slotWidthPx / 2f) / stepPx)
-                                .coerceIn(0f, (segmentCount - 1).toFloat())
-                        }
-                        detectHorizontalDragGestures(
-                            onDragStart = { startOffset ->
-                                val idxFloat = computeIndexFloat(startOffset.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
-                                dragIndexFloat = idxFloat
-                                hoveredIndex = idx
-                                isDragging = true
-                                if (dayTabs[idx].first != currentSelectedDay) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val idxFloat = computeIndexFloat(change.position.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
-                                dragIndexFloat = idxFloat
-                                if (idx != hoveredIndex) {
-                                    hoveredIndex = idx
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onDragEnd = {
-                                val targetDay = dayTabs[hoveredIndex.coerceIn(0, segmentCount - 1)].first
-                                isDragging = false
-                                currentOnDayTypeSelect(targetDay)
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                            }
-                        )
-                    }
+                    .fillMaxSize()
+                    .padding(trackPadding)
             ) {
                 Box(
                     modifier = Modifier
@@ -760,52 +845,97 @@ private fun BusDayTypeSegmentedSelector(
                         .clip(CampusRadius.ChipShape)
                         .background(pillBg)
                 )
+            }
+        }
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(gapDp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    dayTabs.forEach { (dayType, label) ->
-                        val isVisuallySelected = visualSelectedDay == dayType
-                        val isSemanticallySelected = selectedDayType == dayType
-                        val itemColor by animateColorAsState(
-                            targetValue = if (isVisuallySelected) {
-                                selectedContentColor
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = if (reduceMotion) snap() else spring(),
-                            label = "BusDaySegmentContent_${dayType.name}"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .minimumInteractiveComponentSize()
-                                .clip(CampusRadius.ChipShape)
-                                .semantics {
-                                    selected = isSemanticallySelected
-                                    contentDescription = "Horários de $label"
-                                }
-                                .clickable(
-                                    role = Role.Tab,
-                                    onClick = { onDayTypeSelect(dayType) }
-                                )
-                                .padding(horizontal = CampusSpacing.Sm),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = itemColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = trackPadding)
+                .pointerInput(innerWidthPx, slotWidthPx, gapPx, segmentCount, isRtl) {
+                    val stepPx = slotWidthPx + gapPx
+                    if (stepPx <= 0f || segmentCount <= 0) return@pointerInput
+                    fun computeIndexFloat(x: Float): Float {
+                        val visualX = if (isRtl) innerWidthPx - x else x
+                        return ((visualX - slotWidthPx / 2f) / stepPx)
+                            .coerceIn(0f, (segmentCount - 1).toFloat())
+                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { startOffset ->
+                            val idxFloat = computeIndexFloat(startOffset.x)
+                            val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                            dragIndexFloat = idxFloat
+                            hoveredIndex = idx
+                            isDragging = true
+                            if (dayTabs[idx].first != currentSelectedDay) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val idxFloat = computeIndexFloat(change.position.x)
+                            val idx = idxFloat.roundToInt().coerceIn(0, segmentCount - 1)
+                            dragIndexFloat = idxFloat
+                            if (idx != hoveredIndex) {
+                                hoveredIndex = idx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = {
+                            val targetDay = dayTabs[hoveredIndex.coerceIn(0, segmentCount - 1)].first
+                            isDragging = false
+                            currentOnDayTypeSelect(targetDay)
+                        },
+                        onDragCancel = {
+                            isDragging = false
                         }
+                    )
+                }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gapDp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                dayTabs.forEach { (dayType, label) ->
+                    val isVisuallySelected = visualSelectedDay == dayType
+                    val isSemanticallySelected = selectedDayType == dayType
+                    val itemColor by animateColorAsState(
+                        targetValue = if (isVisuallySelected) {
+                            selectedContentColor
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = if (reduceMotion) snap() else spring(),
+                        label = "BusDaySegmentContent_${dayType.name}"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .minimumInteractiveComponentSize()
+                            .clip(CampusRadius.ChipShape)
+                            .semantics {
+                                selected = isSemanticallySelected
+                                contentDescription = "Horários de $label"
+                            }
+                            .clickable(
+                                role = Role.Tab,
+                                onClick = { onDayTypeSelect(dayType) }
+                            )
+                            .padding(horizontal = CampusSpacing.Sm),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = itemColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

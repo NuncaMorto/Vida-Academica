@@ -136,12 +136,12 @@ internal fun CampusAnimatedVisibility(
 internal enum class SettingsSection(val title: String) {
     PERSONALIZATION("Personalização"),
     NOTIFICATIONS("Notificações"),
-    SECURITY("Segurança & Privacidade"),
+    SECURITY("Segurança, Privacidade & Backup"),
     ACCESSIBILITY("Acessibilidade"),
     CAMPUS_WEATHER("Campus & Clima Online"),
     DOCUMENTS_PDF("Documentos Acadêmicos (PDF)"),
     ACADEMIC_CALENDAR("Calendário Acadêmico"),
-    STORAGE_SHARE("Backup e Armazenamento")
+    STORAGE_SHARE("Segurança, Privacidade & Backup")
 }
 internal fun shareBackupUri(context: Context, uri: Uri, filename: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -233,7 +233,7 @@ internal fun PendingCalendarUpdateBanner(
                 Icon(
                     imageVector = Icons.Outlined.VerifiedUser,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
                 )
                 Text(

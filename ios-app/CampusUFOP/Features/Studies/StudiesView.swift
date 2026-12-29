@@ -111,7 +111,7 @@ public struct StudiesView: View {
                let friend = store.friendSchedules.first(where: { $0.id == friendId }) {
                 return "Grade de \(friend.friendName) · \(friend.semester)"
             }
-            return "Grade semanal · Semestre \(store.selectedSemesterFilter)"
+            return "Semestre \(store.selectedSemesterFilter)"
         }
     }
 

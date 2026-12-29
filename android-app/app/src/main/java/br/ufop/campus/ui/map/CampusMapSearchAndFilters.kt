@@ -230,17 +230,21 @@ internal fun CampusMapSearchBar(
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
                 )
             }
-            if (query.isNotEmpty()) {
+            if (query.isNotEmpty() || hasActiveFilters) {
                 IconButton(
                     onClick = {
                         focusManager.clearFocus()
-                        onQueryChange("")
+                        onClearAll()
                     },
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Limpar busca",
+                        contentDescription = when {
+                            query.isNotEmpty() && hasActiveFilters -> "Limpar busca e filtros"
+                            hasActiveFilters -> "Limpar filtros"
+                            else -> "Limpar busca"
+                        },
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -283,7 +287,10 @@ internal fun CampusMapSearchBar(
                     }
                     DropdownMenu(
                         expanded = campusMenuExpanded,
-                        onDismissRequest = { campusMenuExpanded = false }
+                        onDismissRequest = { campusMenuExpanded = false },
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        border = campusCardBorder()
                     ) {
                         campuses.forEach { campus ->
                             val isSelected = campus.campusId == activeCampusId

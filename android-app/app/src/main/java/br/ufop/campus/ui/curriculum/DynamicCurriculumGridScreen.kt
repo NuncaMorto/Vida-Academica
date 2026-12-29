@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.ufop.campus.core.curriculum.DynamicCourseEvaluation
 import br.ufop.campus.core.curriculum.DynamicCourseNode
 import br.ufop.campus.core.curriculum.DynamicCurriculumCatalog
@@ -103,8 +107,9 @@ fun DynamicCurriculumGridScreen(
     val coroutineScope = rememberCoroutineScope()
     val gridActionMutex = remember { Mutex() }
 
-    val studentProfile = remember(repository) { repository.getStudentProfile() }
-    val creReport = remember(repository) { repository.getAcademicCreReport() }
+    val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
+    val studentProfile = remember(repository, mutationVersion) { repository.getStudentProfile() }
+    val creReport = remember(repository, mutationVersion) { repository.getAcademicCreReport() }
     val catalogCourses by produceState(
         initialValue = UfopCurriculumCatalog.peekCachedCourses().orEmpty(),
         key1 = context
@@ -255,7 +260,7 @@ fun DynamicCurriculumGridScreen(
     val summary = boardSnapshot.summary
     val courseEvaluations = boardSnapshot.evaluations
     val activeSemester = studentProfile.activeSemester.ifBlank { "2026.2" }
-    val enrolledCodes = remember(activeSemester, creReport) {
+    val enrolledCodes = remember(activeSemester, creReport, mutationVersion) {
         runCatching {
             repository.listDisciplines(semester = activeSemester, departmentId = null)
                 .map { it.code.trim().uppercase() }
@@ -304,8 +309,10 @@ fun DynamicCurriculumGridScreen(
                                     legacyIdsToClear = activeMatrix.legacyIds
                                 )
                                 val banner = if (result.cascadeRemovedCodes.isNotEmpty()) {
+                                    val depCount = result.cascadeRemovedCodes.size
+                                    val depLabel = if (depCount == 1) "1 dependente" else "$depCount dependentes"
                                     DynamicGridFeedbackState(
-                                        message = "Desmarcada com ${result.cascadeRemovedCodes.size} dependente(s): ${result.cascadeRemovedCodes.joinToString(", ")}",
+                                        message = "Desmarcada com $depLabel: ${result.cascadeRemovedCodes.joinToString(", ")}",
                                         isBlockedWarning = false
                                     )
                                 } else {
@@ -606,6 +613,10 @@ private fun DynamicGridCompletePeriodConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .safeDrawingPadding()
+            .widthIn(max = 460.dp),
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = "Concluir o ${result.period}º Período?",

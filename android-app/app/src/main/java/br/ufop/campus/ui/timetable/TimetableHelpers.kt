@@ -116,6 +116,12 @@ internal fun fullDayNamePt(dayOfWeek: Int): String = when (dayOfWeek) {
     else -> "Dia letivo"
 }
 
+data class TimetableDisplayedHeaderState(
+    val semester: String,
+    val daysCount: Int,
+    val friendName: String? = null
+)
+
 internal data class SelectedTimetableCellDetail(
     val cell: TimetableCell,
     val dayOfWeek: Int,
@@ -129,11 +135,22 @@ internal data class SelectedTimetableCellDetail(
     val isEad: Boolean = false,
     val currentAbsences: Int? = null,
     val maxAbsences: Int? = null,
-    val scheduleDaysSummary: String = ""
+    val scheduleDaysSummary: String = "",
+    val rowStartTime: String = startTime
 ) {
     val selectionKey: String
-        get() = "${dayOfWeek}_${startTime}_${cell.slotId.ifBlank { cell.courseId }}"
+        get() = buildTimetableCellSelectionKey(
+            dayOfWeek = dayOfWeek,
+            rowStartTime = rowStartTime,
+            cell = cell
+        )
 }
+
+internal fun buildTimetableCellSelectionKey(
+    dayOfWeek: Int,
+    rowStartTime: String,
+    cell: TimetableCell
+): String = "${dayOfWeek}_${rowStartTime}_${cell.slotId.ifBlank { cell.courseId }}"
 
 internal fun formatTimetableCompactCellLocation(raw: String): String {
     val short = formatTimetableShortLocation(raw)
@@ -274,7 +291,7 @@ internal fun buildTimetableHeaderSubtitle(
     activeFriend: FriendScheduleInfo?
 ): String {
     if (activeFriend == null) {
-        return "Semestre $effectiveSemester · Toque em uma aula para ver detalhes"
+        return "Semestre $effectiveSemester"
     }
     val course = activeFriend.courseName.trim()
     return if (course.isNotEmpty()) {
@@ -477,11 +494,8 @@ internal fun buildTimetableGridBands(
         val hasBefore = bands.any { it is TimetableGridBand.SlotRow }
         val hasAfter = j < displayRows.size
         if (runLength >= 2 && hasBefore && hasAfter) {
-            val prevRow = (bands.lastOrNull() as? TimetableGridBand.SlotRow)?.row
             val firstEmpty = displayRows[i]
             val lastEmpty = displayRows[j - 1]
-            val prevEndMin = prevRow?.let { parseMinutes(it.endTime) } ?: parseMinutes(firstEmpty.startTime)
-            val gapStartLabel = if (prevEndMin in (11 * 60)..(12 * 60 + 30)) "12:00" else firstEmpty.startTime
             val gapStartMin = parseMinutes(firstEmpty.startTime)
             val gapEndMin = parseMinutes(lastEmpty.endTime)
             val gapLabel = if (gapStartMin >= 11 * 60 && gapEndMin <= 19 * 60 + 10) {
@@ -492,7 +506,7 @@ internal fun buildTimetableGridBands(
             bands.add(
                 TimetableGridBand.CollapsedEmptyGap(
                     id = "gap_${firstEmpty.startTime}_${lastEmpty.endTime}",
-                    startTime = gapStartLabel,
+                    startTime = firstEmpty.startTime,
                     endTime = lastEmpty.endTime,
                     label = gapLabel,
                     hiddenRowCount = runLength
@@ -588,6 +602,53 @@ internal fun resolveSelectedTimetableCellDetail(
         isEad = isEad,
         currentAbsences = detail?.summary?.currentAbsences,
         maxAbsences = detail?.summary?.maxAbsences,
-        scheduleDaysSummary = "$daysJoined · $resolvedStart–$resolvedEnd"
+        scheduleDaysSummary = "$daysJoined · $resolvedStart–$resolvedEnd",
+        rowStartTime = startTime
+    )
+}
+
+internal fun findSelectedTimetableCellDetail(
+    repository: CampusCoreRepository,
+    activeFriend: FriendScheduleInfo?,
+    displayRows: List<TimetableRow>,
+    displayDays: List<Pair<Int, String>>,
+    preferredSelectionKey: String?,
+    fallbackToFirst: Boolean = true
+): SelectedTimetableCellDetail? {
+    var firstMatch: Triple<TimetableRow, Int, TimetableCell>? = null
+    for (row in displayRows) {
+        for ((dayNum, _) in displayDays) {
+            val cell = row.cellsByDay[dayNum] ?: continue
+            if (firstMatch == null) {
+                firstMatch = Triple(row, dayNum, cell)
+            }
+            if (!preferredSelectionKey.isNullOrBlank()) {
+                val candidateKey = buildTimetableCellSelectionKey(
+                    dayOfWeek = dayNum,
+                    rowStartTime = row.startTime,
+                    cell = cell
+                )
+                if (candidateKey == preferredSelectionKey) {
+                    return resolveSelectedTimetableCellDetail(
+                        repository = repository,
+                        activeFriend = activeFriend,
+                        cell = cell,
+                        dayOfWeek = dayNum,
+                        startTime = row.startTime,
+                        endTime = row.endTime
+                    )
+                }
+            }
+        }
+    }
+    if (!fallbackToFirst) return null
+    val (row, dayNum, cell) = firstMatch ?: return null
+    return resolveSelectedTimetableCellDetail(
+        repository = repository,
+        activeFriend = activeFriend,
+        cell = cell,
+        dayOfWeek = dayNum,
+        startTime = row.startTime,
+        endTime = row.endTime
     )
 }

@@ -111,22 +111,13 @@ internal fun AddCourseIdentityFields(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AddCourseWorkloadSection(
-    selectedDepartmentName: String,
     selectedWorkloadHours: Int,
-    isCustomWorkload: Boolean,
-    customWorkloadText: String,
-    parsedCustomHours: Int?,
-    effectiveWorkloadHours: Int,
-    previewMaxAbsences: Int,
-    previewTotalClasses: Int,
     accentColor: Color,
     accessibleAccent: Color,
     minTouchTarget: Dp,
-    onSelectPresetWorkload: (Int) -> Unit,
-    onSelectCustomWorkload: () -> Unit,
-    onCustomWorkloadTextChange: (String) -> Unit
+    onSelectPresetWorkload: (Int) -> Unit
 ) {
-    // Carga horária + Prévia em tempo real do limite de faltas (30h, 45h, 60h, 72h, 90h + Outra)
+    // Carga horária (30h até 90h) com limite de faltas direto nos chips
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Carga horária",
@@ -141,7 +132,7 @@ internal fun AddCourseWorkloadSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             WORKLOAD_OPTIONS.forEach { hours ->
-                val isSelected = !isCustomWorkload && selectedWorkloadHours == hours
+                val isSelected = selectedWorkloadHours == hours
                 val limit = (hours * 3) / 10
                 FilterChip(
                     selected = isSelected,
@@ -172,85 +163,6 @@ internal fun AddCourseWorkloadSection(
                         selectedContainerColor = accentColor.copy(alpha = 0.16f),
                         selectedLabelColor = accessibleAccent
                     )
-                )
-            }
-
-            FilterChip(
-                selected = isCustomWorkload,
-                onClick = onSelectCustomWorkload,
-                modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                label = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "Outra",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            text = "15–360h",
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = accentColor.copy(alpha = 0.16f),
-                    selectedLabelColor = accessibleAccent
-                )
-            )
-        }
-
-        if (isCustomWorkload) {
-            val customInvalid = parsedCustomHours == null || parsedCustomHours !in 15..360
-            OutlinedTextField(
-                value = customWorkloadText,
-                onValueChange = onCustomWorkloadTextChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Carga horária personalizada (horas)") },
-                placeholder = { Text("Ex.: 75") },
-                isError = customInvalid,
-                supportingText = {
-                    Text(
-                        text = if (customInvalid) {
-                            "Informe um valor inteiro entre 15h e 360h."
-                        } else {
-                            "Limite automático: $previewMaxAbsences faltas (25%)"
-                        }
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(16.dp)
-            )
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = accentColor.copy(alpha = 0.08f),
-            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Limite automático: $previewMaxAbsences faltas (25%)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = accessibleAccent
-                )
-                Text(
-                    text = "$effectiveWorkloadHours h ($previewTotalClasses aulas de 50 min) · $selectedDepartmentName",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -21,14 +20,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -146,14 +148,20 @@ internal fun DynamicGridLandscapeToolbar(
     val semesterDisplay = activeSemester.replace('.', '/')
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .displayCutoutPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(20.dp),
         color = surfaceColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation(2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isCollapsed) 4.dp else 6.dp),
+                .padding(horizontal = 12.dp, vertical = if (isCollapsed) 4.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (isCollapsed) 0.dp else 6.dp)
         ) {
             Row(
@@ -189,15 +197,24 @@ internal fun DynamicGridLandscapeToolbar(
                     }
                 }
 
-                // Título limpo clicável para trocar matriz + pílula de semestre (Figma 9:203)
+                // Título limpo clicável para trocar matriz + % conclusão + pílula de semestre
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenMatrixPicker)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Selecionar matriz curricular",
+                            onClick = onOpenMatrixPicker
+                        )
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = "Selecionar matriz curricular. Atual: ${matrix.courseName}, ${summary.completionPercent}% concluído, semestre $semesterDisplay"
+                        }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "Grade Dinâmica · ${matrix.courseName}",
@@ -207,6 +224,14 @@ internal fun DynamicGridLandscapeToolbar(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = "${summary.completionPercent}%",
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        fontWeight = FontWeight.Bold,
+                        color = progressColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -222,40 +247,36 @@ internal fun DynamicGridLandscapeToolbar(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                }
-
-                // Chip discreto 60h relógio (72h/a) + legenda inline enxuta (Figma 9:203)
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = "60h relógio (72h/a)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CompactLegendDot(
-                        color = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
-                        label = "Concluída"
-                    )
-                    CompactLegendDot(
-                        color = MaterialTheme.colorScheme.primary,
-                        label = "Cursando"
-                    )
-                    CompactLegendDot(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        label = "Disponível"
-                    )
+                if (isCollapsed) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompactLegendDot(
+                            color = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen,
+                            label = "Concluída"
+                        )
+                        CompactLegendDot(
+                            color = MaterialTheme.colorScheme.primary,
+                            label = "Cursando"
+                        )
+                        CompactLegendDot(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            label = "Disponível"
+                        )
+                        CompactLegendDot(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            label = "Bloqueada"
+                        )
+                    }
                 }
 
                 CollapseArrowIconButton(
@@ -284,13 +305,12 @@ internal fun DynamicGridLandscapeToolbar(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "${summary.completedHours}/${summary.totalGridHours}h (${summary.completionPercent}%) · ${summary.completedCount}/${summary.totalCount} · Compl./TCC ${matrix.requiredActivitiesHours}h · Curso ${matrix.totalCourseHours}h · 60h relógio (72h/a)",
+                            text = "${summary.completedHours}/${summary.totalGridHours}h (${summary.completionPercent}%) · ${summary.completedCount}/${summary.totalCount} · Compl./TCC ${matrix.requiredActivitiesHours}h · Curso ${matrix.totalCourseHours}h",
                             style = MaterialTheme.typography.labelMedium.tabularNums(),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2
                         )
-                        val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
                         val animatedProgressRatio by animateFloatAsState(
                             targetValue = progressRatio,
                             animationSpec = CampusMotion.emphasizedTween(reduceMotion),

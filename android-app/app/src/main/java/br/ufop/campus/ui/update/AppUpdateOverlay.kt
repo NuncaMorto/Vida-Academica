@@ -76,6 +76,7 @@ import br.ufop.campus.core.update.AppUpdateManager
 import br.ufop.campus.core.update.AppUpdateReleaseInfo
 import br.ufop.campus.core.update.AppUpdateUiState
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -98,6 +99,7 @@ fun InAppUpdateBanner(
     reduceMotion: Boolean = false
 ) {
     val minTouch = updaterMinTouchTarget()
+    val accentText = campusAccentTextColor()
     val canShowState = state.isTopPopupVisible
     val stateKey = state.availableTagName ?: state::class.simpleName.orEmpty()
     var armed by remember(stateKey) { mutableStateOf(false) }
@@ -224,7 +226,7 @@ fun InAppUpdateBanner(
                                     text = pillTitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = accentText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -328,7 +330,7 @@ fun InAppUpdateBanner(
                                 text = if (state.totalBytes > 0L) "$pct%" else formatBytes(state.downloadedBytes),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = accentText
                             )
                         }
                         if (state.totalBytes > 0L) {
@@ -373,7 +375,7 @@ fun InAppUpdateBanner(
                         Icon(
                             imageVector = Icons.Outlined.Security,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = accentText,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -434,7 +436,7 @@ fun InAppUpdateBanner(
                             Text(
                                 text = "Continuar",
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -515,6 +517,7 @@ fun AppUpdateDialog(
 ) {
     val context = LocalContext.current
     val minTouch = updaterMinTouchTarget()
+    val accentText = campusAccentTextColor()
 
     Dialog(
         onDismissRequest = {
@@ -555,7 +558,7 @@ fun AppUpdateDialog(
                         Icon(
                             imageVector = Icons.Outlined.CloudDownload,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = accentText,
                             modifier = Modifier.size(26.dp)
                         )
                         Column {
@@ -614,7 +617,7 @@ fun AppUpdateDialog(
                             Icon(
                                 imageVector = Icons.Outlined.VerifiedUser,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = accentText
                             )
                             Text(
                                 text = "Você já está na versão mais recente disponível (v${BuildConfig.VERSION_NAME}).",
@@ -683,7 +686,7 @@ fun AppUpdateDialog(
                                         formatBytes(state.downloadedBytes)
                                     },
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = accentText,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -790,7 +793,7 @@ fun AppUpdateDialog(
                                 Icon(
                                     imageVector = Icons.Outlined.VerifiedUser,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier
                                         .size(18.dp)
                                         .padding(top = 1.dp)
@@ -906,6 +909,7 @@ fun AppUpdateDialog(
 
 @Composable
 private fun ReleaseMetadataHeader(info: AppUpdateReleaseInfo) {
+    val accentText = campusAccentTextColor()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -926,7 +930,7 @@ private fun ReleaseMetadataHeader(info: AppUpdateReleaseInfo) {
                     text = if (info.isPrerelease) "BETA · ${info.tagName}" else info.tagName,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accentText,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -977,7 +981,7 @@ private fun SecurityPreservationNote() {
             Icon(
                 imageVector = Icons.Outlined.Security,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
                     .size(18.dp)
                     .padding(top = 1.dp)
@@ -991,8 +995,8 @@ private fun SecurityPreservationNote() {
     }
 }
 
-private fun formatBytes(bytes: Long): String {
+internal fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 MB"
     val mb = bytes.toDouble() / (1024.0 * 1024.0)
-    return String.format(Locale.US, "%.1f MB", mb)
+    return String.format(Locale.forLanguageTag("pt-BR"), "%.1f MB", mb)
 }

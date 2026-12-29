@@ -21,14 +21,23 @@ const ROMAN_NUMERALS: &[&str] = &[
 
 const PRESERVED_ACRONYMS: &[&str] = &[
     "UFOP", "ICEB", "ICEA", "ICHS", "ICSA", "EMED", "EFAR", "EDTM", "ENUT", "CEDUFOP", "CEAD",
-    "MEC", "SISU", "ENADE", "DOU", "TCC", "CLP", "PLC", "CAD", "CAM", "CAE", "CNC", "IHM", "PID",
-    "FPGA", "VHDL", "DSP", "IOT", "IA", "SO", "BD", "POO", "UML", "ERP", "SIG", "BIM", "TI", "EDO",
-    "EDP", "SUB", "IC", "PIBIC", "PET", "EAD", "PDF", "API", "SQL", "ULA", "ALU", "CPU", "GPU",
-    "RAM", "SGA", "DEABI", "DEACL", "DEALI", "DEAMB", "DEARQ", "DEART", "DEBIO", "DECAD", "DECAT",
-    "DECBI", "DECEA", "DECGP", "DECIV", "DECOM", "DECPA", "DECSI", "DECSO", "DEDIR", "DEECO",
-    "DEEDU", "DEEFD", "DEELT", "DEEMA", "DEENP", "DEEST", "DEETE", "DEFAR", "DEFIL", "DEFIS",
-    "DEGEO", "DEGEP", "DEHIS", "DEISH", "DEJOR", "DELET", "DEMAT", "DEMEC", "DEMET", "DEMIN",
-    "DEMSC", "DEMUL", "DEMUS", "DENCS", "DEPRO", "DEQUI", "DESSO", "DETUR", "DEURB",
+    "MEC", "SISU", "ENADE", "TCC", "CLP", "PLC", "CAD", "CAM", "CAE", "CNC", "IHM", "PID", "FPGA",
+    "VHDL", "DSP", "IOT", "BD", "POO", "UML", "ERP", "SIG", "BIM", "EDO", "EDP", "PIBIC", "EAD",
+    "PDF", "API", "SQL", "ULA", "ALU", "CPU", "GPU", "RAM", "SGA", "DEABI", "DEACL", "DEALI",
+    "DEAMB", "DEARQ", "DEART", "DEBIO", "DECAD", "DECAT", "DECBI", "DECEA", "DECGP", "DECIV",
+    "DECOM", "DECPA", "DECSI", "DECSO", "DEDIR", "DEECO", "DEEDU", "DEEFD", "DEELT", "DEEMA",
+    "DEENP", "DEEST", "DEETE", "DEFAR", "DEFIL", "DEFIS", "DEGEO", "DEGEP", "DEHIS", "DEISH",
+    "DEJOR", "DELET", "DEMAT", "DEMEC", "DEMET", "DEMIN", "DEMSC", "DEMUL", "DEMUS", "DENCS",
+    "DEPRO", "DEQUI", "DESSO", "DETUR", "DEURB",
+];
+
+const AMBIGUOUS_ACRONYMS: &[&str] = &[
+    "IA", "TI", "SI", "AI", "ES", "LP", "SD", "IC", "DOU", "SO", "SUB", "PET",
+];
+
+const NON_COURSE_CODE_PREFIXES: &[&str] = &[
+    "CEP", "CPF", "CNPJ", "UFOP", "ICEB", "ICEA", "ICHS", "ICSA", "MEC", "SISU", "ENEM", "SALA",
+    "BLOC", "BLOCO", "LAB",
 ];
 
 const ABBREVIATION_TITLES: &[&str] = &["dr", "dra", "me", "ma", "prof", "eng", "sr", "sra"];
@@ -409,6 +418,34 @@ fn preserved_acronyms_set() -> &'static HashSet<&'static str> {
     SET.get_or_init(|| PRESERVED_ACRONYMS.iter().copied().collect())
 }
 
+fn ambiguous_acronyms_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| AMBIGUOUS_ACRONYMS.iter().copied().collect())
+}
+
+fn is_all_caps_text(value: &str) -> bool {
+    let mut has_alpha = false;
+    for c in value.chars() {
+        if c.is_alphabetic() {
+            has_alpha = true;
+            if c.is_lowercase() {
+                return false;
+            }
+        }
+    }
+    has_alpha
+}
+
+fn is_excluded_non_course_code(code: &str) -> bool {
+    let prefix: String = code
+        .trim()
+        .to_uppercase()
+        .chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect();
+    NON_COURSE_CODE_PREFIXES.contains(&prefix.as_str())
+}
+
 fn abbreviation_titles_set() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| ABBREVIATION_TITLES.iter().copied().collect())
@@ -421,7 +458,14 @@ fn portuguese_word_map() -> &'static HashMap<&'static str, &'static str> {
 
 fn course_code_token_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[A-Z]{2,4}\d{2,4}[A-Z]?$").expect("valid regex"))
+    RE.get_or_init(|| Regex::new(r"^[A-Z]{2,4}\d{3,4}[A-Z]?$").expect("valid regex"))
+}
+
+fn leading_ufop_code_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^([A-Z]{2,4}\d{3,4}[A-Z]?)\s*[-–—·:|]\s*(.+)$").expect("valid regex")
+    })
 }
 
 fn assessment_code_token_regex() -> &'static Regex {
@@ -524,6 +568,7 @@ fn normalize_ufop_word_core(
     core: &str,
     is_first_token: bool,
     prev_ascii_lower: Option<&str>,
+    whole_text_all_caps: bool,
 ) -> String {
     if core.is_empty() {
         return String::new();
@@ -540,6 +585,7 @@ fn normalize_ufop_word_core(
                         part,
                         (is_first_token && sub_idx == 0) || sub_idx > 0,
                         None,
+                        whole_text_all_caps,
                     )
                 }
             })
@@ -552,6 +598,11 @@ fn normalize_ufop_word_core(
         return upper;
     }
     if preserved_acronyms_set().contains(upper.as_str()) {
+        return upper;
+    }
+    if ambiguous_acronyms_set().contains(upper.as_str())
+        && (whole_text_all_caps || is_all_caps_text(core))
+    {
         return upper;
     }
     if course_code_token_regex().is_match(&upper) || assessment_code_token_regex().is_match(&upper)
@@ -611,6 +662,7 @@ pub fn normalize_ufop_portuguese_text(raw: &str) -> String {
     if trimmed.is_empty() {
         return String::new();
     }
+    let whole_text_all_caps = is_all_caps_text(trimmed);
     let mut prev_ascii_lower: Option<String> = None;
     trimmed
         .split_whitespace()
@@ -630,13 +682,57 @@ pub fn normalize_ufop_portuguese_text(raw: &str) -> String {
             {
                 capitalize_first_pt(&core_ascii_lower)
             } else {
-                normalize_ufop_word_core(core, idx == 0, prev_ascii_lower.as_deref())
+                normalize_ufop_word_core(
+                    core,
+                    idx == 0,
+                    prev_ascii_lower.as_deref(),
+                    whole_text_all_caps,
+                )
             };
             prev_ascii_lower = Some(core_ascii_lower);
             format!("{prefix}{normalized_core}{suffix}")
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Remove prefixo redundante de código de disciplina do título (ex.: `"BCC704 - Algoritmos"` ->
+/// `"Algoritmos"`), ignorando prefixos institucionais não-disciplina (`UFOP`, `ICEB`, `SALA`, etc.)
+/// e exigindo `{3,4}` dígitos de forma consistente com `CampusPortugueseTextNormalizer.kt`.
+pub fn strip_leading_course_code_prefix(course_name: &str, course_code: &str) -> String {
+    let trimmed = course_name.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let clean_code = course_code.trim();
+    if !clean_code.is_empty() && !is_excluded_non_course_code(clean_code) {
+        let lower_trimmed = trimmed.to_ascii_lowercase();
+        let lower_code = clean_code.to_ascii_lowercase();
+        if lower_trimmed.starts_with(&lower_code) {
+            let after_code = &trimmed[clean_code.len()..];
+            let after_ws = after_code.trim_start();
+            if let Some(first_ch) = after_ws.chars().next()
+                && matches!(first_ch, '-' | '–' | '—' | '·' | ':' | '|')
+            {
+                let rest = after_ws[first_ch.len_utf8()..].trim();
+                if !rest.is_empty() {
+                    return rest.to_string();
+                }
+            }
+        }
+    }
+    if let Some(caps) = leading_ufop_code_regex().captures(trimmed) {
+        let detected = caps.get(1).map(|m| m.as_str().trim()).unwrap_or("");
+        let rest = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
+        if !detected.is_empty()
+            && !is_excluded_non_course_code(detected)
+            && !rest.is_empty()
+            && (clean_code.is_empty() || detected.eq_ignore_ascii_case(clean_code))
+        {
+            return rest.to_string();
+        }
+    }
+    trimmed.to_string()
 }
 
 /// Deriva um código curto de disciplina (ex.: `BCC201`, `CALCII`) a partir de código explícito,
@@ -673,7 +769,7 @@ pub fn derive_course_code_fallback(
         && let Some(m) = caps.get(1)
     {
         let s = m.as_str().trim();
-        if !s.is_empty() {
+        if !s.is_empty() && !is_excluded_non_course_code(s) {
             return s.to_uppercase();
         }
     }
@@ -685,7 +781,7 @@ pub fn derive_course_code_fallback(
         && let Some(m) = caps.get(1)
     {
         let s = m.as_str().trim();
-        if !s.is_empty() {
+        if !s.is_empty() && !is_excluded_non_course_code(s) {
             return s.to_uppercase();
         }
     }
@@ -803,6 +899,7 @@ pub fn format_academic_assessment_title(raw: &str) -> String {
                 };
                 let upper = core.to_uppercase();
                 let fixed_core = if preserved_acronyms_set().contains(upper.as_str())
+                    || (ambiguous_acronyms_set().contains(upper.as_str()) && is_all_caps_text(core))
                     || assessment_code_token_regex().is_match(&upper)
                 {
                     upper
@@ -933,6 +1030,66 @@ mod tests {
         assert_eq!(
             "CALCII",
             derive_course_code_fallback(None, "", "custom_id", "Cálculo II")
+        );
+    }
+
+    #[test]
+    fn ambiguous_acronyms_are_not_corrupted_in_lowercase_or_mixed_case_pt_br() {
+        assert_eq!(
+            "Eu Ia para Ti e Si",
+            normalize_ufop_portuguese_text("Eu ia para ti e si")
+        );
+        assert_eq!(
+            "Dou Suporte ao Pet em Sub-Área",
+            normalize_ufop_portuguese_text("Dou suporte ao pet em sub-área")
+        );
+        assert_eq!(
+            "Projeto de IA e TI em SI",
+            normalize_ufop_portuguese_text("Projeto de IA e TI em SI")
+        );
+        assert_eq!(
+            "Laboratório de IA e TI no DECOM",
+            normalize_ufop_portuguese_text("LABORATORIO DE IA E TI NO DECOM")
+        );
+        assert_eq!(
+            "Eu ia falar sobre IA e ti",
+            format_academic_assessment_title("Eu ia falar sobre IA e ti")
+        );
+        assert_eq!(
+            "Prova SUB de IA",
+            format_academic_assessment_title("PROVA SUB DE IA")
+        );
+    }
+
+    #[test]
+    fn strip_leading_course_code_prefix_ignores_non_course_prefixes_and_two_digit_codes() {
+        assert_eq!(
+            "Algoritmos",
+            strip_leading_course_code_prefix("BCC704 - Algoritmos", "")
+        );
+        assert_eq!(
+            "Algoritmos - Parte II",
+            strip_leading_course_code_prefix("BCC704 - Algoritmos - Parte II", "BCC704")
+        );
+        assert_eq!(
+            "UFOP2026: Edital de Matrícula",
+            strip_leading_course_code_prefix("UFOP2026: Edital de Matrícula", "")
+        );
+        assert_eq!(
+            "ICEB104: Auditório",
+            strip_leading_course_code_prefix("ICEB104: Auditório", "")
+        );
+        assert_eq!(
+            "SALA102 - Laboratório",
+            strip_leading_course_code_prefix("SALA102 - Laboratório", "")
+        );
+        assert_eq!(
+            "LAB003 - Robótica",
+            strip_leading_course_code_prefix("LAB003 - Robótica", "")
+        );
+        assert_eq!(
+            "AB12 - Código Curto",
+            strip_leading_course_code_prefix("AB12 - Código Curto", "")
         );
     }
 }

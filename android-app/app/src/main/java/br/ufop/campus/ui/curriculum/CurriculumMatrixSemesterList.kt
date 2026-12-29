@@ -160,7 +160,8 @@ internal fun LazyListScope.matrixAccordionSectionItems(
     isDark: Boolean,
     minTouchTarget: Dp,
     onToggleExpand: () -> Unit,
-    onSelectSubject: (EvaluatedSubject) -> Unit
+    onSelectSubject: (EvaluatedSubject) -> Unit,
+    reduceMotion: Boolean = false
 ) {
     val outerCorner = br.ufop.campus.ui.theme.CampusCardRadius
     val innerCorner = 8.dp
@@ -229,7 +230,9 @@ internal fun LazyListScope.matrixAccordionSectionItems(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        val totalClockHours = (totalCha * 50) / 60
+                        val totalClockHours = remember(subjects) {
+                            subjects.sumOf { resolveMatrixSubjectDisplayClockHours(it.subject.chs, it.subject.cha) }
+                        }
                         Text(
                             text = "${subjects.size} componentes · ${formatHoursPtBr(totalClockHours)}h relógio (${formatHoursPtBr(totalCha)}h/a)",
                             style = MaterialTheme.typography.labelSmall,
@@ -240,7 +243,8 @@ internal fun LazyListScope.matrixAccordionSectionItems(
 
                 CampusAccordionChevronCapsule(
                     expanded = isExpanded,
-                    interactionSource = headerInteractionSource
+                    interactionSource = headerInteractionSource,
+                    reduceMotion = reduceMotion
                 )
             }
         }
@@ -344,7 +348,9 @@ internal fun MatrixAccordionGroup(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        val totalClockHours = (totalCha * 50) / 60
+                        val totalClockHours = remember(subjects) {
+                            subjects.sumOf { resolveMatrixSubjectDisplayClockHours(it.subject.chs, it.subject.cha) }
+                        }
                         Text(
                             text = "${subjects.size} componentes · ${formatHoursPtBr(totalClockHours)}h relógio (${formatHoursPtBr(totalCha)}h/a)",
                             style = MaterialTheme.typography.labelSmall,
@@ -473,7 +479,7 @@ internal fun MatrixSubjectRow(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    val clockHours = (subject.cha * 50) / 60
+                    val clockHours = resolveMatrixSubjectDisplayClockHours(subject.chs, subject.cha)
                     Text(
                         text = "${subject.departmentCode} · ${clockHours}h (${subject.cha}h/a)",
                         style = MaterialTheme.typography.labelSmall,

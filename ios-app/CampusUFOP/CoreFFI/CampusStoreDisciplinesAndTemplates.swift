@@ -451,6 +451,10 @@ public extension CampusStore {
         return appliedCount
     }
 
+    /// 16 blocos oficiais de 50 minutos da UFOP (07:30 até 22:40) para o modo Grade completa.
+    public static let officialUfopFullDayTimeRanges: [String] =
+        UfopOfferingsCatalog.canonicalTimeSlots.map { "\($0.time)–\($0.end)" }
+
     public var currentWeeklyTimetable: WeeklyTimetable {
         let semesterDisciplines = disciplines.filter { $0.semester == selectedSemesterFilter }
         let semesterDisciplineIds = Set(semesterDisciplines.map(\.id))
@@ -479,7 +483,9 @@ public extension CampusStore {
             filteredSlots = semesterSlots.filter { matchingIds.contains($0.disciplineId) }
         }
 
-        let baseTimeRanges = ["08:00–09:40", "10:00–11:40", "14:00–15:00"]
+        let baseTimeRanges: [String] = timetableFullDayGrid
+            ? Self.officialUfopFullDayTimeRanges
+            : ["08:00–09:40", "10:00–11:40", "14:00–15:00"]
         let slotTimeRanges = Set(semesterSlots.map(\.timeRange))
         let mergedTimeRanges = Array(Set(baseTimeRanges).union(slotTimeRanges)).sorted { lhs, rhs in
             Self.minutesFromTimeRangeStart(lhs) < Self.minutesFromTimeRangeStart(rhs)

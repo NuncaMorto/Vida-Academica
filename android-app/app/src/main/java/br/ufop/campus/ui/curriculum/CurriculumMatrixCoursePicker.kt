@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -24,12 +23,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,51 +65,70 @@ internal fun openExternalCurriculumUrl(context: Context, rawUrl: String) {
     runCatching { context.startActivity(intent) }
 }
 
+internal fun formatCurriculumTopBarSubtitle(course: UfopCourseCurriculum?): String? {
+    if (course == null) return null
+    val versionLabel = formatCurriculumVersionLabel(
+        course.curriculumVersion,
+        course.effectiveFromYear,
+        course.effectiveFromSemester
+    )
+    return "${course.code} · $versionLabel"
+}
+
 @Composable
 internal fun CurriculumMatrixTopBar(
     selectedCourse: UfopCourseCurriculum?,
-    catalogCourseCount: Int,
-    allowCourseSelection: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") catalogCourseCount: Int,
+    @Suppress("UNUSED_PARAMETER") allowCourseSelection: Boolean = false,
     minTouchTarget: Dp,
     onDismiss: () -> Unit,
-    onOpenCoursePicker: () -> Unit,
-    onOpenDynamicGrid: (() -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onOpenCoursePicker: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenDynamicGrid: (() -> Unit)? = null
 ) {
-    Column(
+    val topBarSubtitle = remember(
+        selectedCourse?.code,
+        selectedCourse?.curriculumVersion,
+        selectedCourse?.effectiveFromYear,
+        selectedCourse?.effectiveFromSemester
+    ) {
+        formatCurriculumTopBarSubtitle(selectedCourse)
+    }
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = CampusSpacing.Xl, vertical = CampusSpacing.Md),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+                .clip(CircleShape)
+                .clickable(onClickLabel = "Voltar", onClick = onDismiss),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = "Voltar", onClick = onDismiss),
-                contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = campusCardBorder()
             ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = campusCardBorder()
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Voltar",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
+        }
 
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = "Matriz Curricular",
                 style = MaterialTheme.typography.titleLarge,
@@ -120,48 +136,17 @@ internal fun CurriculumMatrixTopBar(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
+                modifier = Modifier.semantics { heading() }
             )
-
-            if (allowCourseSelection) {
-                Surface(
-                    onClick = onOpenCoursePicker,
-                    enabled = catalogCourseCount > 0,
-                    modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = CampusRadius.ChipShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = campusAccentTextColor(),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SwapHoriz,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Trocar curso",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Selecionar curso",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+            if (!topBarSubtitle.isNullOrBlank()) {
+                Text(
+                    text = topBarSubtitle,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -221,7 +206,9 @@ internal fun CurriculumVersionDropdownSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder()
         ) {
             availableVersions.forEach { version ->
                 val isSelected = version.curriculumVersion == selectedCurriculumVersion

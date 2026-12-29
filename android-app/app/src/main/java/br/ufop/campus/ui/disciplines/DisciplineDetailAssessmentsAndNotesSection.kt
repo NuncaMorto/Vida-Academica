@@ -1,7 +1,6 @@
 package br.ufop.campus.ui.disciplines
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,10 +18,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +42,38 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+
+internal fun formatDisciplineAssessmentsPreview(
+    assessments: List<AssessmentItem>,
+    completedCount: Int
+): String {
+    val nextPending = assessments
+        .filterNot { it.completed }
+        .sortedWith(
+            compareBy<AssessmentItem>(
+                { normalizeAssessmentDateInput(it.dueDate).ifBlank { "9999-99-99" } },
+                { it.dueTime.ifBlank { "99:99" } },
+                { it.title }
+            )
+        )
+        .firstOrNull()
+
+    return nextPending?.let { next ->
+        val shortDate = formatCompactDayMonth(next.dueDate, "${next.dayNumber}/${next.monthShort}")
+        val cleanTitle = next.title.trim()
+        val headTitle = if (cleanTitle.length > 22) {
+            cleanTitle.substringBefore(" — ").substringBefore(" - ").trim()
+        } else {
+            cleanTitle
+        }
+        val compactTitle = if (headTitle.length > 22) "${headTitle.take(21).trimEnd()}…" else headTitle
+        "Próx: $compactTitle · $shortDate"
+    } ?: if (assessments.isEmpty()) {
+        "Nenhuma avaliação cadastrada"
+    } else {
+        "$completedCount de ${assessments.size} concluídas"
+    }
+}
 
 @Composable
 internal fun DisciplineAssessmentsAccordion(
@@ -77,21 +110,7 @@ internal fun DisciplineAssessmentsAccordion(
     onToggleAssessmentCompleted: (AssessmentItem) -> Unit,
     onSelectAssessment: (String) -> Unit
 ) {
-    val assessmentsPreview = assessments.firstOrNull { !it.completed }?.let { next ->
-        val shortDate = formatCompactDayMonth(next.dueDate, "${next.dayNumber}/${next.monthShort}")
-        val cleanTitle = next.title.trim()
-        val headTitle = if (cleanTitle.length > 22) {
-            cleanTitle.substringBefore(" — ").substringBefore(" - ").trim()
-        } else {
-            cleanTitle
-        }
-        val compactTitle = if (headTitle.length > 22) "${headTitle.take(21).trimEnd()}…" else headTitle
-        "Próx: $compactTitle · $shortDate"
-    } ?: if (assessments.isEmpty()) {
-        "Nenhuma avaliação cadastrada"
-    } else {
-        "$completedCount de ${assessments.size} concluídas"
-    }
+    val assessmentsPreview = formatDisciplineAssessmentsPreview(assessments, completedCount)
 
     DisciplineAccordionCard(
         title = "Prazos e avaliações",
@@ -191,9 +210,7 @@ internal fun DisciplineAssessmentsAccordion(
             }
             val bannerTextColor = accessibleTextColor(bannerColor, isDark)
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onDismissSyllabusFeedback),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 color = bannerColor.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, bannerColor.copy(alpha = 0.45f))
@@ -201,7 +218,7 @@ internal fun DisciplineAssessmentsAccordion(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -210,14 +227,21 @@ internal fun DisciplineAssessmentsAccordion(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = bannerTextColor,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 6.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "✕",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = bannerTextColor
-                    )
+                    IconButton(
+                        onClick = onDismissSyllabusFeedback,
+                        modifier = Modifier.size(minTouchTarget)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Fechar aviso",
+                            tint = bannerTextColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

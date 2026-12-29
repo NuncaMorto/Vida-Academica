@@ -292,12 +292,17 @@ fn matches_poi_filter_indexed(entry: &SearchableFeature, filter: PoiType) -> boo
             matches!(
                 entry.layer,
                 MapLayer::Building | MapLayer::CampusZone | MapLayer::Room
-            ) && (cat == "academic" || cat == "academic_zone" || cat == "classroom" || cat == "lab")
+            ) && (cat == "academic"
+                || cat == "academic_zone"
+                || cat == "classroom"
+                || cat == "lab"
+                || cat == "laboratory")
         }
         PoiType::BusStop => {
             cat == "bus_stop" || entry.layer == MapLayer::BusRoute || cat == "bus_route"
         }
-        PoiType::Toilet | PoiType::Entrance => false,
+        PoiType::Toilet => cat == "toilet" || cat == "wc",
+        PoiType::Entrance => cat == "entrance",
     }
 }
 
@@ -309,4 +314,42 @@ pub fn search_features(
     active_floor: i32,
 ) -> Vec<SearchResult> {
     CampusSearchIndex::build(features).search(features, query, poi_type_filter, active_floor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_entry(layer: MapLayer, category_lower: &str) -> SearchableFeature {
+        SearchableFeature {
+            feature_idx: 0,
+            layer,
+            floor: Some(0),
+            poi_type: None,
+            category_lower: category_lower.to_string(),
+            norm_category: normalize_lookup_key(category_lower),
+            norm_code: None,
+            norm_id: "sample".to_string(),
+            norm_name: "SAMPLE".to_string(),
+            norm_aliases: Vec::new(),
+            norm_departments: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn matches_poi_filter_indexed_supports_laboratory_toilet_wc_and_entrance() {
+        let lab_room = sample_entry(MapLayer::Room, "laboratory");
+        assert!(matches_poi_filter_indexed(&lab_room, PoiType::Academic));
+        assert!(!matches_poi_filter_indexed(&lab_room, PoiType::Toilet));
+
+        let toilet_poi = sample_entry(MapLayer::Poi, "toilet");
+        let wc_room = sample_entry(MapLayer::Room, "wc");
+        assert!(matches_poi_filter_indexed(&toilet_poi, PoiType::Toilet));
+        assert!(matches_poi_filter_indexed(&wc_room, PoiType::Toilet));
+        assert!(!matches_poi_filter_indexed(&toilet_poi, PoiType::Entrance));
+
+        let entrance_poi = sample_entry(MapLayer::Poi, "entrance");
+        assert!(matches_poi_filter_indexed(&entrance_poi, PoiType::Entrance));
+        assert!(!matches_poi_filter_indexed(&entrance_poi, PoiType::Toilet));
+    }
 }

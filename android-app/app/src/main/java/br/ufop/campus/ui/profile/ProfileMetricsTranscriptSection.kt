@@ -1,5 +1,8 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,25 +19,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import kotlinx.coroutines.delay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -60,21 +61,64 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.AcademicCreReport
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.SemesterCreSummary
-import br.ufop.campus.core.ffi.TranscriptCourseEntry
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
-import br.ufop.campus.ui.theme.DepartmentMathBlue
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
+import java.util.Locale
+
+internal enum class CreDeltaDirection {
+    POSITIVE,
+    NEUTRAL,
+    NEGATIVE
+}
+
+internal data class CreDeltaSummary(
+    val label: String,
+    val diff: Double,
+    val direction: CreDeltaDirection
+)
+
+internal fun computeCreDeltaSummary(gradedSemesters: List<SemesterCreSummary>): CreDeltaSummary? {
+    if (gradedSemesters.size < 2) return null
+    val prev = gradedSemesters[gradedSemesters.lastIndex - 1]
+    val curr = gradedSemesters.last()
+    val diff = curr.cre - prev.cre
+    val direction = when {
+        diff > 0.0 -> CreDeltaDirection.POSITIVE
+        diff < 0.0 -> CreDeltaDirection.NEGATIVE
+        else -> CreDeltaDirection.NEUTRAL
+    }
+    val formattedDiff = String.format(Locale.forLanguageTag("pt-BR"), "%.2f", kotlin.math.abs(diff))
+    val signedDiff = when (direction) {
+        CreDeltaDirection.POSITIVE -> "+$formattedDiff"
+        CreDeltaDirection.NEGATIVE -> "-$formattedDiff"
+        CreDeltaDirection.NEUTRAL -> formattedDiff
+    }
+    return CreDeltaSummary(
+        label = "$signedDiff vs. ${prev.semester.replace('.', '/')}",
+        diff = diff,
+        direction = direction
+    )
+}
+
+internal fun buildSparklineContentDescription(gradedSemesters: List<SemesterCreSummary>): String {
+    if (gradedSemesters.isEmpty()) return "Sem histórico de CRE disponível"
+    val locale = Locale.forLanguageTag("pt-BR")
+    val pointsSummary = gradedSemesters.joinToString(separator = "; ") { sem ->
+        "${sem.semester.replace('.', '/')} com CRE ${String.format(locale, "%.2f", sem.cre)}"
+    }
+    return "Gráfico de evolução do CRE nos últimos ${gradedSemesters.size} semestres: $pointsSummary"
+}
 
 @Composable
 internal fun CreHeroAndImportCard(
@@ -103,9 +147,23 @@ internal fun CreHeroAndImportCard(
         "${creReport.completedHours} / ${creReport.totalRequiredHours} h"
     }
     val approvalCountsText = remember(creReport.totalApproved, creReport.totalFailedByGrade) {
-        "${creReport.totalApproved} aprovadas · ${creReport.totalFailedByGrade} reprovadas"
+        val approvedLabel = if (creReport.totalApproved == 1) "1 aprovada" else "${creReport.totalApproved} aprovadas"
+        val failedLabel = if (creReport.totalFailedByGrade == 1) "1 reprovada" else "${creReport.totalFailedByGrade} reprovadas"
+        "$approvedLabel · $failedLabel"
     }
     var showCreFormulaDialog by remember { mutableStateOf(false) }
+    var showTransientSuccessToast by remember(transcriptFeedbackMessage, transcriptFeedbackIsError) {
+        mutableStateOf(transcriptFeedbackMessage != null && !transcriptFeedbackIsError)
+    }
+    LaunchedEffect(transcriptFeedbackMessage, transcriptFeedbackIsError) {
+        if (transcriptFeedbackMessage != null && !transcriptFeedbackIsError) {
+            showTransientSuccessToast = true
+            delay(3500L)
+            showTransientSuccessToast = false
+        } else {
+            showTransientSuccessToast = false
+        }
+    }
 
     val hasInProgressOnly = remember(creReport) {
         creReport.overallCre == 0.0 &&
@@ -118,18 +176,11 @@ internal fun CreHeroAndImportCard(
             .sortedBy { it.semester }
             .takeLast(4)
     }
-    val deltaLabel = remember(gradedSemesters) {
-        if (gradedSemesters.size >= 2) {
-            val prev = gradedSemesters[gradedSemesters.lastIndex - 1]
-            val curr = gradedSemesters.last()
-            val diff = curr.cre - prev.cre
-            val sign = if (diff >= 0.0) "+" else ""
-            "$sign${String.format(java.util.Locale("pt", "BR"), "%.2f", diff)} vs. ${prev.semester.replace('.', '/')}"
-        } else {
-            null
-        }
+    val deltaSummary = remember(gradedSemesters) {
+        computeCreDeltaSummary(gradedSemesters)
     }
     val greenText = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
+    val redText = accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -151,7 +202,7 @@ internal fun CreHeroAndImportCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Coeficiente de Rendimento",
+                    text = "Coeficiente (CRE)",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -196,16 +247,21 @@ internal fun CreHeroAndImportCard(
                             )
                         }
                     }
-                    if (deltaLabel != null && !isCreHidden) {
+                    if (deltaSummary != null && !isCreHidden) {
+                        val (deltaBg, deltaFg) = when (deltaSummary.direction) {
+                            CreDeltaDirection.POSITIVE -> StatusAttendingGreen.copy(alpha = if (isDark) 0.18f else 0.14f) to greenText
+                            CreDeltaDirection.NEGATIVE -> StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.14f) to redText
+                            CreDeltaDirection.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                         Surface(
                             shape = CampusRadius.ChipShape,
-                            color = StatusAttendingGreen.copy(alpha = if (isDark) 0.18f else 0.14f)
+                            color = deltaBg
                         ) {
                             Text(
-                                text = deltaLabel,
+                                text = deltaSummary.label,
                                 style = MaterialTheme.typography.labelSmall.tabularNums(),
                                 fontWeight = FontWeight.Bold,
-                                color = greenText,
+                                color = deltaFg,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -288,7 +344,10 @@ internal fun CreHeroAndImportCard(
 
             // Linha 3: Sparkline minimalista de evolução semestral (Figma 26:2)
             if (gradedSemesters.isNotEmpty() && !isCreHidden) {
-                val sparklineColor = MaterialTheme.colorScheme.primary
+                val sparklineColor = accessibleAccent
+                val sparklineDescription = remember(gradedSemesters) {
+                    buildSparklineContentDescription(gradedSemesters)
+                }
                 val minVal = remember(gradedSemesters) {
                     (gradedSemesters.minOf { it.cre } - 0.5).coerceAtLeast(0.0)
                 }
@@ -304,19 +363,14 @@ internal fun CreHeroAndImportCard(
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .height(44.dp)
+                            .semantics { contentDescription = sparklineDescription }
                     ) {
                         val count = gradedSemesters.size
-                        val padX = 14.dp.toPx()
-                        val padY = 8.dp.toPx()
-                        val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
+                        val padY = 9.dp.toPx()
                         val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
                         val points = gradedSemesters.mapIndexed { idx, sem ->
-                            val x = if (count == 1) {
-                                size.width / 2f
-                            } else {
-                                padX + (idx.toFloat() / (count - 1).toFloat()) * usableW
-                            }
+                            val x = ((idx + 0.5f) / count.toFloat()) * size.width
                             val normY = ((sem.cre - minVal) / valueSpan).toFloat().coerceIn(0f, 1f)
                             val y = size.height - padY - normY * usableH
                             Offset(x, y)
@@ -332,45 +386,136 @@ internal fun CreHeroAndImportCard(
                                 )
                             }
                         }
-                        points.forEach { pt ->
+                        points.forEachIndexed { idx, pt ->
+                            val isLatest = idx == points.lastIndex
+                            if (isLatest) {
+                                drawCircle(
+                                    color = sparklineColor.copy(alpha = 0.22f),
+                                    radius = 7.dp.toPx(),
+                                    center = pt
+                                )
+                            }
                             drawCircle(
                                 color = sparklineColor,
-                                radius = 4.dp.toPx(),
+                                radius = if (isLatest) 4.5.dp.toPx() else 3.5.dp.toPx(),
                                 center = pt
                             )
                         }
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        val ptBrLocale = remember { Locale.forLanguageTag("pt-BR") }
                         gradedSemesters.forEachIndexed { idx, sem ->
                             val isLatest = idx == gradedSemesters.lastIndex
-                            Text(
-                                text = "${sem.semester.replace('.', '/')} · ${String.format(java.util.Locale("pt", "BR"), "%.2f", sem.cre)}",
-                                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                fontWeight = if (isLatest) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = String.format(ptBrLocale, "%.2f", sem.cre),
+                                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                    fontWeight = if (isLatest) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = sem.semester.replace('.', '/'),
+                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                    fontWeight = if (isLatest) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
-            } else {
+            }
+
+            // Linha 4: Carga Horária Integralizada (sempre visível abaixo da sparkline)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Carga horária integralizada",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = hoursSummaryText,
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { completionRatio },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CampusRadius.ChipShape),
+                    color = accessibleAccent,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
                 Text(
-                    text = "$hoursSummaryText integralizadas · $approvalCountsText",
+                    text = approvalCountsText,
                     style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            if (transcriptFeedbackMessage != null) {
+            if (transcriptFeedbackMessage != null && transcriptFeedbackIsError) {
                 StatusFeedbackBanner(
                     message = transcriptFeedbackMessage,
-                    isError = transcriptFeedbackIsError
+                    isError = true
                 )
+            } else {
+                AnimatedVisibility(
+                    visible = showTransientSuccessToast && !transcriptFeedbackMessage.isNullOrBlank(),
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CampusRadius.ChipShape,
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = transcriptFeedbackMessage.orEmpty(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -461,171 +606,14 @@ internal fun CreHeroAndImportCard(
     }
 }
 @Composable
-internal fun SemesterCreCard(
-    summary: SemesterCreSummary,
-    isExpanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onSelectCourse: (TranscriptCourseEntry) -> Unit
-) {
-    val isDark = LocalCampusThemeController.current.isDark
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val a11y = LocalCampusAccessibility.current.settings
-    val minTouchTarget = campusMinTouchTarget()
-    val semesterAccessibleAccent = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, surfaceColor)
-    val semesterStatsLabel = remember(
-        summary.courses.size,
-        summary.totalWorkloadHours,
-        summary.approvedCount,
-        summary.failedCount,
-        summary.inProgressCount
-    ) {
-        "${summary.courses.size} disciplinas · ${summary.totalWorkloadHours}h · ${summary.approvedCount} AP · ${summary.failedCount} REP · ${summary.inProgressCount} CS"
-    }
-    val formattedSemesterCre = remember(summary.cre) {
-        formatScore(summary.cre, 2)
-    }
-    val isAllInProgressWithoutGrades = remember(summary.courses) {
-        summary.courses.isNotEmpty() &&
-            summary.courses.all { it.status.equals("CS", ignoreCase = true) && it.grade == null }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CampusRadius.CardShape,
-        color = surfaceColor,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CampusSpacing.Lg),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minTouchTarget)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onToggleExpand)
-                    .padding(vertical = CampusSpacing.Xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Semestre ${summary.semester.replace('.', '/')}",
-                        style = MaterialTheme.typography.titleMedium.tabularNums(),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = semesterStatsLabel,
-                        style = MaterialTheme.typography.labelSmall.tabularNums(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
-                ) {
-                    if (isAllInProgressWithoutGrades) {
-                        Surface(
-                            shape = CampusRadius.ChipShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "Em curso",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = CampusSpacing.Xs)
-                            )
-                        }
-                    } else {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "COEFICIENTE SEMESTRAL",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = formattedSemesterCre,
-                                style = MaterialTheme.typography.titleMedium.tabularNums(),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = semesterAccessibleAccent
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = if (isExpanded) {
-                            Icons.Default.KeyboardArrowUp
-                        } else {
-                            Icons.Default.KeyboardArrowDown
-                        },
-                        contentDescription = if (isExpanded) "Recolher semestre" else "Expandir semestre",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            CampusAnimatedVisibility(visible = isExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    if (isAllInProgressWithoutGrades) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Sem notas lançadas ainda",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FilledTonalButton(
-                                onClick = { summary.courses.firstOrNull()?.let(onSelectCourse) },
-                                modifier = Modifier.heightIn(min = minTouchTarget),
-                                shape = CampusRadius.ChipShape
-                            ) {
-                                Text(
-                                    text = "Simular notas",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "Toque em uma disciplina para editar ou simular nota e faltas",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    summary.courses.forEach { entry ->
-                        TranscriptCourseRow(
-                            entry = entry,
-                            onClick = { onSelectCourse(entry) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun MetricsCreFooterActionsCard(
+    activeSemester: String,
     isImportingTranscript: Boolean,
     onImportTranscriptPdf: () -> Unit,
     onOpenCurriculumMatrix: () -> Unit
 ) {
     val minTouchTarget = campusMinTouchTarget()
+    val semesterLabel = remember(activeSemester) { activeSemester.replace('.', '/') }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = CampusRadius.CardShape,
@@ -700,7 +688,7 @@ internal fun MetricsCreFooterActionsCard(
                 )
                 Spacer(modifier = Modifier.width(CampusSpacing.Sm))
                 Text(
-                    text = "Abrir Matriz Curricular (2026/2)",
+                    text = "Abrir Matriz Curricular ($semesterLabel)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

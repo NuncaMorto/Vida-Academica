@@ -64,6 +64,37 @@ import br.ufop.campus.core.uniffi.RenderOccupancyKind
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 
+internal fun resolveCampusInitialPaddingDp(campusId: String): Float {
+    val isMorro = campusId.equals("OP_MC", ignoreCase = true) ||
+        campusId.equals("op_cruzeiro", ignoreCase = true) ||
+        campusId.contains("cruzeiro", ignoreCase = true)
+    return if (isMorro) 8f else 18f
+}
+
+internal fun shouldDeduplicateMapLabel(layer: MapLayer): Boolean =
+    layer == MapLayer.BUILDING || layer == MapLayer.CAMPUS_ZONE
+
+internal fun isMapLabelVisibleInCanvas(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    viewportWidthPx: Float,
+    viewportHeightPx: Float,
+    topHudInsetPx: Float = 0f,
+    bottomHudInsetPx: Float = 0f,
+    elevateAbovePolygon: Boolean = false
+): Boolean {
+    if (right < 0f || left > viewportWidthPx) return false
+    return if (elevateAbovePolygon) {
+        val safeTop = topHudInsetPx.coerceAtLeast(0f)
+        val safeBottom = viewportHeightPx - bottomHudInsetPx.coerceAtLeast(0f)
+        top >= safeTop && bottom <= safeBottom
+    } else {
+        bottom >= 0f && top <= viewportHeightPx
+    }
+}
+
 /**
  * Componente Canvas 2D offline nativo para renderização vetorial dos campi UFOP.
  * Pan e pinch-to-zoom atuam exclusivamente sobre a matriz local sem cruzar FFI por frame,
@@ -153,15 +184,12 @@ fun CampusMapCanvas(
     LaunchedEffect(batch, viewportSize) {
         if (!hasInitialFit && batch != null && viewportSize.width > 0 && viewportSize.height > 0) {
             val initialBounds = computeCampusInitialBounds(batch)
-            val isMorro = batch.campusId.equals("OP_MC", ignoreCase = true) ||
-                batch.campusId.equals("op_cruzeiro", ignoreCase = true) ||
-                batch.campusId.contains("cruzeiro", ignoreCase = true)
             transform = CampusMapMath.computeCameraTarget(
                 bounds = initialBounds,
                 viewportWidthPx = viewportSize.width.toFloat(),
                 viewportHeightPx = viewportSize.height.toFloat(),
                 density = density,
-                paddingDp = if (isMorro) 8f else 18f,
+                paddingDp = resolveCampusInitialPaddingDp(batch.campusId),
                 topInsetDp = topHudInsetDp.value,
                 bottomInsetDp = bottomHudInsetDp.value,
                 startInsetDp = startHudInsetDp.value
@@ -176,7 +204,7 @@ fun CampusMapCanvas(
 
         val isWholeCampusFocus = focus.featureId == focus.campusId
         val targetBounds = if (isWholeCampusFocus && batch != null && batch.campusId == focus.campusId) {
-            computeCampusCoreBounds(batch)
+            computeCampusInitialBounds(batch)
         } else {
             MapRect2D(
                 minX = focus.bounds.minX,
@@ -190,7 +218,7 @@ fun CampusMapCanvas(
             viewportWidthPx = viewportSize.width.toFloat(),
             viewportHeightPx = viewportSize.height.toFloat(),
             density = density,
-            paddingDp = if (isWholeCampusFocus) 18f else 36f,
+            paddingDp = if (isWholeCampusFocus) resolveCampusInitialPaddingDp(focus.campusId) else 36f,
             topInsetDp = topHudInsetDp.value,
             bottomInsetDp = bottomHudInsetDp.value,
             startInsetDp = startHudInsetDp.value
@@ -472,6 +500,8 @@ fun CampusMapCanvas(
                     density = density,
                     selectedId = selectedId,
                     activePoiFilter = activePoiFilter,
+                    topHudInsetPx = topHudInsetDp.toPx(),
+                    bottomHudInsetPx = bottomHudInsetDp.toPx(),
                     labelHaloColor = palette.background.copy(alpha = if (isDark) 0.76f else 0.84f)
                 )
             }
@@ -684,6 +714,8 @@ private fun DrawScope.drawCachedLabels(
     density: Float,
     selectedId: String?,
     activePoiFilter: PoiType?,
+    topHudInsetPx: Float,
+    bottomHudInsetPx: Float,
     labelHaloColor: Color
 ) {
     collisionBuffer.reset()
@@ -704,6 +736,8 @@ private fun DrawScope.drawCachedLabels(
                 pxPerMeter = pxPerMeter,
                 density = density,
                 paddingPx = marginPx,
+                topHudInsetPx = topHudInsetPx,
+                bottomHudInsetPx = bottomHudInsetPx,
                 labelHaloColor = labelHaloColor
             )
         }
@@ -728,6 +762,8 @@ private fun DrawScope.drawCachedLabels(
             pxPerMeter = pxPerMeter,
             density = density,
             paddingPx = marginPx,
+            topHudInsetPx = topHudInsetPx,
+            bottomHudInsetPx = bottomHudInsetPx,
             labelHaloColor = labelHaloColor
         )
     }
@@ -744,6 +780,8 @@ private fun DrawScope.tryDrawCachedLabel(
     pxPerMeter: Float,
     density: Float,
     paddingPx: Float,
+    topHudInsetPx: Float,
+    bottomHudInsetPx: Float,
     labelHaloColor: Color
 ) {
     if (zoomDpPerM < spec.minZoom) return
@@ -766,8 +804,12 @@ private fun DrawScope.tryDrawCachedLabel(
     val screenX = spec.labelX * pxPerMeter + transform.offsetX
     val screenY = spec.labelY * pxPerMeter + transform.offsetY
 
-    // Deduplica rótulos idênticos de prédios/zonas (ex.: "EEF") próximos no mesmo enquadramento
-    val dedupKey = if (spec.layer != MapLayer.ROOM) spec.primaryText.trim().uppercase() else null
+    // Deduplica rótulos idênticos apenas de prédios/zonas (nunca POIs) próximos no mesmo enquadramento
+    val dedupKey = if (shouldDeduplicateMapLabel(spec.layer)) {
+        spec.primaryText.trim().uppercase()
+    } else {
+        null
+    }
     if (dedupKey != null) {
         val existing = drawnNonRoomTexts[dedupKey]
         val minDedupDistPx = 150f * density
@@ -797,7 +839,20 @@ private fun DrawScope.tryDrawCachedLabel(
     val right = left + primaryW
     val bottom = top + primaryH
 
-    if (right < 0f || left > size.width || bottom < 0f || top > size.height) return
+    if (!isMapLabelVisibleInCanvas(
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            viewportWidthPx = size.width,
+            viewportHeightPx = size.height,
+            topHudInsetPx = topHudInsetPx,
+            bottomHudInsetPx = bottomHudInsetPx,
+            elevateAbovePolygon = elevateAbovePolygon
+        )
+    ) {
+        return
+    }
     if (!collisionBuffer.tryPlace(left, top, right, bottom, paddingPx = paddingPx)) return
 
     if (dedupKey != null) {

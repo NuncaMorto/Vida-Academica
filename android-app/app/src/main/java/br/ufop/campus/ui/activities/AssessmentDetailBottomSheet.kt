@@ -68,7 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +91,7 @@ import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
@@ -198,7 +199,7 @@ fun AssessmentDetailBottomSheet(
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StatusAbsentRed,
-                        contentColor = Color.White
+                        contentColor = accessibleContentColorOn(StatusAbsentRed)
                     )
                 ) {
                     Text("Excluir")
@@ -778,26 +779,28 @@ fun AssessmentDetailBottomSheet(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+                        val useStackedEditActions = LocalConfiguration.current.fontScale >= 1.25f
+                        val cancelEditButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                             OutlinedButton(
                                 onClick = {
                                     isEditing = false
                                     showTitleError = false
                                 },
-                                modifier = Modifier
-                                    .weight(1f)
+                                modifier = buttonModifier
                                     .defaultMinSize(minHeight = minTouchTarget.coerceAtLeast(50.dp)),
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             ) {
-                                Text("Cancelar")
+                                Text(
+                                    text = "Cancelar",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-
+                        }
+                        val saveEditButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                             Button(
                                 onClick = {
                                     val cleanTitle = editTitle.trim()
@@ -817,8 +820,7 @@ fun AssessmentDetailBottomSheet(
                                     )
                                     isEditing = false
                                 },
-                                modifier = Modifier
-                                    .weight(1f)
+                                modifier = buttonModifier
                                     .defaultMinSize(minHeight = minTouchTarget.coerceAtLeast(50.dp)),
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
@@ -829,8 +831,27 @@ fun AssessmentDetailBottomSheet(
                                 Text(
                                     text = "Salvar alterações",
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+
+                        if (useStackedEditActions) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                cancelEditButton(Modifier)
+                                saveEditButton(Modifier)
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                cancelEditButton(Modifier.weight(1f))
+                                saveEditButton(Modifier.weight(1.35f))
                             }
                         }
                     }

@@ -623,6 +623,8 @@ public struct AgendaView: View {
             let extraSuffix = urgent.count > 1 ? " · +\(urgent.count - 1)" : ""
             let summaryLine = "\(duePrefix) \(first.dueTime) · \(cleanTitle)\(extraSuffix)"
 
+            let itemCountLabel = urgent.count == 1 ? "1 item" : "\(urgent.count) itens"
+
             Button {
                 onOpenUrgentDeadlines?()
             } label: {
@@ -664,7 +666,7 @@ public struct AgendaView: View {
             .minimumTouchTarget(minTouch)
             .campusHoverLift()
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Radar de prazos urgentes: \(urgent.count) item(ns). \(summaryLine)")
+            .accessibilityLabel("Radar de prazos urgentes: \(itemCountLabel). \(summaryLine)")
             .accessibilityHint("Toque para abrir Atividades em Estudos")
         }
     }
@@ -815,17 +817,11 @@ public struct AgendaView: View {
         let addButton = Button {
             viewModel.openAddCommitmentSheet()
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "plus")
-                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                Text("Compromisso")
-                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                    .lineLimit(1)
-            }
-            .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
-            .padding(.horizontal, CampusSpacing.md)
-            .padding(.vertical, CampusSpacing.sm)
-            .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+            Image(systemName: "plus")
+                .font(CampusTheme.iconFont(size: 15, weight: .bold))
+                .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
+                .frame(width: 36, height: 36)
+                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
         }
         .buttonStyle(.plain)
         .minimumTouchTarget(minTouch)

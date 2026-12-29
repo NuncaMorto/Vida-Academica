@@ -149,7 +149,7 @@ internal struct DisciplineDetailHeaderSection: View {
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
-            Text("\(summary.workloadHours)h · Limite de \(summary.maxAbsences) faltas (25%)")
+            Text("\(summary.workloadHours)h · Limite \(summary.maxAbsences) faltas")
                 .font(CampusTheme.tabularFont(size: 13, weight: .medium))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
         }
@@ -343,7 +343,7 @@ internal struct DisciplineAbsenceReportCard: View {
             .frame(height: 8)
 
             HStack {
-                Text("Margem restante: \(remaining) falta(s)")
+                Text(remaining == 1 ? "Margem restante: 1 falta" : "Margem restante: \(remaining) faltas")
                     .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 

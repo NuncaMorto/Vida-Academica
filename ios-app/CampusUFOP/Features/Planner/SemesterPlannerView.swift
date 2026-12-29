@@ -67,6 +67,7 @@ public struct SemesterPlannerView: View {
     @State private var headerCollapsed: Bool = false
     @State private var turnoFilter: PlannerTurnoFilter = .all
     @State private var catalogFilter: PlannerCatalogFilter = .available
+    @State private var showOnlyMatrixPending: Bool = true
     @State private var departmentFilter: String = "ALL"
     @State private var searchQuery: String = ""
     @State private var slotFilter: PlannerSlotFilter? = nil
@@ -191,6 +192,7 @@ public struct SemesterPlannerView: View {
                                 onTapEmpty: { day, time in
                                     slotFilter = PlannerSlotFilter(day: day, time: time)
                                     catalogFilter = .all
+                                    showOnlyMatrixPending = false
                                 },
                                 onToggleBlocked: { day, time in
                                     toggleBlockedSlot(day: day, time: time)
@@ -206,6 +208,7 @@ public struct SemesterPlannerView: View {
                                 curriculumMap: curriculumMap,
                                 searchQuery: $searchQuery,
                                 catalogFilter: $catalogFilter,
+                                showOnlyMatrixPending: $showOnlyMatrixPending,
                                 departmentFilter: $departmentFilter,
                                 slotFilter: $slotFilter,
                                 expandedCourseCode: $expandedCourseCode,
@@ -242,6 +245,7 @@ public struct SemesterPlannerView: View {
                                     onTapEmpty: { day, time in
                                         slotFilter = PlannerSlotFilter(day: day, time: time)
                                         catalogFilter = .all
+                                        showOnlyMatrixPending = false
                                         compactTab = .catalog
                                     },
                                     onToggleBlocked: { day, time in
@@ -257,6 +261,7 @@ public struct SemesterPlannerView: View {
                                     curriculumMap: curriculumMap,
                                     searchQuery: $searchQuery,
                                     catalogFilter: $catalogFilter,
+                                    showOnlyMatrixPending: $showOnlyMatrixPending,
                                     departmentFilter: $departmentFilter,
                                     slotFilter: $slotFilter,
                                     expandedCourseCode: $expandedCourseCode,
@@ -1097,6 +1102,7 @@ public struct SemesterPlannerView: View {
         persistPlannerState()
         compactTab = .catalog
         catalogFilter = .all
+        showOnlyMatrixPending = false
         departmentFilter = "ALL"
         expandedCourseCode = imported.first?.code
         showToast("\(imported.count) \(imported.count == 1 ? "disciplina importada" : "disciplinas importadas")")

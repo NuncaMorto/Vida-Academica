@@ -51,7 +51,10 @@ import br.ufop.campus.core.surveys.SurveyRaIdentity
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
+import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,6 +66,10 @@ fun ProfileSurveysSubView(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val a11y = LocalCampusAccessibility.current.settings
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val accentText = campusAccentTextColor()
+    val safeGreen = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
     val minTouch = if (a11y.largeTouchTargets) 56.dp else 48.dp
 
     val uiState by CommunitySurveyController.uiState.collectAsStateWithLifecycle()
@@ -98,7 +105,7 @@ fun ProfileSurveysSubView(
                     Icon(
                         imageVector = if (hasValidRa) Icons.Outlined.VerifiedUser else Icons.Outlined.Badge,
                         contentDescription = null,
-                        tint = if (hasValidRa) StatusAttendingGreen else MaterialTheme.colorScheme.primary,
+                        tint = if (hasValidRa) safeGreen else accentText,
                         modifier = Modifier.size(22.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -296,6 +303,10 @@ private fun SurveyListItemCard(
     minTouch: androidx.compose.ui.unit.Dp,
     onOpen: () -> Unit
 ) {
+    val isDark = LocalCampusThemeController.current.isDark
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val accentText = campusAccentTextColor()
+    val safeGreen = accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
     CampusSurfaceCard(
         onClick = onOpen,
         contentPadding = PaddingValues(CampusSpacing.Lg)
@@ -314,15 +325,20 @@ private fun SurveyListItemCard(
                     survey.isClosed -> "Encerrada"
                     else -> "Aberta"
                 }
-                val badgeColor = when {
+                val badgeContainerColor = when {
                     survey.hasVoted -> StatusAttendingGreen
                     survey.isClosed -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.primary
                 }
+                val badgeContentColor = when {
+                    survey.hasVoted -> safeGreen
+                    survey.isClosed -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> accentText
+                }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = badgeColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.3f))
+                    color = badgeContainerColor.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, badgeContentColor.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -332,14 +348,14 @@ private fun SurveyListItemCard(
                         Icon(
                             imageVector = if (survey.hasVoted) Icons.Outlined.CheckCircle else Icons.Outlined.Poll,
                             contentDescription = null,
-                            tint = badgeColor,
+                            tint = badgeContentColor,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = badgeColor
+                            color = badgeContentColor
                         )
                     }
                 }

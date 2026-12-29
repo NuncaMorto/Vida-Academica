@@ -535,7 +535,8 @@ internal fun InMemoryCampusRepository.loadPersistedStateOrFallbackLocked(
         val hasValidData = schemaVersion >= 1 ||
             root.has("courses") ||
             root.has("studentProfile") ||
-            root.has("transcriptEntries")
+            root.has("transcriptEntries") ||
+            root.has("dynamicGridCompletedByMatrix")
         if (!hasValidData) {
             sawInvalidOrCorruptFormat = true
             continue

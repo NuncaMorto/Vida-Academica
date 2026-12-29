@@ -558,18 +558,19 @@ public extension CampusStore {
     // MARK: - Friend Schedules (.ufopgrade / QR UFOPG1)
 
     @discardableResult
-    public func importFriendSchedule(from preview: IncomingGradePreview) -> FriendSchedule {
-        let bundle = try? UfopGradeCodec.parseScheduleBundle(preview.rawJsonPayload)
+    public func tryImportFriendSchedule(from preview: IncomingGradePreview) throws -> FriendSchedule {
+        let bundle = try UfopGradeCodec.parseScheduleBundle(preview.rawJsonPayload)
 
-        let friendCourses: [FriendCourseEntry] = (bundle?.courses ?? []).map { c in
-            FriendCourseEntry(
+        let friendCourses: [FriendCourseEntry] = bundle.courses.map { c in
+            let cleanDept = c.departmentId.trimmingCharacters(in: .whitespacesAndNewlines)
+            return FriendCourseEntry(
                 courseId: c.courseId,
                 code: c.code,
                 name: c.name,
-                departmentId: c.departmentId
+                departmentId: cleanDept.isEmpty ? "decom" : cleanDept
             )
         }
-        let friendSlots: [FriendSlotEntry] = (bundle?.slots ?? []).map { s in
+        let friendSlots: [FriendSlotEntry] = bundle.slots.map { s in
             FriendSlotEntry(
                 slotId: s.slotId,
                 courseId: s.courseId,
@@ -580,23 +581,65 @@ public extension CampusStore {
             )
         }
 
-        let resolvedName = preview.friendName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (bundle?.friendName ?? "Colega UFOP")
-            : preview.friendName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedCourse = preview.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedSemester = preview.semester.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "2026.2"
-            : preview.semester.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedAvatar = preview.avatarBase64 ?? bundle?.avatarBase64
+        guard !friendCourses.isEmpty || !friendSlots.isEmpty else {
+            throw UfopGradeCodecError.missingCoursesAndSlots
+        }
 
-        friendSchedules.removeAll { existing in
+        let previewTrimmedName = preview.friendName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleTrimmedName = bundle.friendName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = !previewTrimmedName.isEmpty
+            ? previewTrimmedName
+            : (!bundleTrimmedName.isEmpty ? bundleTrimmedName : "Colega UFOP")
+        let resolvedCourse = preview.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? bundle.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
+            : preview.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previewSemester = preview.semester.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleSemester = bundle.semester.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedSemester = !previewSemester.isEmpty
+            ? previewSemester
+            : (!bundleSemester.isEmpty ? bundleSemester : "2026.2")
+        let resolvedAvatar = preview.avatarBase64 ?? bundle.avatarBase64
+
+        // Reimportação idempotente da mesma grade (mesmo nome, semestre, disciplinas e horários)
+        if let identicalIndex = friendSchedules.firstIndex(where: { existing in
             existing.friendName.localizedCaseInsensitiveCompare(resolvedName) == .orderedSame
                 && existing.semester == resolvedSemester
+                && existing.courses == friendCourses
+                && existing.slots == friendSlots
+        }) {
+            let existing = friendSchedules[identicalIndex]
+            let updated = FriendSchedule(
+                id: existing.id,
+                friendName: resolvedName,
+                courseName: resolvedCourse,
+                semester: resolvedSemester,
+                avatarBase64: resolvedAvatar ?? existing.avatarBase64,
+                courses: friendCourses,
+                slots: friendSlots
+            )
+            friendSchedules[identicalIndex] = updated
+            persistEncryptedState()
+            return updated
+        }
+
+        // Desambigua nomes duplicados no mesmo semestre sem sobrescrever outra pessoa
+        var disambiguatedName = resolvedName
+        let sameSemesterSchedules = friendSchedules.filter { $0.semester == resolvedSemester }
+        if sameSemesterSchedules.contains(where: {
+            $0.friendName.localizedCaseInsensitiveCompare(disambiguatedName) == .orderedSame
+        }) {
+            var suffix = 2
+            while sameSemesterSchedules.contains(where: {
+                $0.friendName.localizedCaseInsensitiveCompare("\(resolvedName) (\(suffix))") == .orderedSame
+            }) {
+                suffix += 1
+            }
+            disambiguatedName = "\(resolvedName) (\(suffix))"
         }
 
         let created = FriendSchedule(
             id: "friend-\(UUID().uuidString.prefix(8).lowercased())",
-            friendName: resolvedName,
+            friendName: disambiguatedName,
             courseName: resolvedCourse,
             semester: resolvedSemester,
             avatarBase64: resolvedAvatar,
@@ -609,12 +652,29 @@ public extension CampusStore {
     }
 
     @discardableResult
+    public func importFriendSchedule(from preview: IncomingGradePreview) -> FriendSchedule {
+        if let saved = try? tryImportFriendSchedule(from: preview) {
+            return saved
+        }
+        // Recusa payload inválido sem persistir FriendSchedule vazio em friendSchedules
+        return FriendSchedule(
+            id: "",
+            friendName: preview.friendName,
+            courseName: preview.courseName,
+            semester: preview.semester,
+            avatarBase64: preview.avatarBase64,
+            courses: [],
+            slots: []
+        )
+    }
+
+    @discardableResult
     public func importFriendScheduleJson(
         _ rawText: String,
         sourceLabel: String = "Arquivo .ufopgrade"
     ) throws -> FriendSchedule {
         let preview = try UfopGradeCodec.parseAndValidatePreview(rawText, sourceLabel: sourceLabel)
-        return importFriendSchedule(from: preview)
+        return try tryImportFriendSchedule(from: preview)
     }
 
     public func removeFriendSchedule(id: String) {
@@ -643,7 +703,8 @@ public extension CampusStore {
                 }
                 return slot.courseId
             }()
-            let colorKey = Self.departmentColorKey(for: matchedCourse?.departmentId ?? "math")
+            let rawDeptId = matchedCourse?.departmentId.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let colorKey = Self.departmentColorKey(for: rawDeptId.isEmpty ? "decom" : rawDeptId)
             let room = slot.shortLocation.trimmingCharacters(in: .whitespacesAndNewlines)
             return TimetableSlotCell(
                 id: slot.slotId,
@@ -661,7 +722,9 @@ public extension CampusStore {
             weekdays.append("DOM")
         }
 
-        let baseTimeRanges = ["08:00–09:40", "10:00–11:40", "14:00–15:00"]
+        let baseTimeRanges: [String] = timetableFullDayGrid
+            ? Self.officialUfopFullDayTimeRanges
+            : ["08:00–09:40", "10:00–11:40", "14:00–15:00"]
         let slotTimeRanges = Set(cells.map(\.timeRange))
         let mergedTimeRanges = Array(Set(baseTimeRanges).union(slotTimeRanges)).sorted { lhs, rhs in
             Self.minutesFromTimeRangeStart(lhs) < Self.minutesFromTimeRangeStart(rhs)

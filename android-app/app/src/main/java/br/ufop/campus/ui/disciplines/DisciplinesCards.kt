@@ -286,12 +286,10 @@ internal fun DisciplineGridCard(
     card: DisciplineSummaryCard,
     slots: List<CourseScheduleSlotItem>,
     isDark: Boolean,
+    showColorAccentBar: Boolean = false,
     onClick: () -> Unit
 ) {
     val state = rememberDisciplineCardDisplayState(card = card, slots = slots, isDark = isDark)
-    val slackLabel = remember(card.currentAbsences, card.maxAbsences) {
-        formatAbsenceSlackLabel(card.currentAbsences, card.maxAbsences)
-    }
     val cardContainerColor = when (state.riskLevel) {
         2 -> StatusAbsentRed.copy(alpha = if (isDark) 0.14f else 0.08f)
         1 -> StatusCancelledAmber.copy(alpha = if (isDark) 0.14f else 0.08f)
@@ -315,20 +313,22 @@ internal fun DisciplineGridCard(
         Row(
             modifier = Modifier.fillMaxSize()
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 14.dp)
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                    .background(state.accentColor)
-            )
+            if (showColorAccentBar) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 14.dp)
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(state.accentColor)
+                )
+            }
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                    .padding(horizontal = if (showColorAccentBar) 10.dp else 12.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -407,15 +407,6 @@ internal fun DisciplineGridCard(
                         }
                     }
 
-                    Text(
-                        text = slackLabel,
-                        style = MaterialTheme.typography.labelSmall.tabularNums(),
-                        color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (state.riskLevel > 0) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
                     Spacer(modifier = Modifier.height(6.dp))
 
                     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
@@ -452,12 +443,10 @@ internal fun DisciplineListCard(
     card: DisciplineSummaryCard,
     slots: List<CourseScheduleSlotItem>,
     isDark: Boolean,
+    showColorAccentBar: Boolean = false,
     onClick: () -> Unit
 ) {
     val state = rememberDisciplineCardDisplayState(card = card, slots = slots, isDark = isDark)
-    val slackLabel = remember(card.currentAbsences, card.maxAbsences) {
-        formatAbsenceSlackLabel(card.currentAbsences, card.maxAbsences)
-    }
     val cardContainerColor = when (state.riskLevel) {
         2 -> StatusAbsentRed.copy(alpha = if (isDark) 0.14f else 0.08f)
         1 -> StatusCancelledAmber.copy(alpha = if (isDark) 0.14f else 0.08f)
@@ -481,14 +470,16 @@ internal fun DisciplineListCard(
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 14.dp)
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                    .background(state.accentColor)
-            )
+            if (showColorAccentBar) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 14.dp)
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                        .background(state.accentColor)
+                )
+            }
 
             Column(
                 modifier = Modifier
@@ -577,13 +568,6 @@ internal fun DisciplineListCard(
                                 }
                             },
                             style = MaterialTheme.typography.titleMedium.tabularNums()
-                        )
-                        Text(
-                            text = slackLabel,
-                            style = MaterialTheme.typography.labelSmall.tabularNums(),
-                            color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (state.riskLevel > 0) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1
                         )
                         if (state.riskLevel >= 1) {
                             Spacer(modifier = Modifier.height(2.dp))

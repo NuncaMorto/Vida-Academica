@@ -14,7 +14,7 @@ public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Se
 
     public var subtitle: String {
         switch self {
-        case .settings: return "Tema, notificações, acessibilidade, segurança, campus e backup"
+        case .settings: return "Tema, notificações, acessibilidade, segurança, backup e campus"
         case .surveys: return "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
         case .feedback: return "Enviar sugestão, relatar problema ou abrir issue no GitHub"
         case .updates: return "Verificar novas versões no GitHub e histórico de melhorias"
@@ -37,9 +37,8 @@ public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Se
     case personalization = "Personalização e Tema"
     case notifications = "Notificações"
     case accessibility = "Acessibilidade"
-    case security = "Segurança e Privacidade"
+    case security = "Segurança, Privacidade & Backup"
     case campus = "Campus e Clima"
-    case backupStorage = "Backup e Armazenamento"
     case tourAndMaintenance = "Tour Guiado e Manutenção"
 
     public var id: String { rawValue }
@@ -49,9 +48,8 @@ public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Se
         case .personalization: return "Modo claro/escuro, 9 cores e estilo da Agenda"
         case .notifications: return "Lembretes de aulas, prazos e faltas (100% offline)"
         case .accessibility: return "Tamanho de texto, alto contraste e movimento"
-        case .security: return "Senha local, Face ID e criptografia AES-256-GCM"
+        case .security: return "Senha local, Face ID, criptografia AES-256-GCM e backup (.ufopbackup)"
         case .campus: return "Unidade padrão e previsão do tempo do campus"
-        case .backupStorage: return "Exportar ou restaurar arquivo criptografado (.ufopbackup)"
         case .tourAndMaintenance: return "Refazer tour guiado ou restaurar grade padrão"
         }
     }
@@ -63,7 +61,6 @@ public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Se
         case .accessibility: return "accessibility"
         case .security: return "lock.shield.fill"
         case .campus: return "mappin.and.ellipse"
-        case .backupStorage: return "externaldrive.badge.checkmark"
         case .tourAndMaintenance: return "map.fill"
         }
     }
@@ -216,14 +213,14 @@ public struct ProfileView: View {
                 if isRegular {
                     applyProfileTransition {
                         selectedDestination = .settings
-                        selectedSettingsSection = .backupStorage
+                        selectedSettingsSection = .security
                         backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
                     }
                 } else {
                     selectedDestination = .settings
-                    selectedSettingsSection = .backupStorage
+                    selectedSettingsSection = .security
                     backupFeedback = "Defina uma senha na seção Backup (.ufopbackup) e toque em Exportar antes de sair."
-                    activeProfileRoutes.wrappedValue = [.destination(.settings), .settingsSection(.backupStorage)]
+                    activeProfileRoutes.wrappedValue = [.destination(.settings), .settingsSection(.security)]
                 }
             }
             Button("Sair sem backup", role: .destructive) {
@@ -745,14 +742,22 @@ public struct ProfileView: View {
         case .accessibility:
             AccessibilityControlsSection(appearance: appearance)
         case .security:
-            ProfileSecuritySectionView(
+            ProfileSecurityAndBackupSectionView(
+                store: store,
                 lockManager: lockManager,
                 primaryAccent: primaryAccent,
+                onPrimaryAccent: onPrimaryAccent,
                 highContrast: hc,
                 minTouch: minTouch,
                 newPinPassword: $newPinPassword,
                 disablePinPassword: $disablePinPassword,
-                lockFeedback: $lockFeedback
+                lockFeedback: $lockFeedback,
+                backupPassword: $backupPassword,
+                backupDocument: $backupDocument,
+                showBackupExporter: $showBackupExporter,
+                showBackupImporter: $showBackupImporter,
+                backupFeedback: $backupFeedback,
+                backupError: $backupError
             )
         case .campus:
             ProfileCampusSelectorCard(
@@ -762,20 +767,6 @@ public struct ProfileView: View {
                 onPrimaryAccent: onPrimaryAccent,
                 highContrast: hc,
                 minTouch: minTouch
-            )
-        case .backupStorage:
-            ProfileBackupSectionView(
-                store: store,
-                primaryAccent: primaryAccent,
-                onPrimaryAccent: onPrimaryAccent,
-                highContrast: hc,
-                minTouch: minTouch,
-                backupPassword: $backupPassword,
-                backupDocument: $backupDocument,
-                showBackupExporter: $showBackupExporter,
-                showBackupImporter: $showBackupImporter,
-                backupFeedback: $backupFeedback,
-                backupError: $backupError
             )
         case .tourAndMaintenance:
             ProfileTourAndMaintenanceSectionView(

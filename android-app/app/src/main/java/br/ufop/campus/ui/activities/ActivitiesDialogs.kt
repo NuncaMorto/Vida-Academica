@@ -34,9 +34,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -53,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,7 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -102,7 +109,12 @@ internal fun formatSyllabusImportBanner(courseName: String, report: SyllabusImpo
     val hasWarning = !report.warningMessage.isNullOrBlank() || missingDetails.isNotEmpty()
     val parts = buildList {
         if (report.importedCount > 0) {
-            add("${report.importedCount} avaliação(ões) importada(s) do Plano de Ensino de $courseName.")
+            val countLabel = if (report.importedCount == 1) {
+                "1 avaliação importada"
+            } else {
+                "${report.importedCount} avaliações importadas"
+            }
+            add("$countLabel do Plano de Ensino de $courseName.")
         } else {
             add("Plano de Ensino de $courseName analisado (nenhuma nova data pendente).")
         }
@@ -287,67 +299,121 @@ internal fun CreateAssessmentBottomSheet(
                 fontWeight = FontWeight.SemiBold
             )
 
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val maxChipWidth = if (disciplines.size == 1) maxWidth else (maxWidth * 0.88f)
-                Row(
+            val density = LocalDensity.current
+            var courseMenuExpanded by remember { mutableStateOf(false) }
+            var courseAnchorWidthPx by remember { mutableIntStateOf(0) }
+            val selectedCourse = remember(disciplines, selectedCourseId) {
+                disciplines.find { it.courseId == selectedCourseId } ?: disciplines.first()
+            }
+            val selectedCourseColor = parseHexColor(selectedCourse.colorHex)
+            val selectedCourseLabel = remember(selectedCourse.name, selectedCourse.code) {
+                val stripped = stripLeadingCourseCodePrefix(selectedCourse.name, selectedCourse.code)
+                if (selectedCourse.code.isNotBlank()) "${selectedCourse.code} · $stripped" else stripped
+            }
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    onClick = { courseMenuExpanded = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .defaultMinSize(minHeight = minTouchTarget)
+                        .onGloballyPositioned { coords ->
+                            courseAnchorWidthPx = coords.size.width
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = campusCardBorder(if (a11y.highContrastMode) 1.5.dp else 1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(selectedCourseColor)
+                        )
+                        Text(
+                            text = selectedCourseLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Selecionar disciplina",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = courseMenuExpanded,
+                    onDismissRequest = { courseMenuExpanded = false },
+                    modifier = (if (courseAnchorWidthPx > 0) {
+                        Modifier.width(with(density) { courseAnchorWidthPx.toDp() })
+                    } else {
+                        Modifier
+                    }).heightIn(max = 320.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     disciplines.forEach { course ->
                         val isSelected = course.courseId == selectedCourseId
                         val courseColor = parseHexColor(course.colorHex)
                         val accessibleCourseColor = accessibleTextColor(courseColor, isDark)
-                        Surface(
-                            modifier = Modifier
-                                .widthIn(max = maxChipWidth)
-                                .defaultMinSize(minHeight = if (a11y.largeTouchTargets) minTouchTarget else 40.dp)
-                                .clip(RoundedCornerShape(CampusPillRadius))
-                                .clickable(role = Role.RadioButton) {
-                                    selectedCourseId = course.courseId
-                                    syllabusFeedbackMessage = null
-                                },
-                            shape = RoundedCornerShape(CampusPillRadius),
-                            color = if (isSelected) {
-                                courseColor.copy(alpha = if (isDark) 0.24f else 0.16f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            border = if (isSelected || a11y.highContrastMode) {
-                                BorderStroke(
-                                    width = if (a11y.highContrastMode) 1.5.dp else 1.dp,
-                                    color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.outline
+                        val cleanCourseLabel = remember(course.name, course.code) {
+                            val stripped = stripLeadingCourseCodePrefix(course.name, course.code)
+                            if (course.code.isNotBlank()) "${course.code} · $stripped" else stripped
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = cleanCourseLabel,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) {
+                                        accessibleCourseColor
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            } else {
-                                null
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            },
+                            leadingIcon = {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(10.dp)
                                         .clip(CircleShape)
                                         .background(courseColor)
                                 )
-                                val cleanChipName = remember(course.name, course.code) {
-                                    val stripped = stripLeadingCourseCodePrefix(course.name, course.code)
-                                    if (course.code.isNotBlank()) "${course.code} · $stripped" else stripped
+                            },
+                            trailingIcon = if (isSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = accessibleCourseColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
-                                Text(
-                                    text = cleanChipName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) accessibleCourseColor else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = if (disciplines.size == 1) 2 else 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                selectedCourseId = course.courseId
+                                syllabusFeedbackMessage = null
+                                courseMenuExpanded = false
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -414,16 +480,11 @@ internal fun CreateAssessmentBottomSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            val useStackedActions = LocalConfiguration.current.fontScale >= 1.25f
+            val cancelButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = minTouchTarget),
+                    modifier = buttonModifier.defaultMinSize(minHeight = minTouchTarget),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -437,6 +498,8 @@ internal fun CreateAssessmentBottomSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            val saveButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                 Button(
                     onClick = {
                         val cleanTitle = title.trim()
@@ -451,9 +514,7 @@ internal fun CreateAssessmentBottomSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = minTouchTarget),
+                    modifier = buttonModifier.defaultMinSize(minHeight = minTouchTarget),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(18.dp)
                 ) {
@@ -464,11 +525,31 @@ internal fun CreateAssessmentBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Salvar avaliação",
+                        text = "Salvar",
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            if (useStackedActions) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    cancelButton(Modifier)
+                    saveButton(Modifier)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    cancelButton(Modifier.weight(1f))
+                    saveButton(Modifier.weight(1.35f))
                 }
             }
         }
@@ -508,21 +589,15 @@ private fun SyllabusPdfImportCard(
                     tint = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark),
                     modifier = Modifier.size(20.dp)
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Importar Plano de Ensino (PDF)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Identificação automática entre suas disciplinas de $semester",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = "Importar Plano de Ensino",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 FilledTonalButton(
                     onClick = onPickPdfClick,
                     enabled = !isImportingSyllabus,

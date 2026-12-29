@@ -249,30 +249,14 @@ internal struct ActivitiesFilterSheetView: View {
     }
 
     var body: some View {
+        let hc = appearance?.accessibility.highContrastMode ?? false
         CampusSheetScaffold(
             title: "Filtros de atividades",
-            subtitle: "Refine por tipo, status e disciplina",
+            subtitle: nil,
             onClose: onClose
         ) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: CampusSpacing.xl) {
-                    if activeCount > 0 {
-                        HStack {
-                            Spacer()
-                            Button {
-                                selectedTypes.removeAll()
-                                onlyCompleted = false
-                                selectedDisciplineFilter = "Todas as disciplinas"
-                            } label: {
-                                Text("Limpar filtros")
-                                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                                    .foregroundStyle(activePalette.highlight(for: colorScheme))
-                            }
-                            .buttonStyle(.plain)
-                            .minimumTouchTarget(minTouch)
-                        }
-                    }
-
                     VStack(alignment: .leading, spacing: CampusSpacing.sm) {
                         Text("Tipo de atividade")
                             .font(CampusTypography.labelLarge(boldBoost: boldBoost))
@@ -314,33 +298,74 @@ internal struct ActivitiesFilterSheetView: View {
                                 .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme))
 
-                            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                            Menu {
                                 ForEach(availableDisciplineNames, id: \.self) { name in
-                                    CampusFilterChip(
-                                        title: name,
-                                        isSelected: selectedDisciplineFilter == name
-                                    ) {
+                                    Button {
                                         selectedDisciplineFilter = name
+                                    } label: {
+                                        if selectedDisciplineFilter == name {
+                                            Label(name, systemImage: "checkmark")
+                                        } else {
+                                            Text(name)
+                                        }
                                     }
                                 }
+                            } label: {
+                                HStack(spacing: CampusSpacing.sm) {
+                                    Image(systemName: "books.vertical")
+                                        .font(CampusTheme.iconFont(size: 14, weight: .semibold))
+                                        .foregroundStyle(activePalette.primary(for: colorScheme))
+                                    Text(selectedDisciplineFilter)
+                                        .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                        .lineLimit(1)
+                                    Spacer(minLength: CampusSpacing.sm)
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                }
+                                .padding(.horizontal, CampusSpacing.md)
+                                .padding(.vertical, CampusSpacing.sm + 4)
+                                .liquidGlassCard(cornerRadius: CampusRadius.control, highContrast: hc)
                             }
+                            .minimumTouchTarget(minTouch)
+                            .accessibilityLabel("Selecionar disciplina: \(selectedDisciplineFilter)")
                         }
                     }
                 }
                 .padding(CampusSpacing.lg)
             }
         } footer: {
-            Button(action: onClose) {
-                Text("Concluir")
-                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                    .foregroundStyle(activePalette.onPrimary(for: colorScheme))
-                    .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
-                    .background(
-                        RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
-                            .fill(activePalette.primary(for: colorScheme))
-                    )
+            HStack(spacing: CampusSpacing.md) {
+                Spacer()
+
+                if activeCount > 0 {
+                    Button {
+                        selectedTypes.removeAll()
+                        onlyCompleted = false
+                        selectedDisciplineFilter = "Todas as disciplinas"
+                    } label: {
+                        Text("Limpar")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(activePalette.highlight(for: colorScheme))
+                            .padding(.horizontal, CampusSpacing.md)
+                            .minimumTouchTarget(minTouch)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                LiquidGlassPrimaryButton(
+                    tint: activePalette.primary(for: colorScheme),
+                    foreground: activePalette.onPrimary(for: colorScheme),
+                    minHeight: max(46, minTouch)
+                ) {
+                    onClose()
+                } label: {
+                    Text("Concluir")
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .padding(.horizontal, CampusSpacing.xl)
+                }
             }
-            .buttonStyle(.plain)
         }
     }
 }

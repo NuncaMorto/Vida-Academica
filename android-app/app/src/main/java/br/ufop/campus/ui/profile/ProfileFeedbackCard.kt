@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,13 +78,13 @@ import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FeedbackSupportCard(
     campusLabel: String,
@@ -103,6 +102,7 @@ internal fun FeedbackSupportCard(
     var message by rememberSaveable { mutableStateOf("") }
     var includeAppVersion by rememberSaveable { mutableStateOf(true) }
     var showOptionalAttachments by rememberSaveable { mutableStateOf(false) }
+    var hasUserToggledAttachments by rememberSaveable { mutableStateOf(false) }
     val screenshots = remember { mutableStateListOf<Uri>() }
     var isSendingFeedback by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -124,6 +124,9 @@ internal fun FeedbackSupportCard(
         pendingFeedbackCount = pendingCount
         recentDiagnosticCount = diagCount
         recentDiagnosticPreview = diagPreview
+        if (diagCount > 0 && !hasUserToggledAttachments) {
+            showOptionalAttachments = true
+        }
     }
 
     val screenshotPickerLauncher = rememberLauncherForActivityResult(
@@ -240,16 +243,26 @@ internal fun FeedbackSupportCard(
                 // Anexos opcionais discretos e colapsáveis (prints, nome, log técnico)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 val attachmentsSummary = buildList {
-                    if (screenshots.isNotEmpty()) add("${screenshots.size} print(s)")
-                    if (includeDiagnosticLog) add("log técnico")
+                    if (screenshots.isNotEmpty()) {
+                        add(if (screenshots.size == 1) "1 print" else "${screenshots.size} prints")
+                    }
+                    if (includeDiagnosticLog) {
+                        add("log técnico")
+                    } else if (recentDiagnosticCount > 0) {
+                        add(if (recentDiagnosticCount == 1) "1 erro recente" else "$recentDiagnosticCount erros recentes")
+                    }
                     if (senderName.isNotBlank()) add("nome")
                 }.joinToString(" · ")
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = minTouchTarget)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { showOptionalAttachments = !showOptionalAttachments }
+                        .clickable {
+                            hasUserToggledAttachments = true
+                            showOptionalAttachments = !showOptionalAttachments
+                        }
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -363,7 +376,11 @@ internal fun FeedbackSupportCard(
                                             )
                                             Text(
                                                 text = if (recentDiagnosticCount > 0) {
-                                                    "$recentDiagnosticCount erro(s) recente(s), sem dados pessoais."
+                                                    if (recentDiagnosticCount == 1) {
+                                                        "1 erro recente, sem dados pessoais."
+                                                    } else {
+                                                        "$recentDiagnosticCount erros recentes, sem dados pessoais."
+                                                    }
                                                 } else {
                                                     "Apenas modelo, versão e eventos genéricos."
                                                 },
@@ -442,20 +459,16 @@ internal fun FeedbackSupportCard(
                 statusMessage = null
                 val picked = screenshots.toList()
                 val attachLog = includeDiagnosticLog && recentDiagnosticPreview != null
-                val effectiveCampusLabel = if (includeAppVersion) {
-                    campusLabel
-                } else {
-                    "$campusLabel · versão omitida pelo usuário"
-                }
                 scope.launch {
                     val result = sendFeedback(
                         context = context,
                         category = selectedCategory,
                         message = message,
                         senderName = senderName,
-                        campusLabel = effectiveCampusLabel,
+                        campusLabel = campusLabel,
                         screenshotUris = picked,
-                        includeRecentDiagnosticLog = attachLog
+                        includeRecentDiagnosticLog = attachLog,
+                        includeAppVersion = includeAppVersion
                     )
                     isSendingFeedback = false
                     statusIsError = result.isError
@@ -582,7 +595,7 @@ private fun FeedbackChannelRow(
         Icon(
             imageVector = if (selected && !isActionLink) Icons.Rounded.Check else Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = if (selected && !isActionLink) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (selected && !isActionLink) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
         )
     }

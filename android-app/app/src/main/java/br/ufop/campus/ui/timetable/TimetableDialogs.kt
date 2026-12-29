@@ -37,9 +37,10 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,9 +64,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -97,8 +100,6 @@ internal fun ShareGradeDialog(
     courseTitle: String = "",
     coursesCount: Int = 0,
     weeklySlotsCount: Int = 0,
-    friendSchedules: List<FriendScheduleInfo> = emptyList(),
-    activeFriendId: String? = null,
     pendingExportJson: String,
     pendingSuggestedFilename: String,
     minTouchTarget: Dp,
@@ -108,8 +109,7 @@ internal fun ShareGradeDialog(
     onOpenMyQrCode: () -> Unit = {},
     onOpenQrScanner: () -> Unit = {},
     onImportFile: () -> Unit = {},
-    onOpenImportTextDialog: () -> Unit = {},
-    onSelectFriend: (String?) -> Unit = {}
+    onOpenImportTextDialog: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -126,7 +126,8 @@ internal fun ShareGradeDialog(
         1 -> "1 aula semanal"
         else -> "$weeklySlotsCount aulas semanais"
     }
-    val ctaHeight = maxOf(52.dp, minTouchTarget)
+    val tileMinHeight = maxOf(76.dp, minTouchTarget)
+    val accentTint = campusAccentTextColor()
 
     ModalBottomSheet(
         onDismissRequest = { if (!isExportingGrade) onDismiss() },
@@ -207,165 +208,14 @@ internal fun ShareGradeDialog(
                 }
             }
 
+            // Bloco 1: Enviar minha grade (3 tiles tonais vinho suaves iguais)
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = {
-                        if (isExportingGrade) return@Button
-                        coroutineScope.launch {
-                            isExportingGrade = true
-                            val payload = pendingExportJson.ifBlank {
-                                repository.exportMyGradeBundleJson(effectiveSemester)
-                            }
-                            val shareUriResult = runCatching {
-                                withContext(Dispatchers.IO) {
-                                    GradeExportStorage.createShareableFileUri(
-                                        context = context,
-                                        filename = pendingSuggestedFilename,
-                                        jsonPayload = payload
-                                    )
-                                }
-                            }
-                            isExportingGrade = false
-                            shareUriResult.onSuccess { shareUri ->
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/octet-stream"
-                                    putExtra(Intent.EXTRA_SUBJECT, pendingSuggestedFilename)
-                                    putExtra(Intent.EXTRA_STREAM, shareUri)
-                                    clipData = ClipData.newRawUri(pendingSuggestedFilename, shareUri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                val chooser = Intent.createChooser(
-                                    sendIntent,
-                                    "Enviar arquivo da grade"
-                                ).apply {
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                runCatching {
-                                    context.startActivity(chooser)
-                                }.onSuccess {
-                                    onDismiss()
-                                    onFeedback("Arquivo da grade pronto para envio!")
-                                }.onFailure { err ->
-                                    onDismiss()
-                                    onFeedback(
-                                        err.message
-                                            ?: "Não foi possível abrir o compartilhamento do arquivo."
-                                    )
-                                }
-                            }.onFailure { err ->
-                                onDismiss()
-                                onFeedback(
-                                    err.message
-                                        ?: "Erro ao preparar o arquivo da grade para envio."
-                                )
-                            }
-                        }
-                    },
-                    enabled = !isExportingGrade,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = ctaHeight),
-                    shape = CampusRadius.ControlShape
-                ) {
-                    if (isExportingGrade) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.IosShare,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Enviar arquivo da grade",
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                FilledTonalButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenMyQrCode()
-                    },
-                    enabled = !isExportingGrade,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = ctaHeight),
-                    shape = CampusRadius.ControlShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = campusAccentTextColor()
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.QrCode2,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Mostrar QR Code",
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                TextButton(
-                    onClick = {
-                        val payload = pendingExportJson.ifBlank {
-                            repository.exportMyGradeBundleJson(effectiveSemester)
-                        }
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        clipboard?.setPrimaryClip(
-                            ClipData.newPlainText("Código de backup da grade", payload)
-                        )
-                        onDismiss()
-                        onFeedback("Código de backup copiado para a área de transferência!")
-                    },
-                    enabled = !isExportingGrade,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = minTouchTarget),
-                    shape = CampusRadius.ControlShape,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Copiar código de backup",
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            // Acesso enxuto a importação (2 opções bem espaçadas, sem cortar texto nem listar colegas)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "IMPORTAR GRADE",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Enviar minha grade",
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -373,62 +223,235 @@ internal fun ShareGradeDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    ShareGradeActionTile(
+                        label = "QR Code",
+                        icon = Icons.Outlined.QrCode2,
+                        isTonal = true,
+                        isLoading = false,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onDismiss()
+                            onOpenMyQrCode()
+                        }
+                    )
+                    ShareGradeActionTile(
+                        label = "Arquivo",
+                        icon = Icons.Outlined.Share,
+                        isTonal = true,
+                        isLoading = isExportingGrade,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (isExportingGrade) return@ShareGradeActionTile
+                            coroutineScope.launch {
+                                isExportingGrade = true
+                                val payload = pendingExportJson.ifBlank {
+                                    repository.exportMyGradeBundleJson(effectiveSemester)
+                                }
+                                val shareUriResult = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        GradeExportStorage.createShareableFileUri(
+                                            context = context,
+                                            filename = pendingSuggestedFilename,
+                                            jsonPayload = payload
+                                        )
+                                    }
+                                }
+                                isExportingGrade = false
+                                shareUriResult.onSuccess { shareUri ->
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/octet-stream"
+                                        putExtra(Intent.EXTRA_SUBJECT, pendingSuggestedFilename)
+                                        putExtra(Intent.EXTRA_STREAM, shareUri)
+                                        clipData = ClipData.newRawUri(pendingSuggestedFilename, shareUri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    val chooser = Intent.createChooser(
+                                        sendIntent,
+                                        "Enviar arquivo da grade"
+                                    ).apply {
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching {
+                                        context.startActivity(chooser)
+                                    }.onSuccess {
+                                        onDismiss()
+                                        onFeedback("Arquivo da grade pronto para envio!")
+                                    }.onFailure { err ->
+                                        onDismiss()
+                                        onFeedback(
+                                            err.message
+                                                ?: "Não foi possível abrir o compartilhamento do arquivo."
+                                        )
+                                    }
+                                }.onFailure { err ->
+                                    onDismiss()
+                                    onFeedback(
+                                        err.message
+                                            ?: "Erro ao preparar o arquivo da grade para envio."
+                                    )
+                                }
+                            }
+                        }
+                    )
+                    ShareGradeActionTile(
+                        label = "Copiar",
+                        icon = Icons.Outlined.ContentCopy,
+                        isTonal = true,
+                        isLoading = false,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val payload = pendingExportJson.ifBlank {
+                                repository.exportMyGradeBundleJson(effectiveSemester)
+                            }
+                            val clipboard =
+                                context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText("Código de backup da grade", payload)
+                            )
+                            onDismiss()
+                            onFeedback("Código de backup copiado para a área de transferência!")
+                        }
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+
+            // Bloco 2: Importar de amigo (3 tiles outline limpos iguais)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Importar de amigo",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ShareGradeActionTile(
+                        label = "Ler QR",
+                        icon = Icons.Outlined.QrCodeScanner,
+                        isTonal = false,
+                        isLoading = false,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             onDismiss()
                             onOpenQrScanner()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = minTouchTarget),
-                        shape = CampusRadius.ControlShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.QrCodeScanner,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Ler QR Code",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    OutlinedButton(
+                        }
+                    )
+                    ShareGradeActionTile(
+                        label = "Arquivo",
+                        icon = Icons.Outlined.Folder,
+                        isTonal = false,
+                        isLoading = false,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             onDismiss()
                             onImportFile()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = minTouchTarget),
-                        shape = CampusRadius.ControlShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Importar arquivo",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                        }
+                    )
+                    ShareGradeActionTile(
+                        label = "Colar",
+                        icon = Icons.Outlined.ContentPaste,
+                        isTonal = false,
+                        isLoading = false,
+                        enabled = !isExportingGrade,
+                        accentTint = accentTint,
+                        minHeight = tileMinHeight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onDismiss()
+                            onOpenImportTextDialog()
+                        }
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ShareGradeActionTile(
+    label: String,
+    icon: ImageVector,
+    isTonal: Boolean,
+    isLoading: Boolean,
+    enabled: Boolean,
+    accentTint: Color,
+    minHeight: Dp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val containerColor = if (isTonal) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val borderColor = if (isTonal) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    val contentTint = if (isTonal) accentTint else MaterialTheme.colorScheme.onSurface
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = minHeight),
+        shape = CampusRadius.ControlShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = contentTint
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = contentTint,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -592,17 +615,17 @@ internal fun ImportFriendGradeDialog(
                     val looksLikeQrCode = trimmedPayload.startsWith(UfopGradeCodec.QR_PREFIX)
                     val recognizedFormat = looksLikeJson || looksLikeQrCode
                     val statusColor = if (recognizedFormat) {
-                        StatusAttendingGreen
+                        accessibleTextColor(StatusAttendingGreen, isDark)
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        campusAccentTextColor()
                     }
                     val statusText = when {
                         looksLikeQrCode ->
-                            "✓ Código QR UFOP detectado (${friendJsonInput.length} caracteres)"
+                            "Código QR UFOP detectado (${friendJsonInput.length} caracteres)"
                         looksLikeJson ->
-                            "✓ Conteúdo carregado (${friendJsonInput.length} caracteres · formato JSON detectado)"
+                            "Conteúdo carregado (${friendJsonInput.length} caracteres · formato JSON detectado)"
                         else ->
-                            "✓ Conteúdo carregado (${friendJsonInput.length} caracteres · confira se o JSON ou código QR está completo)"
+                            "Conteúdo carregado (${friendJsonInput.length} caracteres · confira se o JSON ou código QR está completo)"
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -610,13 +633,24 @@ internal fun ImportFriendGradeDialog(
                         color = statusColor.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
                     ) {
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = statusColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor
+                            )
+                        }
                     }
                 }
 

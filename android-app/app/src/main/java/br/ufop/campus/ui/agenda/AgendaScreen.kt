@@ -71,11 +71,13 @@ fun AgendaScreen(
     viewModel: AgendaViewModel = viewModel(factory = AgendaViewModel.provideFactory(repository))
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val mutationVersion by repository.mutationVersion.collectAsStateWithLifecycle()
     val themeController = LocalCampusThemeController.current
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
     val density = LocalDensity.current
     val dayOverview = uiState.dayOverview
+    val singlePaneListState = rememberLazyListState()
     var isAcademicEventsExpanded by rememberSaveable { mutableStateOf(false) }
     val academicEventsModel = remember(uiState.academicEvents, uiState.selectedIsoDate) {
         buildAcademicEventsDisplayModel(
@@ -427,7 +429,6 @@ fun AgendaScreen(
                 }
             }
         } else {
-            val singlePaneListState = rememberLazyListState()
             val showTopScrollScrim by remember {
                 derivedStateOf {
                     singlePaneListState.firstVisibleItemIndex > 0 ||
@@ -686,7 +687,7 @@ fun AgendaScreen(
 
         // Bottom Sheet: Check-in e edição rápida da aula
         uiState.activeCheckIn?.let { checkInDetail ->
-            val checkInCourseDetail = androidx.compose.runtime.remember(checkInDetail.courseId) {
+            val checkInCourseDetail = remember(checkInDetail.courseId, mutationVersion) {
                 checkInDetail.courseId.takeIf { it.isNotBlank() }?.let { cid ->
                     runCatching { repository.getDisciplineDetail(cid) }.getOrNull()
                 }
@@ -745,6 +746,8 @@ fun AgendaScreen(
                 campusLabel = uiState.activeCampus.city,
                 weatherTempC = uiState.activeCampus.weatherTempC,
                 editingCommitment = uiState.editingCommitment,
+                saveError = uiState.commitmentSaveError,
+                onClearSaveError = { viewModel.clearCommitmentSaveError() },
                 onDismiss = { viewModel.dismissAddCommitmentSheet() },
                 onSave = { title, description, commitmentDate, startTime, endTime, location ->
                     viewModel.saveCommitment(

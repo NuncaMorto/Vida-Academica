@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,11 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -36,19 +34,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.curriculum.UfopCourseOfficialLinks
 import br.ufop.campus.core.curriculum.UfopLegacyReference
+import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DepartmentMathBlue
@@ -95,6 +96,7 @@ internal fun CurriculumLegacyReferencesCard(
     var isExpanded by rememberSaveable(initiallyExpanded, references.firstOrNull()?.id) {
         mutableStateOf(initiallyExpanded)
     }
+    val headerInteractionSource = remember { MutableInteractionSource() }
     val containerColor = if (isLegacyAlertContext) {
         StatusCancelledAmber.copy(alpha = 0.08f)
     } else {
@@ -123,11 +125,18 @@ internal fun CurriculumLegacyReferencesCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minTouchTarget)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { isExpanded = !isExpanded }
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = if (isExpanded) "Expandido" else "Recolhido"
+                    }
+                    .clickable(
+                        interactionSource = headerInteractionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = if (isExpanded) "Recolher referências" else "Expandir referências"
+                    ) { isExpanded = !isExpanded }
                     .padding(horizontal = CampusSpacing.Xs, vertical = CampusSpacing.Xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -152,14 +161,10 @@ internal fun CurriculumLegacyReferencesCard(
                     )
                 }
 
-                Icon(
-                    imageVector = if (isExpanded) {
-                        Icons.Default.KeyboardArrowUp
-                    } else {
-                        Icons.Default.KeyboardArrowDown
-                    },
-                    contentDescription = if (isExpanded) "Recolher referências" else "Expandir referências",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                CampusAccordionChevronCapsule(
+                    expanded = isExpanded,
+                    interactionSource = headerInteractionSource,
+                    reduceMotion = reduceMotion
                 )
             }
 

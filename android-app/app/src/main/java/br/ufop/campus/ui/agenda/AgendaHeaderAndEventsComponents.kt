@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -153,10 +156,11 @@ internal fun WeatherPillBadge(
     modifier: Modifier = Modifier,
     campusCity: String? = null
 ) {
-    val label = if (!campusCity.isNullOrBlank()) {
+    val hasCity = !campusCity.isNullOrBlank()
+    val label = if (hasCity) {
         "$campusCity · $tempC °C"
     } else {
-        "☀ $tempC °C"
+        "$tempC °C"
     }
 
     Surface(
@@ -167,8 +171,17 @@ internal fun WeatherPillBadge(
     ) {
         Row(
             modifier = Modifier.padding(horizontal = CampusSpacing.Md, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            if (!hasCity) {
+                Icon(
+                    imageVector = Icons.Outlined.WbSunny,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.tabularNums(),
@@ -229,27 +242,14 @@ internal fun LazyListScope.academicEventsAccordionItems(
     reduceMotion: Boolean,
     largeTouchTargets: Boolean
 ) {
-    val outerCorner = br.ufop.campus.ui.theme.CampusCardRadius
-    val innerCorner = 8.dp
-    val headerShape = if (expanded) {
-        RoundedCornerShape(
-            topStart = outerCorner,
-            topEnd = outerCorner,
-            bottomStart = innerCorner,
-            bottomEnd = innerCorner
-        )
-    } else {
-        CampusRadius.CardShape
-    }
-
     item(
-        key = "${keyPrefix}_academic_events_header",
-        contentType = "academic_events_header"
+        key = "${keyPrefix}_academic_events_card",
+        contentType = "academic_events_card"
     ) {
         val headerInteractionSource = remember { MutableInteractionSource() }
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = headerShape,
+            shape = CampusRadius.CardShape,
             color = MaterialTheme.colorScheme.surface,
             border = campusCardBorder(),
             shadowElevation = campusCardElevation()
@@ -281,94 +281,35 @@ internal fun LazyListScope.academicEventsAccordionItems(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                    ) {
-                        Text(
-                            text = model.badgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
                     CampusAccordionChevronCapsule(
                         expanded = expanded,
                         interactionSource = headerInteractionSource,
                         reduceMotion = reduceMotion
                     )
                 }
-                if (expanded && model.rangeSummary != null) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                    )
-                    Text(
-                        text = model.rangeSummary,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
-            }
-        }
-    }
 
-    if (expanded) {
-        if (model.displayedEvents.isEmpty()) {
-            item(
-                key = "${keyPrefix}_academic_event_empty",
-                contentType = "academic_event_empty"
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(
-                        topStart = innerCorner,
-                        topEnd = innerCorner,
-                        bottomStart = outerCorner,
-                        bottomEnd = outerCorner
-                    ),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = campusCardBorder(),
-                    shadowElevation = campusCardElevation()
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = CampusMotion.expandFadeEnter(reduceMotion),
+                    exit = CampusMotion.shrinkFadeExit(reduceMotion)
                 ) {
-                    Text(
-                        text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico de referência aparecem aqui quando o calendário é atualizado.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(
-                items = model.displayedEvents,
-                key = { index, event -> "academic_event_${keyPrefix}_${event.id}_$index" },
-                contentType = { _, _ -> "academic_event_row" }
-            ) { index, event ->
-                val isLast = index == model.displayedEvents.lastIndex
-                val rowShape = if (isLast) {
-                    RoundedCornerShape(
-                        topStart = innerCorner,
-                        topEnd = innerCorner,
-                        bottomStart = outerCorner,
-                        bottomEnd = outerCorner
-                    )
-                } else {
-                    RoundedCornerShape(innerCorner)
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = rowShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = campusCardBorder(),
-                    shadowElevation = campusCardElevation()
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        AcademicEventRow(event = event, isDark = isDark)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (model.displayedEvents.isEmpty()) {
+                            Text(
+                                text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico de referência aparecem aqui quando o calendário é atualizado.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            model.displayedEvents.forEach { event ->
+                                AcademicEventRow(event = event, isDark = isDark)
+                            }
+                        }
                     }
                 }
             }
@@ -395,11 +336,6 @@ internal fun AcademicEventsAccordionCard(
         sortedEvents.filter { it.eventDate >= referenceIso }
     }
     val displayedEvents = upcomingEvents.ifEmpty { sortedEvents }
-    val badgeLabel = when (displayedEvents.size) {
-        0 -> "UFOP"
-        1 -> "1 evento"
-        else -> "${displayedEvents.size} eventos"
-    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -434,19 +370,6 @@ internal fun AcademicEventsAccordionCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                ) {
-                    Text(
-                        text = badgeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
                 CampusAccordionChevronCapsule(
                     expanded = expanded,
                     interactionSource = headerInteractionSource,
@@ -463,7 +386,7 @@ internal fun AcademicEventsAccordionCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (displayedEvents.isEmpty()) {
                         Text(
@@ -472,26 +395,12 @@ internal fun AcademicEventsAccordionCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        val rangeSummary = if (displayedEvents.size > 1) {
-                            val first = displayedEvents.first()
-                            val last = displayedEvents.last()
-                            val scopeLabel = if (upcomingEvents.isNotEmpty()) "Próximos marcos" else "Calendário do semestre"
-                            "$scopeLabel · ${first.dayNumber} ${first.monthShort} – ${last.dayNumber} ${last.monthShort}"
-                        } else {
-                            "Ordem cronológica do semestre"
-                        }
-                        Text(
-                            text = rangeSummary,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 300.dp)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             displayedEvents.forEach { event ->
                                 AcademicEventRow(event = event, isDark = isDark)
@@ -683,15 +592,15 @@ internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): Academic
                     1 -> "falta 1 dia"
                     else -> "faltam $days dias"
                 }
-                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase).\nSeus compromissos seguem ativos."
+                "As aulas de $nextLabel voltam em $nextDate ($daysPhrase). Seus compromissos seguem ativos."
             } else if (nextLabel != null && nextDate != null) {
-                "As aulas de $nextLabel voltam em $nextDate.\nSeus compromissos seguem ativos."
+                "As aulas de $nextLabel voltam em $nextDate. Seus compromissos seguem ativos."
             } else {
-                "Aulas regulares pausadas durante as férias.\nSeus compromissos seguem ativos."
+                "Aulas regulares pausadas durante as férias. Seus compromissos seguem ativos."
             }
             AcademicTermBannerCopy(
                 badge = "FÉRIAS",
-                title = "Semestre ${status.activeSemester} encerrado\nBoas férias!",
+                title = "Semestre ${status.activeSemester} encerrado. Boas férias!",
                 subtitle = subtitle,
                 actionLabel = if (nextLabel != null) "Ver grade de $nextLabel" else "Ver grade",
                 isActivitiesAction = false
@@ -773,6 +682,7 @@ internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): Academic
  * Card editorial contextual exibido na Agenda durante reta final de semestre, período de
  * exames especiais, feriados/recessos ou férias — oferecendo contagem regressiva e atalho discreto.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AcademicTermStatusCard(
     status: AcademicTermStatus,
@@ -810,18 +720,24 @@ internal fun AcademicTermStatusCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = badgeLabel,
                     style = MaterialTheme.typography.labelSmall.tabularNums(),
                     fontWeight = FontWeight.Bold,
-                    color = accentColor
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .padding(end = 8.dp)
                 )
                 Row(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -831,7 +747,7 @@ internal fun AcademicTermStatusCard(
                         fontWeight = FontWeight.SemiBold,
                         color = accentColor,
                         maxLines = 1,
-                        softWrap = false
+                        overflow = TextOverflow.Ellipsis
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

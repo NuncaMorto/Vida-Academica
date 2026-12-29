@@ -168,10 +168,10 @@ val DarkInversePrimaryBlue = Color(0xFF2557B8)
 val DarkOnPrimaryBlue = Color(0xFFFFFFFF)
 
 val DarkPrimaryOnyx = Color(0xFFE4E4E7)
-val DarkPrimaryContainerOnyx = Color(0xFF222227)
-val DarkOnPrimaryContainerOnyx = Color(0xFFF4F4F5)
+val DarkPrimaryContainerOnyx = Color(0xFF262522)
+val DarkOnPrimaryContainerOnyx = Color(0xFFECEAE4)
 val DarkInversePrimaryOnyx = Color(0xFF111114)
-val DarkOnPrimaryOnyx = Color(0xFF09090B)
+val DarkOnPrimaryOnyx = Color(0xFF111110)
 
 val DarkPrimaryPaper = Color(0xFFF5EFE8)
 val DarkPrimaryContainerPaper = Color(0xFF3A3430)

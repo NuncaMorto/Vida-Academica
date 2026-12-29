@@ -168,8 +168,6 @@ internal struct CampusBusScheduleSheetView: View {
 
             searchBar
 
-            categoryFilterStrip
-
             if isLoadingCatalog {
                 Spacer(minLength: CampusSpacing.xxl)
                 ProgressView("Carregando horários...")
@@ -283,7 +281,8 @@ internal struct CampusBusScheduleSheetView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: CampusSpacing.sm) {
+        let isFiltered = categoryFilter != .all
+        return HStack(spacing: CampusSpacing.sm) {
             Image(systemName: "magnifyingglass")
                 .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
@@ -307,23 +306,48 @@ internal struct CampusBusScheduleSheetView: View {
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Limpar busca de linhas")
             }
+
+            Menu {
+                ForEach(BusLineCategoryFilter.allCases) { filter in
+                    Button {
+                        categoryFilter = filter
+                    } label: {
+                        if categoryFilter == filter {
+                            Label(filter.title, systemImage: "checkmark")
+                        } else {
+                            Text(filter.title)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                    Text(isFiltered ? categoryFilter.title : "Filtrar")
+                        .font(CampusTheme.font(size: 11, weight: .bold, boldBoost: boldBoost))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(CampusTheme.iconFont(size: 9, weight: .bold))
+                }
+                .foregroundStyle(
+                    isFiltered
+                        ? activePalette.onPrimary(for: colorScheme)
+                        : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
+                )
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isFiltered ? accentColor : activePalette.surface2(for: colorScheme))
+                )
+                .contentShape(Capsule(style: .continuous))
+            }
+            .minimumTouchTarget(minTouch)
+            .accessibilityLabel("Filtrar linhas: \(categoryFilter.title)")
         }
-        .padding(.horizontal, CampusSpacing.md + 2)
+        .padding(.leading, CampusSpacing.md + 2)
+        .padding(.trailing, CampusSpacing.sm)
         .frame(minHeight: max(CampusLimits.minTouchTarget, minTouch))
         .liquidGlassCapsule(selected: false, accent: accentColor, interactive: false, highContrast: hc)
-    }
-
-    private var categoryFilterStrip: some View {
-        CampusFilterBar {
-            ForEach(BusLineCategoryFilter.allCases) { filter in
-                CampusFilterChip(
-                    title: filter.title,
-                    isSelected: categoryFilter == filter,
-                    accentColor: accentColor
-                ) {
-                    categoryFilter = filter
-                }
-            }
-        }
     }
 }

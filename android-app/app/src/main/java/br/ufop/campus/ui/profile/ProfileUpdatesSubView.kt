@@ -20,15 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.ui.theme.CampusCardRadius
@@ -46,7 +45,7 @@ internal fun ProfileUpdatesSubView(
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
     val greenCheckTint = accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
-    val appUpdateState by br.ufop.campus.core.update.AppUpdateManager.state.collectAsState()
+    val appUpdateState by br.ufop.campus.core.update.AppUpdateManager.state.collectAsStateWithLifecycle()
     val cleanVersionLabel = CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")
     val statusText = when (val st = appUpdateState) {
         is br.ufop.campus.core.update.AppUpdateUiState.Checking ->
@@ -67,8 +66,8 @@ internal fun ProfileUpdatesSubView(
             "Você já está usando a versão mais recente publicada no GitHub."
         is br.ufop.campus.core.update.AppUpdateUiState.Error ->
             st.message
-        else ->
-            "Você está com a versão mais recente verificada neste aparelho."
+        is br.ufop.campus.core.update.AppUpdateUiState.Idle ->
+            "Versão instalada: v$cleanVersionLabel. Toque abaixo para verificar online se há uma nova atualização."
     }
     val actionLabel = when (val st = appUpdateState) {
         is br.ufop.campus.core.update.AppUpdateUiState.Checking -> "Verificando atualizações..."
