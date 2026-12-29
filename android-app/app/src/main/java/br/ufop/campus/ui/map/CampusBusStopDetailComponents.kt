@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
@@ -44,7 +43,9 @@ import br.ufop.campus.ui.theme.DarkStatusAbsentRed
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
 
 @Composable
@@ -57,9 +58,10 @@ internal fun BusDirectionSelectorCard(
     val active = directions.getOrNull(activeIndex) ?: return
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = campusCardBorder()
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation(1.dp)
     ) {
         Column(
             modifier = Modifier
@@ -134,11 +136,16 @@ internal fun NextBusHighlightCard(
         formatCountdownPtBr(lookup.minutesUntil)
     }
 
+    val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = CampusRadius.CardShape,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.85f else 0.9f),
-        border = campusCardBorder()
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.78f else 0.88f),
+        border = if (highContrast) {
+            campusCardBorder(1.5.dp)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.35f else 0.22f))
+        }
     ) {
         Row(
             modifier = Modifier
@@ -154,12 +161,12 @@ internal fun NextBusHighlightCard(
                 Text(
                     text = "PRÓXIMO HORÁRIO",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                 )
                 Text(
                     text = stopName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -169,7 +176,7 @@ internal fun NextBusHighlightCard(
                     Text(
                         text = extraNote,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
                     )
                 }
             }
@@ -179,7 +186,7 @@ internal fun NextBusHighlightCard(
                     text = displayTime,
                     style = MaterialTheme.typography.headlineSmall.tabularNums(),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = campusAccentTextColor()
                 )
                 Surface(
                     shape = CircleShape,
@@ -211,31 +218,37 @@ internal fun BusDepartureGridCell(
 ) {
     val hasNote = !departure.note.isNullOrBlank()
     val hasDetail = hasNote || departure.inTransit
+    val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
+    val accentText = campusAccentTextColor()
     val transitColor = accessibleTextColor(
         baseColor = if (isDark) DarkStatusAbsentRed else StatusAbsentRed,
         isDarkSurface = isDark,
-        surfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+        surfaceColor = MaterialTheme.colorScheme.surface
     )
 
     val containerColor = when {
-        isNext -> MaterialTheme.colorScheme.primaryContainer
+        isNext -> MaterialTheme.colorScheme.primary
         departure.inTransit -> transitColor.copy(alpha = 0.14f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        hasNote -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surface
     }
     val textColor = when {
-        isNext -> MaterialTheme.colorScheme.onPrimaryContainer
+        isNext -> MaterialTheme.colorScheme.onPrimary
         departure.inTransit -> transitColor
+        hasNote -> accentText
         else -> MaterialTheme.colorScheme.onSurface
     }
     val border = when {
-        isNext -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        isNext && highContrast -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+        isNext -> null
         departure.inTransit -> BorderStroke(1.dp, transitColor.copy(alpha = 0.45f))
+        hasNote -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.48f else 0.35f))
         else -> campusCardBorder()
     }
 
     val cellModifier = modifier
         .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(12.dp))
+        .clip(CampusRadius.ControlShape)
         .let { base ->
             if (hasDetail) {
                 base.clickable(role = Role.Button, onClick = onClick)
@@ -254,7 +267,7 @@ internal fun BusDepartureGridCell(
 
     Surface(
         modifier = cellModifier.defaultMinSize(minHeight = 42.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = CampusRadius.ControlShape,
         color = containerColor,
         border = border
     ) {
@@ -265,7 +278,7 @@ internal fun BusDepartureGridCell(
             Text(
                 text = if (hasNote) "$displayTime*" else displayTime,
                 style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                fontWeight = if (isNext || departure.inTransit) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isNext || departure.inTransit || hasNote) FontWeight.Bold else FontWeight.Medium,
                 color = textColor,
                 maxLines = 1,
                 softWrap = false
@@ -284,13 +297,14 @@ internal fun BusNoticesAndLegendCard(
     val transitColor = accessibleTextColor(
         baseColor = if (isDark) DarkStatusAbsentRed else StatusAbsentRed,
         isDarkSurface = isDark,
-        surfaceColor = MaterialTheme.colorScheme.surfaceContainerLow
+        surfaceColor = MaterialTheme.colorScheme.surface
     )
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = campusCardBorder()
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation(1.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -342,10 +356,10 @@ internal fun BusCompactPill(
     val containerColor = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (isDark) 0.92f else 1f)
+        MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.94f else 1f)
     }
     val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        campusAccentTextColor()
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -353,7 +367,7 @@ internal fun BusCompactPill(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(CircleShape)
+            .clip(CampusRadius.ControlShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 role = Role.Button
@@ -364,12 +378,10 @@ internal fun BusCompactPill(
     ) {
         Surface(
             modifier = Modifier.heightIn(min = visualHeight),
-            shape = CircleShape,
+            shape = CampusRadius.ControlShape,
             color = containerColor,
-            border = if (isSelected && a11y.highContrastMode) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            } else if (isSelected) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            border = if (isSelected) {
+                BorderStroke(if (a11y.highContrastMode) 2.dp else 1.5.dp, MaterialTheme.colorScheme.primary)
             } else {
                 campusCardBorder()
             }

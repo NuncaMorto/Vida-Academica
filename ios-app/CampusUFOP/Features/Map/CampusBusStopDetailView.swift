@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Detalhe da Linha, Seletor de Sentido/Ponto e Próxima Saída
+// MARK: - Detalhe da Linha, Seletor de Sentido/Ponto e Próxima Saída (Rodada 3 · Opção A)
 
 internal struct CampusBusStopDetailView: View {
     let line: BusLine
@@ -15,6 +15,7 @@ internal struct CampusBusStopDetailView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.openURL) private var openURL
 
     private var activePalette: CampusAccentColor {
@@ -29,16 +30,42 @@ internal struct CampusBusStopDetailView: View {
         appearance?.accessibility.boldTextBoost ?? false
     }
 
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
     private var minTouch: CGFloat {
         appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
+    }
+
+    private var largeTouchTargets: Bool {
+        appearance?.accessibility.largeTouchTargets ?? false
     }
 
     private var accentColor: Color {
         activePalette.primary(for: colorScheme)
     }
 
+    private var highlightColor: Color {
+        activePalette.highlight(for: colorScheme)
+    }
+
     private var onPrimaryColor: Color {
         activePalette.onPrimary(for: colorScheme)
+    }
+
+    private var surface1Fill: Color {
+        CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: activePalette)
+    }
+
+    private var surface2Fill: Color {
+        hc
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface2(for: colorScheme)
+    }
+
+    private var subtleBorderColor: Color {
+        CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activePalette)
     }
 
     var body: some View {
@@ -51,13 +78,20 @@ internal struct CampusBusStopDetailView: View {
         let activeOffset = activeStop?.offsetMinutes ?? 0
 
         VStack(alignment: .leading, spacing: CampusSpacing.md) {
-            detailTopBar
+            detailHeader
 
             ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: CampusSpacing.md + 2) {
-                    detailLineHeader
-
-                    daySelectorRow
+                VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                    CampusSegmentedControl(
+                        items: BusDayType.allCases,
+                        selectedItem: selectedDayType,
+                        label: { $0.shortTitle },
+                        onSelect: { day in
+                            selectedDayType = day
+                            selectedDirectionIndex = 0
+                            selectedStopIndex = 0
+                        }
+                    )
 
                     if !daySchedule.available || activeDirection == nil {
                         dayUnavailableCard(
@@ -96,160 +130,125 @@ internal struct CampusBusStopDetailView: View {
             }
         }
         .padding(.horizontal, CampusSpacing.lg)
-        .padding(.top, CampusSpacing.lg)
+        .padding(.top, CampusSpacing.md)
     }
 
-    private var detailTopBar: some View {
-        HStack(spacing: CampusSpacing.sm) {
+    // MARK: - Cabeçalho (Voltar + Linha/Operadora + Título + Favorito/Fonte/Fechar)
+
+    private var detailHeader: some View {
+        let iconCircleSize: CGFloat = largeTouchTargets ? 44 : 38
+
+        return HStack(alignment: .center, spacing: CampusSpacing.sm) {
             Button(action: onBack) {
-                HStack(spacing: 5) {
-                    Image(systemName: "chevron.left")
-                        .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                    Text("Linhas")
-                        .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
-                }
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
-                .padding(.horizontal, CampusSpacing.md)
-                .padding(.vertical, CampusSpacing.sm)
-                .minimumTouchTarget(minTouch)
-                .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: hc)
+                Image(systemName: "arrow.left")
+                    .font(CampusTheme.iconFont(size: 15, weight: .medium))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                    .frame(width: iconCircleSize, height: iconCircleSize)
+                    .background(
+                        Circle()
+                            .fill(surface2Fill)
+                    )
+                    .overlay {
+                        if hc {
+                            Circle().strokeBorder(subtleBorderColor, lineWidth: 1.5)
+                        }
+                    }
+                    .frame(minWidth: minTouch, minHeight: minTouch)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
             .campusHoverLift()
             .accessibilityLabel("Voltar para a lista de linhas")
 
-            Spacer(minLength: CampusSpacing.xs)
-
-            if let sourceURL = URL(string: line.sourceUrl) {
-                Button {
-                    openURL(sourceURL)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "safari")
-                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                        Text("Fonte oficial")
-                            .font(CampusTheme.font(size: 12, weight: .semibold, boldBoost: boldBoost))
-                    }
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
-                    .padding(.horizontal, CampusSpacing.md)
-                    .padding(.vertical, CampusSpacing.sm)
-                    .minimumTouchTarget(minTouch)
-                    .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: hc)
-                }
-                .buttonStyle(.plain)
-                .campusHoverLift()
-                .accessibilityLabel("Abrir fonte oficial da linha \(line.code)")
-            }
-
-            Button(action: onToggleFavorite) {
-                Image(systemName: isFavorite ? "star.fill" : "star")
-                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
-                    .foregroundStyle(
-                        isFavorite
-                            ? CampusSemanticColors.warningAmber(for: colorScheme)
-                            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
-                    )
-                    .frame(width: 40, height: 40)
-                    .minimumTouchTarget(minTouch)
-                    .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: hc)
-            }
-            .buttonStyle(.plain)
-            .campusHoverLift()
-            .accessibilityLabel(isFavorite ? "Remover linha dos favoritos" : "Favoritar linha")
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
-                    .frame(width: 38, height: 38)
-                    .minimumTouchTarget(minTouch)
-                    .liquidGlassCapsule(selected: false, accent: accentColor, interactive: true, highContrast: hc)
-            }
-            .buttonStyle(.plain)
-            .campusHoverLift()
-            .accessibilityLabel("Fechar horários de ônibus")
-        }
-    }
-
-    private var detailLineHeader: some View {
-        HStack(alignment: .center, spacing: CampusSpacing.md) {
-            Text(line.code)
-                .font(CampusTheme.tabularFont(size: 18, weight: .bold, boldBoost: boldBoost))
-                .foregroundStyle(onPrimaryColor)
-                .frame(width: 48, height: 48)
-                .background(
-                    RoundedRectangle(cornerRadius: CampusRadius.control - 2, style: .continuous)
-                        .fill(accentColor)
-                )
-
-            VStack(alignment: .leading, spacing: CampusSpacing.xs) {
-                HStack(spacing: CampusSpacing.xs + 2) {
-                    Text(line.name)
-                        .font(CampusTheme.font(size: 18, weight: .bold, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if line.campusHighlight {
-                        CampusBusCampusBadge()
-                    }
-                }
-
-                Text(line.operatorName)
-                    .font(CampusTheme.font(size: 12.5, weight: .medium, boldBoost: boldBoost))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Linha \(line.code) · \(line.operatorName)")
+                    .font(CampusTypography.tabular(size: 11.5, weight: .medium, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .lineLimit(1)
+
+                Text(line.name)
+                    .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var daySelectorRow: some View {
-        HStack(spacing: CampusSpacing.sm) {
-            ForEach(BusDayType.allCases) { day in
-                let isSelected = selectedDayType == day
-                Button {
-                    selectedDayType = day
-                    selectedDirectionIndex = 0
-                    selectedStopIndex = 0
-                } label: {
-                    Text(day.shortTitle)
-                        .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
+            HStack(spacing: 0) {
+                Button(action: onToggleFavorite) {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                        .font(CampusTheme.iconFont(size: 16, weight: .regular))
                         .foregroundStyle(
-                            isSelected
-                                ? onPrimaryColor
-                                : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
+                            isFavorite
+                                ? CampusSemanticColors.warningAmber(for: colorScheme)
+                                : CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
                         )
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .minimumTouchTarget(minTouch)
-                        .liquidGlassCapsule(selected: isSelected, accent: accentColor, interactive: true, highContrast: hc)
+                        .frame(width: iconCircleSize, height: iconCircleSize)
+                        .frame(minWidth: minTouch, minHeight: minTouch)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .campusHoverLift()
-                .accessibilityLabel(day.fullTitle)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityLabel(isFavorite ? "Remover linha dos favoritos" : "Favoritar linha")
+
+                if let sourceURL = URL(string: line.sourceUrl) {
+                    Button {
+                        openURL(sourceURL)
+                    } label: {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(CampusTheme.iconFont(size: 16, weight: .regular))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .frame(width: iconCircleSize, height: iconCircleSize)
+                            .frame(minWidth: minTouch, minHeight: minTouch)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .campusHoverLift()
+                    .accessibilityLabel("Abrir fonte oficial da linha \(line.code)")
+                }
+
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 15, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .frame(width: iconCircleSize, height: iconCircleSize)
+                        .background(
+                            Circle()
+                                .fill(surface2Fill)
+                        )
+                        .overlay {
+                            if hc {
+                                Circle().strokeBorder(subtleBorderColor, lineWidth: 1.5)
+                            }
+                        }
+                        .frame(minWidth: minTouch, minHeight: minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                .campusHoverLift()
+                .accessibilityLabel("Fechar horários de ônibus")
             }
         }
     }
+
+    // MARK: - Sem Funcionamento no Dia
 
     private func dayUnavailableCard(notice: String) -> some View {
         CampusSurfaceCard(
-            cornerRadius: CampusRadius.control + 2,
-            tint: accentColor,
+            cornerRadius: CampusRadius.card,
             interactive: false,
-            padding: CampusSpacing.md + 2
+            padding: CampusSpacing.lg
         ) {
-            HStack(alignment: .top, spacing: CampusSpacing.md - 2) {
-                Image(systemName: "calendar.badge.exclamationmark")
-                    .font(CampusTheme.iconFont(size: 18, weight: .bold))
-                    .foregroundStyle(accentColor)
+            HStack(alignment: .top, spacing: CampusSpacing.md) {
+                CampusLeadingIcon(systemImage: "calendar.badge.exclamationmark", size: 19, tint: highlightColor)
 
                 VStack(alignment: .leading, spacing: CampusSpacing.xs) {
                     Text(selectedDayType.fullTitle)
-                        .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
                     Text(notice)
-                        .font(CampusTheme.font(size: 13, weight: .medium, boldBoost: boldBoost))
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -258,97 +257,134 @@ internal struct CampusBusStopDetailView: View {
         }
     }
 
+    // MARK: - Card SENTIDO (`20pt`) + Botão Inverter (`12pt`)
+
     private func directionSelectorCard(directions: [BusDirectionSchedule], activeIndex: Int) -> some View {
         let current = directions[activeIndex]
         return CampusSurfaceCard(
-            cornerRadius: CampusRadius.control + 2,
-            tint: accentColor,
+            cornerRadius: CampusRadius.card,
             interactive: false,
-            padding: CampusSpacing.md + 2
+            padding: CampusSpacing.lg
         ) {
-            VStack(alignment: .leading, spacing: CampusSpacing.md - 2) {
-                HStack(spacing: CampusSpacing.sm) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sentido")
-                            .font(CampusTheme.font(size: 11, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        Text(current.label)
-                            .font(CampusTheme.font(size: 15, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            HStack(alignment: .center, spacing: CampusSpacing.md) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("SENTIDO")
+                        .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                        .tracking(0.6)
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
-                    Spacer(minLength: 6)
-
-                    if directions.count > 1 {
-                        Button {
-                            selectedDirectionIndex = (activeIndex + 1) % directions.count
-                            selectedStopIndex = 0
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.left.arrow.right")
-                                    .font(CampusTheme.iconFont(size: 11.5, weight: .bold))
-                                Text("Inverter")
-                                    .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
-                            }
-                            .foregroundStyle(onPrimaryColor)
-                            .padding(.horizontal, CampusSpacing.md)
-                            .padding(.vertical, CampusSpacing.sm)
-                            .minimumTouchTarget(minTouch)
-                            .liquidGlassCapsule(selected: true, accent: accentColor, interactive: true, highContrast: hc)
-                        }
-                        .buttonStyle(.plain)
-                        .campusHoverLift()
-                        .accessibilityLabel("Inverter sentido da linha")
-                    }
+                    Text(current.label)
+                        .font(CampusTypography.titleSmall(boldBoost: boldBoost))
+                        .fontWeight(.bold)
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if directions.count > 1 {
-                    CampusFilterBar {
-                        ForEach(Array(directions.enumerated()), id: \.element.id) { index, dir in
-                            CampusFilterChip(
-                                title: dir.label,
-                                isSelected: index == activeIndex,
-                                accentColor: accentColor
-                            ) {
-                                selectedDirectionIndex = index
-                                selectedStopIndex = 0
-                            }
+                    Button {
+                        withAnimation(CampusMotion.fast(reduceMotion)) {
+                            selectedDirectionIndex = (activeIndex + 1) % directions.count
+                            selectedStopIndex = 0
                         }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.left.arrow.right")
+                                .font(CampusTheme.iconFont(size: 12, weight: .medium))
+                            Text("Inverter")
+                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                        }
+                        .foregroundStyle(highlightColor)
+                        .padding(.horizontal, CampusSpacing.md)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(surface1Fill)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(subtleBorderColor, lineWidth: hc ? 1.5 : 1)
+                        )
+                        .minimumTouchTarget(minTouch)
+                        .contentShape(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous))
                     }
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .campusHoverLift()
+                    .accessibilityLabel("Inverter sentido da linha")
                 }
             }
         }
     }
 
+    // MARK: - Seção Seu Ponto (Chips `12pt`)
+
     private func stopSelectorSection(stops: [BusStopEstimate], activeIndex: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             HStack {
                 Text("Seu ponto")
-                    .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("Toque para estimar passagem")
-                    .font(CampusTheme.font(size: 11.5, weight: .medium, boldBoost: boldBoost))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
 
-            CampusFilterBar {
+            CampusHorizontalOverflowRow(spacing: CampusSpacing.sm) {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                    let isSelected = index == activeIndex
                     let chipTitle = stop.offsetMinutes == 0
                         ? "\(stop.name) (Saída)"
                         : "\(stop.name) (+\(stop.offsetMinutes) min)"
-                    CampusFilterChip(
-                        title: chipTitle,
-                        isSelected: index == activeIndex,
-                        accentColor: accentColor
-                    ) {
-                        selectedStopIndex = index
+                    let chipFill: Color = {
+                        if isSelected {
+                            return hc ? accentColor : surface2Fill
+                        }
+                        return surface1Fill
+                    }()
+                    let chipText: Color = {
+                        if isSelected {
+                            return hc ? onPrimaryColor : highlightColor
+                        }
+                        return CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
+                    }()
+
+                    Button {
+                        withAnimation(CampusMotion.fast(reduceMotion)) {
+                            selectedStopIndex = index
+                        }
+                    } label: {
+                        Text(chipTitle)
+                            .font(CampusTypography.font(size: 13, weight: isSelected ? .bold : .medium, boldBoost: boldBoost))
+                            .foregroundStyle(chipText)
+                            .lineLimit(1)
+                            .padding(.horizontal, CampusSpacing.md)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(chipFill)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? accentColor : subtleBorderColor,
+                                        lineWidth: isSelected ? (hc ? 2 : 1.5) : (hc ? 1.5 : 1)
+                                    )
+                            )
+                            .minimumTouchTarget(minTouch)
+                            .contentShape(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous))
                     }
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .campusHoverLift()
+                    .accessibilityLabel(chipTitle)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
         }
     }
+
+    // MARK: - Card Destaque PRÓXIMO HORÁRIO (`20pt`, tonal `surface2`)
 
     private func nextDepartureCard(
         direction: BusDirectionSchedule,
@@ -362,7 +398,12 @@ internal struct CampusBusStopDetailView: View {
             offsetMinutes: offsetMinutes
         )
 
-        return AccentBarCardContainer(accentColor: accentColor, highContrast: hc, useSurface2: true) {
+        return CampusSurfaceCard(
+            cornerRadius: CampusRadius.card,
+            interactive: false,
+            useSurface2: true,
+            padding: CampusSpacing.lg
+        ) {
             if let lookup {
                 let displayTime = offsetMinutes > 0 ? "~\(lookup.adjustedTime)" : lookup.adjustedTime
                 let countdown = UfopBusScheduleCatalog.formatCountdown(
@@ -370,53 +411,62 @@ internal struct CampusBusStopDetailView: View {
                     isTomorrow: lookup.isTomorrow
                 )
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center, spacing: CampusSpacing.sm) {
-                        Text("Próximo horário")
-                            .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.accessibleTextColor(accentColor, scheme: colorScheme, accent: activePalette))
+                VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                    HStack(alignment: .center, spacing: CampusSpacing.md) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("PRÓXIMO HORÁRIO")
+                                .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                                .tracking(0.6)
+                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
-                        Spacer()
+                            Text(activeStopName)
+                                .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                                .lineLimit(2)
 
-                        Text(countdown)
-                            .font(CampusTheme.tabularFont(size: 11.5, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(onPrimaryColor)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, CampusSpacing.xs)
-                            .background(Capsule(style: .continuous).fill(accentColor))
-                    }
+                            if offsetMinutes > 0 {
+                                Text("Saída no terminal: \(lookup.departure.time)")
+                                    .font(CampusTypography.tabular(size: 11.5, weight: .medium, boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text(displayTime)
-                        .font(CampusTheme.tabularFont(size: 28, weight: .bold, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(displayTime)
+                                .font(CampusTypography.metricDisplay(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                                .lineLimit(1)
 
-                    Text("Em \(activeStopName)")
-                        .font(CampusTheme.font(size: 12.5, weight: .semibold, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-
-                    if offsetMinutes > 0 {
-                        Text("Saída no terminal: \(lookup.departure.time)")
-                            .font(CampusTheme.tabularFont(size: 11.5, weight: .medium, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            Text(countdown)
+                                .font(CampusTypography.tabular(size: 11.5, weight: .bold, boldBoost: boldBoost))
+                                .foregroundStyle(onPrimaryColor)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(accentColor)
+                                )
+                        }
                     }
 
                     if lookup.departure.inTransit || !(lookup.departure.note ?? "").isEmpty {
                         HStack(spacing: 6) {
-                            Image(systemName: "info.circle.fill")
-                                .font(CampusTheme.iconFont(size: 11.5, weight: .semibold))
-                                .foregroundStyle(accentColor)
+                            Image(systemName: "info.circle")
+                                .font(CampusTheme.iconFont(size: 12, weight: .regular))
+                                .foregroundStyle(highlightColor)
                             Text([
                                 lookup.departure.inTransit ? "Em trânsito" : nil,
                                 lookup.departure.note
                             ].compactMap { $0 }.joined(separator: " · "))
-                                .font(CampusTheme.font(size: 12, weight: .medium, boldBoost: boldBoost))
+                                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
                     }
                 }
             } else {
                 Text("Sem horários cadastrados para este sentido.")
-                    .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
+                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
         }
@@ -425,19 +475,19 @@ internal struct CampusBusStopDetailView: View {
     private func estimateTransparencyBanner(stop: BusStopEstimate) -> some View {
         let infoTint = CampusSemanticColors.warningAmber(for: colorScheme)
         return CampusSurfaceCard(
-            cornerRadius: CampusRadius.control - 2,
-            tint: infoTint,
+            cornerRadius: CampusRadius.card,
             interactive: false,
             padding: CampusSpacing.md
         ) {
             HStack(alignment: .top, spacing: CampusSpacing.sm) {
-                Image(systemName: "clock.badge.questionmark")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
+                Image(systemName: "clock")
+                    .font(CampusTheme.iconFont(size: 15, weight: .regular))
                     .foregroundStyle(infoTint)
+                    .padding(.top, 1)
 
                 Text("Horários com ~ são estimados para \(stop.name) (+\(stop.offsetMinutes) min após a saída no terminal) e variam conforme trânsito e paradas.")
-                    .font(CampusTheme.font(size: 12, weight: .medium, boldBoost: boldBoost))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

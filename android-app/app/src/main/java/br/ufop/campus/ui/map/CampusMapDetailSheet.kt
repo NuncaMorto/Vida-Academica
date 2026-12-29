@@ -1,7 +1,10 @@
 package br.ufop.campus.ui.map
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -31,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +51,7 @@ import br.ufop.campus.core.uniffi.OccupancyStatus
 import br.ufop.campus.core.uniffi.RenderFeature
 import br.ufop.campus.core.uniffi.RoomOccupancyItem
 import br.ufop.campus.ui.designsystem.CampusHorizontalOverflowRow
-import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.DarkStatusAbsentRed
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
 import br.ufop.campus.ui.theme.DarkWeatherBadgeBg
@@ -59,6 +63,7 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
+import br.ufop.campus.ui.theme.tabularNums
 
 @Composable
 internal fun CampusMapDetailSheet(
@@ -86,7 +91,7 @@ internal fun CampusMapDetailSheet(
             .widthIn(max = 520.dp)
             .fillMaxWidth()
             .heightIn(max = 320.dp),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.96f else 0.98f),
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(2.dp)
@@ -174,24 +179,35 @@ internal fun CampusMapDetailSheet(
                 )
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = statusColor.copy(alpha = 0.12f),
-                    border = if (LocalCampusAccessibility.current.settings.highContrastMode) {
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.6f),
+                    border = if (highContrast) {
                         BorderStroke(1.5.dp, statusColor)
                     } else {
-                        null
+                        campusCardBorder()
                     }
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = statusTitle,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor)
+                            )
+                            Text(
+                                text = statusTitle,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor
+                            )
+                        }
                         if (!statusDetail.isNullOrBlank()) {
                             Text(
                                 text = statusDetail,
@@ -216,6 +232,7 @@ internal fun CampusMapDetailSheet(
             if (isCampusTransitFeature(feature)) {
                 FilledTonalButton(
                     onClick = onOpenBusSchedules,
+                    shape = CampusRadius.ControlShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -296,12 +313,25 @@ private fun BuildingOccupancySection(
         }.joinToString(" · ")
     }
 
-    Text(
-        text = summaryText,
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.Medium,
-        color = if (freeRooms.isNotEmpty()) freeAccent else MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        if (freeRooms.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(freeAccent)
+            )
+        }
+        Text(
+            text = summaryText,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = if (freeRooms.isNotEmpty()) freeAccent else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 
     if (freeRooms.isNotEmpty()) {
         val cardSurfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.96f else 0.98f)
@@ -312,14 +342,59 @@ private fun BuildingOccupancySection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             freeRooms.forEach { roomItem ->
-                MapCompactPillChip(
-                    label = roomItem.roomCode,
-                    isSelected = true,
+                MapRoomStatusChip(
+                    roomLabel = roomItem.roomCode,
+                    dotColor = freeAccent,
                     isDark = isDark,
-                    selectedContainerColor = freeAccent.copy(alpha = if (isDark) 0.22f else 0.14f),
-                    selectedBorderColor = freeAccent.copy(alpha = 0.65f),
-                    selectedContentColor = freeAccent,
                     onClick = { onSelectRoomId(roomItem.roomId) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapRoomStatusChip(
+    roomLabel: String,
+    dotColor: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val a11y = LocalCampusAccessibility.current.settings
+    val visualHeight = if (a11y.largeTouchTargets) 48.dp else 34.dp
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(CampusRadius.ControlShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier.heightIn(min = visualHeight),
+            shape = CampusRadius.ControlShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.65f),
+            border = campusCardBorder()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Text(
+                    text = roomLabel,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -358,7 +433,7 @@ internal fun FreeRoomsSummaryCard(
         modifier = modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = cardSurfaceColor,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(2.dp)
@@ -384,7 +459,7 @@ internal fun FreeRoomsSummaryCard(
                     Text(
                         text = statusLine,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (freeRooms.isNotEmpty()) freeAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -395,6 +470,7 @@ internal fun FreeRoomsSummaryCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Desativar modo salas livres",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -410,13 +486,10 @@ internal fun FreeRoomsSummaryCard(
                 ) {
                     freeRooms.forEach { room ->
                         val roomLabel = room.primaryLabel.ifBlank { room.id }
-                        MapCompactPillChip(
-                            label = roomLabel,
-                            isSelected = true,
+                        MapRoomStatusChip(
+                            roomLabel = roomLabel,
+                            dotColor = freeAccent,
                             isDark = isDark,
-                            selectedContainerColor = freeAccent.copy(alpha = if (isDark) 0.22f else 0.14f),
-                            selectedBorderColor = freeAccent.copy(alpha = 0.65f),
-                            selectedContentColor = freeAccent,
                             onClick = { onSelectRoomId(room.id) }
                         )
                     }

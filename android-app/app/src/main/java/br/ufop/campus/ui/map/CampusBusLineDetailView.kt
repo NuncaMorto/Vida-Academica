@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -22,7 +20,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,8 +45,10 @@ import br.ufop.campus.core.transit.BusLine
 import br.ufop.campus.core.transit.NextBusLookup
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSegmentedControl
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
@@ -232,8 +230,6 @@ internal fun BusLineDetailView(
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,22 +238,18 @@ internal fun BusLineDetailView(
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
             item(key = "day_selector") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BusDayType.entries.forEach { dayType ->
-                        BusCompactPill(
-                            label = dayType.label,
-                            isSelected = selectedDayType == dayType,
-                            isDark = isDark,
-                            onClick = { onDayTypeSelect(dayType) }
-                        )
+                CampusSegmentedControl(
+                    items = listOf(BusDayType.WEEKDAY, BusDayType.SATURDAY, BusDayType.SUNDAY),
+                    selectedItem = selectedDayType,
+                    onSelect = onDayTypeSelect,
+                    label = { dayType ->
+                        when (dayType) {
+                            BusDayType.WEEKDAY -> "Seg–Sex"
+                            BusDayType.SATURDAY -> "Sábado"
+                            BusDayType.SUNDAY -> "Domingo"
+                        }
                     }
-                }
+                )
             }
 
             if (!daySchedule.available || activeDirection == null) {
@@ -265,7 +257,7 @@ internal fun BusLineDetailView(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = CampusRadius.CardShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surface,
                         border = campusCardBorder()
                     ) {
                         Text(
@@ -304,7 +296,7 @@ internal fun BusLineDetailView(
                                     Text(
                                         text = "+$offsetMinutes min estimados",
                                         style = MaterialTheme.typography.labelMedium.tabularNums(),
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = campusAccentTextColor()
                                     )
                                 }
                             }
@@ -428,8 +420,8 @@ internal fun BusLineDetailView(
                     item(key = "inspected_note") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            shape = CampusRadius.ControlShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
                             border = campusCardBorder()
                         ) {
                             Row(

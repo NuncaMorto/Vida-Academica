@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
@@ -57,7 +56,7 @@ import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.campusCardBorder
@@ -354,7 +353,7 @@ private fun CampusMapBottomHud(
         if (selected == null && !bottomState.isNativeAvailable && !bottomState.isLoading) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(CampusCardRadius),
+                shape = CampusRadius.CardShape,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                 border = campusCardBorder(),
                 shadowElevation = campusCardElevation(2.dp)
@@ -423,7 +422,7 @@ private fun CampusMapBottomHud(
         val sanitizedCredits = sanitizeMapAttributionText(bottomState.attribution)
         AlertDialog(
             onDismissRequest = { showCreditsDialog = false },
-            shape = RoundedCornerShape(CampusCardRadius),
+            shape = CampusRadius.CardShape,
             title = {
                 Text(
                     text = "Créditos Cartográficos",

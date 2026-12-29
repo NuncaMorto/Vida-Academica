@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Paleta e Componentes HUD do Mapa 2D Offline
+// MARK: - Paleta e Componentes HUD do Mapa 2D Offline (Rodada 3 · Opção A)
 
 internal typealias MapCanvasPalette = CampusMapPaletteTokens
 
@@ -78,37 +78,70 @@ internal struct MapFloorSelectorBar: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
 
     private var onPrimaryColor: Color {
-        (appearance?.accentColor ?? .red).onPrimary(for: colorScheme)
+        activePalette.onPrimary(for: colorScheme)
     }
 
     var body: some View {
-        CampusHorizontalOverflowRow(spacing: 8) {
+        let inactiveFill = highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme).opacity(0.96)
+        let borderColor = CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette)
+
+        CampusHorizontalOverflowRow(spacing: CampusSpacing.sm, showTrailingChevron: false) {
             ForEach(floors) { item in
                 let isSelected = item.floor == activeFloor
                 Button {
                     onSelectFloor(item.floor)
                 } label: {
                     Text(item.label)
-                        .font(CampusTheme.font(size: 13, weight: isSelected ? .bold : .medium))
+                        .font(CampusTypography.font(size: 13, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
                         .foregroundStyle(
                             isSelected
                                 ? onPrimaryColor
-                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance?.accentColor ?? .red)
+                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
                         )
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, CampusSpacing.md)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(isSelected ? accentColor : inactiveFill)
+                                .shadow(
+                                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                                    radius: 4,
+                                    x: 0,
+                                    y: 2
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? (highContrast ? borderColor : Color.clear) : borderColor,
+                                    lineWidth: highContrast ? 1.5 : 1
+                                )
+                        )
                         .minimumTouchTarget(minTouch)
-                        .liquidGlassCapsule(
-                            selected: isSelected,
-                            accent: accentColor,
-                            interactive: true,
-                            highContrast: highContrast
-                        )
+                        .contentShape(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .campusHoverLift()
+                .animation(CampusMotion.fast(reduceMotion), value: isSelected)
+                .accessibilityLabel(item.label)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
     }
@@ -122,18 +155,36 @@ internal struct MapSelectedFeatureCard: View {
     let highContrast: Bool
     let onDismiss: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
+        let cardFill = highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme).opacity(0.98)
+
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            HStack(alignment: .center, spacing: CampusSpacing.sm) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(feature.name)
-                        .font(CampusTheme.font(size: 15, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
                     if let floor = feature.floor {
                         Text("Andar: \(floor == 0 ? "Térreo / 1º Pav" : "\(floor + 1)º Pav")")
-                            .font(CampusTheme.font(size: 12, weight: .medium))
+                            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
                 }
@@ -141,14 +192,17 @@ internal struct MapSelectedFeatureCard: View {
                 if feature.isMock {
                     MapSchematicBadge()
                 }
-                Button {
-                    onDismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 18))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: 32, height: 32)
+                        .background(
+                            Circle()
+                                .fill(activePalette.surface2(for: colorScheme))
+                        )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .minimumTouchTarget(minTouch)
                 .campusHoverLift()
                 .accessibilityLabel("Fechar detalhes do local")
@@ -156,31 +210,60 @@ internal struct MapSelectedFeatureCard: View {
 
             if let occupancy {
                 Text(occupancy.displayTitle)
-                    .font(CampusTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(accentColor)
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                    .foregroundStyle(activePalette.highlight(for: colorScheme))
             } else if let notes = feature.notes, !notes.isEmpty {
                 Text(notes)
-                    .font(CampusTheme.font(size: 12))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
         }
-        .padding(14)
-        .liquidGlassCard(cornerRadius: 18, tint: accentColor, interactive: false, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .fill(cardFill)
+                .shadow(
+                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                    radius: 10,
+                    x: 0,
+                    y: 4
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .strokeBorder(
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette),
+                    lineWidth: highContrast ? 1.5 : 1
+                )
+        )
     }
 }
 
 internal struct MapSchematicBadge: View {
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var highContrast: Bool {
+        appearance?.accessibility.highContrastMode ?? false
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
     var body: some View {
-        Text("Layout esquemático")
-            .font(CampusTheme.font(size: 11, weight: .semibold))
-            .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme))
+        Text("Esquemático")
+            .font(CampusTypography.font(size: 11, weight: .semibold, boldBoost: boldBoost))
+            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
                 Capsule(style: .continuous)
-                    .fill(CampusTheme.weatherBadgeBackground(for: colorScheme))
+                    .fill(activePalette.surface2(for: colorScheme))
             )
     }
 }
@@ -189,14 +272,37 @@ internal struct MapUnavailablePlaceholderCard: View {
     let errorMessage: String?
     let highContrast: Bool
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
     var body: some View {
+        let cardFill = highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme).opacity(0.96)
+
         Text(errorMessage ?? "Motor vetorial offline pronto para integração nativa (XCFramework).")
-            .font(CampusTheme.font(size: 12, weight: .medium))
+            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-            .padding(12)
+            .padding(CampusSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .liquidGlassCard(cornerRadius: 16, interactive: false, highContrast: highContrast)
+            .background(
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .fill(cardFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .strokeBorder(
+                        CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette),
+                        lineWidth: highContrast ? 1.5 : 1
+                    )
+            )
     }
 }

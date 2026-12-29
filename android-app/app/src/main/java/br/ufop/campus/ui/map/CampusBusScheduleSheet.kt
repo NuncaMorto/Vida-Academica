@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -22,12 +21,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.transit.BusCategoryFilter
 import br.ufop.campus.core.transit.BusRefreshResult
 import br.ufop.campus.core.transit.BusScheduleCatalog
 import br.ufop.campus.core.transit.UfopBusScheduleCatalog
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +95,7 @@ internal fun CampusBusScheduleSheet(
         modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
         Column(

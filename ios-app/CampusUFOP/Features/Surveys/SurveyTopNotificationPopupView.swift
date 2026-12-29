@@ -13,6 +13,7 @@ public struct SurveyTopNotificationPopupView: View {
     public let onRespond: (CommunitySurvey) -> Void
     public let onDismiss: (CommunitySurvey) -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var armed: Bool = false
@@ -46,6 +47,10 @@ public struct SurveyTopNotificationPopupView: View {
 
     private var effectiveReduceMotion: Bool {
         reduceMotion || systemReduceMotion
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
     }
 
     private var shouldShow: Bool {
@@ -84,7 +89,7 @@ public struct SurveyTopNotificationPopupView: View {
                                 if effectiveReduceMotion {
                                     dragOffsetY = 0
                                 } else {
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                    withAnimation(CampusMotion.spatialSnappy(false)) {
                                         dragOffsetY = 0
                                     }
                                 }
@@ -99,7 +104,7 @@ public struct SurveyTopNotificationPopupView: View {
             }
         }
         .animation(
-            effectiveReduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82),
+            effectiveReduceMotion ? nil : CampusMotion.spatialGentle(false),
             value: shouldShow
         )
         .task(id: "\(survey?.id ?? "")_\(visible)_\(isDraggingBanner)") {
@@ -143,44 +148,32 @@ public struct SurveyTopNotificationPopupView: View {
             highContrast: highContrast,
             accent: accentColor
         )
+        let cardShape = RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+        let ctaShape = RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+        let highlight = accentColor.highlight(for: colorScheme)
 
-        return VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(accentColor.softTint(for: colorScheme))
-                        .frame(width: 40, height: 40)
-                    Image(systemName: "checkmark.bubble.fill")
-                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
-                        .foregroundStyle(
-                            CampusTheme.accessibleTextColor(
-                                primaryAccent,
-                                scheme: colorScheme,
-                                accent: accentColor
-                            )
-                        )
-                }
-                .accessibilityHidden(true)
+        return VStack(spacing: CampusSpacing.sm) {
+            HStack(alignment: .top, spacing: CampusSpacing.md) {
+                Image(systemName: "checkmark.bubble")
+                    .font(CampusTheme.iconFont(size: 20, weight: .regular))
+                    .foregroundStyle(highlight)
+                    .frame(width: 28, height: 28)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Pesquisa da Comunidade · \(questionsLabel)\(extraLabel)")
-                        .font(CampusTheme.font(size: 11, weight: .semibold))
-                        .foregroundStyle(
-                            CampusTheme.accessibleTextColor(
-                                primaryAccent,
-                                scheme: colorScheme,
-                                accent: accentColor
-                            )
-                        )
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                        .foregroundStyle(highlight)
                         .lineLimit(1)
 
                     Text(activeSurvey.title)
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .font(CampusTypography.titleSmall(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: accentColor))
                         .lineLimit(1)
 
                     Text("Toque para responder anonimamente com seu RA")
-                        .font(CampusTheme.font(size: 12))
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .lineLimit(1)
                 }
@@ -190,63 +183,59 @@ public struct SurveyTopNotificationPopupView: View {
                     onDismiss(activeSurvey)
                 } label: {
                     Image(systemName: "xmark")
-                        .font(CampusTheme.iconFont(size: 13, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        .frame(width: max(36, minTouch - 8), height: max(36, minTouch - 8))
+                        .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: effectiveReduceMotion))
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Dispensar notificação de pesquisa")
             }
 
             HStack(alignment: .center) {
                 Capsule(style: .continuous)
-                    .fill(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast).opacity(0.45))
-                    .frame(width: 34, height: 3.5)
-                    .padding(.leading, 52)
+                    .fill(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast).opacity(0.38))
+                    .frame(width: 32, height: 3.5)
+                    .padding(.leading, 40)
                     .accessibilityHidden(true)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: CampusSpacing.sm)
 
                 Button {
                     onRespond(activeSurvey)
                 } label: {
                     Text("Responder")
-                        .font(CampusTheme.font(size: 12.5, weight: .bold))
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .foregroundStyle(onPrimary)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 36)
-                        .background(Capsule(style: .continuous).fill(primaryAccent))
+                        .padding(.horizontal, CampusSpacing.lg)
+                        .frame(minHeight: 38)
+                        .background(ctaShape.fill(primaryAccent))
+                        .contentShape(ctaShape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: effectiveReduceMotion))
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Responder pesquisa \(activeSurvey.title)")
             }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 10)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.horizontal, CampusSpacing.lg)
+        .padding(.top, CampusSpacing.md + 2)
+        .padding(.bottom, CampusSpacing.md)
         .frame(maxWidth: 560)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(surfaceBg)
-        )
+        .background(cardShape.fill(surfaceBg))
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(
-                    highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : primaryAccent.opacity(0.4),
-                    lineWidth: highContrast ? 2 : 1
-                )
+            cardShape.strokeBorder(
+                CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: accentColor),
+                lineWidth: highContrast ? 2 : 1
+            )
         )
         .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.16),
-            radius: 14,
+            color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.12),
+            radius: 12,
             x: 0,
-            y: 6
+            y: 4
         )
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(cardShape)
         .onTapGesture {
             onRespond(activeSurvey)
         }

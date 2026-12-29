@@ -1,56 +1,36 @@
 package br.ufop.campus.ui.agenda
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
-import br.ufop.campus.ui.designsystem.CampusMotion
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -59,28 +39,40 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.core.agenda.AcademicTermPhase
 import br.ufop.campus.core.agenda.AcademicTermStatus
+import br.ufop.campus.core.ffi.AcademicCalendarEvent
 import br.ufop.campus.ui.components.formatIsoToBrDate
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
+import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusHeaderIconAction
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
 import br.ufop.campus.ui.designsystem.CampusLimits
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusStaggeredReveal
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.theme.DarkStatusCancelledAmber
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
-import br.ufop.campus.ui.theme.campusCardBorder
-import br.ufop.campus.ui.theme.campusCardElevation
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.tabularNums
 import java.time.LocalDate
+import java.util.Locale
 
 internal const val AGENDA_BANNER_ERROR_ID = "agenda_action_error"
 internal const val AGENDA_BANNER_SEMESTER_ID = "agenda_semester_range"
 internal const val AGENDA_BANNER_STATUS_ID = "agenda_status_info"
+
+private const val COLLAPSED_CALENDAR_EVENTS_LIMIT = 3
+
+private val PT_BR_CALENDAR_MONTHS = arrayOf(
+    "jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez"
+)
 
 /**
  * Mapeia os estados de aviso da Agenda para itens ordenados por prioridade no `CampusBannerHost`,
@@ -126,73 +118,49 @@ internal fun buildAgendaBannerItems(
     }
 }
 
+internal fun buildAgendaHeaderSubtitle(
+    dayStatusLabel: String,
+    campusCity: String,
+    weatherTempC: Int
+): String {
+    val weatherPart = if (campusCity.isNotBlank()) {
+        "$campusCity, $weatherTempC °C"
+    } else {
+        "$weatherTempC °C"
+    }
+    return if (dayStatusLabel.isNotBlank()) {
+        "$dayStatusLabel · $weatherPart"
+    } else {
+        weatherPart
+    }
+}
+
 @Composable
 internal fun AgendaHeaderSection(
     campusCity: String,
     weatherTempC: Int,
-    isDark: Boolean
+    isDark: Boolean,
+    dayStatusLabel: String = "Dia livre",
+    onAddCommitmentClick: (() -> Unit)? = null
 ) {
+    val subtitle = buildAgendaHeaderSubtitle(
+        dayStatusLabel = dayStatusLabel,
+        campusCity = campusCity,
+        weatherTempC = weatherTempC
+    )
     CampusPageHeader(
         title = "Hoje",
-        trailingAction = {
-            WeatherPillBadge(
-                tempC = weatherTempC,
-                isDark = isDark,
-                campusCity = campusCity,
-                modifier = Modifier
-                    .padding(top = CampusSpacing.Xs)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "Clima em $campusCity: $weatherTempC graus Celsius"
-                    }
-            )
-        }
-    )
-}
-
-@Composable
-internal fun WeatherPillBadge(
-    tempC: Int,
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-    campusCity: String? = null
-) {
-    val hasCity = !campusCity.isNullOrBlank()
-    val label = if (hasCity) {
-        "$campusCity · $tempC °C"
-    } else {
-        "$tempC °C"
-    }
-
-    Surface(
-        modifier = modifier,
-        shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.85f),
-        border = campusCardBorder()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = CampusSpacing.Md, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (!hasCity) {
-                Icon(
-                    imageVector = Icons.Outlined.WbSunny,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
+        subtitle = subtitle,
+        trailingAction = onAddCommitmentClick?.let { onAdd ->
+            {
+                CampusHeaderIconAction(
+                    icon = Icons.Rounded.Add,
+                    contentDescription = "Adicionar compromisso",
+                    onClick = onAdd
                 )
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
-    }
+    )
 }
 
 internal data class AcademicEventsDisplayModel(
@@ -240,79 +208,33 @@ internal fun LazyListScope.academicEventsAccordionItems(
     onToggleExpanded: () -> Unit,
     isDark: Boolean,
     reduceMotion: Boolean,
-    largeTouchTargets: Boolean
+    largeTouchTargets: Boolean,
+    staggerIndex: Int? = null,
+    staggerKey: Any = Unit
 ) {
     item(
         key = "${keyPrefix}_academic_events_card",
         contentType = "academic_events_card"
     ) {
-        val headerInteractionSource = remember { MutableInteractionSource() }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CampusRadius.CardShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = campusCardBorder(),
-            shadowElevation = campusCardElevation()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
-                        .semantics(mergeDescendants = true) {
-                            heading()
-                            stateDescription = if (expanded) "Expandido" else "Recolhido"
-                        }
-                        .clickable(
-                            interactionSource = headerInteractionSource,
-                            indication = null,
-                            role = Role.Button,
-                            onClickLabel = if (expanded) "Recolher próximos eventos" else "Expandir próximos eventos",
-                            onClick = onToggleExpanded
-                        )
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Próximos eventos do Calendário Acadêmico",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CampusAccordionChevronCapsule(
-                        expanded = expanded,
-                        interactionSource = headerInteractionSource,
-                        reduceMotion = reduceMotion
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = CampusMotion.expandFadeEnter(reduceMotion),
-                    exit = CampusMotion.shrinkFadeExit(reduceMotion)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (model.displayedEvents.isEmpty()) {
-                            Text(
-                                text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico de referência aparecem aqui quando o calendário é atualizado.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            model.displayedEvents.forEach { event ->
-                                AcademicEventRow(event = event, isDark = isDark)
-                            }
-                        }
-                    }
-                }
+        val blockContent: @Composable () -> Unit = {
+            UpcomingAcademicEventsSection(
+                events = model.displayedEvents,
+                expanded = expanded,
+                onToggleExpanded = onToggleExpanded,
+                reduceMotion = reduceMotion,
+                largeTouchTargets = largeTouchTargets
+            )
+        }
+        if (staggerIndex != null) {
+            CampusStaggeredReveal(
+                index = staggerIndex,
+                reduceMotion = reduceMotion,
+                key = staggerKey
+            ) {
+                blockContent()
             }
+        } else {
+            blockContent()
         }
     }
 }
@@ -326,87 +248,107 @@ internal fun AcademicEventsAccordionCard(
     largeTouchTargets: Boolean
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val headerInteractionSource = remember { MutableInteractionSource() }
+    val model = buildAcademicEventsDisplayModel(
+        events = events,
+        selectedIsoDate = selectedIsoDate
+    )
+    UpcomingAcademicEventsSection(
+        events = model.displayedEvents,
+        expanded = expanded,
+        onToggleExpanded = { expanded = !expanded },
+        reduceMotion = reduceMotion,
+        largeTouchTargets = largeTouchTargets
+    )
+}
 
-    val referenceIso = remember(selectedIsoDate) {
-        runCatching { LocalDate.parse(selectedIsoDate) }.getOrDefault(LocalDate.now()).toString()
+@Composable
+private fun UpcomingAcademicEventsSection(
+    events: List<AcademicCalendarEvent>,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    reduceMotion: Boolean,
+    largeTouchTargets: Boolean
+) {
+    val accentColor = campusAccentTextColor()
+    val hasMoreThanCollapsed = events.size > COLLAPSED_CALENDAR_EVENTS_LIMIT
+    val visibleEvents = if (expanded || !hasMoreThanCollapsed) {
+        events
+    } else {
+        events.take(COLLAPSED_CALENDAR_EVENTS_LIMIT)
     }
-    val sortedEvents = remember(events) { events.sortedBy { it.eventDate } }
-    val upcomingEvents = remember(sortedEvents, referenceIso) {
-        sortedEvents.filter { it.eventDate >= referenceIso }
-    }
-    val displayedEvents = upcomingEvents.ifEmpty { sortedEvents }
 
-    Surface(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = CampusRadius.CardShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation()
+        verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Próximos no calendário",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
-                    .semantics(mergeDescendants = true) {
-                        heading()
-                        stateDescription = if (expanded) "Expandido" else "Recolhido"
-                    }
-                    .clickable(
-                        interactionSource = headerInteractionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = if (expanded) "Recolher próximos eventos" else "Expandir próximos eventos"
-                    ) { expanded = !expanded }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+
+            if (hasMoreThanCollapsed) {
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Próximos eventos do Calendário Acadêmico",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = if (expanded) "Ver menos" else "Ver tudo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accentColor,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                CampusAccordionChevronCapsule(
-                    expanded = expanded,
-                    interactionSource = headerInteractionSource,
-                    reduceMotion = reduceMotion
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CampusRadius.ControlShape)
+                        .semantics {
+                            stateDescription = if (expanded) "Expandido" else "Recolhido"
+                        }
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = if (expanded) "Mostrar menos eventos" else "Ver todos os eventos do calendário",
+                            onClick = onToggleExpanded
+                        )
+                        .padding(
+                            horizontal = 6.dp,
+                            vertical = if (largeTouchTargets) 12.dp else 6.dp
+                        )
                 )
             }
+        }
 
-            AnimatedVisibility(
-                visible = expanded,
-                enter = CampusMotion.expandFadeEnter(reduceMotion),
-                exit = CampusMotion.shrinkFadeExit(reduceMotion)
+        if (visibleEvents.isEmpty()) {
+            CampusSurfaceCard(
+                contentPadding = PaddingValues(CampusSpacing.Lg)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (displayedEvents.isEmpty()) {
-                        Text(
-                            text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico de referência aparecem aqui quando o calendário é atualizado.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 300.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            displayedEvents.forEach { event ->
-                                AcademicEventRow(event = event, isDark = isDark)
-                            }
-                        }
-                    }
+                Text(
+                    text = "Nenhum evento carregado ainda. Feriados, recessos e marcos do calendário acadêmico aparecem aqui quando disponíveis.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            AnimatedContent(
+                targetState = visibleEvents,
+                transitionSpec = { CampusMotion.crossfadeTransform(reduceMotion) },
+                label = "UpcomingAcademicEventsList"
+            ) { itemsToShow ->
+                CampusGroupedList(
+                    items = itemsToShow,
+                    showDividers = false,
+                    itemSpacing = CampusSpacing.Md,
+                    contentPadding = PaddingValues(horizontal = CampusSpacing.Lg, vertical = 14.dp)
+                ) { _, event ->
+                    AcademicEventRow(event = event)
                 }
             }
         }
@@ -415,52 +357,64 @@ internal fun AcademicEventsAccordionCard(
 
 @Composable
 private fun AcademicEventRow(
-    event: AcademicCalendarEvent,
-    isDark: Boolean
+    event: AcademicCalendarEvent
 ) {
+    val accentColor = campusAccentTextColor()
+    val monthLower = event.monthShort.trim().lowercase(Locale("pt", "BR"))
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = buildString {
+                    append("${event.dayNumber} $monthLower: ${event.title}")
+                    if (event.category.isNotBlank()) {
+                        append(", ${event.category}")
+                    }
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
+        Column(
+            modifier = Modifier.width(42.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .width(52.dp)
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = event.dayNumber,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = event.monthShort.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark),
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = event.dayNumber,
+                style = MaterialTheme.typography.titleMedium.tabularNums(),
+                color = accentColor,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = monthLower,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
+            )
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = event.title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (event.category.isNotBlank()) {
                 Text(
                     text = event.category,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -479,7 +433,7 @@ internal fun UrgentDeadlinesRadarCard(
     val lead = items.first()
     val extraCount = items.size - 1
     val accentBase = if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
-    val accentColor = accessibleTextColor(accentBase, isDark, MaterialTheme.colorScheme.surfaceVariant)
+    val accentColor = accessibleTextColor(accentBase, isDark, MaterialTheme.colorScheme.surface)
     val whenLabel = if (lead.isDueToday) "Hoje" else "Amanhã"
     val timeLabel = lead.dueTime.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     val countLabel = if (items.size == 1) "1 prazo urgente" else "${items.size} prazos urgentes"
@@ -498,7 +452,7 @@ internal fun UrgentDeadlinesRadarCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = "Radar de prazos urgentes: $countLabel. $previewLine. Toque para abrir em Estudos."
             },
-        useSurface2 = true,
+        useSurface2 = false,
         onClick = onClick
     ) {
         Row(
@@ -506,19 +460,11 @@ internal fun UrgentDeadlinesRadarCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
-            Surface(
-                shape = CampusRadius.ChipShape,
-                color = accentBase.copy(alpha = if (isDark) 0.20f else 0.14f)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.EventAvailable,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier
-                        .padding(CampusSpacing.Sm)
-                        .size(18.dp)
-                )
-            }
+            CampusLeadingIcon(
+                icon = Icons.Outlined.EventAvailable,
+                tint = accentColor,
+                size = 20.dp
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -529,9 +475,9 @@ internal fun UrgentDeadlinesRadarCard(
                     horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
                 ) {
                     Text(
-                        text = "Radar de Prazos",
+                        text = "Radar de prazos",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = accentColor
                     )
                     Text(
@@ -563,7 +509,7 @@ internal fun UrgentDeadlinesRadarCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
@@ -678,99 +624,179 @@ internal fun resolveAcademicTermBannerCopy(status: AcademicTermStatus): Academic
     }
 }
 
+private fun formatIsoToShortDayMonth(isoDate: String?): String? {
+    if (isoDate.isNullOrBlank()) return null
+    val parsed = runCatching { LocalDate.parse(isoDate.trim()) }.getOrNull() ?: return null
+    val monthShort = PT_BR_CALENDAR_MONTHS.getOrElse(parsed.monthValue - 1) { "" }
+    return "${parsed.dayOfMonth} $monthShort".trim()
+}
+
+private fun formatDaysCounter(days: Int?): String? = when {
+    days == null -> null
+    days <= 0 -> "Hoje"
+    days == 1 -> "1 dia"
+    else -> "$days dias"
+}
+
 /**
- * Card editorial contextual exibido na Agenda durante reta final de semestre, período de
- * exames especiais, feriados/recessos ou férias — oferecendo contagem regressiva e atalho discreto.
+ * Card editorial calmo exibido na Agenda durante férias, recesso, feriados, exames especiais
+ * ou reta final (Rodada 3 · Opção A: sem pílula de badge, hairline estrutural e única ação inline).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AcademicTermStatusCard(
     status: AcademicTermStatus,
     isDark: Boolean,
     largeTouchTargets: Boolean,
     onOpenTimetable: () -> Unit,
-    onOpenActivities: () -> Unit
+    onOpenActivities: () -> Unit,
+    hasItemsOnDay: Boolean = false
 ) {
     val copy = resolveAcademicTermBannerCopy(status) ?: return
-    val badgeLabel = copy.badge
-    val titleText = copy.title
-    val subtitleText = copy.subtitle
-    val actionLabel = copy.actionLabel
     val onActionClick = if (copy.isActivitiesAction) onOpenActivities else onOpenTimetable
-
-    val accentBase = when (status.phase) {
-        AcademicTermPhase.FINALS_STRETCH, AcademicTermPhase.SPECIAL_EXAMS ->
-            if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val accentColor = accessibleTextColor(accentBase, isDarkSurface = isDark)
     val minTouchHeight = if (largeTouchTargets) 56.dp else 48.dp
+
+    val shortReturnDate = formatIsoToShortDayMonth(status.nextSemesterStartIso)
+    val accentColor = when (status.phase) {
+        AcademicTermPhase.FINALS_STRETCH, AcademicTermPhase.SPECIAL_EXAMS ->
+            accessibleTextColor(
+                if (isDark) DarkStatusCancelledAmber else StatusCancelledAmber,
+                isDarkSurface = isDark
+            )
+        else -> campusAccentTextColor()
+    }
+
+    val eyebrowLeft = when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM ->
+            if (shortReturnDate != null) "Férias · volta em $shortReturnDate" else "Férias"
+        AcademicTermPhase.PRE_TERM_BREAK ->
+            if (shortReturnDate != null) "Recesso · início em $shortReturnDate" else "Recesso"
+        AcademicTermPhase.HOLIDAY_OR_RECESS -> "Sem aulas"
+        AcademicTermPhase.SPECIAL_EXAMS -> "Exames especiais"
+        AcademicTermPhase.FINALS_STRETCH -> "Reta final"
+        AcademicTermPhase.IN_TERM -> ""
+    }
+
+    val trailingCounter = when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM, AcademicTermPhase.PRE_TERM_BREAK ->
+            formatDaysCounter(status.daysUntilNextSemester)
+        AcademicTermPhase.SPECIAL_EXAMS, AcademicTermPhase.FINALS_STRETCH ->
+            formatDaysCounter(status.daysRemainingInTerm)
+        else -> null
+    }
+
+    val displayTitle = when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM -> "Semestre ${status.activeSemester} encerrado"
+        else -> copy.title
+    }
+
+    val displayBody = when (status.phase) {
+        AcademicTermPhase.VACATION_AFTER_TERM ->
+            if (hasItemsOnDay) {
+                "Aulas regulares pausadas. Seus avisos e lembretes seguem ativos."
+            } else {
+                "Nenhum compromisso hoje. Seus avisos e lembretes seguem ativos."
+            }
+        AcademicTermPhase.PRE_TERM_BREAK ->
+            if (hasItemsOnDay) {
+                "Aulas regulares ainda não começaram. Seus avisos e lembretes seguem ativos."
+            } else {
+                "Nenhum compromisso hoje. Seus avisos e lembretes seguem ativos."
+            }
+        else -> copy.subtitle
+    }
 
     CampusSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = minTouchHeight)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "$badgeLabel: $titleText. $subtitleText Toque para $actionLabel."
+            .semantics(mergeDescendants = false) {
+                contentDescription = "$eyebrowLeft. $displayTitle. $displayBody"
             },
-        useSurface2 = true,
-        onClick = onActionClick
+        useSurface2 = false,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = badgeLabel,
-                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                    fontWeight = FontWeight.Bold,
-                    color = accentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .padding(end = 8.dp)
-                )
-                Row(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
             Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleSmall,
+                text = eyebrowLeft,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            if (trailingCounter != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = trailingCounter,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = displayTitle,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = displayBody,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            thickness = 1.dp
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = minTouchHeight)
+                .clip(CampusRadius.ControlShape)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = copy.actionLabel,
+                    onClick = onActionClick
+                )
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = subtitleText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
+                text = copy.actionLabel,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

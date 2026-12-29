@@ -18,29 +18,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.runtime.saveable.rememberSaveable
-import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -54,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +61,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.ClassCheckInDetail
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
@@ -76,16 +70,16 @@ import br.ufop.campus.core.map.isEadMapLocation
 import br.ufop.campus.ui.components.CampusTimePickerField
 import br.ufop.campus.ui.components.isEndTimeAfterStart
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
-import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
 import br.ufop.campus.ui.theme.tabularNums
@@ -100,6 +94,8 @@ fun ClassCheckInBottomSheet(
     selectedIsoDate: String = "",
     courseCode: String = "",
     courseSection: String = "",
+    currentAbsences: Int? = null,
+    maxAbsences: Int? = null,
     editError: String? = null,
     onClearEditError: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -123,6 +119,7 @@ fun ClassCheckInBottomSheet(
     var selectedStatus by rememberSaveable(detail.slotId, detail.status) {
         mutableStateOf(detail.status)
     }
+    var observation by rememberSaveable(detail.slotId) { mutableStateOf("") }
     var isEditing by rememberSaveable(detail.slotId) { mutableStateOf(false) }
 
     val parsedBuildingRoom = remember(detail.buildingAndRoom, slotItem) {
@@ -171,13 +168,30 @@ fun ClassCheckInBottomSheet(
         onDismiss = { onSave(detail.slotId, selectedStatus) }
     )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
-    val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 52.dp
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
+    val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 50.dp
     val activeAccentColor = parseHexColor(detail.selectedColorHex)
-    val readableAccentText = accessibleTextColor(activeAccentColor, isDark)
+    val themeAccent = campusAccentTextColor()
     val readableErrorText = accessibleTextColor(StatusAbsentRed, isDark)
     val isEditTimeValid = isEndTimeAfterStart(editStartTime, editEndTime)
     val resolvedDayOfWeek = slotItem?.dayOfWeek
         ?: runCatching { LocalDate.parse(selectedIsoDate).dayOfWeek.value }.getOrDefault(1)
+
+    val todayIso = rememberCurrentLocalDate().toString()
+    val dayShortLabel = if (selectedIsoDate.isNotBlank() && selectedIsoDate == todayIso) {
+        "Hoje"
+    } else {
+        detail.formattedDate.ifBlank { "Aula" }
+    }
+    val headerCode = courseCode.trim().ifBlank { extractDepartmentAcronym(detail.departmentName) }
+    val headerMetaLine = remember(headerCode, dayShortLabel, detail.startTime, detail.endTime, detail.buildingAndRoom) {
+        listOfNotNull(
+            headerCode.takeIf { it.isNotBlank() },
+            dayShortLabel.takeIf { it.isNotBlank() },
+            "${detail.startTime}–${detail.endTime}",
+            detail.buildingAndRoom.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -185,7 +199,7 @@ fun ClassCheckInBottomSheet(
         modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
         Column(
@@ -193,40 +207,43 @@ fun ClassCheckInBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 6.dp)
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp)
         ) {
-            // Header: Departamento + Título da disciplina + Pílula discreta Editar + Botão fechar (>= 48.dp)
+            // Header: dot da disciplina + linha de metadados + título + ações circulares (>= 48.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(activeAccentColor)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = extractDepartmentAcronym(detail.departmentName),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = readableAccentText,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
+                            text = headerMetaLine,
+                            style = MaterialTheme.typography.labelMedium.tabularNums(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (isEditing) "Editar aula" else detail.courseName,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() }
                     )
                 }
@@ -235,7 +252,7 @@ fun ClassCheckInBottomSheet(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (!isEditing && detail.courseId.isNotBlank()) {
                         Surface(
@@ -243,17 +260,19 @@ fun ClassCheckInBottomSheet(
                                 onClearEditError()
                                 isEditing = true
                             },
-                            modifier = Modifier.size(minTouchTarget),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(closeVisualSize),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = campusCardBorder()
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                            border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
                                     contentDescription = "Editar aula",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -261,24 +280,26 @@ fun ClassCheckInBottomSheet(
 
                     Surface(
                         onClick = animatedDismiss,
-                        modifier = Modifier.size(minTouchTarget),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(closeVisualSize),
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = campusCardBorder()
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                        border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Fechar",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             AnimatedContent(
                 targetState = isEditing,
@@ -290,7 +311,7 @@ fun ClassCheckInBottomSheet(
                         if (!editError.isNullOrBlank()) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = CampusRadius.ControlShape,
                                 color = StatusAbsentRed.copy(alpha = 0.12f),
                                 border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.4f))
                             ) {
@@ -312,7 +333,7 @@ fun ClassCheckInBottomSheet(
                             },
                             label = { Text("Nome da disciplina") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CampusRadius.InputShape,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -324,7 +345,7 @@ fun ClassCheckInBottomSheet(
                             },
                             label = { Text("Professor(a)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CampusRadius.InputShape,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -377,7 +398,7 @@ fun ClassCheckInBottomSheet(
                                 label = { Text("Prédio") },
                                 placeholder = { Text("ICEB") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = CampusRadius.InputShape,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
@@ -389,12 +410,12 @@ fun ClassCheckInBottomSheet(
                                 label = { Text("Sala") },
                                 placeholder = { Text("Sala 204") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = CampusRadius.InputShape,
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -414,8 +435,8 @@ fun ClassCheckInBottomSheet(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(minFieldHeight),
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                shape = CampusRadius.ControlShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -454,7 +475,7 @@ fun ClassCheckInBottomSheet(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(minFieldHeight),
-                                shape = RoundedCornerShape(50),
+                                shape = CampusRadius.ControlShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -469,276 +490,303 @@ fun ClassCheckInBottomSheet(
                         }
                     }
                 } else {
-                    Column {
-                        // Metadados da aula: Data, Horário tabular, Localização e Docente
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(CampusCardRadius),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = campusCardBorder()
-                        ) {
-                            Column(
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Aviso discreto em dia de prova
+                        if (isExamDay) {
+                            val examAccent = accessibleTextColor(StatusCancelledAmber, isDark)
+                            Text(
+                                text = "Dia de prova · ${detail.examTitle}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = examAccent,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        // Atalho discreto para localização no mapa (quando disponível)
+                        val canOpenInMap = onOpenLocationInMap != null &&
+                            detail.buildingAndRoom.isNotBlank() &&
+                            !isEadMapLocation(detail.buildingAndRoom)
+                        if (canOpenInMap) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    .defaultMinSize(minHeight = minTouchTarget)
+                                    .clip(CampusRadius.ControlShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .clickable(role = Role.Button) {
+                                        val fallbackLoc = slotItem?.let {
+                                            listOf(it.building.trim(), it.room.trim())
+                                                .filter { s -> s.isNotEmpty() }
+                                                .joinToString(" · ")
+                                        }?.ifBlank { detail.buildingAndRoom } ?: detail.buildingAndRoom
+                                        val targetWeekday = slotItem?.dayOfWeek ?: resolvedDayOfWeek
+                                        val targetStart = slotItem?.startTime?.ifBlank { detail.startTime }
+                                            ?: detail.startTime
+                                        onDismiss()
+                                        onOpenLocationInMap?.invoke(
+                                            MapMeetingFocusRequest(
+                                                courseCode = courseCode,
+                                                section = courseSection,
+                                                weekday = targetWeekday,
+                                                startTime = targetStart,
+                                                fallbackBuildingRaw = fallbackLoc
+                                            )
+                                        )
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = themeAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Text(
-                                    text = detail.formattedDate,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = detail.buildingAndRoom,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "Mapa",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = themeAccent,
                                     fontWeight = FontWeight.SemiBold
                                 )
-
-                                Text(
-                                    text = "${detail.startTime}–${detail.endTime}",
-                                    style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Medium
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = themeAccent,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                            }
+                        }
 
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                                    thickness = 1.dp
+                        // Seletor: Situação desta aula (3 cards iguais, radius 12dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (isExamDay) "Situação desta prova" else "Situação desta aula",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            val attendanceOptions = if (isExamDay) {
+                                listOf(
+                                    Triple(AttendanceStatus.ATTENDING, "Vou fazer", StatusAttendingGreen),
+                                    Triple(AttendanceStatus.ABSENT, "Substitutiva", StatusCancelledAmber),
+                                    Triple(AttendanceStatus.CANCELLED, "Adiada", StatusAbsentRed)
                                 )
+                            } else {
+                                listOf(
+                                    Triple(AttendanceStatus.ATTENDING, "Presente", StatusAttendingGreen),
+                                    Triple(AttendanceStatus.ABSENT, "Falta", StatusAbsentRed),
+                                    Triple(AttendanceStatus.CANCELLED, "Cancelada", StatusCancelledAmber)
+                                )
+                            }
 
-                                val canOpenInMap = onOpenLocationInMap != null &&
-                                    detail.buildingAndRoom.isNotBlank() &&
-                                    !isEadMapLocation(detail.buildingAndRoom)
-                                if (canOpenInMap) {
-                                    Row(
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                attendanceOptions.forEach { (statusOption, label, semanticColor) ->
+                                    val selected = selectedStatus == statusOption
+                                    val dotColor = accessibleTextColor(semanticColor, isDark)
+                                    val cardInteraction = remember(statusOption) { MutableInteractionSource() }
+                                    val isPressed by cardInteraction.collectIsPressedAsState()
+                                    val cardScale by animateFloatAsState(
+                                        targetValue = when {
+                                            a11y.reduceMotion -> 1f
+                                            isPressed -> 0.96f
+                                            else -> 1f
+                                        },
+                                        animationSpec = CampusMotion.pressSpring(a11y.reduceMotion),
+                                        label = "CheckInCardScale"
+                                    )
+                                    val cardBg by animateColorAsState(
+                                        targetValue = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        },
+                                        animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                        label = "CheckInCardBg"
+                                    )
+                                    Surface(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = minTouchTarget)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable(role = Role.Button) {
-                                                val fallbackLoc = slotItem?.let {
-                                                    listOf(it.building.trim(), it.room.trim())
-                                                        .filter { s -> s.isNotEmpty() }
-                                                        .joinToString(" · ")
-                                                }?.ifBlank { detail.buildingAndRoom } ?: detail.buildingAndRoom
-                                                val targetWeekday = slotItem?.dayOfWeek ?: resolvedDayOfWeek
-                                                val targetStart = slotItem?.startTime?.ifBlank { detail.startTime }
-                                                    ?: detail.startTime
-                                                onDismiss()
-                                                onOpenLocationInMap?.invoke(
-                                                    MapMeetingFocusRequest(
-                                                        courseCode = courseCode,
-                                                        section = courseSection,
-                                                        weekday = targetWeekday,
-                                                        startTime = targetStart,
-                                                        fallbackBuildingRaw = fallbackLoc
-                                                    )
-                                                )
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = if (a11y.largeTouchTargets) 72.dp else 64.dp)
+                                            .graphicsLayer {
+                                                scaleX = cardScale
+                                                scaleY = cardScale
                                             }
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            .clip(CampusRadius.ControlShape)
+                                            .selectable(
+                                                selected = selected,
+                                                interactionSource = cardInteraction,
+                                                indication = androidx.compose.material3.ripple(),
+                                                onClick = { selectedStatus = statusOption },
+                                                role = Role.RadioButton
+                                            ),
+                                        shape = CampusRadius.ControlShape,
+                                        color = cardBg,
+                                        border = if (selected) {
+                                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                        }
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.LocationOn,
-                                            contentDescription = null,
-                                            tint = readableAccentText,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = detail.buildingAndRoom,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Medium,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = "Ver no mapa",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = readableAccentText,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = readableAccentText,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.LocationOn,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = detail.buildingAndRoom,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (selected) themeAccent else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
-                                if (detail.professor.isNotBlank()) {
+                            }
+                        }
+
+                        // Barra horizontal compacta: Saldo após salvar (radius 12dp)
+                        val wasAbsent = detail.status == AttendanceStatus.ABSENT && !isExamDay
+                        val willBeAbsent = selectedStatus == AttendanceStatus.ABSENT && !isExamDay
+                        val projectedAbsences = currentAbsences?.let { base ->
+                            (base + (if (willBeAbsent) 1 else 0) - (if (wasAbsent) 1 else 0)).coerceAtLeast(0)
+                        }
+                        val (balanceDotColor, balanceSummaryText) = if (
+                            projectedAbsences != null && maxAbsences != null && maxAbsences > 0
+                        ) {
+                            val ratio = projectedAbsences.toFloat() / maxAbsences.toFloat()
+                            when {
+                                projectedAbsences > maxAbsences ->
+                                    StatusAbsentRed to "$projectedAbsences/$maxAbsences faltas · Limite excedido"
+                                ratio >= 0.75f ->
+                                    StatusCancelledAmber to "$projectedAbsences/$maxAbsences faltas · Atenção"
+                                else ->
+                                    StatusAttendingGreen to "$projectedAbsences/$maxAbsences faltas · Seguro"
+                            }
+                        } else {
+                            when {
+                                isExamDay && selectedStatus == AttendanceStatus.ABSENT ->
+                                    StatusCancelledAmber to "Substitutiva · não soma falta"
+                                selectedStatus == AttendanceStatus.ABSENT ->
+                                    StatusAbsentRed to "Soma 1 falta no relatório"
+                                selectedStatus == AttendanceStatus.CANCELLED ->
+                                    StatusCancelledAmber to "Não conta como falta"
+                                else ->
+                                    StatusAttendingGreen to "Presença confirmada"
+                            }
+                        }
+                        val readableBalanceDot = accessibleTextColor(balanceDotColor, isDark)
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CampusRadius.ControlShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Saldo após salvar",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(readableBalanceDot)
+                                    )
                                     Text(
-                                        text = detail.professor,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = balanceSummaryText,
+                                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Seção: Como fica esta aula / prova?
-                        if (isExamDay) {
-                            val examAccent = accessibleTextColor(StatusCancelledAmber, isDark)
-                            Surface(
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                color = StatusCancelledAmber.copy(alpha = if (isDark) 0.22f else 0.14f),
-                                border = BorderStroke(1.dp, examAccent.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    text = "Dia de prova · ${detail.examTitle}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = examAccent,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-
-                        Text(
-                            text = if (isExamDay) "Como você vai fazer esta prova?" else "Como fica esta aula?",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
+                        // Campo opcional de observação (radius 12dp)
+                        OutlinedTextField(
+                            value = observation,
+                            onValueChange = { observation = it },
+                            label = { Text("Observação (opcional)") },
+                            placeholder = { Text("Ex.: Entrega de lista, conteúdo da aula...") },
+                            minLines = 1,
+                            maxLines = 2,
+                            shape = CampusRadius.InputShape,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
 
-                        val attendanceOptions = if (isExamDay) {
-                            listOf(
-                                Triple(AttendanceStatus.ATTENDING, "Vou fazer", Icons.Rounded.CheckCircle to StatusAttendingGreen),
-                                Triple(AttendanceStatus.ABSENT, "Substitutiva", Icons.Rounded.EventBusy to StatusCancelledAmber),
-                                Triple(AttendanceStatus.CANCELLED, "Prova adiada", Icons.Rounded.Cancel to StatusAbsentRed)
-                            )
+                        // Botão primário full-width (radius 12dp, >= 48dp)
+                        val primaryActionLabel = if (isExamDay) {
+                            when (selectedStatus) {
+                                AttendanceStatus.ATTENDING -> "Confirmar prova"
+                                AttendanceStatus.ABSENT -> "Registrar substitutiva"
+                                AttendanceStatus.CANCELLED -> "Marcar adiada"
+                            }
                         } else {
-                            listOf(
-                                Triple(AttendanceStatus.ATTENDING, "Vou à aula", Icons.Rounded.CheckCircle to StatusAttendingGreen),
-                                Triple(AttendanceStatus.ABSENT, "Vou faltar", Icons.Rounded.Cancel to StatusAbsentRed),
-                                Triple(AttendanceStatus.CANCELLED, "Aula cancelada", Icons.Rounded.EventBusy to StatusCancelledAmber)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            attendanceOptions.forEach { (statusOption, label, stylePair) ->
-                                val (statusIcon, semanticColor) = stylePair
-                                val selected = selectedStatus == statusOption
-                                val readableSemantic = accessibleTextColor(semanticColor, isDark)
-                                val cardInteraction = remember(statusOption) { MutableInteractionSource() }
-                                val isPressed by cardInteraction.collectIsPressedAsState()
-                                val cardScale by animateFloatAsState(
-                                    targetValue = when {
-                                        a11y.reduceMotion -> 1f
-                                        isPressed -> 0.96f
-                                        selected -> 1.02f
-                                        else -> 1f
-                                    },
-                                    animationSpec = CampusMotion.spatialSnappy(a11y.reduceMotion),
-                                    label = "CheckInCardScale"
-                                )
-                                val cardBg by animateColorAsState(
-                                    targetValue = if (selected) {
-                                        semanticColor.copy(alpha = if (isDark) 0.24f else 0.14f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
-                                    label = "CheckInCardBg"
-                                )
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = if (a11y.largeTouchTargets) 88.dp else 78.dp)
-                                        .graphicsLayer {
-                                            scaleX = cardScale
-                                            scaleY = cardScale
-                                        }
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .selectable(
-                                            selected = selected,
-                                            interactionSource = cardInteraction,
-                                            indication = androidx.compose.material3.ripple(),
-                                            onClick = { selectedStatus = statusOption },
-                                            role = Role.RadioButton
-                                        ),
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = cardBg,
-                                    border = if (selected) {
-                                        BorderStroke(1.5.dp, readableSemantic)
-                                    } else {
-                                        campusCardBorder()
-                                    }
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 12.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = statusIcon,
-                                            contentDescription = null,
-                                            tint = if (selected) readableSemantic else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) readableSemantic else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 2
-                                        )
-                                    }
-                                }
+                            when (selectedStatus) {
+                                AttendanceStatus.ATTENDING -> "Confirmar presença"
+                                AttendanceStatus.ABSENT -> "Registrar falta"
+                                AttendanceStatus.CANCELLED -> "Marcar cancelada"
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = if (isExamDay) {
-                                "Em dias de prova normalmente não há chamada — escolher Substitutiva não soma falta em Estudos."
-                            } else {
-                                "Aula cancelada não conta como falta. Confirme em Concluído para atualizar o relatório em Estudos."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 18.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
 
                         Button(
                             onClick = animatedSaveAndDismiss,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(minFieldHeight),
-                            shape = RoundedCornerShape(CampusPillRadius),
+                            shape = CampusRadius.ControlShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             )
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Concluído",
+                                text = primaryActionLabel,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )

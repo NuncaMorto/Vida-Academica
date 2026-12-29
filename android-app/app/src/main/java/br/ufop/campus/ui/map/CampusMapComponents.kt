@@ -1,10 +1,8 @@
 package br.ufop.campus.ui.map
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.runtime.getValue
-import br.ufop.campus.ui.designsystem.CampusHorizontalOverflowRow
-import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -27,8 +23,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -41,7 +39,9 @@ import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.uniffi.FeatureInfo
 import br.ufop.campus.core.uniffi.FloorLabel
 import br.ufop.campus.core.uniffi.OccupancyStatus
-import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.designsystem.CampusHorizontalOverflowRow
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.DarkStatusAbsentRed
 import br.ufop.campus.ui.theme.DarkStatusAttendingGreen
 import br.ufop.campus.ui.theme.DarkWeatherBadgeBg
@@ -198,12 +198,12 @@ internal fun FloorSelectorBar(
                         role = Role.Tab
                         selected = isSelected
                     },
-                shape = CircleShape,
+                shape = CampusRadius.ControlShape,
                 color = pillColor,
-                border = if (isSelected && highContrast) {
-                    BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
-                } else {
-                    campusCardBorder()
+                border = when {
+                    isSelected && highContrast -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                    isSelected -> null
+                    else -> campusCardBorder()
                 },
                 shadowElevation = campusCardElevation(1.dp)
             ) {
@@ -236,7 +236,7 @@ internal fun SelectedFeatureSheetCard(
         modifier = modifier
             .widthIn(max = 460.dp)
             .fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(2.dp)
@@ -312,11 +312,22 @@ internal fun SelectedFeatureSheetCard(
                             MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 }
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = statusColor
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(statusColor)
+                    )
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = statusColor
+                    )
+                }
             } else if (!feature.notes.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {

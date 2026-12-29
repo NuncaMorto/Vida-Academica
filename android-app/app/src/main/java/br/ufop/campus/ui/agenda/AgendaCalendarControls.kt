@@ -5,13 +5,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,9 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import br.ufop.campus.ui.designsystem.CampusAccordionChevronCapsule
-import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -58,8 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DayPillItem
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.tabularNums
 
@@ -74,6 +70,11 @@ internal fun MonthAndWeekSelectorRow(
     onJumpToToday: () -> Unit
 ) {
     val toggleInteractionSource = remember { MutableInteractionSource() }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isCalendarExpanded) 180f else 0f,
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "MonthSelectorChevronRotation"
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -97,11 +98,11 @@ internal fun MonthAndWeekSelectorRow(
                     onClick = onToggleCalendar
                 )
                 .padding(
-                    horizontal = 4.dp,
+                    horizontal = 2.dp,
                     vertical = if (largeTouchTargets) 10.dp else 6.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = monthYearLabel,
@@ -111,10 +112,13 @@ internal fun MonthAndWeekSelectorRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            CampusAccordionChevronCapsule(
-                expanded = isCalendarExpanded,
-                interactionSource = toggleInteractionSource,
-                reduceMotion = reduceMotion
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = if (isCalendarExpanded) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = chevronRotation }
             )
         }
 
@@ -133,27 +137,28 @@ internal fun MonthAndWeekSelectorRow(
     }
 }
 
-/** Pílula compacta "Hoje" para voltar ao dia atual com um toque. */
+/** Atalho compacto "Hoje" para voltar ao dia atual com um toque. */
 @Composable
 private fun TodayFloatingPill(
     largeTouchTargets: Boolean,
     onClick: () -> Unit
 ) {
+    val accent = campusAccentTextColor()
+    val highContrast = LocalCampusAccessibility.current.settings.highContrastMode
     Surface(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = if (largeTouchTargets) 50.dp else 34.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(CampusRadius.ControlShape)
             .clickable(
                 role = Role.Button,
                 onClickLabel = "Ir para o dia de hoje",
                 onClick = onClick
             ),
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 2.dp,
-        tonalElevation = 2.dp
+        shape = CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = accent,
+        border = if (highContrast) campusCardBorder(1.5.dp) else null
     ) {
         Row(
             modifier = Modifier.padding(
@@ -166,12 +171,14 @@ private fun TodayFloatingPill(
             Icon(
                 imageVector = Icons.Rounded.Today,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                tint = accent,
+                modifier = Modifier.size(15.dp)
             )
             Text(
                 text = "Hoje",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                color = accent,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false
             )
@@ -200,9 +207,10 @@ internal fun WeekDayPillsRow(
     onSelectDay: (String) -> Unit
 ) {
     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val accentText = campusAccentTextColor()
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         days.forEach { day ->
             val isSelected = day.isoDate == selectedIsoDate
@@ -213,60 +221,60 @@ internal fun WeekDayPillsRow(
                 targetValue = when {
                     reduceMotion -> 1f
                     isPressed -> 0.92f
-                    isSelected -> 1.04f
                     else -> 1f
                 },
                 animationSpec = CampusMotion.pressSpring(reduceMotion),
                 label = "WeekDayPillPressScale"
             )
-            val containerColor by animateColorAsState(
+            val circleColor by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.72f)
+                    Color.Transparent
                 },
                 animationSpec = CampusMotion.fastTween(reduceMotion),
-                label = "WeekDayPillBg"
+                label = "WeekDayCircleBg"
             )
-            val contentColor by animateColorAsState(
+            val dayNumberColor by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
                 animationSpec = CampusMotion.fastTween(reduceMotion),
-                label = "WeekDayPillFg"
+                label = "WeekDayNumberFg"
             )
-            val secondaryTextColor by animateColorAsState(
+            val weekdayColor by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = if (isDark) 0.85f else 0.8f)
+                    accentText
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 animationSpec = CampusMotion.fastTween(reduceMotion),
-                label = "WeekDayPillSecondaryFg"
+                label = "WeekDayLabelFg"
             )
             val dotColor by animateColorAsState(
                 targetValue = when {
-                    isSelected -> MaterialTheme.colorScheme.primary
-                    hasEvents -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    isSelected && hasEvents -> MaterialTheme.colorScheme.primary
+                    hasEvents -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDark) 0.55f else 0.45f)
                     else -> Color.Transparent
                 },
                 animationSpec = CampusMotion.fastTween(reduceMotion),
-                label = "WeekDayPillDot"
+                label = "WeekDayEventDot"
             )
             val fullDayName = fullWeekdayNameFromShort(day.dayShort)
-            val daySquareShape = RoundedCornerShape(14.dp)
+            val circleSize = if (largeTouchTargets) 42.dp else 38.dp
 
-            Surface(
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = if (largeTouchTargets) 64.dp else 56.dp)
+                    .minimumInteractiveComponentSize()
+                    .defaultMinSize(minHeight = if (largeTouchTargets) 68.dp else 60.dp)
                     .graphicsLayer {
                         scaleX = pressScale
                         scaleY = pressScale
                     }
-                    .clip(daySquareShape)
+                    .clip(CampusRadius.ControlShape)
                     .semantics(mergeDescendants = true) {
                         selected = isSelected
                         role = Role.Tab
@@ -276,47 +284,45 @@ internal fun WeekDayPillsRow(
                     }
                     .clickable(
                         interactionSource = interactionSource,
-                        indication = androidx.compose.material3.ripple(),
+                        indication = androidx.compose.material3.ripple(bounded = true),
                         onClick = { onSelectDay(day.isoDate) }
-                    ),
-                shape = daySquareShape,
-                color = containerColor,
-                border = if (isSelected) {
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.35f))
-                } else {
-                    campusCardBorder(1.dp)
-                }
+                    )
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Text(
+                    text = day.dayShort,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = weekdayColor,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(circleSize)
+                        .clip(CircleShape)
+                        .background(circleColor),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = day.dayShort,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = secondaryTextColor,
+                        text = day.dayNumber.toString(),
+                        style = MaterialTheme.typography.titleSmall.tabularNums(),
+                        color = dayNumberColor,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = day.dayNumber.toString(),
-                        style = MaterialTheme.typography.titleMedium.tabularNums(),
-                        color = contentColor,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
                 }
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
             }
         }
     }

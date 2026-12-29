@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -42,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,15 +62,14 @@ import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.components.isEndTimeAfterStart
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
-import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
 import br.ufop.campus.ui.theme.tabularNums
@@ -128,8 +127,10 @@ fun AddCommitmentBottomSheet(
         onDismiss = onDismiss
     )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
-    val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 52.dp
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
+    val minFieldHeight = if (a11y.largeTouchTargets) 56.dp else 50.dp
     val isEditMode = editingCommitment != null
+    val accentText = campusAccentTextColor()
     val errorTextColor = accessibleTextColor(StatusAbsentRed, isDark)
 
     var selectedCategory by rememberSaveable(editingCommitment?.id) { mutableStateOf<String?>(null) }
@@ -165,7 +166,7 @@ fun AddCommitmentBottomSheet(
         modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
         Column(
@@ -173,7 +174,7 @@ fun AddCommitmentBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 6.dp)
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp)
         ) {
@@ -188,7 +189,7 @@ fun AddCommitmentBottomSheet(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
@@ -196,7 +197,7 @@ fun AddCommitmentBottomSheet(
                         Text(
                             text = if (campusLabel.isNotBlank()) "AGENDA · $campusLabel" else "AGENDA ACADÊMICA",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark),
+                            color = accentText,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -205,7 +206,7 @@ fun AddCommitmentBottomSheet(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isEditMode) "Editar compromisso" else "Novo compromisso",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() }
@@ -222,16 +223,19 @@ fun AddCommitmentBottomSheet(
 
                 Surface(
                     onClick = animatedDismiss,
-                    modifier = Modifier.size(minTouchTarget),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(closeVisualSize),
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                    border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Fechar",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -239,7 +243,7 @@ fun AddCommitmentBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Categorias rápidas (apenas marca a tag selecionada, sem sobrescrever campos)
+            // Categorias rápidas (radius 12dp, borda primary quando selecionado)
             Text(
                 text = "Categoria",
                 style = MaterialTheme.typography.labelMedium,
@@ -259,27 +263,32 @@ fun AddCommitmentBottomSheet(
                     val isSelected = selectedCategory == chip.label
                     Surface(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = minTouchTarget)
-                            .clip(RoundedCornerShape(CampusPillRadius))
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minHeight = if (a11y.largeTouchTargets) 52.dp else 40.dp)
+                            .clip(CampusRadius.ControlShape)
                             .clickable(role = Role.Button) {
                                 selectedCategory = if (isSelected) null else chip.label
                                 showTitleError = false
                                 onClearSaveError()
                             },
-                        shape = RoundedCornerShape(CampusPillRadius),
+                        shape = CampusRadius.ControlShape,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            MaterialTheme.colorScheme.surface
                         },
-                        border = campusCardBorder()
+                        border = if (isSelected) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            campusCardBorder()
+                        }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = chip.label,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    accentText
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -312,7 +321,7 @@ fun AddCommitmentBottomSheet(
                     null
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = CampusRadius.ControlShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -383,7 +392,7 @@ fun AddCommitmentBottomSheet(
                 label = { Text("Local") },
                 placeholder = { Text("Ex.: Biblioteca · Sala 02") },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = CampusRadius.ControlShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -400,7 +409,7 @@ fun AddCommitmentBottomSheet(
                 placeholder = { Text("Detalhes opcionais do compromisso") },
                 minLines = 2,
                 maxLines = 3,
-                shape = RoundedCornerShape(16.dp),
+                shape = CampusRadius.ControlShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -408,7 +417,7 @@ fun AddCommitmentBottomSheet(
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CampusRadius.ControlShape,
                     color = StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.10f),
                     border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.45f))
                 ) {
@@ -424,7 +433,7 @@ fun AddCommitmentBottomSheet(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Ações: Cancelar (neutro) e Salvar compromisso / alterações
+            // Ações: Cancelar (neutro) e Salvar compromisso / alterações (radius 12dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -434,8 +443,8 @@ fun AddCommitmentBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(minFieldHeight),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shape = CampusRadius.ControlShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -474,7 +483,7 @@ fun AddCommitmentBottomSheet(
                     modifier = Modifier
                         .weight(1.4f)
                         .height(minFieldHeight),
-                    shape = RoundedCornerShape(50),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -509,14 +518,16 @@ fun CommitmentDetailBottomSheet(
         onDismiss = onDismiss
     )
     val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
     val accentColor = parseHexColor(item.colorHex)
+    val accentText = campusAccentTextColor()
     val deleteColor = accessibleTextColor(StatusAbsentRed, isDark)
     var showDeleteConfirmDialog by remember(item.id) { mutableStateOf(false) }
 
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = CampusRadius.CardShape,
             title = {
                 Text(
                     text = "Excluir compromisso?",
@@ -549,7 +560,7 @@ fun CommitmentDetailBottomSheet(
                         onDelete()
                     },
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StatusAbsentRed,
                         contentColor = accessibleContentColorOn(StatusAbsentRed)
@@ -567,7 +578,7 @@ fun CommitmentDetailBottomSheet(
         modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
         Column(
@@ -575,7 +586,7 @@ fun CommitmentDetailBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 6.dp)
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp)
         ) {
@@ -588,7 +599,7 @@ fun CommitmentDetailBottomSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(accentColor)
                         )
@@ -596,14 +607,14 @@ fun CommitmentDetailBottomSheet(
                         Text(
                             text = "COMPROMISSO ACADÊMICO",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark),
+                            color = accentText,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() }
@@ -614,16 +625,19 @@ fun CommitmentDetailBottomSheet(
 
                 Surface(
                     onClick = animatedDismiss,
-                    modifier = Modifier.size(minTouchTarget),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(closeVisualSize),
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                    border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Fechar",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -634,8 +648,8 @@ fun CommitmentDetailBottomSheet(
             // Metadados do compromisso
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(CampusCardRadius),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = CampusRadius.CardShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 border = campusCardBorder()
             ) {
                 Column(
@@ -659,7 +673,7 @@ fun CommitmentDetailBottomSheet(
                     )
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         thickness = 1.dp
                     )
 
@@ -687,7 +701,7 @@ fun CommitmentDetailBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(minTouchTarget),
-                shape = RoundedCornerShape(50),
+                shape = CampusRadius.ControlShape,
                 border = BorderStroke(1.dp, deleteColor.copy(alpha = 0.45f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = deleteColor)
             ) {
@@ -706,9 +720,9 @@ fun CommitmentDetailBottomSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Dois botões Expressivos lado a lado: Editar (esquerda) e Fechar neutro (direita)
+            // Dois botões lado a lado: Editar (esquerda) e Fechar neutro (direita)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -717,8 +731,8 @@ fun CommitmentDetailBottomSheet(
                     onClick = onEdit,
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (a11y.largeTouchTargets) 56.dp else 52.dp),
-                    shape = RoundedCornerShape(50)
+                        .height(if (a11y.largeTouchTargets) 56.dp else 50.dp),
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
@@ -737,9 +751,9 @@ fun CommitmentDetailBottomSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (a11y.largeTouchTargets) 56.dp else 52.dp),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        .height(if (a11y.largeTouchTargets) 56.dp else 50.dp),
+                    shape = CampusRadius.ControlShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )

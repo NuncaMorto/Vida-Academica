@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Painel de Detalhes de Feição e Resumo de Salas Livres
+// MARK: - Painel de Detalhes de Feição e Resumo de Salas Livres (Rodada 3 · Opção A)
 
 internal struct CampusMapDetailSheetView: View {
     let feature: CampusFeatureInfo
@@ -17,9 +17,38 @@ internal struct CampusMapDetailSheetView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
 
     private var onPrimaryColor: Color {
-        (appearance?.accentColor ?? .red).onPrimary(for: colorScheme)
+        activePalette.onPrimary(for: colorScheme)
+    }
+
+    private var surface1Fill: Color {
+        highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme).opacity(0.98)
+    }
+
+    private var surface2Fill: Color {
+        highContrast
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface2(for: colorScheme)
+    }
+
+    private var subtleBorderColor: Color {
+        CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette)
     }
 
     private var freeBuildingRooms: [CampusRoomOccupancyItem] {
@@ -43,7 +72,7 @@ internal struct CampusMapDetailSheetView: View {
         switch feature.layer {
         case .busRoute: return "Trajeto de ônibus"
         case .room: return "Sala"
-        case .building: return "Prédio"
+        case .building: return "Bloco acadêmico"
         case .campusZone: return "Setor do Campus"
         case .parking: return "Estacionamento"
         case .sports: return "Esportes"
@@ -60,7 +89,7 @@ internal struct CampusMapDetailSheetView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
             headerSection
 
             if let occupancy {
@@ -69,7 +98,7 @@ internal struct CampusMapDetailSheetView: View {
                 buildingOccupancySection
             } else if feature.layer == .building || feature.layer == .campusZone {
                 Text("Sem grade cadastrada para este dia/prédio")
-                    .font(CampusTheme.font(size: 12, weight: .medium))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
 
@@ -79,7 +108,7 @@ internal struct CampusMapDetailSheetView: View {
 
             if let notes = feature.notes, !notes.isEmpty {
                 Text(notes)
-                    .font(CampusTheme.font(size: 12))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -88,80 +117,82 @@ internal struct CampusMapDetailSheetView: View {
                 Button {
                     onOpenBusSchedules()
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "bus.fill")
-                            .font(CampusTheme.iconFont(size: 13, weight: .bold))
+                    HStack(spacing: CampusSpacing.sm) {
+                        Image(systemName: "bus")
+                            .font(CampusTheme.iconFont(size: 14, weight: .semibold))
                         Text("Ver horários de ônibus")
-                            .font(CampusTheme.font(size: 13, weight: .bold))
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(onPrimaryColor)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, CampusSpacing.lg)
+                    .padding(.vertical, CampusSpacing.md)
                     .frame(maxWidth: .infinity, minHeight: max(48, minTouch), alignment: .leading)
-                    .liquidGlassCapsule(selected: true, accent: accentColor, interactive: true, highContrast: highContrast)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(accentColor)
+                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .minimumTouchTarget(max(48, minTouch))
                 .campusHoverLift()
                 .accessibilityLabel("Ver horários de ônibus")
                 .accessibilityHint("Abre a consulta de linhas, horários e pontos de ônibus")
             }
         }
-        .padding(14)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: accentColor, interactive: false, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .fill(surface1Fill)
+                .shadow(
+                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                    radius: 12,
+                    x: 0,
+                    y: 4
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .strokeBorder(subtleBorderColor, lineWidth: highContrast ? 1.5 : 1)
+        )
     }
 
     private var headerSection: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(layerTitle)
-                        .font(CampusTheme.font(size: 11, weight: .bold))
-                        .foregroundStyle(accentColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)))
-
-                    if let code = feature.code, !code.isEmpty, code != feature.name {
-                        Text(code)
-                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule().fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
-                            )
-                    }
+        HStack(alignment: .top, spacing: CampusSpacing.sm) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: CampusSpacing.sm) {
+                    Text(feature.name)
+                        .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
+                        .accessibilityAddTraits(.isHeader)
 
                     if feature.isMock {
                         MapSchematicBadge()
                     }
                 }
 
-                Text(feature.name)
-                    .font(CampusTheme.font(size: 16, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-
                 if let subtitle = subtitleText, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(CampusTheme.font(size: 12, weight: .medium))
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
 
             Spacer(minLength: 4)
 
-            Button {
-                onDismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(CampusTheme.iconFont(size: 20))
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .frame(width: 34, height: 34)
+                    .background(
+                        Circle()
+                            .fill(surface2Fill)
+                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
             .minimumTouchTarget(minTouch)
             .campusHoverLift()
             .accessibilityLabel("Fechar detalhes do local")
@@ -170,11 +201,16 @@ internal struct CampusMapDetailSheetView: View {
 
     private var subtitleText: String? {
         var parts: [String] = []
+        if let code = feature.code, !code.isEmpty, code != feature.name {
+            parts.append(code)
+        }
         if let category = CampusMapPresentationHelpers.localizeCategory(feature.category) {
             parts.append(category)
+        } else {
+            parts.append(layerTitle)
         }
         if let floor = feature.floor {
-            parts.append("Andar: \(floor == 0 ? "Térreo" : "\(floor + 1)º Pav")")
+            parts.append(floor == 0 ? "Térreo" : "\(floor + 1)º Pav")
         }
         if !feature.departments.isEmpty {
             parts.append(feature.departments.joined(separator: " · "))
@@ -189,59 +225,73 @@ internal struct CampusMapDetailSheetView: View {
             let tint = CampusSemanticColors.destructive(for: colorScheme)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Circle().fill(tint).frame(width: 8, height: 8)
+                    Circle()
+                        .fill(tint)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
                     Text("Ocupada agora")
-                        .font(CampusTheme.font(size: 12, weight: .bold))
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .foregroundStyle(tint)
                     Spacer()
                     Text("\(slot.startTime)–\(slot.endTime)")
-                        .font(CampusTheme.tabularFont(size: 12, weight: .bold))
+                        .font(CampusTypography.tabular(size: 12, weight: .semibold, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
 
                 Text(slot.label)
-                    .font(CampusTheme.font(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
 
                 if let title = slot.title, !title.isEmpty, title != slot.label {
                     Text(title)
-                        .font(CampusTheme.font(size: 12, weight: .medium))
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
-            .padding(10)
+            .padding(CampusSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(surface2Fill)
             )
 
         case .noRegularClass:
             let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                    .foregroundStyle(freeColor)
+            HStack(spacing: CampusSpacing.sm) {
+                Circle()
+                    .fill(freeColor)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
                 Text("Sem aula regular agora")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
                     .foregroundStyle(freeColor)
             }
-            .padding(10)
+            .padding(CampusSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(freeColor.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(surface2Fill)
             )
 
         case .noData:
-            Label("Sem grade cadastrada para este dia/prédio", systemImage: "calendar.badge.exclamationmark")
-                .font(CampusTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            HStack(spacing: CampusSpacing.sm) {
+                Image(systemName: "calendar.badge.exclamationmark")
+                    .font(CampusTheme.iconFont(size: 14, weight: .regular))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                Text("Sem grade cadastrada para este dia/prédio")
+                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            }
 
         case .outOfTerm:
-            Label("Fora do período letivo / feriado", systemImage: "sun.max.fill")
-                .font(CampusTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme))
+            HStack(spacing: CampusSpacing.sm) {
+                Image(systemName: "sun.max")
+                    .font(CampusTheme.iconFont(size: 14, weight: .regular))
+                    .foregroundStyle(CampusSemanticColors.warningAmber(for: colorScheme))
+                Text("Fora do período letivo / feriado")
+                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            }
         }
     }
 
@@ -249,63 +299,74 @@ internal struct CampusMapDetailSheetView: View {
         let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
         let occColor = CampusSemanticColors.destructive(for: colorScheme)
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("\(freeBuildingRooms.count) livre(s)")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                    .foregroundStyle(freeColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(freeColor.opacity(colorScheme == .dark ? 0.20 : 0.12)))
+        return VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            HStack(spacing: CampusSpacing.md) {
+                HStack(spacing: 5) {
+                    Circle().fill(freeColor).frame(width: 6, height: 6)
+                    Text("\(freeBuildingRooms.count) livre(s)")
+                        .font(CampusTypography.tabular(size: 12, weight: .semibold, boldBoost: boldBoost))
+                        .foregroundStyle(freeColor)
+                }
 
-                Text("\(occupiedBuildingRooms.count) ocupada(s)")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                    .foregroundStyle(occColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(occColor.opacity(colorScheme == .dark ? 0.20 : 0.12)))
+                HStack(spacing: 5) {
+                    Circle().fill(occColor).frame(width: 6, height: 6)
+                    Text("\(occupiedBuildingRooms.count) ocupada(s)")
+                        .font(CampusTypography.tabular(size: 12, weight: .semibold, boldBoost: boldBoost))
+                        .foregroundStyle(occColor)
+                }
 
                 if outOfTermBuildingRooms.count == buildingOccupancy.count {
-                    Text("Fora do período letivo / feriado")
-                        .font(CampusTheme.font(size: 11, weight: .semibold))
+                    Text("Fora do período")
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 } else if noDataBuildingRooms.count == buildingOccupancy.count {
-                    Text("Sem grade cadastrada para este dia/prédio")
-                        .font(CampusTheme.font(size: 11, weight: .semibold))
+                    Text("Sem grade")
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 }
             }
 
-            CampusHorizontalOverflowRow(spacing: 6) {
+            CampusHorizontalOverflowRow(spacing: CampusSpacing.sm, fadeColor: surface1Fill) {
                 ForEach(buildingOccupancy) { item in
-                    let chipColor: Color = {
+                    let dotColor: Color = {
                         if item.status.isFree { return freeColor }
                         if item.status.isOccupied { return occColor }
-                        return CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+                        return CampusTheme.mutedText(for: colorScheme, highContrast: highContrast)
                     }()
                     Button {
                         onFocusRoom(item.roomId)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 5) {
                             Circle()
-                                .fill(chipColor)
+                                .fill(dotColor)
                                 .frame(width: 6, height: 6)
                             Text(item.roomCode)
-                                .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                .font(CampusTypography.tabular(size: 12, weight: .semibold, boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
                             Text(item.floor == 0 ? "T" : "\(item.floor + 1)º")
-                                .font(CampusTheme.tabularFont(size: 10, weight: .semibold))
+                                .font(CampusTypography.tabular(size: 10, weight: .medium, boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                         }
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 8)
                         .background(
-                            Capsule().fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(surface2Fill)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(
+                                    highContrast ? subtleBorderColor : Color.clear,
+                                    lineWidth: highContrast ? 1.5 : 0
+                                )
                         )
                     }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(38)
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .minimumTouchTarget(minTouch)
                     .campusHoverLift()
+                    .accessibilityLabel(
+                        "Sala \(item.roomCode), \(item.floor == 0 ? "Térreo" : "\(item.floor + 1)º pavimento"), \(item.status.isFree ? "livre" : (item.status.isOccupied ? "ocupada" : "sem status"))"
+                    )
                 }
             }
         }
@@ -313,30 +374,36 @@ internal struct CampusMapDetailSheetView: View {
 
     private var floorQuickSwitchRow: some View {
         let labelsByFloor = Dictionary(uniqueKeysWithValues: feature.floorLabels.map { ($0.floor, $0.label) })
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(feature.availableFloors, id: \.self) { floor in
-                    let isSelected = floor == activeFloor
-                    let text = labelsByFloor[floor] ?? (floor == 0 ? "Térreo" : "\(floor)º Pav")
-                    Button {
-                        onSelectFloor(floor)
-                    } label: {
-                        Text(text)
-                            .font(CampusTheme.font(size: 11, weight: .bold))
-                            .foregroundStyle(isSelected ? onPrimaryColor : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .liquidGlassCapsule(selected: isSelected, accent: accentColor, interactive: true, highContrast: highContrast)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(36)
+        return CampusHorizontalOverflowRow(spacing: CampusSpacing.sm, fadeColor: surface1Fill, showTrailingChevron: false) {
+            ForEach(feature.availableFloors, id: \.self) { floor in
+                let isSelected = floor == activeFloor
+                let text = labelsByFloor[floor] ?? (floor == 0 ? "Térreo" : "\(floor)º Pav")
+                Button {
+                    onSelectFloor(floor)
+                } label: {
+                    Text(text)
+                        .font(CampusTypography.font(size: 12, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
+                        .foregroundStyle(
+                            isSelected
+                                ? onPrimaryColor
+                                : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
+                        )
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(isSelected ? accentColor : surface2Fill)
+                        )
                 }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                .minimumTouchTarget(minTouch)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
     }
 }
 
-// MARK: - Resumo de Salas Livres do Andar Ativo
+// MARK: - Resumo Flutuante de Salas Livres do Andar Ativo (`20pt`)
 
 internal struct CampusMapFreeRoomsSummaryView: View {
     let floorLabel: String
@@ -350,48 +417,66 @@ internal struct CampusMapFreeRoomsSummaryView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
-    private var onPrimaryColor: Color {
-        (appearance?.accentColor ?? .red).onPrimary(for: colorScheme)
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
     }
 
     var body: some View {
         let freeColor = CampusSemanticColors.successStrong(for: colorScheme)
-        let activePalette = appearance?.accentColor ?? .red
         let cardSurfaceColor: Color = highContrast
             ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
-            : activePalette.surface1(for: colorScheme)
+            : activePalette.surface1(for: colorScheme).opacity(0.98)
+        let chipFill = highContrast
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface2(for: colorScheme)
+        let borderColor = CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette)
 
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            HStack(alignment: .top, spacing: CampusSpacing.sm) {
                 Image(systemName: "door.left.hand.open")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .regular))
                     .foregroundStyle(freeColor)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Salas livres · \(floorLabel)")
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
 
-                    Text("\(summary.freeCount) livre(s) · \(summary.occupiedCount) ocupada(s)")
-                        .font(CampusTheme.tabularFont(size: 11, weight: .medium))
+                    Text("\(summary.freeCount) sem aula regular agora · \(summary.noDataCount) sem grade · \(summary.outOfTermCount) fora do período")
+                        .font(CampusTypography.tabular(size: 11.5, weight: .medium, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                Button {
-                    onDismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 18))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: 32, height: 32)
+                        .background(
+                            Circle()
+                                .fill(chipFill)
+                        )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Desativar filtro de salas livres")
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, CampusSpacing.lg)
 
             if freeRooms.isEmpty {
                 let emptyMessage: String = {
@@ -404,39 +489,63 @@ internal struct CampusMapFreeRoomsSummaryView: View {
                     return "Sem grade cadastrada para este dia/prédio"
                 }()
                 Text(emptyMessage)
-                    .font(CampusTheme.font(size: 12, weight: .medium))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, CampusSpacing.lg)
             } else {
                 CampusHorizontalOverflowRow(
-                    spacing: 6,
-                    horizontalPadding: 14,
+                    spacing: CampusSpacing.sm,
+                    horizontalPadding: CampusSpacing.lg,
                     fadeColor: cardSurfaceColor
                 ) {
                     ForEach(freeRooms) { room in
                         Button {
                             onSelectRoom(room.id)
                         } label: {
-                            HStack(spacing: 4) {
-                                Circle().fill(freeColor).frame(width: 6, height: 6)
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(freeColor)
+                                    .frame(width: 6, height: 6)
                                 Text(room.primaryLabel)
-                                    .font(CampusTheme.font(size: 12, weight: .bold))
-                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
                             }
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
+                            .padding(.vertical, 8)
                             .background(
-                                Capsule().fill(freeColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(chipFill)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        highContrast ? borderColor : Color.clear,
+                                        lineWidth: highContrast ? 1.5 : 0
+                                    )
                             )
                         }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(38)
+                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                        .minimumTouchTarget(minTouch)
                         .campusHoverLift()
+                        .accessibilityLabel("Focar sala livre \(room.primaryLabel)")
                     }
                 }
             }
         }
-        .padding(.vertical, 14)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: accentColor, interactive: false, highContrast: highContrast)
+        .padding(.vertical, CampusSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .fill(cardSurfaceColor)
+                .shadow(
+                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                    radius: 10,
+                    x: 0,
+                    y: 4
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: highContrast ? 1.5 : 1)
+        )
     }
 }

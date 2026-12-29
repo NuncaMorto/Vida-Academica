@@ -20,10 +20,12 @@ public struct CampusMapScreenView: View {
     }
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
+    private var activePalette: CampusAccentColor { appearance?.accentColor ?? .red }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
+    private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
     private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
     private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
-    private var accentColor: Color { (appearance?.accentColor ?? .red).primary(for: colorScheme) }
+    private var accentColor: Color { activePalette.primary(for: colorScheme) }
     private var bottomBarInset: CGFloat { isRegular ? 16 : 82 }
     private var leadingBarInset: CGFloat { isRegular ? 96 : 12 }
     private var isDetailOpen: Bool { bridge.selectedFeature != nil }
@@ -83,6 +85,7 @@ public struct CampusMapScreenView: View {
         .sheet(isPresented: $isBusSchedulesPresented) {
             CampusBusScheduleSheetView()
                 .presentationDetents([.large, .fraction(0.88)])
+                .presentationCornerRadius(CampusRadius.sheet)
                 .presentationDragIndicator(.visible)
         }
     }
@@ -183,24 +186,41 @@ public struct CampusMapScreenView: View {
                     }
 
                     if hasAttribution {
+                        let chipFill = hc
+                            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+                            : activePalette.surface1(for: colorScheme).opacity(0.96)
+
                         Button {
                             isCreditsAlertPresented = true
                         } label: {
                             HStack(spacing: 4) {
                                 Text("© OSM · UFOP")
-                                    .font(CampusTheme.font(size: 10, weight: .semibold))
+                                    .font(CampusTypography.font(size: 11, weight: .semibold, boldBoost: boldBoost))
                                 Image(systemName: "info.circle")
-                                    .font(CampusTheme.iconFont(size: 10, weight: .semibold))
+                                    .font(CampusTheme.iconFont(size: 11, weight: .regular))
                             }
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 7)
                             .background(
                                 Capsule(style: .continuous)
-                                    .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: appearance?.accentColor ?? .red).opacity(0.92))
+                                    .fill(chipFill)
+                                    .shadow(
+                                        color: hc ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                                        radius: 4,
+                                        x: 0,
+                                        y: 2
+                                    )
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activePalette),
+                                        lineWidth: hc ? 1.5 : 1
+                                    )
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                         .minimumTouchTarget(minTouch)
                         .accessibilityLabel("Créditos cartográficos")
                     }

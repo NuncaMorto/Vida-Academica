@@ -10,9 +10,13 @@ public struct AgendaView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var commitmentToDelete: AgendaTimelineItem?
     @State private var isMonthCalendarExpanded: Bool = false
+    @State private var isTimetableSheetPresented: Bool = false
+    @State private var showAllUpcomingEvents: Bool = false
+    @State private var vacationBlocksVisible: Bool = false
     @State private var dismissedBannerIds: Set<String> = []
     @State private var fallbackScrollAnchor: String? = nil
     @State private var weekStripBottomY: CGFloat = 148
@@ -39,8 +43,16 @@ public struct AgendaView: View {
         horizontalSizeClass == .regular
     }
 
+    private var activeAccent: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
+
     private var accent: Color {
-        (appearance?.accentColor ?? .red).primary(for: colorScheme)
+        activeAccent.primary(for: colorScheme)
+    }
+
+    private var highlightColor: Color {
+        activeAccent.highlight(for: colorScheme)
     }
 
     private var hc: Bool {
@@ -48,7 +60,7 @@ public struct AgendaView: View {
     }
 
     private var reduceMotion: Bool {
-        appearance?.accessibility.reduceMotion ?? false
+        (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion
     }
 
     private var boldBoost: Bool {
@@ -64,24 +76,27 @@ public struct AgendaView: View {
         let activeCampus = viewModel.activeCampus
         let spotlight = viewModel.store.currentOrNextClassInfo()
         let termBanner = viewModel.store.academicTermBanner(for: overview.selectedDateIso)
+        let isVacationEmptyDay = termBanner.isRecessOrBreak && overview.timelineItems.isEmpty
 
         NavigationStack {
             ZStack(alignment: .top) {
-                LiquidGlassBackdrop(accent: appearance?.accentColor ?? .red, highContrast: hc)
+                LiquidGlassBackdrop(accent: activeAccent, highContrast: hc)
 
                 ScrollView(.vertical, showsIndicators: false) {
                     if isRegular {
                         HStack(alignment: .top, spacing: 22) {
                             VStack(alignment: .leading, spacing: CampusSpacing.lg) {
-                                headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                                headerSection(activeCampus: activeCampus, overview: overview)
                                     .guidedTourTarget(.todayHeader)
                                     .id("agenda_header")
 
-                                weekStripCard(overview: overview, termBanner: termBanner)
+                                weekStripSection(overview: overview)
                                     .id("agenda_week_strip")
 
-                                agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
-                                    .id("agenda_banners")
+                                if !isVacationEmptyDay {
+                                    agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+                                        .id("agenda_banners")
+                                }
 
                                 urgentDeadlinesRadarSection
                                     .id("agenda_urgent_deadlines")
@@ -89,11 +104,19 @@ public struct AgendaView: View {
                             .frame(width: 380)
 
                             VStack(alignment: .leading, spacing: CampusSpacing.lg) {
-                                dayHeaderSection(overview: overview)
-                                    .id("agenda_day_summary")
+                                if isVacationEmptyDay {
+                                    vacationTwoZoneContent(overview: overview, termBanner: termBanner)
+                                } else {
+                                    dayHeaderSection(overview: overview)
+                                        .id("agenda_day_summary")
 
-                                timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
+                                    timelineSection(
+                                        items: overview.timelineItems,
+                                        spotlight: spotlight,
+                                        selectedDateIso: overview.selectedDateIso
+                                    )
                                     .id("agenda_timeline")
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
@@ -104,23 +127,35 @@ public struct AgendaView: View {
                         .campusReadableWidth(1160)
                     } else {
                         LazyVStack(alignment: .leading, spacing: CampusSpacing.lg) {
-                            headerSection(activeCampus: activeCampus, overview: overview, termBanner: termBanner)
+                            headerSection(activeCampus: activeCampus, overview: overview)
                                 .guidedTourTarget(.todayHeader)
                                 .id("agenda_header")
 
-                            weekStripCard(overview: overview, termBanner: termBanner)
+                            weekStripSection(overview: overview)
                                 .id("agenda_week_strip")
 
-                            agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
-                                .id("agenda_banners")
+                            if isVacationEmptyDay {
+                                urgentDeadlinesRadarSection
+                                    .id("agenda_urgent_deadlines")
 
-                            urgentDeadlinesRadarSection
-                                .id("agenda_urgent_deadlines")
+                                vacationTwoZoneContent(overview: overview, termBanner: termBanner)
+                            } else {
+                                agendaBannerHost(overview: overview, spotlight: spotlight, termBanner: termBanner)
+                                    .id("agenda_banners")
 
-                            dayHeaderSection(overview: overview)
-                                .id("agenda_day_summary")
+                                urgentDeadlinesRadarSection
+                                    .id("agenda_urgent_deadlines")
 
-                            timelineSection(items: overview.timelineItems, spotlight: spotlight, selectedDateIso: overview.selectedDateIso)
+                                dayHeaderSection(overview: overview)
+                                    .id("agenda_day_summary")
+
+                                timelineSection(
+                                    items: overview.timelineItems,
+                                    spotlight: spotlight,
+                                    selectedDateIso: overview.selectedDateIso
+                                )
+                                .id("agenda_timeline")
+                            }
                         }
                         .scrollTargetLayout()
                         .padding(.horizontal, CampusSpacing.lg)
@@ -135,6 +170,13 @@ public struct AgendaView: View {
             .coordinateSpace(name: "agendaRoot")
             .onAppear {
                 refreshCachedMonthCellsIfNeeded(for: overview.selectedDateIso)
+                if reduceMotion {
+                    vacationBlocksVisible = true
+                } else if !vacationBlocksVisible {
+                    withAnimation(CampusMotion.spatialGentle(false)) {
+                        vacationBlocksVisible = true
+                    }
+                }
             }
             .onChange(of: overview.selectedDateIso) { _, newIso in
                 refreshCachedMonthCellsIfNeeded(for: newIso)
@@ -144,8 +186,12 @@ public struct AgendaView: View {
             #endif
             .sheet(item: $viewModel.activeCheckInDetail) { detail in
                 let isEad = viewModel.store.isCourseEad(detail.disciplineId) || CampusStore.isEadText(detail.location)
+                let matchedDiscipline = viewModel.store.disciplines.first(where: { $0.id == detail.disciplineId })
                 ClassCheckInSheetView(
                     detail: detail,
+                    courseCode: matchedDiscipline?.code,
+                    currentAbsences: matchedDiscipline?.currentAbsences,
+                    maxAbsences: matchedDiscipline?.maxAbsences,
                     onSave: { status, colorKey in
                         viewModel.saveCheckIn(
                             agendaItemId: detail.agendaItemId,
@@ -164,7 +210,7 @@ public struct AgendaView: View {
                 )
                 .presentationDetents([.large, .fraction(0.88)])
                 .presentationDragIndicator(.visible)
-                .presentationCornerRadius(30)
+                .presentationCornerRadius(CampusRadius.sheet)
             }
             .sheet(isPresented: $viewModel.isAddCommitmentPresented) {
                 AddCommitmentSheetView(
@@ -186,9 +232,17 @@ public struct AgendaView: View {
                         viewModel.dismissAddCommitmentSheet()
                     }
                 )
-                .presentationDetents([.large, .fraction(0.86)])
+                .presentationDetents([.large, .fraction(0.88)])
                 .presentationDragIndicator(.visible)
-                .presentationCornerRadius(30)
+                .presentationCornerRadius(CampusRadius.sheet)
+            }
+            .sheet(isPresented: $isTimetableSheetPresented) {
+                TimetableGridView(
+                    store: viewModel.store,
+                    onOpenLocationInMap: onOpenLocationInMap,
+                    onClose: { isTimetableSheetPresented = false }
+                )
+                .presentationCornerRadius(CampusRadius.sheet)
             }
             .confirmationDialog(
                 "Excluir compromisso?",
@@ -214,77 +268,76 @@ public struct AgendaView: View {
         }
     }
 
-    // MARK: Header
+    // MARK: Header (Opção A: Hoje + quiet day-status & weather subtitle + circular tonal "+")
 
-    private func agendaSubtitle(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> String {
-        if termBanner.title.lowercased().hasPrefix("semestre") {
-            return termBanner.title
-        }
-        return "\(overview.semesterTag) · \(termBanner.title)"
+    private func quietDayStatusSubtitle(activeCampus: UfopCampusInfo, overview: AgendaDayOverview) -> String {
+        let classesCount = overview.timelineItems.filter { !$0.isCustomCommitment }.count
+        let commitmentsCount = overview.timelineItems.filter { $0.isCustomCommitment }.count
+        let summary = Self.buildCompactDaySummary(
+            selectedIsoDate: overview.selectedDateIso,
+            fullDateHeader: overview.fullDateHeader,
+            classesCount: classesCount,
+            commitmentsCount: commitmentsCount
+        )
+        return "\(summary.countsToken) · \(activeCampus.city), \(activeCampus.weatherTempC) °C"
     }
 
     private func headerSection(
         activeCampus: UfopCampusInfo,
-        overview: AgendaDayOverview,
-        termBanner: AcademicTermBannerInfo
+        overview: AgendaDayOverview
     ) -> some View {
-        CampusPageHeader(
-            title: "Hoje",
-            subtitle: agendaSubtitle(overview: overview, termBanner: termBanner)
-        ) {
-            campusWeatherPill(activeCampus: activeCampus)
-        }
-    }
+        let subtitleLine = quietDayStatusSubtitle(activeCampus: activeCampus, overview: overview)
 
-    private func campusWeatherPill(activeCampus: UfopCampusInfo) -> some View {
-        let accentObj = appearance?.accentColor ?? .red
-        return Menu {
-            ForEach(viewModel.campuses) { campus in
-                Button {
-                    applyAgendaAnimation {
-                        viewModel.setActiveCampus(campus.id)
-                    }
-                } label: {
-                    HStack {
-                        Text("\(campus.fullLabel) · \(campus.weatherTempC) °C")
-                        if campus.id == activeCampus.id {
-                            Image(systemName: "checkmark")
+        return HStack(alignment: .center, spacing: CampusSpacing.md) {
+            VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+                Text("Hoje")
+                    .font(CampusTypography.headlineLarge(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                    .accessibilityAddTraits(.isHeader)
+
+                Menu {
+                    ForEach(viewModel.campuses) { campus in
+                        Button {
+                            applyAgendaAnimation {
+                                viewModel.setActiveCampus(campus.id)
+                            }
+                        } label: {
+                            HStack {
+                                Text("\(campus.fullLabel) · \(campus.weatherTempC) °C")
+                                if campus.id == activeCampus.id {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
                         }
                     }
+                } label: {
+                    Text(subtitleLine)
+                        .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.88)
+                        .frame(minHeight: 28, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Resumo do dia e campus: \(subtitleLine)")
+                .accessibilityHint("Toque para trocar o campus")
             }
-        } label: {
-            HStack(spacing: CampusSpacing.xs + 1) {
-                Image(systemName: "mappin.and.ellipse")
-                    .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                    .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text("\(activeCampus.city) · \(activeCampus.weatherTempC)°C")
-                    .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
-                    .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme, accent: accentObj))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, CampusSpacing.md)
-            .padding(.vertical, CampusSpacing.xs + 2)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(CampusTheme.weatherBadgeBackground(for: colorScheme, accent: accentObj))
-            )
-            .overlay {
-                if hc {
-                    Capsule(style: .continuous)
-                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
+            CampusHeaderIconAction(
+                systemImage: "plus",
+                accessibilityLabel: "Adicionar compromisso",
+                action: {
+                    viewModel.openAddCommitmentSheet()
                 }
-            }
+            )
         }
-        .minimumTouchTarget(minTouch)
-        .accessibilityLabel("Campus ativo: \(activeCampus.fullLabel), \(activeCampus.weatherTempC) graus")
     }
 
-    // MARK: 7-Day Full-Width Week Strip + Expandable Month Calendar
+    // MARK: Month Selector & Clean Borderless Week Strip
 
-    private func weekStripCard(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
-        VStack(alignment: .leading, spacing: CampusSpacing.md) {
+    private func weekStripSection(overview: AgendaDayOverview) -> some View {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             HStack(alignment: .center, spacing: CampusSpacing.sm) {
                 Button {
                     applyAgendaAnimation {
@@ -294,70 +347,71 @@ public struct AgendaView: View {
                     HStack(spacing: CampusSpacing.xs + 2) {
                         Text(overview.monthLabel)
                             .font(CampusTypography.titleMedium(boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
                             .lineLimit(1)
 
-                        CampusAccordionChevronCapsule(
-                            isExpanded: isMonthCalendarExpanded,
-                            reduceMotion: reduceMotion
-                        )
+                        Image(systemName: "chevron.down")
+                            .font(CampusTheme.iconFont(size: 11, weight: .semibold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .rotationEffect(.degrees(isMonthCalendarExpanded ? 180 : 0))
+                            .animation(CampusMotion.fast(reduceMotion), value: isMonthCalendarExpanded)
                     }
                     .frame(minHeight: minTouch)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityLabel("Calendário mensal de \(overview.monthLabel)")
                 .accessibilityValue(isMonthCalendarExpanded ? "Expandido" : "Recolhido")
                 .accessibilityHint(isMonthCalendarExpanded ? "Toque para recolher" : "Toque para expandir")
 
-                LiquidGlassGroup(spacing: CampusSpacing.xs) {
-                    HStack(spacing: CampusSpacing.xs) {
-                        Button {
-                            applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: -1) }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .frame(width: 32, height: 32)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
-                        }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(minTouch)
-                        .accessibilityLabel("Semana anterior")
+                Spacer(minLength: CampusSpacing.xs)
 
+                HStack(spacing: CampusSpacing.xs) {
+                    Button {
+                        applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: -1) }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Semana anterior")
+
+                    Button {
+                        applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: 1) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                    .minimumTouchTarget(minTouch)
+                    .accessibilityLabel("Próxima semana")
+
+                    if overview.selectedDateIso != CampusStore.todayIsoDateString() {
                         Button {
-                            applyAgendaAnimation { viewModel.store.shiftAgendaWeek(by: 1) }
+                            applyAgendaAnimation {
+                                viewModel.store.jumpAgendaToToday()
+                            }
                         } label: {
-                            Image(systemName: "chevron.right")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .frame(width: 32, height: 32)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+                            Text("Hoje")
+                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                .foregroundStyle(highlightColor)
+                                .padding(.horizontal, CampusSpacing.xs)
+                                .frame(minHeight: minTouch)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(minTouch)
-                        .accessibilityLabel("Próxima semana")
+                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                        .accessibilityLabel("Ir para o dia de hoje")
                     }
                 }
-
-                Spacer()
-
-                Button {
-                    applyAgendaAnimation {
-                        viewModel.store.jumpAgendaToToday()
-                    }
-                } label: {
-                    Text("Hoje")
-                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance?.accentColor ?? .red))
-                        .padding(.horizontal, CampusSpacing.md)
-                        .padding(.vertical, CampusSpacing.xs + 2)
-                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
-                }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Ir para o dia de hoje")
             }
 
             HStack(spacing: CampusSpacing.xs) {
@@ -366,8 +420,6 @@ public struct AgendaView: View {
                 }
             }
         }
-        .padding(CampusSpacing.md + 2)
-        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
         .background(
             GeometryReader { geo in
                 let maxY = geo.frame(in: .named("agendaRoot")).maxY
@@ -386,6 +438,63 @@ public struct AgendaView: View {
         )
     }
 
+    private func dayChipButton(chip: AgendaDayChip) -> some View {
+        let onPrimary = activeAccent.onPrimary(for: colorScheme)
+
+        return Button {
+            applyAgendaAnimation {
+                viewModel.selectDay(chip)
+            }
+        } label: {
+            VStack(spacing: CampusSpacing.xs + 1) {
+                Text(chip.weekdayShort.prefix(3).capitalized)
+                    .font(CampusTypography.font(size: 11, weight: chip.isSelected ? .semibold : .medium, boldBoost: boldBoost))
+                    .foregroundStyle(
+                        chip.isSelected
+                            ? highlightColor
+                            : CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Text(chip.dayNumber)
+                    .font(CampusTypography.tabular(size: 15, weight: chip.isSelected ? .bold : .medium, boldBoost: boldBoost))
+                    .foregroundStyle(
+                        chip.isSelected
+                            ? onPrimary
+                            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent)
+                    )
+                    .frame(width: 38, height: 38)
+                    .background(
+                        Circle()
+                            .fill(chip.isSelected ? accent : Color.clear)
+                    )
+                    .overlay {
+                        if hc && chip.isSelected {
+                            Circle()
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent), lineWidth: 1.5)
+                        }
+                    }
+
+                Circle()
+                    .fill(
+                        chip.hasEvents
+                            ? (chip.isSelected ? highlightColor : CampusTheme.mutedText(for: colorScheme, highContrast: hc).opacity(0.6))
+                            : .clear
+                    )
+                    .frame(width: 4, height: 4)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+        .minimumTouchTarget(minTouch)
+        .accessibilityLabel("\(chip.weekdayShort) \(chip.dayNumber)\(chip.isSelected ? ", selecionado" : "")\(chip.hasEvents ? ", com eventos" : "")")
+        .accessibilityAddTraits(chip.isSelected ? [.isSelected] : [])
+    }
+
+    // MARK: Expandable Month Calendar Overlay (Clean 20pt Card, Circular Highlight, Zero 1px Dividers)
+
     @ViewBuilder
     private func monthCalendarOverlayLayer(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
         ZStack(alignment: .topLeading) {
@@ -400,24 +509,21 @@ public struct AgendaView: View {
                 }
                 .accessibilityHidden(!isMonthCalendarExpanded)
 
-            Group {
+            CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.lg) {
                 if dynamicTypeSize.isAccessibilitySize {
                     ScrollView(.vertical, showsIndicators: true) {
                         monthCalendarGrid(overview: overview, termBanner: termBanner)
-                            .padding(CampusSpacing.md + 2)
                     }
                     .frame(maxHeight: 420)
                 } else {
                     monthCalendarGrid(overview: overview, termBanner: termBanner)
-                        .padding(CampusSpacing.md + 2)
                 }
             }
-            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
             .frame(maxWidth: isRegular ? 380 : .infinity, alignment: .leading)
             .padding(.leading, isRegular ? CampusSpacing.xxl : CampusSpacing.lg)
             .padding(.trailing, isRegular ? 0 : CampusSpacing.lg)
             .padding(.top, max(76, weekStripBottomY + 8))
-            .scaleEffect(x: 1.0, y: isMonthCalendarExpanded ? 1.0 : 0.90, anchor: .top)
+            .scaleEffect(x: 1.0, y: isMonthCalendarExpanded ? 1.0 : 0.92, anchor: .top)
             .opacity(isMonthCalendarExpanded ? 1.0 : 0.0)
             .offset(y: isMonthCalendarExpanded ? 0 : -10)
             .allowsHitTesting(isMonthCalendarExpanded)
@@ -436,16 +542,16 @@ public struct AgendaView: View {
     private func monthCalendarGrid(overview: AgendaDayOverview, termBanner: AcademicTermBannerInfo) -> some View {
         let cells = cachedMonthCells.isEmpty ? Self.buildMonthGridCells(for: overview.selectedDateIso) : cachedMonthCells
         let todayIso = CampusStore.todayIsoDateString()
-        let weekdayHeaders = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+        let weekdayHeaders = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 
-        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: CampusSpacing.xs), count: 7),
                 spacing: CampusSpacing.xs
             ) {
                 ForEach(weekdayHeaders, id: \.self) { label in
                     Text(label)
-                        .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
+                        .font(CampusTypography.font(size: 11, weight: .medium, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .frame(maxWidth: .infinity)
                 }
@@ -457,85 +563,272 @@ public struct AgendaView: View {
                         Button {
                             applyAgendaAnimation {
                                 viewModel.store.selectAgendaDate(iso)
+                                isMonthCalendarExpanded = false
                             }
                         } label: {
                             Text("\(day)")
-                                .font(CampusTheme.tabularFont(size: 13, weight: isSelected || isToday ? .bold : .medium, boldBoost: boldBoost))
+                                .font(CampusTypography.tabular(size: 13, weight: isSelected || isToday ? .bold : .medium, boldBoost: boldBoost))
                                 .foregroundStyle(
                                     isSelected
-                                        ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme)
-                                        : (isToday ? accent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                        ? activeAccent.onPrimary(for: colorScheme)
+                                        : (isToday ? highlightColor : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
                                 )
-                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .frame(width: 36, height: 36)
                                 .background(
-                                    RoundedRectangle(cornerRadius: CampusRadius.control / 2, style: .continuous)
+                                    Circle()
                                         .fill(
                                             isSelected
                                                 ? accent
-                                                : (isToday ? (appearance?.accentColor ?? .red).surface2(for: colorScheme) : Color.clear)
+                                                : (isToday ? activeAccent.surface2(for: colorScheme) : Color.clear)
                                         )
                                 )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                         .minimumTouchTarget(minTouch)
                         .accessibilityLabel("Dia \(day)\(isSelected ? ", selecionado" : "")")
                     } else {
                         Color.clear
-                            .frame(maxWidth: .infinity, minHeight: minTouch)
+                            .frame(maxWidth: .infinity, minHeight: 36)
                     }
                 }
             }
 
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-
-            Text("\(termBanner.badge) · \(termBanner.detail)")
+            Text("\(termBanner.title) · \(termBanner.detail)")
                 .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .lineLimit(2)
         }
     }
 
-    private func dayChipButton(chip: AgendaDayChip) -> some View {
-        Button {
-            applyAgendaAnimation {
-                viewModel.selectDay(chip)
-            }
-        } label: {
-            VStack(spacing: CampusSpacing.xs) {
-                Text(chip.weekdayShort)
-                    .font(CampusTheme.font(size: 10, weight: .bold))
-                    .foregroundStyle(chip.isSelected ? accent : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+    // MARK: Calm 2-Zone Composition during Vacation / Recess
 
-                Text(chip.dayNumber)
-                    .font(CampusTheme.tabularFont(size: 15, weight: .bold))
-                    .foregroundStyle(chip.isSelected ? accent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+    @ViewBuilder
+    private func vacationTwoZoneContent(
+        overview: AgendaDayOverview,
+        termBanner: AcademicTermBannerInfo
+    ) -> some View {
+        let returnInfo = resolveVacationReturnInfo(selectedDateIso: overview.selectedDateIso, semesterTag: overview.semesterTag)
 
-                Circle()
-                    .fill(
-                        chip.isSelected
-                            ? accent
-                            : (chip.hasEvents ? CampusTheme.mutedText(for: colorScheme).opacity(0.55) : .clear)
-                    )
-                    .frame(width: 4, height: 4)
+        VStack(alignment: .leading, spacing: CampusSpacing.xl) {
+            // Block 0 — Compact Vacation Card
+            vacationSummaryCard(overview: overview, termBanner: termBanner, returnInfo: returnInfo)
+                .id("agenda_vacation_card")
+                .opacity(vacationBlocksVisible ? 1 : 0)
+                .offset(y: vacationBlocksVisible || reduceMotion ? 0 : 12)
+                .animation(CampusMotion.spatialGentle(reduceMotion), value: vacationBlocksVisible)
+
+            // Block 1 — Próximos no calendário
+            upcomingCalendarEventsSection(selectedDateIso: overview.selectedDateIso)
+                .id("agenda_upcoming_calendar")
+                .opacity(vacationBlocksVisible ? 1 : 0)
+                .offset(y: vacationBlocksVisible || reduceMotion ? 0 : 16)
+                .animation(
+                    reduceMotion ? nil : CampusMotion.spatialGentle(false)?.delay(0.06),
+                    value: vacationBlocksVisible
+                )
+        }
+    }
+
+    private struct VacationReturnInfo {
+        let dateShort: String
+        let daysLabel: String?
+        let targetSemester: String
+    }
+
+    private func resolveVacationReturnInfo(selectedDateIso: String, semesterTag: String) -> VacationReturnInfo {
+        let shortMonths = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+        let cal = Calendar(identifier: .gregorian)
+        let selectedDate = CampusStore.parseIsoDate(selectedDateIso) ?? Date()
+
+        let nextStartEvent = viewModel.store.calendarEvents
+            .sorted { $0.eventDate < $1.eventDate }
+            .first { event in
+                event.eventDate > selectedDateIso &&
+                event.title.lowercased().contains("início") &&
+                (event.title.lowercased().contains("aula") || event.title.lowercased().contains("período"))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CampusSpacing.sm)
-            .background(
-                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                    .fill(chip.isSelected ? (appearance?.accentColor ?? .red).surface2(for: colorScheme) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                    .strokeBorder(hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: chip.isSelected ? 1.5 : 1)
+
+        let targetIso = nextStartEvent?.eventDate ?? (selectedDateIso >= "2026-12-24" && selectedDateIso <= "2027-02-21" ? "2027-02-22" : nil)
+        let targetSemester = nextStartEvent?.semester ?? (selectedDateIso >= "2026-12-24" && selectedDateIso <= "2027-02-21" ? "2027.1" : semesterTag)
+
+        if let targetIso, let targetDate = CampusStore.parseIsoDate(targetIso) {
+            let day = cal.component(.day, from: targetDate)
+            let monthIdx = cal.component(.month, from: targetDate) - 1
+            let monthStr = (0..<shortMonths.count).contains(monthIdx) ? shortMonths[monthIdx] : ""
+            let days = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: selectedDate), to: cal.startOfDay(for: targetDate)).day ?? 0)
+            let daysLabel: String? = days > 0 ? (days == 1 ? "1 dia" : "\(days) dias") : nil
+            return VacationReturnInfo(
+                dateShort: "\(day) \(monthStr)".trimmingCharacters(in: .whitespaces),
+                daysLabel: daysLabel,
+                targetSemester: targetSemester
             )
         }
-        .buttonStyle(.plain)
-        .campusHoverLift()
-        .minimumTouchTarget(minTouch)
-        .accessibilityLabel("\(chip.weekdayShort) \(chip.dayNumber)\(chip.isSelected ? ", selecionado" : "")")
+
+        return VacationReturnInfo(
+            dateShort: "breve",
+            daysLabel: nil,
+            targetSemester: semesterTag
+        )
+    }
+
+    private func vacationSummaryCard(
+        overview: AgendaDayOverview,
+        termBanner: AcademicTermBannerInfo,
+        returnInfo: VacationReturnInfo
+    ) -> some View {
+        let isRecess = termBanner.badge.uppercased().contains("RECESSO") || termBanner.title.lowercased().contains("recesso")
+        let eyebrowText = isRecess
+            ? "Férias · volta em \(returnInfo.dateShort)"
+            : "\(termBanner.badge.capitalized) · \(returnInfo.dateShort)"
+        let titleText = isRecess
+            ? "Semestre \(overview.semesterTag) encerrado"
+            : termBanner.title
+
+        return CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.lg) {
+            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: CampusSpacing.sm) {
+                    Text(eyebrowText)
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                        .foregroundStyle(highlightColor)
+                        .lineLimit(1)
+
+                    Spacer(minLength: CampusSpacing.xs)
+
+                    if let daysLabel = returnInfo.daysLabel {
+                        Text(daysLabel)
+                            .font(CampusTypography.tabular(size: 12, weight: .medium, boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(1)
+                    }
+                }
+
+                Text(titleText)
+                    .font(CampusTypography.titleLarge(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Nenhum compromisso hoje. Seus avisos e lembretes seguem ativos.")
+                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Divider()
+                    .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent))
+                    .padding(.vertical, CampusSpacing.xs)
+
+                Button {
+                    isTimetableSheetPresented = true
+                } label: {
+                    HStack(spacing: CampusSpacing.sm) {
+                        Text("Ver grade de \(returnInfo.targetSemester)")
+                            .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                            .foregroundStyle(highlightColor)
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                            .foregroundStyle(highlightColor)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: minTouch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                .accessibilityLabel("Ver grade de \(returnInfo.targetSemester)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func upcomingCalendarEventsSection(selectedDateIso: String) -> some View {
+        let sortedAll = viewModel.store.calendarEvents.sorted { $0.eventDate < $1.eventDate }
+        let upcoming = sortedAll.filter { $0.eventDate >= selectedDateIso }
+        let sourceEvents = upcoming.isEmpty ? sortedAll : upcoming
+        let visibleEvents = showAllUpcomingEvents ? Array(sourceEvents.prefix(12)) : Array(sourceEvents.prefix(4))
+
+        if !visibleEvents.isEmpty {
+            VStack(alignment: .leading, spacing: CampusSpacing.md) {
+                HStack(alignment: .center, spacing: CampusSpacing.sm) {
+                    Text("Próximos no calendário")
+                        .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                        .accessibilityAddTraits(.isHeader)
+
+                    Spacer(minLength: CampusSpacing.xs)
+
+                    if sourceEvents.count > 4 {
+                        Button {
+                            applyAgendaAnimation {
+                                showAllUpcomingEvents.toggle()
+                            }
+                        } label: {
+                            Text(showAllUpcomingEvents ? "Mostrar menos" : "Ver tudo")
+                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                .foregroundStyle(highlightColor)
+                                .frame(minHeight: minTouch)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                        .accessibilityLabel(showAllUpcomingEvents ? "Mostrar menos eventos do calendário" : "Ver todos os próximos eventos do calendário")
+                    }
+                }
+
+                CampusGroupedList(
+                    spacing: 14,
+                    cornerRadius: CampusRadius.grouped,
+                    padding: CampusSpacing.lg,
+                    showDividers: false
+                ) {
+                    ForEach(visibleEvents) { event in
+                        upcomingCalendarEventRow(event: event)
+                    }
+                }
+            }
+        }
+    }
+
+    private func upcomingCalendarEventRow(event: AcademicCalendarEvent) -> some View {
+        let monthLower = event.monthShort.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        return Button {
+            applyAgendaAnimation {
+                viewModel.store.selectAgendaDate(event.eventDate)
+            }
+        } label: {
+            HStack(alignment: .top, spacing: CampusSpacing.md) {
+                VStack(alignment: .center, spacing: 1) {
+                    Text(event.dayNumber)
+                        .font(CampusTypography.tabular(size: 16, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(highlightColor)
+
+                    Text(monthLower)
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                }
+                .frame(width: 36)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event.title)
+                        .font(CampusTypography.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(event.category)
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: minTouch - 8, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(event.dayNumber) de \(monthLower): \(event.title), \(event.category)")
+        .accessibilityHint("Toque para ver este dia na agenda")
     }
 
     // MARK: Single-Slot Banner Host (error > warning > info)
@@ -572,7 +865,7 @@ public struct AgendaView: View {
                         priority: .info,
                         title: "\(spotlight.isOngoing ? "Agora" : "Próxima aula · \(spotlight.dayLabel)"): \(spotlight.item.title)",
                         message: "\(spotlight.item.startTime)–\(spotlight.item.endTime) · \(spotlight.item.location)",
-                        systemImage: spotlight.isOngoing ? "bolt.fill" : "clock.fill",
+                        systemImage: spotlight.isOngoing ? "bolt" : "clock",
                         actionTitle: "Ver",
                         dismissible: true
                     )
@@ -629,26 +922,26 @@ public struct AgendaView: View {
                 onOpenUrgentDeadlines?()
             } label: {
                 CampusSurfaceCard(
-                    cornerRadius: CampusRadius.control,
+                    cornerRadius: CampusRadius.card,
                     tint: toneColor,
                     interactive: true,
                     useSurface2: true,
-                    padding: CampusSpacing.md
+                    padding: CampusSpacing.md + 2
                 ) {
                     HStack(spacing: CampusSpacing.md) {
-                        Image(systemName: "clock.badge.exclamationmark.fill")
-                            .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .font(CampusTheme.iconFont(size: 18, weight: .regular))
                             .foregroundStyle(toneColor)
                             .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Radar de prazos urgentes (\(urgent.count))")
                                 .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
                                 .lineLimit(1)
 
                             Text(summaryLine)
-                                .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
+                                .font(CampusTypography.tabular(size: 12, weight: .medium, boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .lineLimit(1)
                         }
@@ -656,15 +949,14 @@ public struct AgendaView: View {
                         Spacer(minLength: CampusSpacing.xs)
 
                         Image(systemName: "chevron.right")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 12, weight: .semibold))
                             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                             .accessibilityHidden(true)
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
             .minimumTouchTarget(minTouch)
-            .campusHoverLift()
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Radar de prazos urgentes: \(itemCountLabel). \(summaryLine)")
             .accessibilityHint("Toque para abrir Atividades em Estudos")
@@ -757,7 +1049,7 @@ public struct AgendaView: View {
 
         let countsToken: String
         if safeClasses > 0 && safeCommitments > 0 {
-            countsToken = "\(classesLabel) • \(commitmentsFull)"
+            countsToken = "\(classesLabel) · \(commitmentsFull)"
         } else if safeClasses > 0 {
             countsToken = classesLabel
         } else if safeCommitments > 0 {
@@ -800,77 +1092,45 @@ public struct AgendaView: View {
         )
         let allowWrap = dynamicTypeSize.isAccessibilitySize
 
-        let summaryText = (
+        (
             Text(summary.dateToken)
-                .font(CampusTheme.font(size: 15, weight: .bold, boldBoost: boldBoost))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
             + Text(" · \(summary.countsToken)")
-                .font(CampusTheme.tabularFont(size: 14, weight: .medium, boldBoost: boldBoost))
+                .font(CampusTypography.tabular(size: 14, weight: .medium, boldBoost: boldBoost))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
         )
         .lineLimit(allowWrap ? 2 : 1)
         .minimumScaleFactor(allowWrap ? 0.92 : 0.85)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary.spokenDescription)
         .accessibilityAddTraits(.isHeader)
-
-        let addButton = Button {
-            viewModel.openAddCommitmentSheet()
-        } label: {
-            Image(systemName: "plus")
-                .font(CampusTheme.iconFont(size: 15, weight: .bold))
-                .foregroundStyle((appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
-                .frame(width: 36, height: 36)
-                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
-        }
-        .buttonStyle(.plain)
-        .minimumTouchTarget(minTouch)
-        .accessibilityLabel("Adicionar compromisso")
-
-        if allowWrap {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 10) {
-                    summaryText
-                    Spacer(minLength: 8)
-                    addButton
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    summaryText
-                    addButton
-                }
-            }
-        } else {
-            HStack(alignment: .center, spacing: 10) {
-                summaryText
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                addButton
-            }
-        }
     }
 
-    // MARK: Timeline Items
+    // MARK: Timeline Items (Opção A: 20pt Cards, 3pt Subject Bar, Zero 1px Dividers)
 
     @ViewBuilder
     private func timelineSection(items: [AgendaTimelineItem], spotlight: AgendaClassSpotlight?, selectedDateIso: String) -> some View {
         if items.isEmpty {
-            CampusSurfaceCard(padding: CampusSpacing.sm) {
+            CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.sm) {
                 CampusEmptyState(
-                    systemImage: "sun.max.fill",
+                    systemImage: "sun.max",
                     title: "Dia livre no campus",
                     description: "Nenhuma aula ou compromisso agendado para este dia.",
                     actionTitle: "Agendar compromisso",
-                    actionSystemImage: "plus.circle.fill",
+                    actionSystemImage: "plus",
                     onAction: {
                         viewModel.openAddCommitmentSheet()
                     }
                 )
             }
         } else {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: CampusSpacing.md) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     let previousItem = index > 0 ? items[index - 1] : nil
                     if let freeGap = Self.freeWindowMinutesBetween(previous: previousItem, current: item) {
-                        freeWindowDivider(gapMinutes: freeGap)
+                        freeWindowIndicator(gapMinutes: freeGap)
                     }
                     let highlightLabel = Self.resolveTodayHighlightLabel(
                         item: item,
@@ -883,33 +1143,22 @@ public struct AgendaView: View {
         }
     }
 
-    private func freeWindowDivider(gapMinutes: Int) -> some View {
-        HStack(spacing: 10) {
-            Rectangle()
-                .fill(CampusTheme.mutedText(for: colorScheme, highContrast: hc).opacity(0.28))
-                .frame(height: 1)
-
-            HStack(spacing: 4) {
-                Image(systemName: "clock")
-                    .font(CampusTheme.iconFont(size: 10, weight: .semibold))
-                Text("Janela livre · \(Self.formatFreeWindowDuration(gapMinutes))")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .medium))
-            }
-            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-            .fixedSize(horizontal: true, vertical: false)
-
-            Rectangle()
-                .fill(CampusTheme.mutedText(for: colorScheme, highContrast: hc).opacity(0.28))
-                .frame(height: 1)
+    private func freeWindowIndicator(gapMinutes: Int) -> some View {
+        HStack(spacing: CampusSpacing.xs + 2) {
+            Image(systemName: "clock")
+                .font(CampusTheme.iconFont(size: 11, weight: .regular))
+                .accessibilityHidden(true)
+            Text("Janela livre · \(Self.formatFreeWindowDuration(gapMinutes))")
+                .font(CampusTypography.tabular(size: 11, weight: .medium, boldBoost: boldBoost))
         }
+        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+        .padding(.leading, 54)
         .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func timelineRow(item: AgendaTimelineItem, inlineSpotlightBadge: String?) -> some View {
-        let deptColor = CampusTheme.accessibleTextColor(
-            CampusTheme.departmentColor(for: item.colorKey),
-            scheme: colorScheme
-        )
+        let rawDeptColor = CampusTheme.departmentColor(for: item.colorKey)
         let isHighlightedClass = inlineSpotlightBadge != nil
         let isEad = (item.disciplineId.map { viewModel.store.isCourseEad($0) } ?? false)
             || item.location.lowercased().contains("ead")
@@ -918,6 +1167,7 @@ public struct AgendaView: View {
         let indicatorStyle = appearance?.attendanceIndicatorStyle ?? viewModel.store.attendanceIndicatorStyle
         let useBorderIndicator = !item.isCustomCommitment && indicatorStyle == "CARD_BORDER"
         let cardBorderColor: Color? = useBorderIndicator ? attendanceSemanticColor(for: item.attendanceStatus) : nil
+
         let a11yDescription: String = {
             var parts = [
                 item.isCustomCommitment ? "Compromisso: \(item.title)" : "Aula: \(item.title)",
@@ -932,120 +1182,131 @@ public struct AgendaView: View {
             return parts.joined(separator: ". ")
         }()
 
-        return HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .trailing, spacing: 3) {
+        return HStack(alignment: .top, spacing: CampusSpacing.md) {
+            VStack(alignment: .trailing, spacing: 2) {
                 Text(item.startTime)
-                    .font(CampusTheme.tabularFont(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                    .font(CampusTypography.tabular(size: 14, weight: .bold, boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
                 Text(item.endTime)
-                    .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                    .font(CampusTypography.tabular(size: 12, weight: .medium, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
             }
             .frame(width: 44, alignment: .trailing)
-            .padding(.top, 14)
+            .padding(.top, CampusSpacing.md + 2)
 
             Button {
                 if item.isClassCheckInEnabled {
                     viewModel.openCheckInSheet(for: item)
                 }
             } label: {
-                AccentBarCardContainer(
-                    accentColor: CampusTheme.departmentColor(for: item.colorKey),
-                    highContrast: hc,
+                CampusSurfaceCard(
+                    cornerRadius: CampusRadius.card,
+                    tint: cardBorderColor,
+                    interactive: item.isClassCheckInEnabled,
                     useSurface2: isHighlightedClass,
-                    borderOverrideColor: cardBorderColor
+                    padding: CampusSpacing.md + 2
                 ) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(item.department)
-                                    .font(CampusTheme.font(size: 12, weight: .semibold))
-                                    .foregroundStyle(deptColor)
+                    HStack(alignment: .top, spacing: CampusSpacing.md) {
+                        Capsule(style: .continuous)
+                            .fill(rawDeptColor)
+                            .frame(width: 3)
+                            .padding(.vertical, 2)
+                            .accessibilityHidden(true)
 
-                                if let inlineSpotlightBadge {
-                                    let isNow = inlineSpotlightBadge == "AGORA"
-                                    Text(inlineSpotlightBadge)
-                                        .font(CampusTheme.tabularFont(size: 9, weight: .bold))
-                                        .foregroundStyle(isNow ? (appearance?.accentColor ?? .red).onPrimary(for: colorScheme) : (appearance?.accentColor ?? .red).textOnHighlightSurface(for: colorScheme))
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(
-                                            Capsule().fill(
-                                                isNow ? accent : (appearance?.accentColor ?? .red).highlight(for: colorScheme).opacity(colorScheme == .dark ? 0.22 : 0.35)
-                                            )
-                                        )
+                        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: CampusSpacing.xs + 2) {
+                                    Text(item.department)
+                                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                        .lineLimit(1)
+
+                                    if let inlineSpotlightBadge {
+                                        Text("· \(inlineSpotlightBadge)")
+                                            .font(CampusTypography.tabular(size: 11, weight: .bold, boldBoost: boldBoost))
+                                            .foregroundStyle(highlightColor)
+                                            .lineLimit(1)
+                                    }
+
+                                    if isEad {
+                                        Text("· EAD")
+                                            .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.mathBlue)
+                                            .lineLimit(1)
+                                    }
                                 }
 
-                                if isEad {
-                                    Text("EAD")
-                                        .font(CampusTheme.font(size: 9, weight: .bold))
-                                        .foregroundStyle(CampusTheme.mathBlue)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(CampusTheme.selectedPillBackground(for: colorScheme)))
-                                }
+                                Text(item.title)
+                                    .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
                             }
 
-                            Text(item.title)
-                                .font(CampusTheme.font(size: 16, weight: .bold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-
-                        HStack(spacing: 8) {
-                            Label(
-                                isEad ? "A distância (EAD)" : (item.location.isEmpty ? "Local não definido" : item.location),
-                                systemImage: isEad ? "laptopcomputer" : "mappin.and.ellipse"
-                            )
-                            .font(CampusTheme.font(size: 13, weight: .medium))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-
-                            Spacer()
-
-                            Text(item.timeRangeLabel)
-                                .font(CampusTheme.tabularFont(size: 12, weight: .medium))
-                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                        }
-
-                        let cleanProfessor = item.professor.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !cleanProfessor.isEmpty || item.isCustomCommitment || !useBorderIndicator {
-                            HStack(spacing: 8) {
-                                if !cleanProfessor.isEmpty {
-                                    Text(cleanProfessor)
-                                        .font(CampusTheme.font(size: 12, weight: .regular))
-                                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            HStack(spacing: CampusSpacing.sm) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: isEad ? "laptopcomputer" : "mappin.and.ellipse")
+                                        .font(CampusTheme.iconFont(size: 12, weight: .regular))
+                                        .accessibilityHidden(true)
+                                    Text(isEad ? "A distância (EAD)" : (item.location.isEmpty ? "Local não definido" : item.location))
+                                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                        .lineLimit(1)
                                 }
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 
-                                Spacer()
+                                Spacer(minLength: CampusSpacing.xs)
 
-                                if item.isCustomCommitment {
-                                    Button(role: .destructive) {
-                                        commitmentToDelete = item
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "trash")
-                                                .font(CampusTheme.iconFont(size: 11, weight: .semibold))
-                                            Text("Excluir")
-                                                .font(CampusTheme.font(size: 11, weight: .semibold))
-                                        }
-                                        .foregroundStyle(CampusSemanticColors.critical(for: colorScheme))
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 5)
-                                        .background(Capsule().fill(CampusSemanticColors.critical(for: colorScheme).opacity(0.12)))
+                                Text(item.timeRangeLabel)
+                                    .font(CampusTypography.tabular(size: 12, weight: .medium, boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                            }
+
+                            let cleanProfessor = item.professor.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !cleanProfessor.isEmpty || item.isCustomCommitment || !useBorderIndicator {
+                                HStack(spacing: CampusSpacing.sm) {
+                                    if !cleanProfessor.isEmpty {
+                                        Text(cleanProfessor)
+                                            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                                            .lineLimit(1)
                                     }
-                                    .buttonStyle(.plain)
-                                    .minimumTouchTarget(minTouch)
-                                    .accessibilityLabel("Excluir compromisso \(item.title)")
-                                } else if !useBorderIndicator {
-                                    statusBadge(for: item.attendanceStatus)
+
+                                    Spacer(minLength: CampusSpacing.xs)
+
+                                    if item.isCustomCommitment {
+                                        Button(role: .destructive) {
+                                            commitmentToDelete = item
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "trash")
+                                                    .font(CampusTheme.iconFont(size: 12, weight: .regular))
+                                                Text("Excluir")
+                                                    .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                            }
+                                            .foregroundStyle(CampusSemanticColors.critical(for: colorScheme))
+                                            .padding(.horizontal, CampusSpacing.sm)
+                                            .padding(.vertical, 4)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                                        .minimumTouchTarget(minTouch)
+                                        .accessibilityLabel("Excluir compromisso \(item.title)")
+                                    } else if !useBorderIndicator {
+                                        statusInlineIndicator(for: item.attendanceStatus)
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                .overlay {
+                    if let cardBorderColor {
+                        RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                            .strokeBorder(cardBorderColor, lineWidth: 1.5)
+                    }
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
             .accessibilityElement(children: .combine)
             .accessibilityLabel(a11yDescription)
             .accessibilityActions {
@@ -1055,7 +1316,27 @@ public struct AgendaView: View {
                     }
                 }
             }
-            .campusHoverLift()
+        }
+    }
+
+    private func statusInlineIndicator(for status: AttendanceStatus) -> some View {
+        let color = attendanceSemanticColor(for: status)
+        let shortLabel: String = {
+            switch status {
+            case .attending: return "Presente"
+            case .absent: return "Falta"
+            case .cancelled: return "Cancelada"
+            }
+        }()
+
+        return HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(shortLabel)
+                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                .foregroundStyle(color)
         }
     }
 
@@ -1063,7 +1344,7 @@ public struct AgendaView: View {
         if reduceMotion {
             updates()
         } else {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            withAnimation(CampusMotion.spatialSnappy(false)) {
                 updates()
             }
         }
@@ -1182,21 +1463,6 @@ public struct AgendaView: View {
         }
     }
 
-    private func statusBadge(for status: AttendanceStatus) -> some View {
-        let color = attendanceSemanticColor(for: status)
-
-        return HStack(spacing: 4) {
-            Image(systemName: status.systemImage)
-                .font(CampusTheme.iconFont(size: 11, weight: .semibold))
-            Text(status.buttonTitle)
-                .font(CampusTheme.font(size: 11, weight: .semibold))
-        }
-        .foregroundStyle(color)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(color.opacity(colorScheme == .dark ? 0.20 : 0.12)))
-    }
-
     private func meetingRequest(for detail: ClassCheckInDetail) -> CampusMapMeetingRequest {
         let disc = viewModel.store.disciplines.first(where: { $0.id == detail.disciplineId })
         let courseCode = disc?.code ?? ""
@@ -1221,7 +1487,7 @@ public struct AgendaView: View {
     }
 }
 
-// MARK: - Add Commitment Sheet (Native Date/Time Pickers + Liquid Glass)
+// MARK: - Add Commitment Sheet (Opção A · 28pt Sheet, 12pt Controls & Inputs)
 
 public struct AddCommitmentSheetView: View {
     private static let timeFormatter: DateFormatter = {
@@ -1238,14 +1504,16 @@ public struct AddCommitmentSheetView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
+    @State private var selectedCategory: String = "Grupo de estudos"
     @State private var title: String = "Grupo de estudos · Cálculo II"
-    @State private var descriptionText: String = "Monitoria / Estudo em grupo"
+    @State private var descriptionText: String = "Estudo colaborativo"
     @State private var startDate: Date = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var endDate: Date = Calendar.current.date(bySettingHour: 17, minute: 30, second: 0, of: Date()) ?? Date()
     @State private var location: String = "Biblioteca Central · Sala 03"
 
-    private let quickPresets: [(label: String, title: String, location: String, desc: String)] = [
+    private let categoryPresets: [(label: String, title: String, location: String, desc: String)] = [
         ("Grupo de estudos", "Grupo de estudos · Cálculo II", "Biblioteca Central · Sala 03", "Estudo colaborativo"),
         ("Monitoria", "Monitoria · Algoritmos", "ICEB · Lab 302", "Atendimento com monitor"),
         ("Laboratório", "Prática extra · Física I", "Bauxita · Pavilhão 105", "Experimento de laboratório"),
@@ -1264,129 +1532,320 @@ public struct AddCommitmentSheetView: View {
         self.onCancel = onCancel
     }
 
-    public var body: some View {
-        let accentObj = appearance?.accentColor ?? .red
-        let accent = accentObj.primary(for: colorScheme)
-        let hc = appearance?.accessibility.highContrastMode ?? false
+    private var activeAccent: CampusAccentColor { appearance?.accentColor ?? .red }
+    private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
+    private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
+    private var largeTouchTargets: Bool { appearance?.accessibility.largeTouchTargets ?? false }
+    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
+    private var reduceMotion: Bool { (appearance?.accessibility.reduceMotion ?? false) || systemReduceMotion }
 
-        ZStack {
-            LiquidGlassBackdrop(accent: accentObj, highContrast: hc)
+    public var body: some View {
+        let primary = activeAccent.primary(for: colorScheme)
+        let highlight = activeAccent.highlight(for: colorScheme)
+        let surfaceBg = CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: activeAccent)
+        let closeVisualSize: CGFloat = largeTouchTargets ? 44 : 36
+
+        VStack(spacing: 0) {
+            // Header
+            HStack(alignment: .top, spacing: CampusSpacing.md) {
+                VStack(alignment: .leading, spacing: CampusSpacing.xs) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(primary)
+                            .frame(width: 7, height: 7)
+                            .accessibilityHidden(true)
+
+                        Text("AGENDA · \(activeCampus.city.uppercased())")
+                            .font(CampusTypography.labelSmall(boldBoost: boldBoost))
+                            .tracking(0.8)
+                            .foregroundStyle(highlight)
+                    }
+
+                    Text("Novo compromisso")
+                        .font(CampusTypography.headlineMedium(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                        .accessibilityAddTraits(.isHeader)
+
+                    Text(selectedDateLabel)
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button(action: onCancel) {
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 14, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .frame(width: closeVisualSize, height: closeVisualSize)
+                        .background(
+                            Circle()
+                                .fill(activeAccent.surface2(for: colorScheme).opacity(0.85))
+                        )
+                        .overlay {
+                            if hc {
+                                Circle()
+                                    .strokeBorder(
+                                        CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent),
+                                        lineWidth: 1.5
+                                    )
+                            }
+                        }
+                        .frame(minWidth: minTouch, minHeight: minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                .accessibilityLabel("Fechar")
+            }
+            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.top, CampusSpacing.lg)
+            .padding(.bottom, CampusSpacing.md)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("NOVO COMPROMISSO")
-                            .font(CampusTheme.font(size: 11, weight: .bold))
-                            .tracking(1.4)
-                            .foregroundStyle(accent)
-
-                        Spacer()
-
-                        Button(action: onCancel) {
-                            Image(systemName: "xmark")
-                                .font(CampusTheme.iconFont(size: 13, weight: .bold))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                .frame(width: 34, height: 34)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
-                        }
-                        .buttonStyle(.plain)
-                        .minimumTouchTarget(appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget)
-                        .accessibilityLabel("Fechar")
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Agendar no campus")
-                            .font(CampusTheme.font(size: 24, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        Text("\(selectedDateLabel) · \(activeCampus.city)")
-                            .font(CampusTheme.tabularFont(size: 13, weight: .regular))
+                VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                    // Categoria chips
+                    VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                        Text("Categoria")
+                            .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(quickPresets, id: \.label) { preset in
-                                Button {
-                                    title = preset.title
-                                    location = preset.location
-                                    descriptionText = preset.desc
-                                } label: {
-                                    Text(preset.label)
-                                        .font(CampusTheme.font(size: 12, weight: .semibold))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: CampusSpacing.sm) {
+                                ForEach(categoryPresets, id: \.label) { preset in
+                                    let isSelected = selectedCategory == preset.label
+                                    let chipShape = RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+
+                                    Button {
+                                        if reduceMotion {
+                                            selectedCategory = preset.label
+                                            title = preset.title
+                                            location = preset.location
+                                            descriptionText = preset.desc
+                                        } else {
+                                            withAnimation(CampusMotion.spatialSnappy(false)) {
+                                                selectedCategory = preset.label
+                                                title = preset.title
+                                                location = preset.location
+                                                descriptionText = preset.desc
+                                            }
+                                        }
+                                    } label: {
+                                        Text(preset.label)
+                                            .font(CampusTypography.font(size: 13, weight: isSelected ? .semibold : .medium, boldBoost: boldBoost))
+                                            .foregroundStyle(
+                                                isSelected
+                                                    ? highlight
+                                                    : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent)
+                                            )
+                                            .padding(.horizontal, CampusSpacing.md)
+                                            .frame(minHeight: 38)
+                                            .background(
+                                                chipShape.fill(
+                                                    isSelected
+                                                        ? activeAccent.surface2(for: colorScheme)
+                                                        : surfaceBg
+                                                )
+                                            )
+                                            .overlay(
+                                                chipShape.strokeBorder(
+                                                    isSelected
+                                                        ? primary
+                                                        : CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent),
+                                                    lineWidth: isSelected ? 1.5 : (hc ? 1.5 : 1)
+                                                )
+                                            )
+                                    }
+                                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                                    .minimumTouchTarget(minTouch)
+                                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        fieldGroup(label: "Título do compromisso", text: $title, placeholder: "Ex.: Grupo de estudos", highContrast: hc)
-
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Início")
-                                    .font(CampusTheme.font(size: 12, weight: .semibold))
-                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                DatePicker("", selection: $startDate, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                                    .tint(accent)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                            .liquidGlassCard(cornerRadius: 12, highContrast: hc)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Término")
-                                    .font(CampusTheme.font(size: 12, weight: .semibold))
-                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                DatePicker("", selection: $endDate, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                                    .tint(accent)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                            .liquidGlassCard(cornerRadius: 12, highContrast: hc)
-                        }
-
-                        fieldGroup(label: "Local no campus", text: $location, placeholder: "Ex.: Biblioteca Central", highContrast: hc)
-                        fieldGroup(label: "Observação", text: $descriptionText, placeholder: "Ex.: Monitoria", highContrast: hc)
-                    }
-
-                    LiquidGlassPrimaryButton(
-                        tint: accent,
-                        foreground: accentObj.onPrimary(for: colorScheme),
-                        minHeight: appearance?.accessibility.minTouchHeight ?? 48
-                    ) {
-                        onSave(
-                            title,
-                            descriptionText,
-                            Self.timeFormatter.string(from: startDate),
-                            Self.timeFormatter.string(from: endDate),
-                            location
+                    // Inputs
+                    VStack(alignment: .leading, spacing: CampusSpacing.md) {
+                        inputField(
+                            label: "Título",
+                            systemImage: "pencil",
+                            text: $title,
+                            placeholder: "Ex.: Grupo de estudos"
                         )
-                    } label: {
-                        Text("Salvar compromisso")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
+
+                        // Data
+                        VStack(alignment: .leading, spacing: CampusSpacing.xs + 2) {
+                            Text("Data")
+                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+
+                            HStack(spacing: CampusSpacing.sm) {
+                                Image(systemName: "calendar")
+                                    .font(CampusTheme.iconFont(size: 15, weight: .regular))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                    .accessibilityHidden(true)
+
+                                Text(selectedDateLabel)
+                                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                                    .lineLimit(1)
+
+                                Spacer()
+                            }
+                            .padding(.horizontal, CampusSpacing.md)
+                            .frame(minHeight: minTouch)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                                    .fill(activeAccent.surface2(for: colorScheme).opacity(0.6))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                                    .strokeBorder(
+                                        CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent),
+                                        lineWidth: hc ? 1.5 : 1
+                                    )
+                            )
+                        }
+
+                        // Side-by-side Horário início / Horário fim
+                        HStack(spacing: CampusSpacing.md) {
+                            timePickerBox(label: "Horário início", selection: $startDate, tint: primary)
+                            timePickerBox(label: "Horário fim", selection: $endDate, tint: primary)
+                        }
+
+                        inputField(
+                            label: "Local",
+                            systemImage: "mappin.and.ellipse",
+                            text: $location,
+                            placeholder: "Ex.: Biblioteca Central"
+                        )
+
+                        inputField(
+                            label: "Descrição",
+                            systemImage: "text.alignleft",
+                            text: $descriptionText,
+                            placeholder: "Ex.: Monitoria ou observações"
+                        )
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, CampusSpacing.xl)
+                .padding(.bottom, CampusSpacing.xl)
             }
+
+            // Footer: Cancelar + Salvar
+            HStack(spacing: CampusSpacing.md) {
+                let btnShape = RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+
+                Button(action: onCancel) {
+                    Text("Cancelar")
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                        .background(btnShape.fill(surfaceBg))
+                        .overlay(
+                            btnShape.strokeBorder(
+                                CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent),
+                                lineWidth: hc ? 1.5 : 1
+                            )
+                        )
+                        .contentShape(btnShape)
+                }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+
+                Button {
+                    onSave(
+                        title,
+                        descriptionText,
+                        Self.timeFormatter.string(from: startDate),
+                        Self.timeFormatter.string(from: endDate),
+                        location
+                    )
+                } label: {
+                    Text("Salvar")
+                        .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .foregroundStyle(activeAccent.onPrimary(for: colorScheme))
+                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                        .background(btnShape.fill(primary))
+                        .contentShape(btnShape)
+                }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
+            }
+            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.top, CampusSpacing.md)
+            .padding(.bottom, CampusSpacing.xl)
+        }
+        .background(surfaceBg.ignoresSafeArea())
+        .presentationCornerRadius(CampusRadius.sheet)
+        .preferredColorScheme(appearance?.resolvedColorScheme)
+    }
+
+    private func inputField(
+        label: String,
+        systemImage: String,
+        text: Binding<String>,
+        placeholder: String
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+        return VStack(alignment: .leading, spacing: CampusSpacing.xs + 2) {
+            Text(label)
+                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+
+            HStack(spacing: CampusSpacing.sm) {
+                Image(systemName: systemImage)
+                    .font(CampusTheme.iconFont(size: 15, weight: .regular))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+
+                TextField(placeholder, text: text)
+                    .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activeAccent))
+            }
+            .padding(.horizontal, CampusSpacing.md)
+            .frame(minHeight: minTouch)
+            .background(
+                shape.fill(CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: activeAccent))
+            )
+            .overlay(
+                shape.strokeBorder(
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent),
+                    lineWidth: hc ? 1.5 : 1
+                )
+            )
         }
     }
 
-    private func fieldGroup(label: String, text: Binding<String>, placeholder: String, highContrast: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func timePickerBox(label: String, selection: Binding<Date>, tint: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+        return VStack(alignment: .leading, spacing: CampusSpacing.xs + 2) {
             Text(label)
-                .font(CampusTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-            TextField(placeholder, text: text)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .liquidGlassCard(cornerRadius: 12, highContrast: highContrast)
+                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+
+            HStack(spacing: CampusSpacing.xs + 2) {
+                Image(systemName: "clock")
+                    .font(CampusTheme.iconFont(size: 14, weight: .regular))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .accessibilityHidden(true)
+
+                DatePicker("", selection: selection, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .tint(tint)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CampusSpacing.md)
+            .frame(maxWidth: .infinity, minHeight: minTouch, alignment: .leading)
+            .background(
+                shape.fill(CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: activeAccent))
+            )
+            .overlay(
+                shape.strokeBorder(
+                    CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: activeAccent),
+                    lineWidth: hc ? 1.5 : 1
+                )
+            )
         }
     }
 }

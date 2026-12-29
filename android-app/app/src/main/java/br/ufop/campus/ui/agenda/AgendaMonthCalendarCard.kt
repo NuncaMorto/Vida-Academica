@@ -1,9 +1,6 @@
 package br.ufop.campus.ui.agenda
 
 import androidx.compose.animation.animateColorAsState
-import br.ufop.campus.ui.designsystem.CampusMotion
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -52,14 +48,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DayActivityIndicator
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CommitmentNeutralGray
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.parseHexColor
 import br.ufop.campus.ui.theme.tabularNums
-import java.time.LocalDate
 import java.time.YearMonth
 
 private data class PrecomputedCalendarCell(
@@ -93,8 +89,9 @@ internal fun ExpandableSemesterCalendarCard(
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val needsScrollFallback = density.fontScale >= 1.3f
     val maxExpandedCardHeightDp = (screenHeightDp * 0.72f).coerceAtLeast(480f).dp
-    val selectedBg = MaterialTheme.colorScheme.primaryContainer
-    val selectedText = MaterialTheme.colorScheme.onPrimaryContainer
+    val selectedBg = MaterialTheme.colorScheme.primary
+    val selectedText = MaterialTheme.colorScheme.onPrimary
+    val accentText = campusAccentTextColor()
 
     val precomputedGrid = remember(displayedYearMonth, monthIndicators, today) {
         val halfStart = if (displayedYearMonth.monthValue in 1..6) 1 else 7
@@ -150,7 +147,7 @@ internal fun ExpandableSemesterCalendarCard(
                     Modifier
                 }
             ),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(6.dp),
@@ -182,13 +179,13 @@ internal fun ExpandableSemesterCalendarCard(
                     modifier = Modifier
                         .size(if (largeTouchTargets) 56.dp else 48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
                         contentDescription = "Mês anterior",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
@@ -205,19 +202,18 @@ internal fun ExpandableSemesterCalendarCard(
                     modifier = Modifier
                         .size(if (largeTouchTargets) 56.dp else 48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = "Próximo mês",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            // Pílulas 6/6 do semestre: Jan..Jun (meses 1..6) ou Jul..Dez (meses 7..12),
-            // sempre preservando o ano atualmente exibido (displayedYearMonth.year).
+            // Seletor 6/6 do semestre: Jan..Jun (meses 1..6) ou Jul..Dez (meses 7..12)
             val halfStartMonth = precomputedGrid.halfStartMonth
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -229,7 +225,7 @@ internal fun ExpandableSemesterCalendarCard(
                         targetValue = if (isCurrentMonth) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                            Color.Transparent
                         },
                         animationSpec = CampusMotion.fastTween(reduceMotion),
                         label = "SemesterMonthPillBg"
@@ -238,21 +234,20 @@ internal fun ExpandableSemesterCalendarCard(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
-                            .clip(RoundedCornerShape(CampusPillRadius))
+                            .defaultMinSize(minHeight = if (largeTouchTargets) 52.dp else 40.dp)
+                            .clip(CampusRadius.ControlShape)
                             .clickable(role = Role.Button) {
                                 onSelectMonth(YearMonth.of(displayedYearMonth.year, monthValue))
                             },
-                        shape = RoundedCornerShape(CampusPillRadius),
-                        color = pillBg,
-                        border = campusCardBorder(if (isCurrentMonth) 1.5.dp else 1.dp)
+                        shape = CampusRadius.ControlShape,
+                        color = pillBg
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = shortMonthPt(monthValue),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isCurrentMonth) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    accentText
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -261,7 +256,7 @@ internal fun ExpandableSemesterCalendarCard(
                                 maxLines = 1,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 7.dp)
+                                    .padding(vertical = 6.dp)
                             )
                         }
                     }
@@ -275,7 +270,7 @@ internal fun ExpandableSemesterCalendarCard(
                         text = letter,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .weight(1f)
@@ -285,7 +280,7 @@ internal fun ExpandableSemesterCalendarCard(
             }
 
             // Grade pré-computada de 7 colunas do mês com indicadores coloridos por dia
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 precomputedGrid.weeks.forEach { weekCells ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         weekCells.forEach { cell ->
@@ -299,6 +294,7 @@ internal fun ExpandableSemesterCalendarCard(
                                     indicator = cell.indicator,
                                     selectedBg = selectedBg,
                                     selectedText = selectedText,
+                                    todayAccent = accentText,
                                     reduceMotion = reduceMotion,
                                     largeTouchTargets = largeTouchTargets,
                                     onClick = { onSelectDay(cell.isoDate) },
@@ -321,6 +317,7 @@ private fun CalendarDayCell(
     indicator: DayActivityIndicator?,
     selectedBg: Color,
     selectedText: Color,
+    todayAccent: Color,
     reduceMotion: Boolean,
     largeTouchTargets: Boolean,
     onClick: () -> Unit,
@@ -333,7 +330,7 @@ private fun CalendarDayCell(
     )
     val cellTextColor = when {
         isSelected -> selectedText
-        isToday -> MaterialTheme.colorScheme.primary
+        isToday -> todayAccent
         else -> MaterialTheme.colorScheme.onSurface
     }
 
@@ -356,7 +353,7 @@ private fun CalendarDayCell(
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = if (largeTouchTargets) 56.dp else 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CampusRadius.ControlShape)
             .semantics(mergeDescendants = true) {
                 selected = isSelected
                 contentDescription = buildString {
@@ -369,23 +366,26 @@ private fun CalendarDayCell(
                 }
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 32.dp, minHeight = 32.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .size(if (largeTouchTargets) 38.dp else 34.dp)
+                .clip(CircleShape)
                 .background(cellBg)
                 .then(
                     if (isToday && !isSelected) {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(999.dp))
+                        Modifier.border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                            shape = CircleShape
+                        )
                     } else {
                         Modifier
                     }
-                )
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -400,16 +400,16 @@ private fun CalendarDayCell(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Pontos/barras indicadoras abaixo do número do dia
+        // Pontos indicadores abaixo do número do dia
         Row(
-            modifier = Modifier.heightIn(min = 6.dp),
+            modifier = Modifier.heightIn(min = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             dotColors.forEach { dotColor ->
                 Box(
                     modifier = Modifier
-                        .size(if (indicator?.hasAssessments == true && dotColors.size == 1) 6.dp else 4.5.dp)
+                        .size(if (indicator?.hasAssessments == true && dotColors.size == 1) 5.dp else 4.dp)
                         .clip(CircleShape)
                         .background(dotColor)
                 )

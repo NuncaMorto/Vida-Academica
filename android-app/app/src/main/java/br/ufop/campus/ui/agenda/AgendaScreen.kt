@@ -55,6 +55,7 @@ import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusStaggeredReveal
 import br.ufop.campus.ui.theme.CampusFoldPosture
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -202,11 +203,28 @@ fun AgendaScreen(
         }
     }
 
-    val mergeTermStatusIntoEmptyCard = dayOverview.items.isEmpty() &&
+    val isCalmVacationEmptyDay = dayOverview.items.isEmpty() &&
         uiState.academicTermStatus?.shouldSuppressRegularClasses == true
     val hideNextClassHero = uiState.academicTermStatus?.phase == AcademicTermPhase.VACATION_AFTER_TERM ||
         uiState.academicTermStatus?.phase == AcademicTermPhase.SPECIAL_EXAMS ||
-        mergeTermStatusIntoEmptyCard
+        isCalmVacationEmptyDay
+
+    val headerDayStatusLabel = remember(
+        dayOverview.classesCount,
+        dayOverview.commitmentsCount,
+        uiState.isViewingToday
+    ) {
+        val classes = dayOverview.classesCount.coerceAtLeast(0)
+        val commitments = dayOverview.commitmentsCount.coerceAtLeast(0)
+        val classesLabel = if (classes == 1) "1 aula" else "$classes aulas"
+        val commitmentsLabel = if (commitments == 1) "1 compromisso" else "$commitments compromissos"
+        when {
+            classes > 0 && commitments > 0 -> "$classesLabel · $commitmentsLabel"
+            classes > 0 -> if (uiState.isViewingToday) "$classesLabel hoje" else classesLabel
+            commitments > 0 -> if (uiState.isViewingToday) "$commitmentsLabel hoje" else commitmentsLabel
+            else -> "Dia livre"
+        }
+    }
 
     Box(
         modifier = modifier
@@ -236,7 +254,9 @@ fun AgendaScreen(
                             AgendaHeaderSection(
                                 campusCity = uiState.activeCampus.city,
                                 weatherTempC = uiState.activeCampus.weatherTempC,
-                                isDark = themeController.isDark
+                                isDark = themeController.isDark,
+                                dayStatusLabel = headerDayStatusLabel,
+                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                             )
                         }
                         item(key = "pane_left_week_month_strip") {
@@ -266,7 +286,7 @@ fun AgendaScreen(
                                 )
                             }
                         }
-                        if (!mergeTermStatusIntoEmptyCard) {
+                        if (!isCalmVacationEmptyDay) {
                             uiState.academicTermStatus
                                 ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
                                 ?.let { termStatus ->
@@ -276,7 +296,8 @@ fun AgendaScreen(
                                             isDark = themeController.isDark,
                                             largeTouchTargets = a11y.largeTouchTargets,
                                             onOpenTimetable = onOpenTimetable,
-                                            onOpenActivities = onOpenUrgentDeadlines
+                                            onOpenActivities = onOpenUrgentDeadlines,
+                                            hasItemsOnDay = dayOverview.items.isNotEmpty()
                                         )
                                     }
                                 }
@@ -313,7 +334,9 @@ fun AgendaScreen(
                             onToggleExpanded = { isAcademicEventsExpanded = !isAcademicEventsExpanded },
                             isDark = themeController.isDark,
                             reduceMotion = a11y.reduceMotion,
-                            largeTouchTargets = a11y.largeTouchTargets
+                            largeTouchTargets = a11y.largeTouchTargets,
+                            staggerIndex = if (isCalmVacationEmptyDay) 1 else null,
+                            staggerKey = uiState.selectedIsoDate
                         )
                         item(key = "pane_left_bottom_spacer") {
                             Spacer(modifier = Modifier.navigationBarsPadding())
@@ -351,75 +374,96 @@ fun AgendaScreen(
                             )
                         }
                     }
-                    item(key = "pane_right_day_summary") {
-                        DaySummaryHeader(
-                            selectedIsoDate = uiState.selectedIsoDate,
-                            formattedDate = dayOverview.formattedDate,
-                            classesCount = dayOverview.classesCount,
-                            commitmentsCount = dayOverview.commitmentsCount,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
-                        )
-                    }
-                    if (dayOverview.items.isEmpty()) {
-                        item(key = "pane_right_empty_state") {
-                            AgendaEmptyStateCard(
-                                hasCoursesInSemester = uiState.hasCoursesInSemester,
-                                nextClassPreview = uiState.nextClassPreview,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                onJumpToNextClass = { viewModel.jumpToNextClassDay() },
-                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
-                                academicTermStatus = uiState.academicTermStatus,
-                                isDark = themeController.isDark,
-                                onOpenTimetable = onOpenTimetable,
-                                onOpenActivities = onOpenUrgentDeadlines
-                            )
+                    if (isCalmVacationEmptyDay) {
+                        uiState.academicTermStatus?.let { termStatus ->
+                            item(key = "pane_right_calm_vacation_card") {
+                                CampusStaggeredReveal(
+                                    index = 0,
+                                    reduceMotion = a11y.reduceMotion,
+                                    key = uiState.selectedIsoDate
+                                ) {
+                                    AcademicTermStatusCard(
+                                        status = termStatus,
+                                        isDark = themeController.isDark,
+                                        largeTouchTargets = a11y.largeTouchTargets,
+                                        onOpenTimetable = onOpenTimetable,
+                                        onOpenActivities = onOpenUrgentDeadlines,
+                                        hasItemsOnDay = false
+                                    )
+                                }
+                            }
                         }
                     } else {
-                        val nextClassOnSelectedDay = uiState.nextClassPreview
-                            ?.takeIf { it.isoDate == uiState.selectedIsoDate }
-                        itemsIndexed(
-                            items = dayOverview.items,
-                            key = { _, item -> item.id },
-                            contentType = { _, item -> item.kind }
-                        ) { index, item ->
-                            val previousItem = dayOverview.items.getOrNull(index - 1)
-                            val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)
-                            val inlineNextClassLabel = resolveTodayClassHighlightLabel(
-                                item = item,
-                                nextClassOnSelectedDay = nextClassOnSelectedDay
+                        item(key = "pane_right_day_summary") {
+                            DaySummaryHeader(
+                                selectedIsoDate = uiState.selectedIsoDate,
+                                formattedDate = dayOverview.formattedDate,
+                                classesCount = dayOverview.classesCount,
+                                commitmentsCount = dayOverview.commitmentsCount,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                             )
-                            Column(
-                            modifier = if (a11y.reduceMotion) {
-                                Modifier
-                            } else {
-                                Modifier.animateItem(
-                                    fadeInSpec = CampusMotion.fastTween(false),
-                                    fadeOutSpec = CampusMotion.fastTween(false),
-                                    placementSpec = CampusMotion.snappySpring(false)
-                                )
-                            },
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                                if (freeWindowMinutes != null) {
-                                    FreeWindowDivider(gapMinutes = freeWindowMinutes)
-                                }
-                                AgendaTimelineCard(
-                                    item = item,
-                                    isDark = themeController.isDark,
+                        }
+                        if (dayOverview.items.isEmpty()) {
+                            item(key = "pane_right_empty_state") {
+                                AgendaEmptyStateCard(
+                                    hasCoursesInSemester = uiState.hasCoursesInSemester,
+                                    nextClassPreview = uiState.nextClassPreview,
                                     largeTouchTargets = a11y.largeTouchTargets,
-                                    inlineNextClassLabel = inlineNextClassLabel,
-                                    onClick = {
-                                        when (item.kind) {
-                                            TimelineItemKind.CLASS_SESSION -> {
-                                                item.slotId?.let { viewModel.openClassCheckIn(it) }
-                                            }
-                                            TimelineItemKind.COMMITMENT -> {
-                                                viewModel.openCommitmentDetail(item)
+                                    onJumpToNextClass = { viewModel.jumpToNextClassDay() },
+                                    onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
+                                    academicTermStatus = uiState.academicTermStatus,
+                                    isDark = themeController.isDark,
+                                    onOpenTimetable = onOpenTimetable,
+                                    onOpenActivities = onOpenUrgentDeadlines
+                                )
+                            }
+                        } else {
+                            val nextClassOnSelectedDay = uiState.nextClassPreview
+                                ?.takeIf { it.isoDate == uiState.selectedIsoDate }
+                            itemsIndexed(
+                                items = dayOverview.items,
+                                key = { _, item -> item.id },
+                                contentType = { _, item -> item.kind }
+                            ) { index, item ->
+                                val previousItem = dayOverview.items.getOrNull(index - 1)
+                                val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)
+                                val inlineNextClassLabel = resolveTodayClassHighlightLabel(
+                                    item = item,
+                                    nextClassOnSelectedDay = nextClassOnSelectedDay
+                                )
+                                Column(
+                                    modifier = if (a11y.reduceMotion) {
+                                        Modifier
+                                    } else {
+                                        Modifier.animateItem(
+                                            fadeInSpec = CampusMotion.fastTween(false),
+                                            fadeOutSpec = CampusMotion.fastTween(false),
+                                            placementSpec = CampusMotion.snappySpring(false)
+                                        )
+                                    },
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    if (freeWindowMinutes != null) {
+                                        FreeWindowDivider(gapMinutes = freeWindowMinutes)
+                                    }
+                                    AgendaTimelineCard(
+                                        item = item,
+                                        isDark = themeController.isDark,
+                                        largeTouchTargets = a11y.largeTouchTargets,
+                                        inlineNextClassLabel = inlineNextClassLabel,
+                                        onClick = {
+                                            when (item.kind) {
+                                                TimelineItemKind.CLASS_SESSION -> {
+                                                    item.slotId?.let { viewModel.openClassCheckIn(it) }
+                                                }
+                                                TimelineItemKind.COMMITMENT -> {
+                                                    viewModel.openCommitmentDetail(item)
+                                                }
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
@@ -459,18 +503,20 @@ fun AgendaScreen(
                     top = 10.dp,
                     bottom = adaptive.bottomContentPaddingDp.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Header editorial compacto ("Agenda" + pílula discreta de clima/campus)
+                // 1. Header editorial ("Hoje" + subtítulo calmo dia/clima + botão circular "+")
                 item(key = "agenda_header") {
                     AgendaHeaderSection(
                         campusCity = uiState.activeCampus.city,
                         weatherTempC = uiState.activeCampus.weatherTempC,
-                        isDark = themeController.isDark
+                        isDark = themeController.isDark,
+                        dayStatusLabel = headerDayStatusLabel,
+                        onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                     )
                 }
 
-                // 2. Faixa de semana e seletor de mês (calendário mensal em overlay GPU ancorado)
+                // 2. Seletor de mês limpo e faixa semanal sem caixas em dias inativos
                 item(key = "agenda_week_month_strip") {
                     Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
                         Box(modifier = Modifier.onGloballyPositioned(updateSelectorAnchor)) {
@@ -510,79 +556,55 @@ fun AgendaScreen(
                     }
                 }
 
-                // 3. Resumo do Dia + botão "+ Compromisso" com transição direcional ao trocar de dia
-                item(key = "agenda_day_summary") {
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = uiState.selectedIsoDate,
-                        transitionSpec = {
-                            CampusMotion.directionalTabTransform(
+                if (isCalmVacationEmptyDay) {
+                    // Composição calma em 2 blocos durante férias/recesso sem compromissos:
+                    // Bloco 0 (Card de Férias) + Bloco 1 (Próximos no calendário) — sem seção vazia "Agenda de hoje".
+                    uiState.academicTermStatus?.let { termStatus ->
+                        item(key = "agenda_calm_vacation_card") {
+                            CampusStaggeredReveal(
+                                index = 0,
                                 reduceMotion = a11y.reduceMotion,
-                                forward = targetState >= initialState
-                            )
-                        },
-                        label = "AgendaDaySummaryTransition"
-                    ) { targetIso ->
-                        DaySummaryHeader(
-                            selectedIsoDate = targetIso,
-                            formattedDate = dayOverview.formattedDate,
-                            classesCount = dayOverview.classesCount,
-                            commitmentsCount = dayOverview.commitmentsCount,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
-                        )
-                    }
-                }
-
-                // 3.0 Card contextual de Fim de Semestre / Exames Especiais / Férias / Recesso
-                // Quando não há itens no dia e o período suspende aulas regulares, o aviso é integrado ao quadro vazio.
-                if (!mergeTermStatusIntoEmptyCard) {
-                    uiState.academicTermStatus
-                        ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
-                        ?.let { termStatus ->
-                            item(key = "agenda_term_status") {
+                                key = uiState.selectedIsoDate
+                            ) {
                                 AcademicTermStatusCard(
                                     status = termStatus,
                                     isDark = themeController.isDark,
                                     largeTouchTargets = a11y.largeTouchTargets,
                                     onOpenTimetable = onOpenTimetable,
-                                    onOpenActivities = onOpenUrgentDeadlines
+                                    onOpenActivities = onOpenUrgentDeadlines,
+                                    hasItemsOnDay = false
                                 )
                             }
                         }
-                }
-
-                // 3a. Radar discreto de prazos urgentes (hoje/amanhã) -> salto para Estudos -> Atividades
-                if (uiState.urgentDeadlines.isNotEmpty()) {
-                    item(key = "agenda_urgent_deadlines") {
-                        UrgentDeadlinesRadarCard(
-                            items = uiState.urgentDeadlines,
-                            isDark = themeController.isDark,
-                            largeTouchTargets = a11y.largeTouchTargets,
-                            onClick = onOpenUrgentDeadlines
-                        )
                     }
-                }
 
-                // 3b. Hero Card "Em andamento agora" / "Próxima aula" (IHC-01) — somente quando visualizando outro dia letivo
-                if (!hideNextClassHero) {
-                    uiState.nextClassPreview
-                        ?.takeIf { it.isoDate != uiState.selectedIsoDate }
-                        ?.let { nextClass ->
-                            item(key = "agenda_next_class") {
-                                NextClassHeroCard(
-                                    preview = nextClass,
-                                    isSameSelectedDay = false,
-                                    isDark = themeController.isDark,
-                                    largeTouchTargets = a11y.largeTouchTargets,
-                                    onJumpToNextClass = { viewModel.jumpToNextClassDay() }
-                                )
-                            }
+                    if (uiState.urgentDeadlines.isNotEmpty()) {
+                        item(key = "agenda_urgent_deadlines") {
+                            UrgentDeadlinesRadarCard(
+                                items = uiState.urgentDeadlines,
+                                isDark = themeController.isDark,
+                                largeTouchTargets = a11y.largeTouchTargets,
+                                onClick = onOpenUrgentDeadlines
+                            )
                         }
-                }
+                    }
 
-                // 4. Timeline de Cards ou Estado Vazio (com aviso de encerramento/férias integrado quando aplicável)
-                if (dayOverview.items.isEmpty()) {
-                    item(key = "agenda_empty_state") {
+                    academicEventsAccordionItems(
+                        keyPrefix = "agenda_single",
+                        model = academicEventsModel,
+                        expanded = isAcademicEventsExpanded,
+                        onToggleExpanded = { isAcademicEventsExpanded = !isAcademicEventsExpanded },
+                        isDark = themeController.isDark,
+                        reduceMotion = a11y.reduceMotion,
+                        largeTouchTargets = a11y.largeTouchTargets,
+                        staggerIndex = 1,
+                        staggerKey = uiState.selectedIsoDate
+                    )
+                } else {
+                    var nextStagger = 0
+
+                    // 3. Resumo do Dia com transição direcional ao trocar de dia
+                    item(key = "agenda_day_summary") {
                         androidx.compose.animation.AnimatedContent(
                             targetState = uiState.selectedIsoDate,
                             transitionSpec = {
@@ -591,80 +613,181 @@ fun AgendaScreen(
                                     forward = targetState >= initialState
                                 )
                             },
-                            label = "AgendaEmptyDayTransition"
-                        ) { _ ->
-                            AgendaEmptyStateCard(
-                                hasCoursesInSemester = uiState.hasCoursesInSemester,
-                                nextClassPreview = uiState.nextClassPreview,
+                            label = "AgendaDaySummaryTransition"
+                        ) { targetIso ->
+                            DaySummaryHeader(
+                                selectedIsoDate = targetIso,
+                                formattedDate = dayOverview.formattedDate,
+                                classesCount = dayOverview.classesCount,
+                                commitmentsCount = dayOverview.commitmentsCount,
                                 largeTouchTargets = a11y.largeTouchTargets,
-                                onJumpToNextClass = { viewModel.jumpToNextClassDay() },
-                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
-                                academicTermStatus = uiState.academicTermStatus,
-                                isDark = themeController.isDark,
-                                onOpenTimetable = onOpenTimetable,
-                                onOpenActivities = onOpenUrgentDeadlines
+                                onAddCommitmentClick = { viewModel.openAddCommitmentSheet() }
                             )
                         }
                     }
-                } else {
-                    val nextClassOnSelectedDay = uiState.nextClassPreview
-                        ?.takeIf { it.isoDate == uiState.selectedIsoDate }
-                    itemsIndexed(
-                        items = dayOverview.items,
-                        key = { _, item -> item.id },
-                        contentType = { _, item -> item.kind }
-                    ) { index, item ->
-                        val previousItem = dayOverview.items.getOrNull(index - 1)
-                        val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)
-                        val inlineNextClassLabel = resolveTodayClassHighlightLabel(
-                            item = item,
-                            nextClassOnSelectedDay = nextClassOnSelectedDay
-                        )
-                        Column(
-                            modifier = if (a11y.reduceMotion) {
-                                Modifier
-                            } else {
-                                Modifier.animateItem(
-                                    fadeInSpec = CampusMotion.fastTween(false),
-                                    fadeOutSpec = CampusMotion.fastTween(false),
-                                    placementSpec = CampusMotion.snappySpring(false)
-                                )
-                            },
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (freeWindowMinutes != null) {
-                                FreeWindowDivider(gapMinutes = freeWindowMinutes)
+
+                    // 3.0 Card contextual de Fim de Semestre / Exames Especiais / Férias quando há compromissos no dia
+                    uiState.academicTermStatus
+                        ?.takeIf { it.phase != AcademicTermPhase.IN_TERM }
+                        ?.let { termStatus ->
+                            val revealIdx = nextStagger++
+                            item(key = "agenda_term_status") {
+                                CampusStaggeredReveal(
+                                    index = revealIdx,
+                                    reduceMotion = a11y.reduceMotion,
+                                    key = uiState.selectedIsoDate
+                                ) {
+                                    AcademicTermStatusCard(
+                                        status = termStatus,
+                                        isDark = themeController.isDark,
+                                        largeTouchTargets = a11y.largeTouchTargets,
+                                        onOpenTimetable = onOpenTimetable,
+                                        onOpenActivities = onOpenUrgentDeadlines,
+                                        hasItemsOnDay = dayOverview.items.isNotEmpty()
+                                    )
+                                }
                             }
-                            AgendaTimelineCard(
-                                item = item,
-                                isDark = themeController.isDark,
-                                largeTouchTargets = a11y.largeTouchTargets,
-                                inlineNextClassLabel = inlineNextClassLabel,
-                                onClick = {
-                                    when (item.kind) {
-                                        TimelineItemKind.CLASS_SESSION -> {
-                                            item.slotId?.let { viewModel.openClassCheckIn(it) }
-                                        }
-                                        TimelineItemKind.COMMITMENT -> {
-                                            viewModel.openCommitmentDetail(item)
-                                        }
+                        }
+
+                    // 3a. Radar discreto de prazos urgentes (hoje/amanhã)
+                    if (uiState.urgentDeadlines.isNotEmpty()) {
+                        val revealIdx = nextStagger++
+                        item(key = "agenda_urgent_deadlines") {
+                            CampusStaggeredReveal(
+                                index = revealIdx,
+                                reduceMotion = a11y.reduceMotion,
+                                key = uiState.selectedIsoDate
+                            ) {
+                                UrgentDeadlinesRadarCard(
+                                    items = uiState.urgentDeadlines,
+                                    isDark = themeController.isDark,
+                                    largeTouchTargets = a11y.largeTouchTargets,
+                                    onClick = onOpenUrgentDeadlines
+                                )
+                            }
+                        }
+                    }
+
+                    // 3b. Hero Card "Em andamento agora" / "Próxima aula" — somente quando visualizando outro dia letivo
+                    if (!hideNextClassHero) {
+                        uiState.nextClassPreview
+                            ?.takeIf { it.isoDate != uiState.selectedIsoDate }
+                            ?.let { nextClass ->
+                                val revealIdx = nextStagger++
+                                item(key = "agenda_next_class") {
+                                    CampusStaggeredReveal(
+                                        index = revealIdx,
+                                        reduceMotion = a11y.reduceMotion,
+                                        key = uiState.selectedIsoDate
+                                    ) {
+                                        NextClassHeroCard(
+                                            preview = nextClass,
+                                            isSameSelectedDay = false,
+                                            isDark = themeController.isDark,
+                                            largeTouchTargets = a11y.largeTouchTargets,
+                                            onJumpToNextClass = { viewModel.jumpToNextClassDay() }
+                                        )
                                     }
                                 }
-                            )
-                        }
+                            }
                     }
-                }
 
-                // 6. Acordeão achatado em itens chaveados: Próximos eventos do Calendário Acadêmico
-                academicEventsAccordionItems(
-                    keyPrefix = "agenda_single",
-                    model = academicEventsModel,
-                    expanded = isAcademicEventsExpanded,
-                    onToggleExpanded = { isAcademicEventsExpanded = !isAcademicEventsExpanded },
-                    isDark = themeController.isDark,
-                    reduceMotion = a11y.reduceMotion,
-                    largeTouchTargets = a11y.largeTouchTargets
-                )
+                    // 4. Timeline de Cards ou Estado Vazio (dia letivo livre)
+                    if (dayOverview.items.isEmpty()) {
+                        val revealIdx = nextStagger++
+                        item(key = "agenda_empty_state") {
+                            CampusStaggeredReveal(
+                                index = revealIdx,
+                                reduceMotion = a11y.reduceMotion,
+                                key = uiState.selectedIsoDate
+                            ) {
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = uiState.selectedIsoDate,
+                                    transitionSpec = {
+                                        CampusMotion.directionalTabTransform(
+                                            reduceMotion = a11y.reduceMotion,
+                                            forward = targetState >= initialState
+                                        )
+                                    },
+                                    label = "AgendaEmptyDayTransition"
+                                ) { _ ->
+                                    AgendaEmptyStateCard(
+                                        hasCoursesInSemester = uiState.hasCoursesInSemester,
+                                        nextClassPreview = uiState.nextClassPreview,
+                                        largeTouchTargets = a11y.largeTouchTargets,
+                                        onJumpToNextClass = { viewModel.jumpToNextClassDay() },
+                                        onAddCommitmentClick = { viewModel.openAddCommitmentSheet() },
+                                        academicTermStatus = uiState.academicTermStatus,
+                                        isDark = themeController.isDark,
+                                        onOpenTimetable = onOpenTimetable,
+                                        onOpenActivities = onOpenUrgentDeadlines
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val nextClassOnSelectedDay = uiState.nextClassPreview
+                            ?.takeIf { it.isoDate == uiState.selectedIsoDate }
+                        itemsIndexed(
+                            items = dayOverview.items,
+                            key = { _, item -> item.id },
+                            contentType = { _, item -> item.kind }
+                        ) { index, item ->
+                            val previousItem = dayOverview.items.getOrNull(index - 1)
+                            val freeWindowMinutes = computeFreeWindowMinutesBetween(previousItem, item)
+                            val inlineNextClassLabel = resolveTodayClassHighlightLabel(
+                                item = item,
+                                nextClassOnSelectedDay = nextClassOnSelectedDay
+                            )
+                            Column(
+                                modifier = if (a11y.reduceMotion) {
+                                    Modifier
+                                } else {
+                                    Modifier.animateItem(
+                                        fadeInSpec = CampusMotion.fastTween(false),
+                                        fadeOutSpec = CampusMotion.fastTween(false),
+                                        placementSpec = CampusMotion.snappySpring(false)
+                                    )
+                                },
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (freeWindowMinutes != null) {
+                                    FreeWindowDivider(gapMinutes = freeWindowMinutes)
+                                }
+                                AgendaTimelineCard(
+                                    item = item,
+                                    isDark = themeController.isDark,
+                                    largeTouchTargets = a11y.largeTouchTargets,
+                                    inlineNextClassLabel = inlineNextClassLabel,
+                                    onClick = {
+                                        when (item.kind) {
+                                            TimelineItemKind.CLASS_SESSION -> {
+                                                item.slotId?.let { viewModel.openClassCheckIn(it) }
+                                            }
+                                            TimelineItemKind.COMMITMENT -> {
+                                                viewModel.openCommitmentDetail(item)
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        nextStagger++
+                    }
+
+                    // 6. Próximos no calendário
+                    academicEventsAccordionItems(
+                        keyPrefix = "agenda_single",
+                        model = academicEventsModel,
+                        expanded = isAcademicEventsExpanded,
+                        onToggleExpanded = { isAcademicEventsExpanded = !isAcademicEventsExpanded },
+                        isDark = themeController.isDark,
+                        reduceMotion = a11y.reduceMotion,
+                        largeTouchTargets = a11y.largeTouchTargets,
+                        staggerIndex = nextStagger,
+                        staggerKey = uiState.selectedIsoDate
+                    )
+                }
 
                 // Folga inferior explícita para barra flutuante + navegação do sistema (IHC-03)
                 item(key = "agenda_bottom_spacer") {
@@ -721,6 +844,8 @@ fun AgendaScreen(
                 selectedIsoDate = uiState.selectedIsoDate,
                 courseCode = checkInCourseDetail?.code.orEmpty(),
                 courseSection = extractCourseSectionFromNotes(checkInCourseDetail?.notes.orEmpty()),
+                currentAbsences = checkInCourseDetail?.summary?.currentAbsences,
+                maxAbsences = checkInCourseDetail?.summary?.maxAbsences,
                 editError = uiState.checkInEditError,
                 onClearEditError = { viewModel.clearCheckInEditError() },
                 onDismiss = { viewModel.dismissClassCheckIn() },

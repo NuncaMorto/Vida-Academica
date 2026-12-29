@@ -11,9 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -59,8 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.surveys.CommunitySurvey
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -203,41 +204,29 @@ fun SurveyTopNotificationPopup(
                 .semantics {
                     contentDescription = "Responder pesquisa ${activeSurvey.title}"
                 },
-            shape = RoundedCornerShape(20.dp),
+            shape = CampusRadius.CardShape,
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-            ),
-            shadowElevation = 8.dp,
+            border = campusCardBorder(),
+            shadowElevation = campusCardElevation(6.dp),
             tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.HowToVote,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
+                    CampusLeadingIcon(
+                        icon = Icons.Outlined.HowToVote,
+                        tint = campusAccentTextColor(),
+                        size = 20.dp
+                    )
 
                     Column(
                         modifier = Modifier.weight(1f),
@@ -296,7 +285,7 @@ fun SurveyTopNotificationPopup(
                     // Indicador discreto de arrastar para cima (pílula de notificação)
                     Box(
                         modifier = Modifier
-                            .padding(start = 52.dp)
+                            .padding(start = 40.dp)
                             .width(34.dp)
                             .height(3.5.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -308,6 +297,7 @@ fun SurveyTopNotificationPopup(
                             userInteracted = true
                             onRespond(activeSurvey)
                         },
+                        shape = CampusRadius.ControlShape,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()

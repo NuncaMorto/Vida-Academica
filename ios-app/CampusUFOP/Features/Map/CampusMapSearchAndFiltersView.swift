@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Busca, Seletor de Campus e Filtros Rápidos do Mapa
+// MARK: - Busca, Seletor de Campus e Filtros Rápidos do Mapa (Rodada 3 · Opção A)
 
 internal struct CampusMapSearchAndFiltersView: View {
     @Bindable var bridge: CampusMapBridge
@@ -12,6 +12,7 @@ internal struct CampusMapSearchAndFiltersView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @FocusState private var isSearchFieldFocused: Bool
     @State private var isPoiFiltersSheetPresented: Bool = false
 
@@ -24,11 +25,31 @@ internal struct CampusMapSearchAndFiltersView: View {
     }
 
     private var reduceMotion: Bool {
-        appearance?.accessibility.reduceMotion ?? false
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
     }
 
     private var onPrimaryColor: Color {
         activePalette.onPrimary(for: colorScheme)
+    }
+
+    private var highlightColor: Color {
+        activePalette.highlight(for: colorScheme)
+    }
+
+    private var surface1Fill: Color {
+        highContrast
+            ? CampusTheme.cardBackground(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface1(for: colorScheme).opacity(0.97)
+    }
+
+    private var surface2Fill: Color {
+        highContrast
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: activePalette)
+            : activePalette.surface2(for: colorScheme)
+    }
+
+    private var subtleBorderColor: Color {
+        CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: activePalette)
     }
 
     private var compactCampusLabel: String {
@@ -71,7 +92,7 @@ internal struct CampusMapSearchAndFiltersView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             searchAndCampusRow
 
             filterChipsRow
@@ -83,17 +104,19 @@ internal struct CampusMapSearchAndFiltersView: View {
         .sheet(isPresented: $isPoiFiltersSheetPresented) {
             poiFiltersSheet
                 .presentationDetents([.medium, .large])
+                .presentationCornerRadius(CampusRadius.sheet)
                 .presentationDragIndicator(.visible)
         }
     }
 
-    // MARK: - Barra de Busca + Seletor de Campus
+    // MARK: - Barra de Busca (`14pt`) + Pílula Integrada de Campus (`10pt`)
 
     private var searchAndCampusRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: CampusSpacing.sm) {
             Image(systemName: "magnifyingglass")
-                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
+                .font(CampusTheme.iconFont(size: 15, weight: .regular))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                .accessibilityHidden(true)
 
             TextField(
                 "Buscar local ou sala...",
@@ -109,7 +132,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                     }
                 )
             )
-            .font(CampusTheme.font(size: 14, weight: .medium))
+            .font(CampusTypography.bodyMedium(boldBoost: boldBoost))
             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -127,11 +150,12 @@ internal struct CampusMapSearchAndFiltersView: View {
                     isResultsExpanded = false
                     isSearchFieldFocused = false
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 16))
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Limpar busca e filtros")
             }
@@ -152,43 +176,64 @@ internal struct CampusMapSearchAndFiltersView: View {
             } label: {
                 HStack(spacing: 4) {
                     Text(compactCampusLabel)
-                        .font(CampusTheme.font(size: 11, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
+                        .font(CampusTypography.labelMedium(boldBoost: boldBoost))
+                        .foregroundStyle(highlightColor)
                         .lineLimit(1)
 
                     Image(systemName: "chevron.down")
-                        .font(CampusTheme.iconFont(size: 9, weight: .bold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .font(CampusTheme.iconFont(size: 10, weight: .semibold))
+                        .foregroundStyle(highlightColor)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
                 .background(
-                    Capsule(style: .continuous)
-                        .fill(activePalette.surface2(for: colorScheme))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(surface2Fill)
                 )
-                .contentShape(Capsule(style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            highContrast ? subtleBorderColor : Color.clear,
+                            lineWidth: highContrast ? 1.5 : 0
+                        )
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .minimumTouchTarget(minTouch)
             .accessibilityLabel("Selecionar campus: \(activeCampusDisplayName)")
         }
         .padding(.leading, 14)
-        .padding(.trailing, 10)
+        .padding(.trailing, 8)
         .frame(minHeight: max(48, minTouch))
-        .liquidGlassCapsule(selected: false, accent: accentColor, interactive: false, highContrast: highContrast)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(surface1Fill)
+                .shadow(
+                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                    radius: 8,
+                    x: 0,
+                    y: 3
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(subtleBorderColor, lineWidth: highContrast ? 1.5 : 1)
+        )
     }
 
-    // MARK: - 3 Chips Primários (Salas Livres, Ônibus, Filtros ▾) + Sheet de 6 POIs
+    // MARK: - 3 Chips Flutuantes (`12pt`: Salas livres, Ônibus, Filtros ▾)
 
     private var filterChipsRow: some View {
         let freeCount = bridge.floorOccupancySummary.freeCount
         let activePoiCount = bridge.activePoiFilter == nil ? 0 : 1
         let filterTitle = activePoiCount > 0 ? "Filtros (\(activePoiCount)) ▾" : "Filtros ▾"
 
-        return CampusFilterBar(spacing: CampusSpacing.sm) {
-            CampusFilterChip(
+        return CampusHorizontalOverflowRow(spacing: CampusSpacing.sm, showTrailingChevron: false) {
+            mapFloatingChip(
                 title: freeCount > 0 ? "Salas livres (\(freeCount))" : "Salas livres",
+                systemImage: bridge.isFreeRoomsModeEnabled ? "checkmark.circle" : "door.left.hand.open",
                 isSelected: bridge.isFreeRoomsModeEnabled,
-                systemImage: bridge.isFreeRoomsModeEnabled ? "checkmark.circle.fill" : "door.left.hand.open"
+                accessibilityLabel: "Alternar modo salas livres no andar atual"
             ) {
                 if !bridge.isFreeRoomsModeEnabled {
                     bridge.clearSearchAndFilters()
@@ -198,33 +243,90 @@ internal struct CampusMapSearchAndFiltersView: View {
                 }
                 bridge.toggleFreeRoomsMode()
             }
-            .accessibilityLabel("Alternar modo salas livres no andar atual")
 
-            CampusFilterChip(
+            mapFloatingChip(
                 title: "Ônibus",
+                systemImage: "bus",
                 isSelected: false,
-                systemImage: "bus.fill"
+                accessibilityLabel: "Consultar horários de ônibus"
             ) {
                 isSearchFieldFocused = false
                 onOpenBusSchedules()
             }
-            .accessibilityLabel("Consultar horários de ônibus")
 
-            CampusFilterChip(
+            mapFloatingChip(
                 title: filterTitle,
+                systemImage: "slider.horizontal.3",
                 isSelected: activePoiCount > 0,
-                systemImage: "line.3.horizontal.decrease.circle"
+                accessibilityLabel: activePoiCount > 0
+                    ? "Filtros do mapa, \(activePoiCount) categoria ativa: \(bridge.activePoiFilter?.title ?? "")"
+                    : "Abrir filtros de pontos de interesse do mapa"
             ) {
                 isSearchFieldFocused = false
                 isPoiFiltersSheetPresented = true
             }
-            .accessibilityLabel(
-                activePoiCount > 0
-                    ? "Filtros do mapa, \(activePoiCount) categoria ativa: \(bridge.activePoiFilter?.title ?? "")"
-                    : "Abrir filtros de pontos de interesse do mapa"
-            )
         }
     }
+
+    private func mapFloatingChip(
+        title: String,
+        systemImage: String,
+        isSelected: Bool,
+        accessibilityLabel: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        let chipFill: Color = {
+            if isSelected {
+                return highContrast ? accentColor : surface2Fill
+            }
+            return surface1Fill
+        }()
+        let chipForeground: Color = {
+            if isSelected {
+                return highContrast ? onPrimaryColor : highlightColor
+            }
+            return CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette)
+        }()
+        let chipBorder: Color = isSelected ? accentColor : subtleBorderColor
+        let chipBorderWidth: CGFloat = isSelected ? (highContrast ? 2 : 1.5) : (highContrast ? 1.5 : 1)
+
+        return Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(CampusTheme.iconFont(size: 13, weight: isSelected ? .semibold : .regular))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(CampusTypography.font(size: 13, weight: isSelected ? .bold : .semibold, boldBoost: boldBoost))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(chipForeground)
+            .padding(.horizontal, CampusSpacing.md)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(chipFill)
+                    .shadow(
+                        color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                        radius: 4,
+                        x: 0,
+                        y: 2
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .strokeBorder(chipBorder, lineWidth: chipBorderWidth)
+            )
+            .minimumTouchTarget(minTouch)
+            .contentShape(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous))
+        }
+        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+        .campusHoverLift()
+        .animation(CampusMotion.fast(reduceMotion), value: isSelected)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // MARK: - Sheet de Filtros de Pontos de Interesse
 
     private var poiFiltersSheet: some View {
         let serviceCategories: [CampusPoiType] = [.toilet, .dining, .library]
@@ -252,25 +354,28 @@ internal struct CampusMapSearchAndFiltersView: View {
                     } label: {
                         Text("Limpar filtro")
                             .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                            .foregroundStyle(activePalette.highlight(for: colorScheme))
+                            .foregroundStyle(highlightColor)
                             .minimumTouchTarget(minTouch)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 }
 
                 Spacer()
 
-                LiquidGlassPrimaryButton(
-                    tint: activePalette.primary(for: colorScheme),
-                    foreground: onPrimaryColor,
-                    minHeight: minTouch
-                ) {
+                Button {
                     isPoiFiltersSheetPresented = false
                 } label: {
                     Text("Concluir")
                         .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                        .foregroundStyle(onPrimaryColor)
                         .padding(.horizontal, CampusSpacing.xl)
+                        .frame(minHeight: minTouch)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(accentColor)
+                        )
                 }
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
             }
         }
     }
@@ -304,10 +409,10 @@ internal struct CampusMapSearchAndFiltersView: View {
         }
     }
 
-    // MARK: - Resultados Clicáveis
+    // MARK: - Resultados Clicáveis (`20pt`, zero Divider, ícones soltos)
 
     private var searchResultsCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             HStack {
                 Text(
                     bridge.searchResults.isEmpty
@@ -316,7 +421,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                             ? "1 resultado no mapa"
                             : "\(bridge.searchResults.count) resultados no mapa")
                 )
-                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                .font(CampusTypography.tabular(size: 12, weight: .semibold, boldBoost: boldBoost))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                 Spacer()
@@ -325,22 +430,23 @@ internal struct CampusMapSearchAndFiltersView: View {
                     isResultsExpanded = false
                     isSearchFieldFocused = false
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(CampusTheme.iconFont(size: 16))
+                    Image(systemName: "xmark")
+                        .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                 .minimumTouchTarget(minTouch)
                 .accessibilityLabel("Recolher resultados")
             }
 
             if bridge.searchResults.isEmpty {
                 Text("Tente buscar pelo código do prédio (ex.: ICEB, BSA, EM), número da sala ou categoria.")
-                    .font(CampusTheme.font(size: 12, weight: .medium))
+                    .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
-                    LazyVStack(spacing: 6) {
+                    LazyVStack(spacing: CampusSpacing.xs) {
                         ForEach(bridge.searchResults) { result in
                             Button {
                                 bridge.selectSearchResult(result)
@@ -349,7 +455,7 @@ internal struct CampusMapSearchAndFiltersView: View {
                             } label: {
                                 searchResultRow(result)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                             .campusHoverLift()
                         }
                     }
@@ -357,8 +463,21 @@ internal struct CampusMapSearchAndFiltersView: View {
                 .frame(maxHeight: 230)
             }
         }
-        .padding(12)
-        .liquidGlassCard(cornerRadius: 18, tint: accentColor, interactive: false, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .fill(surface1Fill)
+                .shadow(
+                    color: highContrast ? .clear : CampusTheme.cardShadow(for: colorScheme),
+                    radius: 10,
+                    x: 0,
+                    y: 4
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                .strokeBorder(subtleBorderColor, lineWidth: highContrast ? 1.5 : 1)
+        )
     }
 
     private func searchResultRow(_ result: CampusSearchResult) -> some View {
@@ -367,11 +486,11 @@ internal struct CampusMapSearchAndFiltersView: View {
             if let poi = feat.poiType { return poi.systemImage }
             switch feat.layer {
             case .room: return "door.left.hand.closed"
-            case .building: return "building.2.fill"
-            case .campusZone: return "map.fill"
-            case .parking: return "parkingsign.circle.fill"
-            case .busRoute: return "bus.fill"
-            default: return "mappin.circle.fill"
+            case .building: return "building.2"
+            case .campusZone: return "map"
+            case .parking: return "parkingsign.circle"
+            case .busRoute: return "bus"
+            default: return "mappin.and.ellipse"
             }
         }()
 
@@ -389,25 +508,18 @@ internal struct CampusMapSearchAndFiltersView: View {
             return parts
         }()
 
-        return HStack(spacing: 10) {
-            Image(systemName: iconName)
-                .font(CampusTheme.iconFont(size: 14, weight: .semibold))
-                .foregroundStyle(accentColor)
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12))
-                )
+        return HStack(spacing: CampusSpacing.md) {
+            CampusLeadingIcon(systemImage: iconName, size: 17, tint: highlightColor)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(feat.name)
-                    .font(CampusTheme.font(size: 14, weight: .semibold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .font(CampusTypography.labelLarge(boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activePalette))
                     .lineLimit(1)
 
                 if !subtitleParts.isEmpty {
                     Text(subtitleParts.joined(separator: " · "))
-                        .font(CampusTheme.font(size: 11, weight: .medium))
+                        .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         .lineLimit(1)
                 }
@@ -417,24 +529,25 @@ internal struct CampusMapSearchAndFiltersView: View {
 
             if feat.isMock {
                 Text("Esquemático")
-                    .font(CampusTheme.font(size: 10, weight: .semibold))
-                    .foregroundStyle(CampusTheme.weatherBadgeText(for: colorScheme))
-                    .padding(.horizontal, 6)
+                    .font(CampusTypography.font(size: 10, weight: .semibold, boldBoost: boldBoost))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Capsule().fill(CampusTheme.weatherBadgeBackground(for: colorScheme)))
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(surface2Fill)
+                    )
             }
 
             Image(systemName: "chevron.right")
-                .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                .font(CampusTheme.iconFont(size: 12, weight: .medium))
                 .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, CampusSpacing.xs)
+        .padding(.vertical, CampusSpacing.xs + 2)
         .frame(minHeight: minTouch)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast).opacity(0.65))
-        )
+        .contentShape(Rectangle())
     }
 
     private func localizedCategory(_ raw: String) -> String {
