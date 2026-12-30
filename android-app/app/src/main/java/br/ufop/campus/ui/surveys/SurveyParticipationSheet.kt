@@ -73,6 +73,7 @@ import br.ufop.campus.core.surveys.SurveyQuestionKind
 import br.ufop.campus.core.surveys.SurveyRaIdentity
 import br.ufop.campus.core.surveys.SurveyResultsSummary
 import br.ufop.campus.core.surveys.SurveyVoteOutcome
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -128,6 +129,7 @@ fun SurveyParticipationSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         sheetState = sheetState,
+        shape = CampusRadius.SheetTopShape,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -290,21 +292,21 @@ fun SurveyParticipationSheet(
                     }
 
                     else -> {
-                        // Formulário interativo
-                        survey.questions.forEachIndexed { idx, question ->
-                            SurveyQuestionBlock(
-                                index = idx + 1,
-                                question = question,
-                                draft = drafts[question.id],
-                                minTouch = minTouch,
-                                onDraftChanged = { updated ->
-                                    drafts[question.id] = updated
-                                    errorMessage = null
-                                }
-                            )
-                            if (idx < survey.questions.lastIndex) {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        // Formulário interativo (sem linhas divisórias 1px entre perguntas)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            survey.questions.forEachIndexed { idx, question ->
+                                SurveyQuestionBlock(
+                                    index = idx + 1,
+                                    question = question,
+                                    draft = drafts[question.id],
+                                    minTouch = minTouch,
+                                    onDraftChanged = { updated ->
+                                        drafts[question.id] = updated
+                                        errorMessage = null
+                                    }
                                 )
                             }
                         }
@@ -392,7 +394,8 @@ fun SurveyParticipationSheet(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = minTouch)
+                                .heightIn(min = minTouch),
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Concluir")
                         }
@@ -444,7 +447,8 @@ fun SurveyParticipationSheet(
                             enabled = !isSubmitting,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = minTouch)
+                                .heightIn(min = minTouch),
+                            shape = CampusRadius.ControlShape
                         ) {
                             if (isSubmitting) {
                                 CircularProgressIndicator(
@@ -508,7 +512,8 @@ private fun SurveyMissingRaGuardCard(
                 onClick = onCompleteRa,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = minTouch)
+                    .heightIn(min = minTouch),
+                shape = CampusRadius.ControlShape
             ) {
                 Text("Completar RA no Perfil", fontWeight = FontWeight.SemiBold)
             }
@@ -654,7 +659,8 @@ private fun SurveyQuestionBlock(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch)
-                                    .semantics { contentDescription = "Nota $score de $max" }
+                                    .semantics { contentDescription = "Nota $score de $max" },
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Text(
                                     text = "$score",
@@ -669,7 +675,8 @@ private fun SurveyQuestionBlock(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouch)
-                                    .semantics { contentDescription = "Nota $score de $max" }
+                                    .semantics { contentDescription = "Nota $score de $max" },
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Text(
                                     text = "$score",
@@ -712,6 +719,7 @@ private fun SurveyQuestionBlock(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 5,
+                    shape = CampusRadius.InputShape,
                     placeholder = { Text("Escreva sua resposta aqui...") },
                     supportingText = {
                         Text(

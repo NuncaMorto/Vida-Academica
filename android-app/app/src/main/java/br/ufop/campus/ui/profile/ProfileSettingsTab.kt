@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +18,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CropSquare
@@ -36,7 +39,6 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -68,12 +71,12 @@ import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.notifications.CampusNotificationChannels
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusAccentColor
-import br.ufop.campus.ui.theme.DepartmentMathBlue
-import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 
 @Composable
 private fun ProfilePersonalizationSubView(
@@ -127,10 +130,6 @@ private fun ProfilePersonalizationSubView(
                         onClick = null
                     )
                 }
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             )
             SettingsMenuRow(
                 icon = Icons.Outlined.CropSquare,
@@ -258,17 +257,52 @@ internal fun ProfileSettingsTab(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (activeSection == null) {
+            val activeAccent = themeController.accentColor
+            val activeSwatchColor = when (activeAccent) {
+                CampusAccentColor.PAPER -> Color(0xFFF6F4F5)
+                CampusAccentColor.ONYX -> Color(0xFF18181B)
+                else -> activeAccent.palette(isDark).primary
+            }
+            val needsSwatchBorder = activeAccent == CampusAccentColor.PAPER ||
+                (activeAccent == CampusAccentColor.ONYX && isDark)
+
             SettingsCategoryGroup(title = "Aparência, Segurança & Acessibilidade") {
                 SettingsMenuRow(
                     icon = Icons.Outlined.Palette,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Personalização",
-                    subtitle = "${if (themeController.isDark) "Modo escuro" else "Modo claro"} · Cor ${themeController.accentColor.displayName}",
+                    subtitle = "${if (themeController.isDark) "Modo escuro" else "Modo claro"} · Tema ${activeAccent.displayName}",
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(activeSwatchColor)
+                                    .then(
+                                        if (needsSwatchBorder) {
+                                            Modifier.border(
+                                                width = 1.dp,
+                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                                                shape = CircleShape
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Abrir",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
                     onClick = { onSelectSection(SettingsSection.PERSONALIZATION) }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 )
                 SettingsMenuRow(
                     icon = Icons.Outlined.NotificationsActive,
@@ -277,24 +311,16 @@ internal fun ProfileSettingsTab(
                     subtitle = notificationsSubtitle,
                     onClick = { onSelectSection(SettingsSection.NOTIFICATIONS) }
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                )
                 SettingsMenuRow(
                     icon = Icons.Outlined.Security,
                     iconTint = if (lockStatus.lockEnabled) StatusAttendingGreen else MaterialTheme.colorScheme.primary,
-                    title = "Segurança, Privacidade & Backup",
+                    title = "Segurança, privacidade e backup",
                     subtitle = if (lockStatus.lockEnabled) {
-                        "Bloqueio ativo · Backups locais e proteção de dados"
+                        "Bloqueio ativo · Backups locais e proteção"
                     } else {
-                        "Senha/digital, backups locais e proteção de dados"
+                        "Senha, biometria e backups locais"
                     },
                     onClick = { onSelectSection(SettingsSection.SECURITY) }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 )
                 SettingsMenuRow(
                     icon = Icons.Outlined.SettingsAccessibility,
@@ -309,19 +335,15 @@ internal fun ProfileSettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.LocationOn,
                     iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Campus & Clima Online",
+                    title = "Campus e clima",
                     subtitle = "${profileSummary.activeCampus.city} · ${profileSummary.activeCampus.weatherTempC} °C",
                     onClick = { onSelectSection(SettingsSection.CAMPUS_WEATHER) }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                 )
                 SettingsMenuRow(
                     icon = Icons.Outlined.Explore,
                     iconTint = MaterialTheme.colorScheme.primary,
-                    title = "Refazer Tour Guiado",
-                    subtitle = "Rever a apresentação interativa dos recursos do app (10 etapas)",
+                    title = "Refazer tour guiado",
+                    subtitle = "Apresentação rápida em 4 etapas",
                     onClick = onReplayGuidedTour
                 )
             }
@@ -377,9 +399,9 @@ internal fun ProfileSettingsTab(
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = CampusRadius.CardShape,
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            border = campusCardBorder()
                         ) {
                             Column(
                                 modifier = Modifier
@@ -427,7 +449,7 @@ internal fun ProfileSettingsTab(
                                         onClick = onRefreshWeather,
                                         enabled = !isRefreshingWeather,
                                         modifier = Modifier.heightIn(min = minTouchTarget),
-                                        shape = RoundedCornerShape(22.dp)
+                                        shape = CampusRadius.ControlShape
                                     ) {
                                         if (isRefreshingWeather) {
                                             CircularProgressIndicator(
@@ -455,7 +477,7 @@ internal fun ProfileSettingsTab(
                                 if (weatherFeedback != null) {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = CampusRadius.ControlShape,
                                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                                     ) {
                                         Text(
@@ -493,10 +515,6 @@ internal fun ProfileSettingsTab(
                                     )
                                 }
                             )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                            )
                             SettingsMenuRow(
                                 icon = Icons.Outlined.Refresh,
                                 iconTint = MaterialTheme.colorScheme.primary,
@@ -519,10 +537,6 @@ internal fun ProfileSettingsTab(
                                         colors = campusSwitchColors()
                                     )
                                 }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                             )
                             SettingsMenuRow(
                                 icon = Icons.Outlined.LocationOn,
@@ -554,9 +568,9 @@ internal fun ProfileSettingsTab(
                 SettingsSection.DOCUMENTS_PDF -> {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.CardShape,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        border = campusCardBorder()
                     ) {
                         Column(
                             modifier = Modifier
@@ -576,7 +590,7 @@ internal fun ProfileSettingsTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(22.dp),
+                                shape = CampusRadius.ControlShape,
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -614,7 +628,7 @@ internal fun ProfileSettingsTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(22.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 if (isImportingTranscript) {
                                     CircularProgressIndicator(
@@ -697,9 +711,9 @@ internal fun BackupAndStorageSubView(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = campusCardBorder()
     ) {
         Column(
             modifier = Modifier
@@ -715,7 +729,7 @@ internal fun BackupAndStorageSubView(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             ) {
                 Row(
@@ -732,7 +746,7 @@ internal fun BackupAndStorageSubView(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Seus dados ficam salvos offline neste aparelho. Para backup criptografado por senha (.ufopbackup), acesse Segurança, Privacidade & Backup.",
+                        text = "Seus dados ficam salvos offline neste aparelho. Para backup criptografado por senha (.ufopbackup), acesse Segurança & Backup.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -746,7 +760,7 @@ internal fun BackupAndStorageSubView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Download,
@@ -812,7 +826,7 @@ internal fun ExportFolderSettingBlock(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = CampusRadius.ControlShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     ) {
         Column(
@@ -858,7 +872,7 @@ internal fun ExportFolderSettingBlock(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -878,7 +892,7 @@ internal fun ExportFolderSettingBlock(
                             statusMessage = "Pasta padrão restaurada: Pasta Documentos"
                         },
                         modifier = Modifier.heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Text(
                             text = "Restaurar padrão",

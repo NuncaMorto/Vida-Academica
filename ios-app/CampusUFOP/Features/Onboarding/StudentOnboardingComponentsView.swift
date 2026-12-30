@@ -11,27 +11,41 @@ public struct AccessibilityControlsSection: View {
         self.appearance = appearance
     }
 
+    private let fontScaleSteps: [(scale: Double, label: String)] = [
+        (1.00, "100% · Padrão"),
+        (1.15, "115% · Grande"),
+        (1.30, "130% · Extra"),
+        (1.45, "145% · Máximo")
+    ]
+
     public var body: some View {
         let accent = appearance.accentColor.primary(for: colorScheme)
+        let onAccent = appearance.accentColor.onPrimary(for: colorScheme)
+        let accessibleAccent = CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance.accentColor)
         let hc = appearance.accessibility.highContrastMode
+        let boldBoost = appearance.accessibility.boldTextBoost
+        let minTouch = appearance.accessibility.minTouchHeight
 
         VStack(alignment: .leading, spacing: 14) {
             Button {
                 appearance.applyVoiceOverQuickPreset()
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "accessibility")
-                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
-                        .foregroundStyle(accent)
+                    CampusLeadingIcon(
+                        systemImage: "accessibility",
+                        size: 20,
+                        tint: accessibleAccent
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Ativar perfil otimizado para VoiceOver")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
+                        Text("Perfil rápido para VoiceOver")
+                            .font(CampusTheme.font(size: 14.5, weight: .bold, boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
 
                         Text("Combina descrições claras, alto contraste, fonte ampliada e alvos táteis de 56pt.")
-                            .font(CampusTheme.font(size: 12))
+                            .font(CampusTheme.font(size: 12, boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Spacer()
@@ -40,74 +54,130 @@ public struct AccessibilityControlsSection: View {
                 .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, interactive: true, highContrast: hc)
             }
             .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
 
-            VStack(alignment: .leading, spacing: 8) {
+            // Tamanho de Texto: prévia ao vivo + grade 100% / 115% / 130% / 145% (radius 12)
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Tamanho da fonte")
-                        .font(CampusTheme.font(size: 14, weight: .semibold))
+                    Text("Tamanho de Texto")
+                        .font(CampusTheme.font(size: 15, weight: .bold, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                     Spacer()
                     Text("\(Int(round(appearance.accessibility.fontScaleMultiplier * 100)))%")
-                        .font(CampusTheme.tabularFont(size: 13, weight: .bold))
-                        .foregroundStyle(accent)
+                        .font(CampusTheme.tabularFont(size: 13, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(accessibleAccent)
                 }
 
-                Slider(
-                    value: Binding(
-                        get: { appearance.accessibility.fontScaleMultiplier },
-                        set: { appearance.accessibility.fontScaleMultiplier = $0 }
-                    ),
-                    in: 1.0...1.45,
-                    step: 0.05
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Prévia de Legibilidade:")
+                        .font(CampusTheme.font(size: 11, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(accessibleAccent)
+                    Text("Campus Morro do Cruzeiro · Sala 204")
+                        .font(CampusTheme.font(size: 16 * appearance.accessibility.fontScaleMultiplier, weight: boldBoost ? .bold : .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                    Text("Aulas e horários com alta legibilidade no aplicativo.")
+                        .font(CampusTheme.font(size: 13.5 * appearance.accessibility.fontScaleMultiplier))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
                 )
-                .tint(accent)
+
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    ForEach(fontScaleSteps, id: \.scale) { step in
+                        let isSelected = abs(appearance.accessibility.fontScaleMultiplier - step.scale) < 0.05
+                        Button {
+                            appearance.accessibility.fontScaleMultiplier = step.scale
+                        } label: {
+                            HStack(spacing: 5) {
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                                }
+                                Text(step.label)
+                                    .font(CampusTheme.tabularFont(size: 12, weight: isSelected ? .bold : .medium, boldBoost: boldBoost))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .foregroundStyle(isSelected ? onAccent : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(isSelected ? accent : CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? Color.clear : CampusTheme.cardBorder(for: colorScheme, highContrast: hc),
+                                        lineWidth: hc ? 1.5 : 1
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                    }
+                }
             }
-            .padding(14)
+            .padding(16)
             .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
 
-            toggleRow(
-                title: "Alto contraste (WCAG AAA)",
-                subtitle: "Bordas nítidas e texto em contraste máximo",
-                isOn: Binding(
-                    get: { appearance.accessibility.highContrastMode },
-                    set: { appearance.accessibility.highContrastMode = $0 }
-                ),
-                accent: accent,
-                highContrast: hc
-            )
+            // 4 toggles WCAG em lista agrupada limpa (zero divisórias 1px)
+            CampusGroupedList(spacing: CampusSpacing.md) {
+                toggleRow(
+                    title: "Alto contraste (WCAG AAA)",
+                    subtitle: "Bordas nítidas e texto em contraste máximo",
+                    isOn: Binding(
+                        get: { appearance.accessibility.highContrastMode },
+                        set: { appearance.accessibility.highContrastMode = $0 }
+                    ),
+                    accent: accent,
+                    highContrast: hc,
+                    minTouch: minTouch
+                )
 
-            toggleRow(
-                title: "Texto em negrito reforçado",
-                subtitle: "Melhora legibilidade em leitura rápida pelo campus",
-                isOn: Binding(
-                    get: { appearance.accessibility.boldTextBoost },
-                    set: { appearance.accessibility.boldTextBoost = $0 }
-                ),
-                accent: accent,
-                highContrast: hc
-            )
+                toggleRow(
+                    title: "Texto em negrito reforçado",
+                    subtitle: "Melhora legibilidade em leitura rápida pelo campus",
+                    isOn: Binding(
+                        get: { appearance.accessibility.boldTextBoost },
+                        set: { appearance.accessibility.boldTextBoost = $0 }
+                    ),
+                    accent: accent,
+                    highContrast: hc,
+                    minTouch: minTouch
+                )
 
-            toggleRow(
-                title: "Reduzir animações e movimento",
-                subtitle: "Substitui transições expansivas por trocas suaves",
-                isOn: Binding(
-                    get: { appearance.accessibility.reduceMotion },
-                    set: { appearance.accessibility.reduceMotion = $0 }
-                ),
-                accent: accent,
-                highContrast: hc
-            )
+                toggleRow(
+                    title: "Reduzir animações e movimento",
+                    subtitle: "Substitui transições expansivas por trocas suaves",
+                    isOn: Binding(
+                        get: { appearance.accessibility.reduceMotion },
+                        set: { appearance.accessibility.reduceMotion = $0 }
+                    ),
+                    accent: accent,
+                    highContrast: hc,
+                    minTouch: minTouch
+                )
 
-            toggleRow(
-                title: "Alvos táteis ampliados (56pt)",
-                subtitle: "Aumenta botões e pílulas interativas para toque confortável",
-                isOn: Binding(
-                    get: { appearance.accessibility.largeTouchTargets },
-                    set: { appearance.accessibility.largeTouchTargets = $0 }
-                ),
-                accent: accent,
-                highContrast: hc
-            )
+                toggleRow(
+                    title: "Alvos táteis ampliados (56pt)",
+                    subtitle: "Aumenta botões e controles interativos para toque confortável",
+                    isOn: Binding(
+                        get: { appearance.accessibility.largeTouchTargets },
+                        set: { appearance.accessibility.largeTouchTargets = $0 }
+                    ),
+                    accent: accent,
+                    highContrast: hc,
+                    minTouch: minTouch
+                )
+            }
         }
     }
 
@@ -116,7 +186,8 @@ public struct AccessibilityControlsSection: View {
         subtitle: String,
         isOn: Binding<Bool>,
         accent: Color,
-        highContrast: Bool
+        highContrast: Bool,
+        minTouch: CGFloat
     ) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
@@ -126,11 +197,11 @@ public struct AccessibilityControlsSection: View {
                 Text(subtitle)
                     .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .tint(accent)
-        .padding(14)
-        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
+        .frame(minHeight: minTouch)
     }
 }
 

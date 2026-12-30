@@ -77,6 +77,7 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.ffi.normalizeUfopPortugueseText
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
@@ -175,7 +176,7 @@ internal fun EditStudentProfileBottomSheet(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = CampusRadius.CardShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
             ) {
                 Column(
@@ -232,7 +233,7 @@ internal fun EditStudentProfileBottomSheet(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = CampusRadius.ControlShape,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Icon(
@@ -255,7 +256,7 @@ internal fun EditStudentProfileBottomSheet(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = minTouchTarget),
-                                shape = RoundedCornerShape(22.dp),
+                                shape = CampusRadius.ControlShape,
                                 border = BorderStroke(1.dp, accessibleRed.copy(alpha = 0.55f)),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
@@ -285,7 +286,7 @@ internal fun EditStudentProfileBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Nome completo") },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             OutlinedTextField(
@@ -298,7 +299,7 @@ internal fun EditStudentProfileBottomSheet(
                 label = { Text("Curso") },
                 placeholder = { Text("Ex.: Engenharia de Controle e Automação") },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             UfopCourseSuggestionAndPickerBlock(
@@ -323,7 +324,7 @@ internal fun EditStudentProfileBottomSheet(
                     modifier = Modifier.weight(1f),
                     label = { Text("Matrícula") },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.InputShape
                 )
                 OutlinedTextField(
                     value = activeSemester,
@@ -332,7 +333,7 @@ internal fun EditStudentProfileBottomSheet(
                     label = { Text("Semestre") },
                     placeholder = { Text("2026.2") },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.InputShape
                 )
             }
 
@@ -350,7 +351,7 @@ internal fun EditStudentProfileBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CampusRadius.ControlShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = campusCardBorder()
                 ) {
@@ -435,7 +436,7 @@ internal fun EditStudentProfileBottomSheet(
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
@@ -473,7 +474,7 @@ internal fun EditStudentProfileBottomSheet(
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -568,9 +569,9 @@ internal fun ScheduleJsonShareBottomSheet(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = campusCardBorder()
             ) {
                 Text(
                     text = exportedJson,
@@ -594,7 +595,7 @@ internal fun ScheduleJsonShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
@@ -614,7 +615,7 @@ internal fun ScheduleJsonShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Text("Usar exemplo", maxLines = 1, softWrap = false)
                 }
@@ -651,7 +652,7 @@ internal fun ScheduleJsonShareBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 if (isSavingBundle) {
                     CircularProgressIndicator(
@@ -670,12 +671,11 @@ internal fun ScheduleJsonShareBottomSheet(
                 Text("Salvar arquivo .ufopgrade", maxLines = 1, softWrap = false)
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
             Text(
                 text = "Importar grade de outro estudante:",
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp)
             )
 
             Row(
@@ -697,7 +697,7 @@ internal fun ScheduleJsonShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentPaste,
@@ -717,7 +717,7 @@ internal fun ScheduleJsonShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
@@ -741,7 +741,7 @@ internal fun ScheduleJsonShareBottomSheet(
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 minLines = 6,
                 maxLines = 10,
-                shape = RoundedCornerShape(18.dp)
+                shape = CampusRadius.InputShape
             )
 
             if (importJsonInput.isNotEmpty()) {
@@ -767,7 +767,7 @@ internal fun ScheduleJsonShareBottomSheet(
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -783,7 +783,7 @@ internal fun ScheduleJsonShareBottomSheet(
                     },
                     enabled = importJsonInput.isNotBlank(),
                     modifier = Modifier.heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

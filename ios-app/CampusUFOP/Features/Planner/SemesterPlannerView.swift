@@ -997,10 +997,13 @@ public struct SemesterPlannerView: View {
                 custom: [],
                 store: store
             )
+            let displaySem = loaded.catalog.semester.isEmpty
+                ? "2026.2"
+                : loaded.catalog.semester.replacingOccurrences(of: "/", with: ".")
             let initial = SemesterPlannerEngine.buildInitialScenario(
                 store: store,
                 offerings: offerings,
-                semesterLabel: loaded.catalog.semester.isEmpty ? "2026/2" : loaded.catalog.semester
+                semesterLabel: displaySem
             )
             scenarios = [initial]
             activeScenarioId = initial.id
@@ -1025,9 +1028,12 @@ public struct SemesterPlannerView: View {
             transform(&scenarios[0])
             activeScenarioId = scenarios[0].id
         } else {
+            let displaySem = catalogData.semester.isEmpty
+                ? "2026.2"
+                : catalogData.semester.replacingOccurrences(of: "/", with: ".")
             var created = PlannerScenario(
                 id: "plan-principal",
-                name: "Plano \(catalogData.semester) · Principal"
+                name: "Plano \(displaySem) · Principal"
             )
             transform(&created)
             scenarios = [created]
@@ -1121,7 +1127,9 @@ public struct SemesterPlannerView: View {
 
     private func createNewScenario() {
         let nextNum = scenarios.count + 1
-        let sem = catalogData.semester.isEmpty ? "2026/2" : catalogData.semester
+        let sem = catalogData.semester.isEmpty
+            ? "2026.2"
+            : catalogData.semester.replacingOccurrences(of: "/", with: ".")
         let created = PlannerScenario(
             id: "plan-\(UUID().uuidString.prefix(8).lowercased())",
             name: "Plano \(sem) · Opção \(nextNum)",

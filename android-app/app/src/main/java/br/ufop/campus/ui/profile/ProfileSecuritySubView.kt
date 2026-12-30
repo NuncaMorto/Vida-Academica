@@ -65,6 +65,7 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.security.AppLockManager
 import br.ufop.campus.core.security.CampusCryptoEngine
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
@@ -72,6 +73,7 @@ import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,9 +165,9 @@ internal fun SecurityAndPrivacySubView(
         // 1. Card de status da proteção ativa
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             color = StatusAttendingGreen.copy(alpha = if (isDark) 0.14f else 0.08f),
-            border = BorderStroke(1.dp, safeGreenText.copy(alpha = 0.4f))
+            border = BorderStroke(1.dp, safeGreenText.copy(alpha = 0.35f))
         ) {
             Column(
                 modifier = Modifier
@@ -233,9 +235,9 @@ internal fun SecurityAndPrivacySubView(
         // 2. Controle de Bloqueio do App por Senha e Digital
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             color = surfaceColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = campusCardBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -272,7 +274,7 @@ internal fun SecurityAndPrivacySubView(
                 if (!lockStatus.lockEnabled) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CampusRadius.ControlShape,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ) {
                         Column(
@@ -304,7 +306,7 @@ internal fun SecurityAndPrivacySubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
@@ -321,7 +323,7 @@ internal fun SecurityAndPrivacySubView(
                 } else {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CampusRadius.ControlShape,
                         color = StatusAttendingGreen.copy(alpha = if (isDark) 0.16f else 0.12f)
                     ) {
                         Row(
@@ -350,7 +352,7 @@ internal fun SecurityAndPrivacySubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CampusRadius.ControlShape,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ) {
                         Row(
@@ -429,7 +431,7 @@ internal fun SecurityAndPrivacySubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.ControlShape,
                         border = BorderStroke(1.dp, accessibleRed.copy(alpha = 0.55f))
                     ) {
                         Icon(
@@ -471,9 +473,9 @@ internal fun SecurityAndPrivacySubView(
         // 3. Cópia de segurança protegida da conta (.ufopbackup)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             color = surfaceColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = campusCardBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -500,7 +502,7 @@ internal fun SecurityAndPrivacySubView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Download,
@@ -521,7 +523,7 @@ internal fun SecurityAndPrivacySubView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     if (isReadingBackupFile) {
                         CircularProgressIndicator(
@@ -551,7 +553,7 @@ internal fun SecurityAndPrivacySubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
@@ -580,9 +582,9 @@ internal fun SecurityAndPrivacySubView(
         // 4. Armazenamento local e pasta de exportação
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             color = surfaceColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = campusCardBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -605,7 +607,7 @@ internal fun SecurityAndPrivacySubView(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CampusRadius.ControlShape,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                 ) {
                     Row(
@@ -637,7 +639,7 @@ internal fun SecurityAndPrivacySubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Download,
@@ -883,7 +885,7 @@ internal fun LogoutAccountFlowDialogs(
                                     )
                                 }
                             },
-                            shape = RoundedCornerShape(16.dp)
+                            shape = CampusRadius.InputShape
                         )
                         if (backupError != null) {
                             Text(
@@ -899,7 +901,7 @@ internal fun LogoutAccountFlowDialogs(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             if (isExportingBackup) {
                                 CircularProgressIndicator(
@@ -929,7 +931,7 @@ internal fun LogoutAccountFlowDialogs(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Continuar sem backup")
                         }
@@ -1022,7 +1024,7 @@ internal fun LogoutAccountFlowDialogs(
                             containerColor = StatusAbsentRed,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         if (isClearingAccount) {
                             CircularProgressIndicator(

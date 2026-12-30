@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +51,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
@@ -71,11 +66,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.OnestFontFamily
-import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
@@ -111,7 +106,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "ufop_absences_25",
         topic = FaqTopicCategory.ABSENCES_CRE,
-        badge = "FALTAS & CRE",
+        badge = "Faltas & CRE",
         question = "Como funciona o limite de 25% de faltas na UFOP?",
         answer = "Na UFOP, cada hora-aula tem 50 minutos e a aprovação exige no mínimo 75% de frequência (limite de 25% de faltas). Por exemplo, uma disciplina de 60h corresponde a 72 aulas de 50 min, resultando no limite de 18 faltas no semestre (30h = 36 aulas → 9 faltas; 90h = 108 aulas → 27 faltas). Aulas marcadas como canceladas não contam como falta.",
         keywords = "frequencia limite faltas horas aula 50 min reprovacao"
@@ -119,7 +114,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "security_pdfs",
         topic = FaqTopicCategory.GRID_PDF,
-        badge = "PDF & DADOS",
+        badge = "PDF & dados",
         question = "Importar Atestado e Histórico 100% offline",
         answer = "Todos os seus dados acadêmicos (disciplinas, faltas, notas, histórico e agenda) ficam salvos apenas no seu aparelho e protegidos com criptografia ligada à segurança do próprio Android. Ao importar Atestado de Matrícula, Histórico Escolar, Planos de Ensino ou Calendário em PDF, o aplicativo lê as informações na hora em memória e apaga imediatamente qualquer arquivo temporário.",
         keywords = "pdf privacidade seguranca offline atestado historico escolar"
@@ -127,7 +122,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "share_compare_schedule",
         topic = FaqTopicCategory.GRID_PDF,
-        badge = "GRADE",
+        badge = "Grade",
         question = "Compartilhar horários e comparar com amigos",
         answer = "Na aba Estudos → Grade, toque em Compartilhar para enviar o arquivo da sua grade ou gerar um QR Code offline compatível com Android e iOS. Na própria aba Grade, importe a grade de colegas para comparar horários livres e aulas em comum.",
         keywords = "compartilhar grade qr code amigos comparar horarios"
@@ -135,7 +130,7 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "android_widget",
         topic = FaqTopicCategory.WIDGETS_MAP,
-        badge = "WIDGETS",
+        badge = "Widgets",
         question = "Adicionar widget da grade na tela inicial",
         answer = "Mantenha pressionado um espaço vazio na tela inicial do seu Android, toque em \"Widgets\" e procure por \"Vida Acadêmica\". Arraste o widget de horários para acompanhar suas próximas aulas do dia sem abrir o app — ele se adapta automaticamente ao seu tema, paleta de cor e mudanças na grade.",
         keywords = "widget tela inicial home horarios mapa"
@@ -143,31 +138,31 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "encrypted_backup_logout",
         topic = FaqTopicCategory.BACKUP,
-        badge = "PRIVACIDADE",
+        badge = "Privacidade",
         question = "Backup criptografado por senha e exclusão local",
-        answer = "Ao tocar em \"Sair da conta\" no Perfil, o app oferece primeiro a criação de um backup protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança, Privacidade & Backup.",
+        answer = "Ao tocar em \"Sair da conta\" no Perfil, o app oferece primeiro a criação de um backup protegido por uma senha escolhida por você. Depois, um segundo aviso confirma se você deseja apagar os dados deste aparelho. Você pode restaurar seu backup a qualquer momento em Configurações → Segurança & Backup.",
         keywords = "backup senha criptografado sair conta restaurar"
     ),
     FaqAccordionItem(
         id = "app_lock",
         topic = FaqTopicCategory.BACKUP,
-        badge = "SEGURANÇA",
+        badge = "Segurança",
         question = "Como ativar o bloqueio por senha e digital?",
-        answer = "Acesse Perfil → Configurações → Segurança, Privacidade & Backup e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas, o app aplica um intervalo de proteção progressivo.",
+        answer = "Acesse Perfil → Configurações → Segurança & Backup e toque em \"Ativar bloqueio por senha\". Defina uma senha com pelo menos 4 caracteres e, se o seu celular possuir biometria cadastrada, habilite o desbloqueio por digital. Após 5 tentativas incorretas, o app aplica um intervalo de proteção progressivo.",
         keywords = "bloqueio senha digital biometria seguranca"
     ),
     FaqAccordionItem(
         id = "official_calendar_2026_2027",
         topic = FaqTopicCategory.WIDGETS_MAP,
-        badge = "CALENDÁRIO",
-        question = "Como consultar o calendário acadêmico de 2026/2 e 2027/1?",
-        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026/2, 2027/1 e 2027/2 e use os filtros de categoria para encontrar qualquer marco letivo, feriado ou recesso.",
+        badge = "Calendário",
+        question = "Como consultar o calendário acadêmico de 2026.2 e 2027.1?",
+        answer = "Acesse a aba Curso → Calendário Acadêmico. No topo da tela, alterne entre os semestres 2026.2, 2027.1 e 2027.2 e use os filtros de categoria para encontrar qualquer marco letivo, feriado ou recesso.",
         keywords = "calendario academico feriado recesso 2026 2027"
     ),
     FaqAccordionItem(
         id = "ead_syllabus",
         topic = FaqTopicCategory.GRID_PDF,
-        badge = "PLANO DE ENSINO",
+        badge = "Plano de ensino",
         question = "Como funcionam os planos de ensino e disciplinas EAD?",
         answer = "Na aba Estudos → Matérias ou ao adicionar uma avaliação, você pode anexar o Plano de Ensino em PDF para extrair cronograma e provas automaticamente. Turmas identificadas como EAD exibem indicação limpa sem exigir sala física.",
         keywords = "plano ensino ead provas avaliacoes pdf"
@@ -175,15 +170,15 @@ private val PROFILE_FAQ_ITEMS = listOf(
     FaqAccordionItem(
         id = "legacy_curriculum",
         topic = FaqTopicCategory.ABSENCES_CRE,
-        badge = "MATRIZ & CRE",
-        question = "Entrei na UFOP antes de 2026/1: como fica minha matriz e CRE?",
+        badge = "Matriz & CRE",
+        question = "Entrei na UFOP antes de 2026.1: como fica minha matriz e CRE?",
         answer = "O catálogo integrado traz as matrizes da UFOP (incluindo versões anteriores). Você pode alternar a versão do currículo na Matriz Curricular ou Grade Dinâmica e importar seu Histórico Escolar (PDF) para calcular o CRE acumulado e semestral com precisão.",
         keywords = "matriz curricular cre historico versao curriculo antigo"
     ),
     FaqAccordionItem(
         id = "personalization_a11y",
         topic = FaqTopicCategory.WIDGETS_MAP,
-        badge = "PERSONALIZAÇÃO",
+        badge = "Personalização",
         question = "Onde ficam paletas de cor, tema escuro e acessibilidade?",
         answer = "Ambas ficam em Perfil → Configurações → Aparência, Segurança & Acessibilidade. Em Personalização você escolhe Modo Claro/Escuro, indicador de presença na agenda e uma das 11 paletas (incluindo Ônix e Papel). Em Acessibilidade há perfil TalkBack, fonte até 145%, alto contraste, negrito, redução de animações e alvos de 56dp.",
         keywords = "tema escuro paleta cores onix papel acessibilidade talkback fonte"
@@ -245,219 +240,6 @@ private val GitHubOctocatIcon: ImageVector by lazy {
     }.build()
 }
 
-private val AndroidStackIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "AndroidStack",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            fill = SolidColor(Color(0xFF3DDC84)),
-            pathFillType = PathFillType.EvenOdd
-        ) {
-            // Cabeça oficial do Android (bugdroid) com antenas e olhos recortados
-            moveTo(17.523f, 15.341f)
-            curveTo(17.523f, 15.706f, 17.227f, 16.002f, 16.862f, 16.002f)
-            curveTo(16.497f, 16.002f, 16.201f, 15.706f, 16.201f, 15.341f)
-            curveTo(16.201f, 14.976f, 16.497f, 14.68f, 16.862f, 14.68f)
-            curveTo(17.227f, 14.68f, 17.523f, 14.976f, 17.523f, 15.341f)
-            close()
-            moveTo(7.799f, 15.341f)
-            curveTo(7.799f, 15.706f, 7.503f, 16.002f, 7.138f, 16.002f)
-            curveTo(6.773f, 16.002f, 6.477f, 15.706f, 6.477f, 15.341f)
-            curveTo(6.477f, 14.976f, 6.773f, 14.68f, 7.138f, 14.68f)
-            curveTo(7.503f, 14.68f, 7.799f, 14.976f, 7.799f, 15.341f)
-            close()
-            moveTo(17.6f, 11.48f)
-            lineTo(19.65f, 7.93f)
-            curveTo(19.77f, 7.72f, 19.7f, 7.45f, 19.49f, 7.33f)
-            curveTo(19.28f, 7.21f, 19.01f, 7.28f, 18.89f, 7.49f)
-            lineTo(16.81f, 11.09f)
-            curveTo(15.36f, 10.43f, 13.73f, 10.06f, 12.0f, 10.06f)
-            curveTo(10.27f, 10.06f, 8.64f, 10.43f, 7.19f, 11.09f)
-            lineTo(5.11f, 7.49f)
-            curveTo(4.99f, 7.28f, 4.72f, 7.21f, 4.51f, 7.33f)
-            curveTo(4.3f, 7.45f, 4.23f, 7.72f, 4.35f, 7.93f)
-            lineTo(6.4f, 11.48f)
-            curveTo(3.15f, 13.24f, 0.94f, 16.51f, 0.6f, 20.36f)
-            lineTo(23.4f, 20.36f)
-            curveTo(23.06f, 16.51f, 20.85f, 13.24f, 17.6f, 11.48f)
-            close()
-        }
-    }.build()
-}
-
-private val KotlinStackIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "KotlinStack",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        // Polígono geométrico oficial do logotipo Kotlin
-        path(fill = SolidColor(Color(0xFF7F52FF))) {
-            moveTo(2f, 2f)
-            lineTo(22f, 2f)
-            lineTo(12f, 12f)
-            lineTo(22f, 22f)
-            lineTo(2f, 22f)
-            close()
-        }
-    }.build()
-}
-
-private val RustStackIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "RustStack",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        // Roda dentada estilizada (Rust gear) + monograma R central
-        path(
-            fill = SolidColor(Color(0xFFCE422B)),
-            pathFillType = PathFillType.EvenOdd
-        ) {
-            moveTo(10.8f, 1.8f)
-            lineTo(13.2f, 1.8f)
-            lineTo(13.7f, 4.0f)
-            lineTo(15.6f, 4.8f)
-            lineTo(17.5f, 3.6f)
-            lineTo(19.2f, 5.3f)
-            lineTo(18.0f, 7.2f)
-            lineTo(18.8f, 9.1f)
-            lineTo(21.0f, 9.6f)
-            lineTo(21.0f, 12.0f)
-            lineTo(21.0f, 14.4f)
-            lineTo(18.8f, 14.9f)
-            lineTo(18.0f, 16.8f)
-            lineTo(19.2f, 18.7f)
-            lineTo(17.5f, 20.4f)
-            lineTo(15.6f, 19.2f)
-            lineTo(13.7f, 20.0f)
-            lineTo(13.2f, 22.2f)
-            lineTo(10.8f, 22.2f)
-            lineTo(10.3f, 20.0f)
-            lineTo(8.4f, 19.2f)
-            lineTo(6.5f, 20.4f)
-            lineTo(4.8f, 18.7f)
-            lineTo(6.0f, 16.8f)
-            lineTo(5.2f, 14.9f)
-            lineTo(3.0f, 14.4f)
-            lineTo(3.0f, 9.6f)
-            lineTo(5.2f, 9.1f)
-            lineTo(6.0f, 7.2f)
-            lineTo(4.8f, 5.3f)
-            lineTo(6.5f, 3.6f)
-            lineTo(8.4f, 4.8f)
-            lineTo(10.3f, 4.0f)
-            close()
-            // Recorte circular interno da engrenagem
-            moveTo(12.0f, 6.2f)
-            curveTo(8.8f, 6.2f, 6.2f, 8.8f, 6.2f, 12.0f)
-            curveTo(6.2f, 15.2f, 8.8f, 17.8f, 12.0f, 17.8f)
-            curveTo(15.2f, 17.8f, 17.8f, 15.2f, 17.8f, 12.0f)
-            curveTo(17.8f, 8.8f, 15.2f, 6.2f, 12.0f, 6.2f)
-            close()
-        }
-        // Letra R estilizada no centro da engrenagem
-        path(
-            fill = null,
-            stroke = SolidColor(Color(0xFFCE422B)),
-            strokeLineWidth = 1.9f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(9.4f, 15.4f)
-            lineTo(9.4f, 8.6f)
-            lineTo(12.6f, 8.6f)
-            curveTo(14.0f, 8.6f, 14.9f, 9.4f, 14.9f, 10.6f)
-            curveTo(14.9f, 11.8f, 14.0f, 12.5f, 12.6f, 12.5f)
-            lineTo(9.4f, 12.5f)
-            moveTo(12.4f, 12.5f)
-            lineTo(15.0f, 15.4f)
-        }
-    }.build()
-}
-
-private val PythonStackIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "PythonStack",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        // Serpente superior azul (Python)
-        path(
-            fill = SolidColor(Color(0xFF3776AB)),
-            pathFillType = PathFillType.EvenOdd
-        ) {
-            moveTo(11.9f, 2.0f)
-            curveTo(7.1f, 2.0f, 7.4f, 4.1f, 7.4f, 4.1f)
-            lineTo(7.4f, 6.3f)
-            lineTo(12.0f, 6.3f)
-            lineTo(12.0f, 7.0f)
-            lineTo(5.6f, 7.0f)
-            curveTo(5.6f, 7.0f, 2.5f, 6.6f, 2.5f, 11.5f)
-            curveTo(2.5f, 16.4f, 5.2f, 16.2f, 5.2f, 16.2f)
-            lineTo(6.8f, 16.2f)
-            lineTo(6.8f, 13.9f)
-            curveTo(6.8f, 13.9f, 6.7f, 11.2f, 9.5f, 11.2f)
-            lineTo(14.1f, 11.2f)
-            curveTo(14.1f, 11.2f, 16.6f, 11.2f, 16.6f, 8.7f)
-            lineTo(16.6f, 4.6f)
-            curveTo(16.6f, 4.6f, 17.0f, 2.0f, 11.9f, 2.0f)
-            close()
-            moveTo(9.4f, 3.5f)
-            curveTo(9.9f, 3.5f, 10.3f, 3.9f, 10.3f, 4.4f)
-            curveTo(10.3f, 4.9f, 9.9f, 5.3f, 9.4f, 5.3f)
-            curveTo(8.9f, 5.3f, 8.5f, 4.9f, 8.5f, 4.4f)
-            curveTo(8.5f, 3.9f, 8.9f, 3.5f, 9.4f, 3.5f)
-            close()
-        }
-        // Serpente inferior amarela (Python)
-        path(
-            fill = SolidColor(Color(0xFFFFC107)),
-            pathFillType = PathFillType.EvenOdd
-        ) {
-            moveTo(12.1f, 22.0f)
-            curveTo(16.9f, 22.0f, 16.6f, 19.9f, 16.6f, 19.9f)
-            lineTo(16.6f, 17.7f)
-            lineTo(12.0f, 17.7f)
-            lineTo(12.0f, 17.0f)
-            lineTo(18.4f, 17.0f)
-            curveTo(18.4f, 17.0f, 21.5f, 17.4f, 21.5f, 12.5f)
-            curveTo(21.5f, 7.6f, 18.8f, 7.8f, 18.8f, 7.8f)
-            lineTo(17.2f, 7.8f)
-            lineTo(17.2f, 10.1f)
-            curveTo(17.2f, 10.1f, 17.3f, 12.8f, 14.5f, 12.8f)
-            lineTo(9.9f, 12.8f)
-            curveTo(9.9f, 12.8f, 7.4f, 12.8f, 7.4f, 15.3f)
-            lineTo(7.4f, 19.4f)
-            curveTo(7.4f, 19.4f, 7.0f, 22.0f, 12.1f, 22.0f)
-            close()
-            moveTo(14.6f, 20.5f)
-            curveTo(14.1f, 20.5f, 13.7f, 20.1f, 13.7f, 19.6f)
-            curveTo(13.7f, 19.1f, 14.1f, 18.7f, 14.6f, 18.7f)
-            curveTo(15.1f, 18.7f, 15.5f, 19.1f, 15.5f, 19.6f)
-            curveTo(15.5f, 20.1f, 15.1f, 20.5f, 14.6f, 20.5f)
-            close()
-        }
-    }.build()
-}
-
-private data class TechStackBadgeSpec(
-    val name: String,
-    val role: String,
-    val icon: ImageVector,
-    val accentHex: Color
-)
-
 @Composable
 internal fun ProfileFaqSubView() {
     val context = LocalContext.current
@@ -469,14 +251,6 @@ internal fun ProfileFaqSubView() {
     val expandedIds = remember { mutableStateMapOf<String, Boolean>() }
     val cleanVersion = remember {
         CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")
-    }
-    val techStackItems = remember {
-        listOf(
-            TechStackBadgeSpec("Android", "App nativo", AndroidStackIcon, Color(0xFF3DDC84)),
-            TechStackBadgeSpec("Kotlin", "Compose", KotlinStackIcon, Color(0xFF7F52FF)),
-            TechStackBadgeSpec("Rust", "Motor offline", RustStackIcon, Color(0xFFCE422B)),
-            TechStackBadgeSpec("Python", "Dados UFOP", PythonStackIcon, Color(0xFF3776AB))
-        )
     }
 
     val normalizedQuery = normalizeFaqSearchText(searchQuery)
@@ -540,12 +314,9 @@ internal fun ProfileFaqSubView() {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = minTouchTarget),
-            shape = RoundedCornerShape(18.dp),
+            shape = CampusRadius.InputShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
-            ),
+            border = campusCardBorder(),
             shadowElevation = campusCardElevation(1.dp)
         ) {
             Row(
@@ -699,7 +470,7 @@ internal fun ProfileFaqSubView() {
                     // Callout visual estilo GitHub Docs
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CampusRadius.ControlShape,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.60f),
                         border = BorderStroke(
                             width = 1.dp,
@@ -804,8 +575,13 @@ internal fun ProfileFaqSubView() {
                 shadowElevation = campusCardElevation(1.dp),
                 border = campusCardBorder()
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    displayedPopularGuides.forEachIndexed { index, item ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    displayedPopularGuides.forEach { item ->
                         val isExpanded = expandedIds[item.id] == true
                         val rowInteraction = remember(item.id) { MutableInteractionSource() }
                         val faqReduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
@@ -833,7 +609,7 @@ internal fun ProfileFaqSubView() {
                                     Text(
                                         text = item.badge,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = accentText
                                     )
                                     Text(
@@ -859,18 +635,12 @@ internal fun ProfileFaqSubView() {
                                 )
                             }
                         }
-                        if (index < displayedPopularGuides.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        }
                     }
                 }
             }
         }
 
-        // 5. Rodapé Editorial: Projeto Estudantil Independente + Stack 2x2 + CTA GitHub
+        // 5. Rodapé Editorial: Projeto estudantil independente (card vertical fiel ao original, sem pílulas de stack)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(CampusCardRadius),
@@ -886,7 +656,7 @@ internal fun ProfileFaqSubView() {
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = "Projeto estudantil independente",
@@ -895,71 +665,10 @@ internal fun ProfileFaqSubView() {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Sem vínculo oficial UFOP · Código aberto e 100% offline",
+                        text = "Sem vínculo oficial com a UFOP · Código aberto, gratuito e 100% offline.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    techStackItems.chunked(2).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { tech ->
-                                val chipTint = accessibleTextColor(tech.accentHex, isDark)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .semantics(mergeDescendants = true) {
-                                            contentDescription = "${tech.name}: ${tech.role}"
-                                        },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = tech.accentHex.copy(alpha = if (isDark) 0.14f else 0.09f),
-                                    border = campusCardBorder()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = tech.icon,
-                                            contentDescription = null,
-                                            tint = Color.Unspecified,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(1.dp)
-                                        ) {
-                                            Text(
-                                                text = tech.name,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = chipTint,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = tech.role,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 FilledTonalButton(
@@ -974,10 +683,10 @@ internal fun ProfileFaqSubView() {
                         .fillMaxWidth()
                         .heightIn(min = minTouchTarget),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = accentText
                     )
                 ) {
                     Icon(

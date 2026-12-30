@@ -8,6 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,9 +80,8 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.BuildConfig
 import br.ufop.campus.core.diagnostics.CrashDiagnosticsStore
 import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
 import br.ufop.campus.ui.designsystem.CampusRadius
-import br.ufop.campus.ui.designsystem.CampusSquircleIconTile
-import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
@@ -159,7 +158,7 @@ internal fun FeedbackSupportCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Card 1: Canais agrupados com squircles 12.dp (Figma 9:9)
+        // Card 1: Canais agrupados com ícones soltos (Opção A · sem divisórias 1px nem quadradinhos coloridos)
         CampusGroupedList(itemCount = 3) { index ->
             when (index) {
                 0 -> FeedbackChannelRow(
@@ -249,7 +248,6 @@ internal fun FeedbackSupportCard(
                 }
 
                 // Anexos opcionais discretos e colapsáveis (prints, nome, log técnico)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 val attachmentsSummary = buildList {
                     if (screenshots.isNotEmpty()) {
                         add(if (screenshots.size == 1) "1 print" else "${screenshots.size} prints")
@@ -572,15 +570,19 @@ private fun FeedbackChannelRow(
         animationSpec = CampusMotion.pressSpring(reduceMotion),
         label = "FeedbackChannelTileScale"
     )
-    val tileBg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = CampusMotion.fastTween(reduceMotion),
-        label = "FeedbackChannelTileBg"
+        label = "FeedbackChannelIconTint"
     )
-    val tileFg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else campusAccentTextColor(),
+    val rowBg by animateColorAsState(
+        targetValue = if (selected && !isActionLink) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f)
+        } else {
+            Color.Transparent
+        },
         animationSpec = CampusMotion.fastTween(reduceMotion),
-        label = "FeedbackChannelTileFg"
+        label = "FeedbackChannelRowBg"
     )
     val showCheck = selected && !isActionLink
 
@@ -588,6 +590,7 @@ private fun FeedbackChannelRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = minTouchTarget)
+            .background(rowBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
@@ -598,13 +601,10 @@ private fun FeedbackChannelRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        CampusSquircleIconTile(
+        CampusLeadingIcon(
             icon = icon,
-            size = 40.dp,
-            iconSize = 20.dp,
-            selected = selected,
-            containerColor = tileBg,
-            contentColor = tileFg,
+            size = 20.dp,
+            tint = if (isActionLink) campusAccentTextColor() else iconTint,
             modifier = Modifier.graphicsLayer {
                 scaleX = tileScale
                 scaleY = tileScale

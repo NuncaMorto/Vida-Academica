@@ -1436,7 +1436,7 @@ internal fun PlannerRefreshOfferingsSheet(
 
     CampusSheetScaffold(
         title = "Atualizar ofertas",
-        subtitle = "${catalog.semester} · ${catalog.courseCount} disciplinas · ${UfopOfferingsCatalog.formatUpdatedTimestampPtBr(catalog.generatedAt)}",
+        subtitle = "${catalog.semester.replace('/', '.')} · ${catalog.courseCount} disciplinas · ${UfopOfferingsCatalog.formatUpdatedTimestampPtBr(catalog.generatedAt)}",
         onDismiss = onDismiss
     ) {
         Column(

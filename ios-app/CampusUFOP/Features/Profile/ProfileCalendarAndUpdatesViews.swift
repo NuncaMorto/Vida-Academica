@@ -367,9 +367,9 @@ internal struct ProfileUpdatesSectionView: View {
             .minimumTouchTarget(minTouch)
         }
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: hasUpdate ? primaryAccent : nil, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: hasUpdate ? primaryAccent : nil, highContrast: highContrast)
 
-        Text("HISTÓRICO DE PATCHES")
+        Text("HISTÓRICO DE PATCHES & NOTAS DE VERSÃO")
             .font(CampusTheme.font(size: 11, weight: .bold))
             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             .padding(.horizontal, 4)
@@ -384,22 +384,22 @@ internal struct ProfileUpdatesSectionView: View {
 
                         Spacer()
 
-                        Text(entry.badge)
-                            .font(CampusTheme.font(size: 10, weight: .bold))
-                            .foregroundStyle(
-                                entry.isLatest
-                                    ? primaryAccent
-                                    : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
-                            )
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous).fill(
-                                    entry.isLatest
-                                        ? primaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.14)
-                                        : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast)
+                        if entry.isLatest {
+                            Text(entry.badge)
+                                .font(CampusTheme.font(size: 10, weight: .bold))
+                                .foregroundStyle(primaryAccent)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule(style: .continuous).fill(
+                                        primaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.14)
+                                    )
                                 )
-                            )
+                        } else {
+                            Text(entry.badge)
+                                .font(CampusTheme.font(size: 10, weight: .semibold))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        }
                     }
 
                     ForEach(entry.items, id: \.self) { item in
@@ -417,7 +417,7 @@ internal struct ProfileUpdatesSectionView: View {
                     }
                 }
                 .padding(16)
-                .liquidGlassCard(cornerRadius: 24, tint: nil, highContrast: highContrast)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
             }
         }
     }

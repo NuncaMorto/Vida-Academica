@@ -271,14 +271,9 @@ public struct SurveyParticipationSheetView: View {
     // MARK: - Interactive Form
 
     private var interactiveFormSection: some View {
-        VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+        VStack(alignment: .leading, spacing: CampusSpacing.xl) {
             ForEach(Array(survey.questions.enumerated()), id: \.element.id) { idx, question in
                 questionBlock(index: idx + 1, question: question)
-
-                if idx < survey.questions.count - 1 {
-                    Divider()
-                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast))
-                }
             }
 
             // Aviso de privacidade + opt-out de metadados agregados
@@ -656,7 +651,7 @@ internal struct SurveyResultsContentView: View {
                                 .font(CampusTheme.font(size: 12.5))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(String(format: "%.1f%% (%d)", opt.percentage, opt.count))
+                            Text(String(format: "%.1f%% (%d)", locale: Locale(identifier: "pt_BR"), opt.percentage, opt.count))
                                 .font(CampusTheme.tabularFont(size: 11.5, weight: .semibold))
                                 .foregroundStyle(
                                     CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor)
@@ -677,7 +672,7 @@ internal struct SurveyResultsContentView: View {
                 }
 
             case .rating:
-                let avgText = question.average.map { String(format: "%.2f", $0) } ?? "—"
+                let avgText = question.average.map { String(format: "%.2f", locale: Locale(identifier: "pt_BR"), $0) } ?? "—"
                 HStack(spacing: 8) {
                     Text("Média: \(avgText)")
                         .font(CampusTheme.tabularFont(size: 15, weight: .bold))

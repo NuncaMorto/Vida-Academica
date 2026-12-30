@@ -162,7 +162,7 @@ public struct ScheduleShareImportSheetView: View {
                             }
                         }
                         .padding(14)
-                        .liquidGlassCard(cornerRadius: 18, tint: primary, highContrast: hc)
+                        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primary, highContrast: hc)
 
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -255,7 +255,10 @@ public struct ScheduleShareImportSheetView: View {
                                                 .font(CampusTheme.font(size: 12.5, weight: .bold))
                                                 .foregroundStyle(onPrimary)
                                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                                .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                                        .fill(primary)
+                                                )
                                         }
                                         .buttonStyle(.plain)
                                         .minimumTouchTarget(minTouch)
@@ -276,7 +279,14 @@ public struct ScheduleShareImportSheetView: View {
                                                 .font(CampusTheme.font(size: 12.5, weight: .bold))
                                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
                                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                                .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
+                                                )
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: hc ? 1.5 : 1)
+                                                )
                                         }
                                         .buttonStyle(.plain)
                                         .minimumTouchTarget(minTouch)
@@ -298,7 +308,7 @@ public struct ScheduleShareImportSheetView: View {
                             }
                         }
                         .padding(14)
-                        .liquidGlassCard(cornerRadius: 18, tint: primary, highContrast: hc)
+                        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primary, highContrast: hc)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 28)
@@ -388,7 +398,7 @@ public struct ScheduleShareImportSheetView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                 .fill(
                     emphasized
                         ? accent
@@ -396,7 +406,7 @@ public struct ScheduleShareImportSheetView: View {
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                 .strokeBorder(
                     emphasized
                         ? accent.opacity(0.6)
@@ -404,7 +414,7 @@ public struct ScheduleShareImportSheetView: View {
                     lineWidth: highContrast ? 2 : 1
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous))
     }
 
     private func handlePreviewFromInput(_ rawText: String, sourceLabel: String) {

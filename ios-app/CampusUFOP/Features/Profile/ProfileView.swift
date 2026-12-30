@@ -4,27 +4,27 @@ import UniformTypeIdentifiers
 // MARK: - Pilar 5: Perfil (Navegação Hierárquica: Overview -> Destino -> Sub-seção)
 
 public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case settings = "Ajustes e Aparência"
+    case settings = "Configurações"
     case surveys = "Pesquisas da Comunidade"
-    case feedback = "Feedback e Suporte"
+    case feedback = "Feedback & Suporte"
     case updates = "Atualizações"
-    case faq = "FAQ e Sobre"
+    case faq = "Ajuda & FAQ"
 
     public var id: String { rawValue }
 
     public var subtitle: String {
         switch self {
-        case .settings: return "Tema, notificações, acessibilidade, segurança, backup e campus"
-        case .surveys: return "Enquetes e consultas anônimas da comunidade UFOP com 1 voto por RA"
-        case .feedback: return "Enviar sugestão, relatar problema ou abrir issue no GitHub"
-        case .updates: return "Verificar novas versões no GitHub e histórico de melhorias"
-        case .faq: return "Dúvidas frequentes, privacidade e projeto aberto"
+        case .settings: return "Aparência, notificações, segurança e campus"
+        case .surveys: return "Enquetes anônimas da comunidade UFOP"
+        case .feedback: return "Relatar bug, sugestão ou enviar prints"
+        case .updates: return "Checar novas versões e histórico"
+        case .faq: return "Documentação offline e dúvidas frequentes"
         }
     }
 
     public var systemImage: String {
         switch self {
-        case .settings: return "slider.horizontal.3"
+        case .settings: return "gearshape"
         case .surveys: return "checkmark.bubble"
         case .feedback: return "bubble.left.and.exclamationmark.bubble.right"
         case .updates: return "arrow.down.app"
@@ -34,10 +34,10 @@ public enum ProfileDestination: String, CaseIterable, Identifiable, Hashable, Se
 }
 
 public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case personalization = "Personalização e Tema"
+    case personalization = "Personalização"
     case notifications = "Notificações"
     case accessibility = "Acessibilidade"
-    case security = "Segurança, Privacidade & Backup"
+    case security = "Segurança & Backup"
     case campus = "Campus e Clima"
     case tourAndMaintenance = "Tour Guiado e Manutenção"
 
@@ -45,23 +45,23 @@ public enum SettingsSubSection: String, CaseIterable, Identifiable, Hashable, Se
 
     public var subtitle: String {
         switch self {
-        case .personalization: return "Modo claro/escuro, 9 cores e estilo da Agenda"
+        case .personalization: return "Modo claro/escuro, 11 temas e estilo da Agenda"
         case .notifications: return "Lembretes de aulas, prazos e faltas (100% offline)"
         case .accessibility: return "Tamanho de texto, alto contraste e movimento"
-        case .security: return "Senha local, Face ID, criptografia AES-256-GCM e backup (.ufopbackup)"
+        case .security: return "Senha local, Face ID e backups locais"
         case .campus: return "Unidade padrão e previsão do tempo do campus"
-        case .tourAndMaintenance: return "Refazer tour guiado ou restaurar grade padrão"
+        case .tourAndMaintenance: return "Apresentação rápida em 4 etapas e restauração"
         }
     }
 
     public var systemImage: String {
         switch self {
-        case .personalization: return "paintpalette.fill"
-        case .notifications: return "bell.badge.fill"
+        case .personalization: return "paintpalette"
+        case .notifications: return "bell.badge"
         case .accessibility: return "accessibility"
-        case .security: return "lock.shield.fill"
+        case .security: return "lock.shield"
         case .campus: return "mappin.and.ellipse"
-        case .tourAndMaintenance: return "map.fill"
+        case .tourAndMaintenance: return "map"
         }
     }
 }
@@ -313,7 +313,7 @@ public struct ProfileView: View {
                     if activeDestination == .settings, let subSection = selectedSettingsSection {
                         hierarchicalBackBar(
                             title: subSection.rawValue,
-                            backLabel: "Voltar para Ajustes e Aparência"
+                            backLabel: "Voltar para Configurações"
                         ) {
                             selectedSettingsSection = nil
                         }
@@ -406,7 +406,7 @@ public struct ProfileView: View {
                             case .settingsSection(let subSection):
                                 hierarchicalBackBar(
                                     title: subSection.rawValue,
-                                    backLabel: "Voltar para Ajustes e Aparência"
+                                    backLabel: "Voltar para Configurações"
                                 ) {
                                     popCompactRoute()
                                 }
@@ -440,12 +440,9 @@ public struct ProfileView: View {
 
     private func destinationsGroupedList(selected: ProfileDestination?) -> some View {
         CampusGroupedList(spacing: CampusSpacing.sm) {
-            ForEach(Array(ProfileDestination.allCases.enumerated()), id: \.element.id) { index, destination in
+            ForEach(ProfileDestination.allCases) { destination in
                 let isSelected = selected == destination
-                if index > 0 {
-                    Divider()
-                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-                }
+                let badge = resolvedBadge(for: destination)
                 Button {
                     if isRegular {
                         applyProfileTransition {
@@ -461,19 +458,13 @@ public struct ProfileView: View {
                     }
                 } label: {
                     HStack(spacing: CampusSpacing.md) {
-                        Image(systemName: destination.systemImage)
-                            .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                            .foregroundStyle(
-                                isSelected
-                                    ? onPrimaryAccent
-                                    : CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
-                            )
-                            .frame(width: 28, height: 28)
-                            .background(
-                                Circle()
-                                    .fill(isSelected ? primaryAccent : appearance.accentColor.softTint(for: colorScheme))
-                            )
-                            .accessibilityHidden(true)
+                        CampusLeadingIcon(
+                            systemImage: destination.systemImage,
+                            size: 19,
+                            tint: isSelected
+                                ? primaryAccent
+                                : CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
+                        )
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(destination.rawValue)
@@ -488,13 +479,23 @@ public struct ProfileView: View {
 
                         Spacer(minLength: CampusSpacing.xs)
 
-                        if let badgeText = resolvedBadgeText(for: destination) {
-                            Text(badgeText)
+                        if let badge {
+                            Text(badge.text)
                                 .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                                .foregroundStyle(onPrimaryAccent)
+                                .foregroundStyle(
+                                    badge.isNeutral
+                                        ? CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
+                                        : onPrimaryAccent
+                                )
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 4)
-                                .background(Capsule(style: .continuous).fill(primaryAccent))
+                                .background(
+                                    Capsule(style: .continuous).fill(
+                                        badge.isNeutral
+                                            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: hc)
+                                            : primaryAccent
+                                    )
+                                )
                         }
 
                         Image(systemName: "chevron.right")
@@ -521,9 +522,7 @@ public struct ProfileView: View {
         case .surveys:
             let pendingCount = surveyController.activeUnansweredSurveys.count
             if pendingCount > 0 {
-                return pendingCount == 1
-                    ? "1 pesquisa aberta aguardando sua opinião (voto anônimo por RA)"
-                    : "\(pendingCount) pesquisas abertas aguardando sua opinião (voto anônimo por RA)"
+                return "Voto anônimo por RA · participe agora"
             }
             return destination.subtitle
         case .updates:
@@ -536,17 +535,17 @@ public struct ProfileView: View {
         }
     }
 
-    private func resolvedBadgeText(for destination: ProfileDestination) -> String? {
+    private func resolvedBadge(for destination: ProfileDestination) -> (text: String, isNeutral: Bool)? {
         switch destination {
         case .surveys:
             let pendingCount = surveyController.activeUnansweredSurveys.count
             guard pendingCount > 0 else { return nil }
-            return pendingCount == 1 ? "1 aberta" : "\(pendingCount) abertas"
+            return (pendingCount == 1 ? "1 aberta" : "\(pendingCount) abertas", false)
         case .updates:
             if let tag = updateManager.availableTagName {
-                return "Nova · \(tag)"
+                return ("Nova · \(tag)", false)
             }
-            return nil
+            return ("v\(CampusReleaseNotesData.currentVersionString)", true)
         default:
             return nil
         }
@@ -558,25 +557,38 @@ public struct ProfileView: View {
         return Button(role: .destructive) {
             showSignOutFirstAlert = true
         } label: {
-            Label("Sair da conta", systemImage: "rectangle.portrait.and.arrow.right")
-                .font(CampusTypography.labelLarge(boldBoost: boldBoost))
-                .foregroundStyle(destructiveTone)
-                .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .background(
-                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                        .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
-                        .strokeBorder(
-                            destructiveTone.opacity(hc ? 0.75 : 0.25),
-                            lineWidth: hc ? 2 : 1
-                        )
-                )
+            CampusSurfaceCard(interactive: true, padding: CampusSpacing.lg) {
+                HStack(spacing: CampusSpacing.md) {
+                    CampusLeadingIcon(
+                        systemImage: "rectangle.portrait.and.arrow.right",
+                        size: 19,
+                        tint: destructiveTone
+                    )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sair da conta")
+                            .font(CampusTypography.titleMedium(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        Text("Fazer backup protegido por senha e encerrar sessão")
+                            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    Spacer(minLength: CampusSpacing.xs)
+
+                    Image(systemName: "chevron.right")
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .buttonStyle(.plain)
         .minimumTouchTarget(minTouch)
         .campusHoverLift()
+        .accessibilityElement(children: .combine)
         .accessibilityLabel("Sair da conta e apagar dados locais")
     }
 
@@ -658,12 +670,17 @@ public struct ProfileView: View {
     }
 
     private var settingsMenuList: some View {
-        CampusGroupedList(spacing: CampusSpacing.sm) {
-            ForEach(Array(SettingsSubSection.allCases.enumerated()), id: \.element.id) { index, section in
-                if index > 0 {
-                    Divider()
-                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-                }
+        let activeSwatchColor: Color = {
+            switch appearance.accentColor {
+            case .paper: return Color(hex: 0xF6F4F5)
+            case .onyx: return Color(hex: 0x18181B)
+            default: return primaryAccent
+            }
+        }()
+        let needsSwatchRing = appearance.accentColor == .paper || (appearance.accentColor == .onyx && colorScheme == .dark)
+
+        return CampusGroupedList(spacing: CampusSpacing.sm) {
+            ForEach(SettingsSubSection.allCases) { section in
                 Button {
                     if isRegular {
                         applyProfileTransition {
@@ -680,18 +697,22 @@ public struct ProfileView: View {
                     }
                 } label: {
                     HStack(spacing: CampusSpacing.md) {
-                        Image(systemName: section.systemImage)
-                            .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor))
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(appearance.accentColor.softTint(for: colorScheme)))
-                            .accessibilityHidden(true)
+                        CampusLeadingIcon(
+                            systemImage: section.systemImage,
+                            size: 19,
+                            tint: section == .security && lockManager.isLockEnabled
+                                ? CampusSemanticColors.success(for: colorScheme)
+                                : CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor)
+                        )
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(section.rawValue)
                                 .font(CampusTypography.titleMedium(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            Text(section.subtitle)
+                            Text(section == .personalization
+                                ? "\(colorScheme == .dark ? "Modo escuro" : "Modo claro") · Tema \(appearance.accentColor.displayName)"
+                                : section.subtitle
+                            )
                                 .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 .lineLimit(2)
@@ -699,6 +720,19 @@ public struct ProfileView: View {
                         }
 
                         Spacer(minLength: CampusSpacing.xs)
+
+                        if section == .personalization {
+                            Circle()
+                                .fill(activeSwatchColor)
+                                .frame(width: 14, height: 14)
+                                .overlay {
+                                    if needsSwatchRing {
+                                        Circle()
+                                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1)
+                                    }
+                                }
+                                .accessibilityHidden(true)
+                        }
 
                         Image(systemName: "chevron.right")
                             .font(CampusTheme.iconFont(size: 12, weight: .bold))

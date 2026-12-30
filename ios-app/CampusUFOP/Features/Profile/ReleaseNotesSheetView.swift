@@ -440,14 +440,11 @@ public struct ReleaseNotesSheetView: View {
 
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(accent.opacity(colorScheme == .dark ? 0.24 : 0.16))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: "sparkles")
-                            .font(CampusTheme.iconFont(size: 18, weight: .bold))
-                            .foregroundStyle(accent)
-                    }
+                    CampusLeadingIcon(
+                        systemImage: "sparkles",
+                        size: 20,
+                        tint: accent
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notas de Atualização")
@@ -485,15 +482,21 @@ public struct ReleaseNotesSheetView: View {
 
                                     Spacer()
 
-                                    Text(release.badge)
-                                        .font(CampusTheme.font(size: 10, weight: .bold))
-                                        .foregroundStyle(release.isLatest ? accent : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(
-                                            Capsule(style: .continuous)
-                                                .fill(release.isLatest ? accent.opacity(colorScheme == .dark ? 0.22 : 0.14) : CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
-                                        )
+                                    if release.isLatest {
+                                        Text(release.badge)
+                                            .font(CampusTheme.font(size: 10, weight: .bold))
+                                            .foregroundStyle(accent)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 4)
+                                            .background(
+                                                Capsule(style: .continuous)
+                                                    .fill(accent.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                            )
+                                    } else {
+                                        Text(release.badge)
+                                            .font(CampusTheme.font(size: 10, weight: .semibold))
+                                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                    }
                                 }
 
                                 Text(release.title)
@@ -515,7 +518,7 @@ public struct ReleaseNotesSheetView: View {
                                 }
                             }
                             .padding(16)
-                            .liquidGlassCard(cornerRadius: 24, tint: nil, highContrast: hc)
+                            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: hc)
                         }
                     }
                     .padding(.horizontal, 20)

@@ -62,6 +62,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import br.ufop.campus.core.diagnostics.CrashKind
 import br.ufop.campus.core.diagnostics.CrashReportRecord
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
@@ -146,20 +148,11 @@ internal fun CrashReportDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.errorContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.BugReport,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    CampusLeadingIcon(
+                        icon = Icons.Outlined.BugReport,
+                        size = 22.dp,
+                        tint = MaterialTheme.colorScheme.error
+                    )
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -243,7 +236,7 @@ internal fun CrashReportDialog(
                     // Resumo curto da ocorrência
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CampusRadius.ControlShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = campusCardBorder()
                     ) {
@@ -308,7 +301,7 @@ internal fun CrashReportDialog(
                             placeholder = { Text("Ex.: abri a aba do Mapa ou importei o histórico...") },
                             minLines = 2,
                             maxLines = 5,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = CampusRadius.InputShape
                         )
 
                         OutlinedTextField(
@@ -318,7 +311,7 @@ internal fun CrashReportDialog(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Seu nome (opcional)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = CampusRadius.InputShape
                         )
                     }
 
@@ -328,7 +321,7 @@ internal fun CrashReportDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouch),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CampusRadius.ControlShape,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = campusCardBorder()
                     ) {
@@ -365,7 +358,7 @@ internal fun CrashReportDialog(
                     if (showTechnicalDetails) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CampusRadius.ControlShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             border = campusCardBorder()
                         ) {
@@ -391,7 +384,7 @@ internal fun CrashReportDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = minTouch),
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = CampusRadius.ControlShape
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
@@ -433,7 +426,7 @@ internal fun CrashReportDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text(
                                 text = "Concluir",
@@ -468,7 +461,7 @@ internal fun CrashReportDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 if (isSending) {
                                     CircularProgressIndicator(
@@ -506,7 +499,7 @@ internal fun CrashReportDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = minTouch),
-                                shape = RoundedCornerShape(18.dp)
+                                shape = CampusRadius.ControlShape
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
@@ -528,7 +521,7 @@ internal fun CrashReportDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = minTouch),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text(
                                 text = "Não enviar",

@@ -556,20 +556,11 @@ fun ReleaseNotesDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        br.ufop.campus.ui.designsystem.CampusLeadingIcon(
+                            icon = Icons.Outlined.AutoAwesome,
+                            size = 22.dp,
+                            tint = br.ufop.campus.ui.theme.campusAccentTextColor()
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "Notas de Atualização",
@@ -632,7 +623,7 @@ fun ReleaseNotesDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = buttonMinHeight),
-                        shape = RoundedCornerShape(18.dp)
+                        shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape
                     ) {
                         Text(
                             text = "Entendi",
@@ -704,24 +695,25 @@ private fun ReleaseVersionCard(
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(CampusPillRadius),
-                    color = if (release.isLatest) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                if (release.isLatest) {
+                    Surface(
+                        shape = RoundedCornerShape(CampusPillRadius),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = release.badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
-                ) {
+                } else {
                     Text(
                         text = release.badge,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (release.isLatest) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -65,8 +64,8 @@ import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.ffi.NotificationPreferences
 import br.ufop.campus.core.notifications.CampusNotificationChannels
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
@@ -194,7 +193,7 @@ internal fun ProfileNotificationsSubView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.NotificationsActive,
@@ -215,7 +214,7 @@ internal fun ProfileNotificationsSubView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Text(
                             text = "Abrir ajustes do sistema",
@@ -252,15 +251,10 @@ internal fun ProfileNotificationsSubView(
                 }
             )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .alpha(if (prefs.classReminderEnabled || prefs.liveActivityEnabled) 1f else 0.55f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -292,7 +286,7 @@ internal fun ProfileNotificationsSubView(
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(CampusPillRadius))
+                                .clip(CampusRadius.ControlShape)
                                 .clickable(
                                     role = Role.RadioButton,
                                     onClick = {
@@ -307,9 +301,9 @@ internal fun ProfileNotificationsSubView(
                         ) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(CampusPillRadius),
+                                shape = CampusRadius.ControlShape,
                                 color = pillBg,
-                                border = campusCardBorder(1.dp)
+                                border = if (isSelected) null else campusCardBorder(1.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -331,11 +325,6 @@ internal fun ProfileNotificationsSubView(
                     }
                 }
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-            )
 
             SettingsMenuRow(
                 icon = Icons.Outlined.Timer,
@@ -392,11 +381,6 @@ internal fun ProfileNotificationsSubView(
                 }
             )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-            )
-
             SettingsMenuRow(
                 icon = Icons.Outlined.WarningAmber,
                 iconTint = MaterialTheme.colorScheme.primary,
@@ -415,11 +399,6 @@ internal fun ProfileNotificationsSubView(
                         colors = campusSwitchColors()
                     )
                 }
-            )
-
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             )
 
             SettingsMenuRow(

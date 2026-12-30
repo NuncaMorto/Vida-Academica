@@ -269,7 +269,7 @@ public struct AppLockOverlayView: View {
                 if reduceMotion {
                     useFullKeyboard = true
                 } else {
-                    withAnimation(CampusMotion.standardAnimation(false)) {
+                    withAnimation(CampusMotion.standard(false)) {
                         useFullKeyboard = true
                     }
                 }
@@ -409,7 +409,7 @@ public struct AppLockOverlayView: View {
                 if reduceMotion {
                     useFullKeyboard = false
                 } else {
-                    withAnimation(CampusMotion.standardAnimation(false)) {
+                    withAnimation(CampusMotion.standard(false)) {
                         useFullKeyboard = false
                     }
                 }

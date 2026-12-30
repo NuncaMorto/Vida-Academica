@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleTextColor
@@ -96,7 +97,7 @@ internal fun EnableAppLockDialog(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 OutlinedTextField(
@@ -110,7 +111,7 @@ internal fun EnableAppLockDialog(
                     singleLine = true,
                     enabled = !isUpdating,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 if (biometricAvailable) {
@@ -174,7 +175,7 @@ internal fun EnableAppLockDialog(
                 },
                 enabled = !isUpdating,
                 modifier = Modifier.heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 if (isUpdating) {
                     CircularProgressIndicator(
@@ -254,7 +255,7 @@ internal fun DisableAppLockDialog(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
                 if (errorText != null) {
                     Text(
@@ -284,7 +285,7 @@ internal fun DisableAppLockDialog(
                     containerColor = StatusAbsentRed,
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 if (isUpdating) {
                     CircularProgressIndicator(
@@ -364,7 +365,7 @@ internal fun ExportEncryptedBackupDialog(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
                 OutlinedTextField(
                     value = confirmPassword,
@@ -377,7 +378,7 @@ internal fun ExportEncryptedBackupDialog(
                     label = { Text("Confirmar senha do backup") },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
                 if (errorText != null) {
                     Text(
@@ -403,7 +404,7 @@ internal fun ExportEncryptedBackupDialog(
                 },
                 enabled = !isExporting,
                 modifier = Modifier.heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 if (isExporting) {
                     CircularProgressIndicator(
@@ -480,7 +481,7 @@ internal fun RestoreEncryptedBackupDialog(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
                 if (errorText != null) {
                     Text(
@@ -502,7 +503,7 @@ internal fun RestoreEncryptedBackupDialog(
                 },
                 enabled = !isRestoring,
                 modifier = Modifier.heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 if (isRestoring) {
                     CircularProgressIndicator(

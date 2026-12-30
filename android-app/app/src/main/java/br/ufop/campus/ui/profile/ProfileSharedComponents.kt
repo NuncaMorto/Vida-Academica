@@ -136,12 +136,12 @@ internal fun CampusAnimatedVisibility(
 internal enum class SettingsSection(val title: String) {
     PERSONALIZATION("Personalização"),
     NOTIFICATIONS("Notificações"),
-    SECURITY("Segurança, Privacidade & Backup"),
+    SECURITY("Segurança & Backup"),
     ACCESSIBILITY("Acessibilidade"),
-    CAMPUS_WEATHER("Campus & Clima Online"),
+    CAMPUS_WEATHER("Campus & Clima"),
     DOCUMENTS_PDF("Documentos Acadêmicos (PDF)"),
     ACADEMIC_CALENDAR("Calendário Acadêmico"),
-    STORAGE_SHARE("Segurança, Privacidade & Backup")
+    STORAGE_SHARE("Segurança & Backup")
 }
 internal fun shareBackupUri(context: Context, uri: Uri, filename: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -216,7 +216,7 @@ internal fun PendingCalendarUpdateBanner(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = br.ufop.campus.ui.designsystem.CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
     ) {
@@ -255,7 +255,7 @@ internal fun PendingCalendarUpdateBanner(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CalendarMonth,
@@ -417,7 +417,10 @@ internal fun SettingsCategoryGroup(
             shadowElevation = campusCardElevation(1.dp)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 content = content
             )
         }
@@ -579,7 +582,7 @@ internal fun CampusAccentPalettePreviewAndGrid(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape,
                     color = previewPalette.surface1,
                     shadowElevation = if (isDark) 0.dp else 1.dp
                 ) {
@@ -813,9 +816,6 @@ internal fun SettingsSubViewHeader(
 
                 trailingContent?.invoke()
             }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
         }
     }
 }
@@ -832,7 +832,7 @@ internal fun StatusFeedbackBanner(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape,
         color = baseAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
         border = if (onDismiss != null) BorderStroke(1.dp, textAccent.copy(alpha = 0.4f)) else null
     ) {
@@ -884,7 +884,7 @@ internal fun CampusSelectorOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = minTouchTarget),
-        shape = RoundedCornerShape(18.dp),
+        shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape,
         color = if (campus.isActive) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {

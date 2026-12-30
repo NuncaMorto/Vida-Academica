@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusAccessibilitySettings
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.campusAccentTextColor
@@ -145,32 +146,17 @@ fun AccessibilitySettingsPanel(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (settings.largeTouchTargets) 48.dp else 40.dp)
-                            .background(
-                                color = if (isTalkBackProfileActive) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Hearing,
-                            contentDescription = null,
-                            tint = if (isTalkBackProfileActive) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    CampusLeadingIcon(
+                        icon = Icons.Outlined.Hearing,
+                        size = 22.dp,
+                        tint = if (isTalkBackProfileActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            accentText
+                        }
+                    )
 
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
                     Column {
                         Text(
@@ -254,10 +240,10 @@ fun AccessibilitySettingsPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Prévia ao vivo do texto (degrau tonal limpo, sem borda dupla)
+                // Prévia ao vivo do texto (degrau tonal limpo, radius 12)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CampusRadius.ControlShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = campusCardBorder(1.dp)
                 ) {
@@ -381,7 +367,8 @@ fun AccessibilitySettingsPanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Switch 1: Leitor de Tela (TalkBack)
                 AccessibilitySwitchRow(
@@ -392,11 +379,6 @@ fun AccessibilitySettingsPanel(
                     onCheckedChange = { onUpdateSettings(settings.copy(screenReaderOptimized = it)) },
                     switchColors = accessibleSwitchColors,
                     minHeight = rowMinHeight
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
 
                 // Switch 2: Alto Contraste WCAG
@@ -410,11 +392,6 @@ fun AccessibilitySettingsPanel(
                     minHeight = rowMinHeight
                 )
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-
                 // Switch 3: Texto em Negrito Reforçado
                 AccessibilitySwitchRow(
                     icon = Icons.Outlined.FormatBold,
@@ -426,11 +403,6 @@ fun AccessibilitySettingsPanel(
                     minHeight = rowMinHeight
                 )
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-
                 // Switch 4: Reduzir Animações e Movimentos
                 AccessibilitySwitchRow(
                     icon = Icons.Outlined.MotionPhotosOff,
@@ -440,11 +412,6 @@ fun AccessibilitySettingsPanel(
                     onCheckedChange = { onUpdateSettings(settings.copy(reduceMotion = it)) },
                     switchColors = accessibleSwitchColors,
                     minHeight = rowMinHeight
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
 
                 // Switch 5: Áreas de Toque Ampliadas (56dp)

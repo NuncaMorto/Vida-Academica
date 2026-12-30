@@ -111,7 +111,14 @@ internal struct ProfileSurveysSectionView: View {
                         }
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                        )
                     }
                     .buttonStyle(.plain)
                     .disabled(controller.isLoading || !controller.isConfigured)
@@ -119,7 +126,7 @@ internal struct ProfileSurveysSectionView: View {
                 }
             }
             .padding(16)
-            .liquidGlassCard(cornerRadius: 24, tint: nil, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
 
             if !controller.isConfigured {
                 HStack(alignment: .top, spacing: 12) {
@@ -247,8 +254,7 @@ internal struct ProfileSurveysSectionView: View {
                     .foregroundStyle(badgeColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Capsule(style: .continuous).fill(badgeColor.opacity(0.14)))
-                    .overlay(Capsule(style: .continuous).strokeBorder(badgeColor.opacity(0.32), lineWidth: 1))
+                    .background(Capsule(style: .continuous).fill(badgeColor.opacity(0.12)))
 
                     Spacer()
 
@@ -273,17 +279,21 @@ internal struct ProfileSurveysSectionView: View {
 
                 HStack {
                     Spacer()
-                    Text(survey.hasVoted || survey.isClosed ? "Ver resultados" : "Responder")
+                    let isReadOnly = survey.hasVoted || survey.isClosed
+                    Text(isReadOnly ? "Ver resultados" : "Responder")
                         .font(CampusTheme.font(size: 13, weight: .bold))
-                        .foregroundStyle(onPrimaryAccent)
+                        .foregroundStyle(isReadOnly ? CampusTheme.primaryText(for: colorScheme, highContrast: highContrast) : onPrimaryAccent)
                         .padding(.horizontal, 16)
-                        .frame(minHeight: 38)
-                        .background(Capsule(style: .continuous).fill(primaryAccent))
+                        .frame(minHeight: 40)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(isReadOnly ? CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast) : primaryAccent)
+                        )
                 }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .liquidGlassCard(cornerRadius: 22, tint: nil, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
         }
         .buttonStyle(.plain)
         .minimumTouchTarget(minTouch)

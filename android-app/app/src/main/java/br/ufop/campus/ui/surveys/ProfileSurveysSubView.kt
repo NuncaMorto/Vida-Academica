@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Poll
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import br.ufop.campus.core.ffi.StudentProfile
 import br.ufop.campus.core.surveys.CommunitySurvey
 import br.ufop.campus.core.surveys.CommunitySurveyController
 import br.ufop.campus.core.surveys.SurveyRaIdentity
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -55,6 +57,7 @@ import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.tabularNums
 import kotlinx.coroutines.launch
 
 @Composable
@@ -140,7 +143,8 @@ fun ProfileSurveysSubView(
                             onClick = onEditProfileForRa,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = minTouch)
+                                .heightIn(min = minTouch),
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text("Informar RA")
                         }
@@ -159,7 +163,8 @@ fun ProfileSurveysSubView(
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
-                            .heightIn(min = minTouch)
+                            .heightIn(min = minTouch),
+                        shape = CampusRadius.ControlShape
                     ) {
                         if (uiState.isLoading) {
                             CircularProgressIndicator(
@@ -211,7 +216,7 @@ fun ProfileSurveysSubView(
             uiState.errorMessage?.let { err ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CampusRadius.ControlShape,
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
                 ) {
                     Text(
@@ -337,8 +342,7 @@ private fun SurveyListItemCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = badgeContainerColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, badgeContentColor.copy(alpha = 0.35f))
+                    color = badgeContainerColor.copy(alpha = 0.12f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -361,7 +365,7 @@ private fun SurveyListItemCard(
                 }
                 Text(
                     text = "${survey.totalVotes} voto(s)",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -389,16 +393,32 @@ private fun SurveyListItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                FilledTonalButton(
-                    onClick = onOpen,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .heightIn(min = minTouch)
-                ) {
-                    Text(
-                        text = if (survey.hasVoted || survey.isClosed) "Ver resultados" else "Responder",
-                        fontWeight = FontWeight.SemiBold
-                    )
+                if (survey.hasVoted || survey.isClosed) {
+                    FilledTonalButton(
+                        onClick = onOpen,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = minTouch),
+                        shape = CampusRadius.ControlShape
+                    ) {
+                        Text(
+                            text = "Ver resultados",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onOpen,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = minTouch),
+                        shape = CampusRadius.ControlShape
+                    ) {
+                        Text(
+                            text = "Responder",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

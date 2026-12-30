@@ -1353,9 +1353,11 @@ public struct PlannerUpdateOfferingsSheetView: View {
         let isBusy = isRefreshingConsolidated || isRefreshingDepartment
         let resolvedDept = departmentList.first { $0.code == selectedDepartmentCode } ?? departmentList.first
 
+        let displaySemester = catalog.semester.replacingOccurrences(of: "/", with: ".")
+
         CampusSheetScaffold(
             title: "Atualizar ofertas",
-            subtitle: "Semestre \(catalog.semester) · \(catalog.courseCount) disciplinas · \(catalog.sectionCount) turmas",
+            subtitle: "Semestre \(displaySemester) · \(catalog.courseCount) disciplinas · \(catalog.sectionCount) turmas",
             onClose: onClose
         ) {
             ScrollView(.vertical, showsIndicators: false) {
@@ -1382,7 +1384,7 @@ public struct PlannerUpdateOfferingsSheetView: View {
                             Text("Catálogo consolidado (todos os departamentos)")
                                 .font(CampusTypography.titleSmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-                            Text("Baixa rapidamente todas as ofertas atualizadas de \(catalog.semester) em uma única consulta leve.")
+                            Text("Baixa rapidamente todas as ofertas atualizadas de \(displaySemester) em uma única consulta leve.")
                                 .font(CampusTypography.bodySmall(boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
 

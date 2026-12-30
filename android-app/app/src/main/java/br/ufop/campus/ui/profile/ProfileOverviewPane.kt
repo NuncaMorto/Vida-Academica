@@ -84,7 +84,7 @@ internal fun ProfileOverviewPane(
             destination = ProfileDestination.SETTINGS,
             icon = Icons.Outlined.Settings,
             title = "Configurações",
-            subtitle = "Aparência, notificações, segurança, backup, acessibilidade e campus"
+            subtitle = "Aparência, notificações, segurança e campus"
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.SURVEYS,
@@ -105,7 +105,7 @@ internal fun ProfileOverviewPane(
             destination = ProfileDestination.FEEDBACK,
             icon = Icons.Outlined.SupportAgent,
             title = "Feedback & Suporte",
-            subtitle = "Relatar bug, sugestão ou enviar prints de tela"
+            subtitle = "Relatar bug, sugestão ou enviar prints"
         ),
         ProfileCanonicalEntry(
             destination = ProfileDestination.UPDATES,
@@ -114,7 +114,7 @@ internal fun ProfileOverviewPane(
             subtitle = if (!availableUpdateTag.isNullOrBlank()) {
                 "Nova versão $availableUpdateTag disponível! Toque para baixar e instalar."
             } else {
-                "Checar novas versões e histórico de melhorias"
+                "Checar novas versões e histórico"
             },
             badgeText = availableUpdateTag?.takeIf { it.isNotBlank() }?.let { "Nova · $it" }
                 ?: "v${CampusRepositoryHolder.CURRENT_APP_VERSION.substringBefore("-demo")}",
@@ -124,7 +124,7 @@ internal fun ProfileOverviewPane(
             destination = ProfileDestination.FAQ,
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
             title = "Ajuda & FAQ",
-            subtitle = "Documentação offline, dúvidas frequentes e projeto aberto"
+            subtitle = "Documentação offline e dúvidas frequentes"
         )
     )
 
@@ -187,13 +187,13 @@ internal fun ProfileOverviewPane(
     Spacer(modifier = Modifier.height(CampusSpacing.Xs))
 
     CampusSurfaceCard(
-        contentPadding = PaddingValues(0.dp)
+        contentPadding = PaddingValues(vertical = CampusSpacing.Xs)
     ) {
         SettingsMenuRow(
             icon = Icons.AutoMirrored.Outlined.ExitToApp,
             iconTint = StatusAbsentRed,
             title = "Sair da conta",
-            subtitle = "Fazer backup protegido por senha e encerrar sessão neste aparelho",
+            subtitle = "Fazer backup protegido por senha e encerrar sessão",
             onClick = onRequestLogout
         )
     }

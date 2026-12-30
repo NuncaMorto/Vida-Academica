@@ -34,7 +34,17 @@ internal struct ProfilePersonalizationSectionView: View {
                             .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
                             .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .frame(maxWidth: .infinity, minHeight: 38)
-                            .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(isSelected ? primaryAccent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? Color.clear : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                                        lineWidth: highContrast ? 1.5 : 1
+                                    )
+                            )
                     }
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
@@ -47,16 +57,13 @@ internal struct ProfilePersonalizationSectionView: View {
 
             CampusAccentPalettePreviewGrid(appearance: appearance)
 
-            Divider()
-                .opacity(0.35)
-
             VStack(alignment: .leading, spacing: 8) {
                 Text("Indicador de presença na Agenda")
                     .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                 let indicatorOptions: [(key: String, label: String, icon: String)] = [
-                    ("BADGE", "Badge no card", "tag.fill"),
+                    ("BADGE", "Badge no card", "tag"),
                     ("CARD_BORDER", "Borda colorida", "square")
                 ]
 
@@ -78,7 +85,17 @@ internal struct ProfilePersonalizationSectionView: View {
                             }
                             .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                             .frame(maxWidth: .infinity, minHeight: max(42, minTouch))
-                            .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(isSelected ? primaryAccent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? Color.clear : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                                        lineWidth: highContrast ? 1.5 : 1
+                                    )
+                            )
                         }
                         .buttonStyle(.plain)
                         .minimumTouchTarget(minTouch)
@@ -95,9 +112,10 @@ internal struct ProfilePersonalizationSectionView: View {
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                 .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.top, 4)
         }
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
     }
 }
 
@@ -159,79 +177,123 @@ internal struct ProfileSecuritySectionView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "lock.shield.fill")
-                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
-                    .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
-                Text("Segurança & Privacidade")
-                    .font(CampusTheme.font(size: 16, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+        let successTint = CampusSemanticColors.success(for: colorScheme)
+
+        VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+            // Card verde suave: Proteção local ativa (paridade Android / Figma P13 2.3)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.shield")
+                        .font(CampusTheme.iconFont(size: 18, weight: .semibold))
+                        .foregroundStyle(successTint)
+                    Text("Proteção local ativa")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "checkmark")
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                        .foregroundStyle(successTint)
+                        .padding(.top, 2)
+                    Text("Seus dados acadêmicos ficam salvos e protegidos apenas neste aparelho")
+                        .font(CampusTheme.font(size: 12))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "checkmark")
+                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                        .foregroundStyle(successTint)
+                        .padding(.top, 2)
+                    Text("PDFs importados são apagados automaticamente logo após a leitura")
+                        .font(CampusTheme.font(size: 12))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                }
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .fill(successTint.opacity(colorScheme == .dark ? 0.14 : 0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                    .strokeBorder(successTint.opacity(0.35), lineWidth: 1)
+            )
 
-            Text("AES-256-GCM ativo para dados locais · PDFs processados em memória sem retenção de arquivos temporários.")
-                .font(CampusTheme.font(size: 12))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.shield")
+                        .font(CampusTheme.iconFont(size: 16, weight: .semibold))
+                        .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
+                    Text("Bloqueio do App por Senha e Biometria")
+                        .font(CampusTheme.font(size: 15.5, weight: .bold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                }
 
-            if lockManager.isLockEnabled {
-                Label("Bloqueio do aplicativo ativado", systemImage: "checkmark.seal.fill")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
-                    .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
+                Text("AES-256-GCM ativo para dados locais · Pede sua senha ou biometria ao abrir o aplicativo.")
+                    .font(CampusTheme.font(size: 12))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
-                if lockManager.biometricAvailable {
-                    Toggle(
-                        "Usar \(lockManager.biometricLabel)",
-                        isOn: Binding(
-                            get: { lockManager.isBiometricEnabled },
-                            set: { newVal in
-                                lockFeedback = lockManager.setBiometricEnabled(newVal)
-                            }
+                if lockManager.isLockEnabled {
+                    Label("Bloqueio do aplicativo ativado", systemImage: "checkmark.seal.fill")
+                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .foregroundStyle(successTint)
+
+                    if lockManager.biometricAvailable {
+                        Toggle(
+                            "Usar \(lockManager.biometricLabel)",
+                            isOn: Binding(
+                                get: { lockManager.isBiometricEnabled },
+                                set: { newVal in
+                                    lockFeedback = lockManager.setBiometricEnabled(newVal)
+                                }
+                            )
                         )
-                    )
-                    .tint(primaryAccent)
+                        .tint(primaryAccent)
+                    }
+
+                    HStack(spacing: 8) {
+                        SecureField("Senha atual para desativar", text: $disablePinPassword)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Desativar") {
+                            if let err = lockManager.disableLock(currentPassword: disablePinPassword) {
+                                lockFeedback = err
+                            } else {
+                                disablePinPassword = ""
+                                lockFeedback = "Bloqueio desativado."
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(CampusSemanticColors.destructive(for: colorScheme))
+                        .minimumTouchTarget(minTouch)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        SecureField("Definir senha (mín. 4 dígitos)", text: $newPinPassword)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Ativar") {
+                            if let err = lockManager.enableLock(password: newPinPassword, allowBiometric: lockManager.biometricAvailable) {
+                                lockFeedback = err
+                            } else {
+                                newPinPassword = ""
+                                lockFeedback = "Bloqueio ativado com sucesso."
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(primaryAccent)
+                        .minimumTouchTarget(minTouch)
+                    }
                 }
 
-                HStack(spacing: 8) {
-                    SecureField("Senha atual para desativar", text: $disablePinPassword)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Desativar") {
-                        if let err = lockManager.disableLock(currentPassword: disablePinPassword) {
-                            lockFeedback = err
-                        } else {
-                            disablePinPassword = ""
-                            lockFeedback = "Bloqueio desativado."
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(CampusSemanticColors.destructive(for: colorScheme))
-                    .minimumTouchTarget(minTouch)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    SecureField("Definir senha (mín. 4 dígitos)", text: $newPinPassword)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Ativar") {
-                        if let err = lockManager.enableLock(password: newPinPassword, allowBiometric: lockManager.biometricAvailable) {
-                            lockFeedback = err
-                        } else {
-                            newPinPassword = ""
-                            lockFeedback = "Bloqueio ativado com sucesso."
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(primaryAccent)
-                    .minimumTouchTarget(minTouch)
+                if let lockFeedback {
+                    Text(lockFeedback)
+                        .font(CampusTheme.font(size: 12, weight: .semibold))
+                        .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                 }
             }
-
-            if let lockFeedback {
-                Text(lockFeedback)
-                    .font(CampusTheme.font(size: 12, weight: .semibold))
-                    .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
-            }
+            .padding(16)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
     }
 }
 
@@ -278,7 +340,10 @@ internal struct ProfileBackupSectionView: View {
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(onPrimaryAccent)
                         .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                        .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(primaryAccent)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -291,7 +356,14 @@ internal struct ProfileBackupSectionView: View {
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -329,24 +401,31 @@ internal struct ProfileTourAndMaintenanceSectionView: View {
                     .font(CampusTheme.font(size: 16, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
-                Text("Reveja a apresentação interativa com as 10 etapas do Vida Acadêmica.")
+                Text("Reveja a apresentação rápida em 4 etapas do Vida Acadêmica.")
                     .font(CampusTheme.font(size: 12))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
                 Button {
                     store.guidedTourCompleted = false
                 } label: {
-                    Label("Refazer Tour Guiado do App", systemImage: "map.fill")
+                    Label("Refazer Tour Guiado do App", systemImage: "map")
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
             }
             .padding(16)
-            .liquidGlassCard(cornerRadius: 20, tint: primaryAccent, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
 
             Button {
                 showResetSeedConfirmation = true
@@ -355,7 +434,14 @@ internal struct ProfileTourAndMaintenanceSectionView: View {
                     .font(CampusTheme.font(size: 13, weight: .bold))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                    )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -450,7 +536,17 @@ internal struct ProfileFeedbackSectionView: View {
                                 : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
                         )
                         .frame(maxWidth: .infinity, minHeight: max(42, minTouch - 4))
-                        .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(isSelected ? primaryAccent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? Color.clear : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                                    lineWidth: highContrast ? 1.5 : 1
+                                )
+                        )
                     }
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
@@ -472,7 +568,7 @@ internal struct ProfileFeedbackSectionView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .liquidGlassCard(cornerRadius: 14, highContrast: highContrast, useSurface2: true)
+            .liquidGlassCard(cornerRadius: CampusRadius.control, highContrast: highContrast, useSurface2: true)
 
             Button {
                 let rawUrl = "https://github.com/NuncaMorto/Vida-Academica/issues/new?labels=\(selectedMode.githubLabel)"
@@ -480,11 +576,14 @@ internal struct ProfileFeedbackSectionView: View {
                     openURL(url)
                 }
             } label: {
-                Label(selectedMode.actionTitle, systemImage: "arrow.up.right.square.fill")
+                Label(selectedMode.actionTitle, systemImage: "arrow.up.right.square")
                     .font(CampusTheme.font(size: 13, weight: .bold))
                     .foregroundStyle(onPrimaryAccent)
                     .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                    .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(primaryAccent)
+                    )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -505,7 +604,14 @@ internal struct ProfileFeedbackSectionView: View {
                         .foregroundStyle(accessibleAccent)
                 }
                 .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -513,12 +619,13 @@ internal struct ProfileFeedbackSectionView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
     }
 }
 
 private struct ProfileFaqEntry: Identifiable {
     let id: String
+    let category: String
     let question: String
     let answer: String
 }
@@ -535,103 +642,91 @@ internal struct ProfileFaqSectionView: View {
     private let faqEntries: [ProfileFaqEntry] = [
         ProfileFaqEntry(
             id: "offline",
+            category: "Privacidade",
             question: "Meus dados ficam salvos apenas no celular?",
             answer: "Sim. Tudo funciona offline-first com criptografia AES-256-GCM usando chave protegida no Keychain do iOS."
         ),
         ProfileFaqEntry(
             id: "pdfs",
+            category: "PDF & dados",
             question: "O aplicativo guarda os PDFs que eu importo?",
             answer: "Não. O texto do Atestado de Matrícula, Plano de Ensino e Histórico Escolar é extraído em memória e qualquer cópia temporária é removida imediatamente."
         ),
         ProfileFaqEntry(
             id: "absences",
+            category: "Faltas & frequência",
             question: "Como funciona o cálculo de faltas e aulas canceladas?",
             answer: "A referência de 25% da carga horária corresponde ao limite padrão (ex.: 60h = 18 faltas). Marcar uma aula como cancelada na aba Hoje nunca adiciona falta."
         ),
         ProfileFaqEntry(
             id: "cre",
+            category: "Matriz & CRE",
             question: "Como calcular meu CRE e verificar a matriz?",
             answer: "Na aba Curso, abra Matriz Curricular ou importe seu Histórico Escolar em PDF para calcular seu CRE e simular notas futuras."
         ),
         ProfileFaqEntry(
             id: "backup",
+            category: "Segurança",
             question: "Como transferir meus dados para outro aparelho?",
-            answer: "Vá em Perfil → Ajustes e Aparência → Segurança, Privacidade & Backup, defina uma senha forte e exporte o arquivo criptografado (.ufopbackup)."
+            answer: "Vá em Perfil → Configurações → Segurança & Backup, defina uma senha forte e exporte o arquivo criptografado (.ufopbackup)."
         )
     ]
 
     var body: some View {
         let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme)
 
-        let stackBadges: [(title: String, icon: String)] = [
-            ("SwiftUI", "swift"),
-            ("Rust Core", "cpu.fill"),
-            ("SQLite Local", "cylinder.split.1x2.fill"),
-            ("AES-256-GCM", "lock.shield.fill")
-        ]
-        let stackGridColumns = [
-            GridItem(.flexible(), spacing: 8),
-            GridItem(.flexible(), spacing: 8)
-        ]
-
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(primaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                        .frame(width: 36, height: 36)
-                    GitHubOctocatShape()
-                        .fill(accessibleAccent)
-                        .frame(width: 18, height: 18)
-                }
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("AVISO DE INDEPENDÊNCIA")
-                        .font(CampusTheme.font(size: 10.5, weight: .bold))
-                        .tracking(0.8)
-                        .foregroundStyle(accessibleAccent)
-
-                    Text("Projeto estudantil independente")
-                        .font(CampusTheme.font(size: 15.5, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                }
-            }
-
-            Text("Desenvolvido por estudantes sem vínculo oficial, endosso ou afiliação com a Universidade Federal de Ouro Preto (UFOP). Código aberto, auditável e 100% focado em privacidade local.")
-                .font(CampusTheme.font(size: 12))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                .fixedSize(horizontal: false, vertical: true)
-
-            LazyVGrid(columns: stackGridColumns, spacing: 8) {
-                ForEach(stackBadges, id: \.title) { badge in
-                    HStack(spacing: 6) {
-                        Image(systemName: badge.icon)
-                            .font(CampusTheme.iconFont(size: 12, weight: .semibold))
-                            .foregroundStyle(accessibleAccent)
-                            .accessibilityHidden(true)
-
-                        Text(badge.title)
-                            .font(CampusTheme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
+        // Accordions agrupados sem linhas divisórias 1px (Rodada 3 · Opção A)
+        CampusGroupedList(spacing: CampusSpacing.md) {
+            ForEach(faqEntries) { entry in
+                let isExpanded = expandedFaqIds.contains(entry.id)
+                VStack(alignment: .leading, spacing: 6) {
+                    Button {
+                        if isExpanded {
+                            expandedFaqIds.remove(entry.id)
+                        } else {
+                            expandedFaqIds.insert(entry.id)
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(entry.category)
+                                    .font(CampusTheme.font(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(accessibleAccent)
+                                Text(entry.question)
+                                    .font(CampusTheme.font(size: 14, weight: .semibold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                    .multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 4)
+                            CampusAccordionChevronCapsule(isExpanded: isExpanded)
+                        }
+                        .padding(.vertical, 2)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .padding(.horizontal, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 0.8)
-                    )
+                    .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                    .minimumTouchTarget(minTouch)
+
+                    if isExpanded {
+                        Text(entry.answer)
+                            .font(CampusTheme.font(size: 13))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 2)
+                    }
                 }
             }
+        }
 
-            Divider()
-                .opacity(0.35)
+        // Card vertical "Projeto estudantil independente" fiel ao original (sem pílulas de stack)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Projeto estudantil independente")
+                    .font(CampusTheme.font(size: 15, weight: .bold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                Text("Sem vínculo oficial com a UFOP · Código aberto, gratuito e 100% offline.")
+                    .font(CampusTheme.font(size: 12.5))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             Button {
                 if let url = URL(string: "https://github.com/NuncaMorto/Vida-Academica") {
@@ -644,47 +739,26 @@ internal struct ProfileFaqSectionView: View {
                         .frame(width: 16, height: 16)
                         .accessibilityHidden(true)
                     Text("Ver código no GitHub")
-                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .font(CampusTheme.font(size: 13.5, weight: .bold))
                         .foregroundStyle(accessibleAccent)
+                    Image(systemName: "arrow.up.right")
+                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
+                        .foregroundStyle(accessibleAccent)
+                        .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Acessar repositório no GitHub")
+            .accessibilityLabel("Ver código no GitHub")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
-
-        VStack(spacing: 10) {
-            ForEach(faqEntries) { entry in
-                DisclosureGroup(
-                    isExpanded: Binding(
-                        get: { expandedFaqIds.contains(entry.id) },
-                        set: { expanded in
-                            if expanded { expandedFaqIds.insert(entry.id) }
-                            else { expandedFaqIds.remove(entry.id) }
-                        }
-                    )
-                ) {
-                    Text(entry.answer)
-                        .font(CampusTheme.font(size: 13))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 6)
-                } label: {
-                    Text(entry.question)
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                        .multilineTextAlignment(.leading)
-                }
-                .tint(primaryAccent)
-                .padding(14)
-                .liquidGlassCard(cornerRadius: 20, highContrast: highContrast)
-            }
-        }
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: nil, highContrast: highContrast)
     }
 }
 
@@ -787,8 +861,6 @@ internal struct ProfileNotificationsSettingsCard: View {
                     )
                 )
 
-                Divider().opacity(0.35)
-
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Antecedência")
                         .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
@@ -808,7 +880,17 @@ internal struct ProfileNotificationsSettingsCard: View {
                                     .font(CampusTheme.tabularFont(size: 13, weight: .bold, boldBoost: boldBoost))
                                     .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                     .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
-                                    .liquidGlassCapsule(selected: isSelected, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                            .fill(isSelected ? primaryAccent : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                            .strokeBorder(
+                                                isSelected ? Color.clear : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast),
+                                                lineWidth: highContrast ? 1.5 : 1
+                                            )
+                                    )
                             }
                             .buttonStyle(.plain)
                             .minimumTouchTarget(minTouch)
@@ -817,8 +899,6 @@ internal struct ProfileNotificationsSettingsCard: View {
                         }
                     }
                 }
-
-                Divider().opacity(0.35)
 
                 notificationToggleRow(
                     title: "Cartão ao vivo (Live Activity)",
@@ -834,10 +914,10 @@ internal struct ProfileNotificationsSettingsCard: View {
                 )
             }
             .padding(16)
-            .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
 
             // Grupo 2 — Prazos e acompanhamento
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("PRAZOS E ACOMPANHAMENTO")
                     .font(CampusTheme.font(size: 11, weight: .bold, boldBoost: boldBoost))
                     .tracking(0.8)
@@ -857,8 +937,6 @@ internal struct ProfileNotificationsSettingsCard: View {
                     )
                 )
 
-                Divider().opacity(0.35)
-
                 notificationToggleRow(
                     title: "Alerta de limite de faltas",
                     subtitle: "Somente ao passar de 65% ou 85%",
@@ -871,8 +949,6 @@ internal struct ProfileNotificationsSettingsCard: View {
                         }
                     )
                 )
-
-                Divider().opacity(0.35)
 
                 notificationToggleRow(
                     title: "Resumo matinal",
@@ -888,7 +964,7 @@ internal struct ProfileNotificationsSettingsCard: View {
                 )
             }
             .padding(16)
-            .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
 
             // Card informativo offline (Surface 2, 20pt)
             HStack(alignment: .top, spacing: 10) {
@@ -931,11 +1007,14 @@ internal struct ProfileNotificationsSettingsCard: View {
                 Button {
                     scheduler.requestPermissionIfNeeded()
                 } label: {
-                    Label("Permitir notificações", systemImage: "bell.badge.fill")
+                    Label("Permitir notificações", systemImage: "bell.badge")
                         .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
                         .foregroundStyle(onPrimaryAccent)
                         .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                        .liquidGlassCapsule(selected: true, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(primaryAccent)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -947,11 +1026,18 @@ internal struct ProfileNotificationsSettingsCard: View {
                         openURL(settingsUrl)
                     }
                 } label: {
-                    Label("Abrir ajustes do sistema", systemImage: "gearshape.fill")
+                    Label("Abrir ajustes do sistema", systemImage: "gearshape")
                         .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
