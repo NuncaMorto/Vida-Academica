@@ -63,8 +63,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,7 +115,7 @@ internal fun computeCreDeltaSummary(gradedSemesters: List<SemesterCreSummary>): 
         CreDeltaDirection.NEUTRAL -> formattedDiff
     }
     return CreDeltaSummary(
-        label = "$signedDiff vs. ${prev.semester.replace('.', '/')}",
+        label = "$signedDiff vs. ${prev.semester.replace('/', '.')}",
         diff = diff,
         direction = direction
     )
@@ -123,7 +125,7 @@ internal fun buildSparklineContentDescription(gradedSemesters: List<SemesterCreS
     if (gradedSemesters.isEmpty()) return "Sem histórico de CRE disponível"
     val locale = Locale.forLanguageTag("pt-BR")
     val pointsSummary = gradedSemesters.joinToString(separator = "; ") { sem ->
-        "${sem.semester.replace('.', '/')} com CRE ${String.format(locale, "%.2f", sem.cre)}"
+        "${sem.semester.replace('/', '.')} com CRE ${String.format(locale, "%.2f", sem.cre)}"
     }
     return "Gráfico de evolução do CRE nos últimos ${gradedSemesters.size} semestres: $pointsSummary"
 }
@@ -203,79 +205,69 @@ internal fun CreHeroAndImportCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Linha 1: Título + pílula (i) Cálculo + badge de delta (Figma 26:2)
+            // Linha 1: Título + ação limpa Cálculo + delta sem pílula (Opção A)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Coeficiente (CRE)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        onClick = { showCreFormulaDialog = true },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                        shape = CampusRadius.ChipShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                    Text(
+                        text = "Coeficiente (CRE)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CampusRadius.ControlShape)
+                            .clickable(
+                                onClickLabel = "Ver fórmula do cálculo do CRE",
+                                onClick = { showCreFormulaDialog = true }
+                            )
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 9.dp,
-                                vertical = if (a11y.largeTouchTargets) 8.dp else 4.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = "Ver fórmula do cálculo do CRE",
-                                tint = accessibleAccent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "Cálculo",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = accessibleAccent,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "Ver fórmula do cálculo do CRE",
+                            tint = accessibleAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Cálculo",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accessibleAccent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
-                    if (deltaSummary != null && !isCreHidden) {
-                        val (deltaBg, deltaFg) = when (deltaSummary.direction) {
-                            CreDeltaDirection.POSITIVE -> StatusAttendingGreen.copy(alpha = if (isDark) 0.18f else 0.14f) to greenText
-                            CreDeltaDirection.NEGATIVE -> StatusAbsentRed.copy(alpha = if (isDark) 0.18f else 0.14f) to redText
-                            CreDeltaDirection.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        Surface(
-                            shape = CampusRadius.ChipShape,
-                            color = deltaBg
-                        ) {
-                            Text(
-                                text = deltaSummary.label,
-                                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                fontWeight = FontWeight.Bold,
-                                color = deltaFg,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                }
+                if (deltaSummary != null && !isCreHidden) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val deltaFg = when (deltaSummary.direction) {
+                        CreDeltaDirection.POSITIVE -> greenText
+                        CreDeltaDirection.NEGATIVE -> redText
+                        CreDeltaDirection.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
+                    Text(
+                        text = deltaSummary.label,
+                        style = MaterialTheme.typography.labelMedium.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = deltaFg,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -362,9 +354,10 @@ internal fun CreHeroAndImportCard(
                 }
             }
 
-            // Linha 3: Sparkline minimalista de evolução semestral (Figma 26:2) com traçado progressivo
+            // Linha 3: Sparkline minimalista (Rodada 3 · Opção A): coeficientes acima das bolinhas + apenas semestres abaixo
             CampusAnimatedVisibility(visible = gradedSemesters.isNotEmpty() && !isCreHidden) {
                 val sparklineColor = accessibleAccent
+                val onSurfaceColor = MaterialTheme.colorScheme.onSurface
                 val sparklineDescription = remember(gradedSemesters) {
                     buildSparklineContentDescription(gradedSemesters)
                 }
@@ -386,25 +379,37 @@ internal fun CreHeroAndImportCard(
                         sparklineReveal.animateTo(1f, CampusMotion.dataRevealTween(false))
                     }
                 }
+                val textMeasurer = rememberTextMeasurer()
+                val ptBrLocale = remember { Locale.forLanguageTag("pt-BR") }
+                val baseLabelStyle = MaterialTheme.typography.labelSmall.tabularNums()
+                val latestLabelStyle = baseLabelStyle.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    color = sparklineColor
+                )
+                val regularLabelStyle = baseLabelStyle.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = onSurfaceColor
+                )
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .height(74.dp)
                             .semantics { contentDescription = sparklineDescription }
                     ) {
                         val count = gradedSemesters.size
-                        val padY = 9.dp.toPx()
-                        val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+                        val padTop = 26.dp.toPx()
+                        val padBottom = 10.dp.toPx()
+                        val usableH = (size.height - padTop - padBottom).coerceAtLeast(1f)
                         val progress = sparklineReveal.value.coerceIn(0f, 1f)
                         val points = gradedSemesters.mapIndexed { idx, sem ->
                             val x = ((idx + 0.5f) / count.toFloat()) * size.width
                             val normY = ((sem.cre - minVal) / valueSpan).toFloat().coerceIn(0f, 1f)
-                            val y = size.height - padY - normY * usableH
+                            val y = size.height - padBottom - normY * usableH
                             Offset(x, y)
                         }
                         if (points.size >= 2 && progress > 0.001f) {
@@ -433,6 +438,7 @@ internal fun CreHeroAndImportCard(
                             val dotScale = ((progress - threshold * 0.78f) / 0.22f).coerceIn(0f, 1f)
                             if (dotScale > 0.01f) {
                                 val isLatest = idx == points.lastIndex
+                                val dotRadius = (if (isLatest) 4.5.dp.toPx() else 3.5.dp.toPx()) * dotScale
                                 if (isLatest) {
                                     drawCircle(
                                         color = sparklineColor.copy(alpha = 0.22f * dotScale),
@@ -442,8 +448,22 @@ internal fun CreHeroAndImportCard(
                                 }
                                 drawCircle(
                                     color = sparklineColor,
-                                    radius = (if (isLatest) 4.5.dp.toPx() else 3.5.dp.toPx()) * dotScale,
+                                    radius = dotRadius,
                                     center = pt
+                                )
+                                val coeffText = String.format(ptBrLocale, "%.2f", gradedSemesters[idx].cre)
+                                val baseStyle = if (isLatest) latestLabelStyle else regularLabelStyle
+                                val layout = textMeasurer.measure(
+                                    text = coeffText,
+                                    style = baseStyle.copy(color = baseStyle.color.copy(alpha = dotScale))
+                                )
+                                val textX = (pt.x - layout.size.width / 2f)
+                                    .coerceIn(0f, (size.width - layout.size.width).coerceAtLeast(0f))
+                                val textY = (pt.y - dotRadius - layout.size.height - 6.dp.toPx())
+                                    .coerceAtLeast(0f)
+                                drawText(
+                                    textLayoutResult = layout,
+                                    topLeft = Offset(textX, textY)
                                 )
                             }
                         }
@@ -452,31 +472,18 @@ internal fun CreHeroAndImportCard(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        val ptBrLocale = remember { Locale.forLanguageTag("pt-BR") }
                         gradedSemesters.forEachIndexed { idx, sem ->
                             val isLatest = idx == gradedSemesters.lastIndex
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = String.format(ptBrLocale, "%.2f", sem.cre),
-                                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                                    fontWeight = if (isLatest) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    text = sem.semester.replace('.', '/'),
-                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                    fontWeight = if (isLatest) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                            Text(
+                                text = sem.semester.replace('/', '.'),
+                                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                                fontWeight = if (isLatest) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isLatest) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -648,7 +655,7 @@ internal fun CreHeroAndImportCard(
                 Button(
                     onClick = { showCreFormulaDialog = false },
                     modifier = Modifier.heightIn(min = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Text("Entendi")
                 }
@@ -664,7 +671,7 @@ internal fun MetricsCreFooterActionsCard(
     onOpenCurriculumMatrix: () -> Unit
 ) {
     val minTouchTarget = campusMinTouchTarget()
-    val semesterLabel = remember(activeSemester) { activeSemester.replace('.', '/') }
+    val semesterLabel = remember(activeSemester) { activeSemester.replace('/', '.') }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = CampusRadius.CardShape,

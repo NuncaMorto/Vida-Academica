@@ -8,6 +8,11 @@ private struct SimulatedExtraSubject: Identifiable {
     let grade: Double
 }
 
+private enum MatrixGroupMode: String, CaseIterable, Hashable {
+    case byPeriod = "Por Período"
+    case byDepartment = "Por Departamento"
+}
+
 public struct CurriculumMatrixView: View {
     @Bindable public var store: CampusStore
     public let allowCourseSelection: Bool
@@ -21,6 +26,8 @@ public struct CurriculumMatrixView: View {
     @State private var selectedCourseCode: String = ""
     @State private var selectedCurriculumVersion: String = ""
     @State private var searchQuery: String = ""
+    @State private var groupMode: MatrixGroupMode = .byPeriod
+    @State private var expandedGroups: Set<String> = []
     @State private var isSummaryExpanded: Bool = false
     @State private var showCoursePickerSheet: Bool = false
     @State private var showTranscriptPicker: Bool = false
@@ -286,10 +293,15 @@ public struct CurriculumMatrixView: View {
     }
 
     private func topBar(accent: Color, highContrast: Bool) -> some View {
-        HStack(spacing: 12) {
+        let accessibleAccent = CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance.accentColor)
+        let subtitle: String? = selectedCourse.map { course in
+            "\(course.code) · \(Self.formatCurriculumVersionLabel(course))"
+        }
+
+        return HStack(spacing: 12) {
             Button(action: onClose) {
                 Image(systemName: "arrow.left")
-                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
                     .frame(width: 40, height: 40)
                     .background(
@@ -305,19 +317,34 @@ public struct CurriculumMatrixView: View {
             .minimumTouchTarget(appearance.accessibility.minTouchHeight)
             .accessibilityLabel("Voltar")
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text("MATRIZ CURRICULAR · GRADUAÇÃO")
-                    .font(CampusTheme.font(size: 10.5, weight: .bold))
-                    .tracking(1.0)
-                    .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: appearance.accentColor))
-                    .lineLimit(1)
-                Text("Matriz & Simulador CRE")
-                    .font(CampusTheme.font(size: 20, weight: .bold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Matriz Curricular")
+                    .font(CampusTypography.titleLarge(boldBoost: appearance.accessibility.boldTextBoost))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
                     .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        .lineLimit(1)
+                }
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+
+            if allowCourseSelection {
+                Button {
+                    showCoursePickerSheet = true
+                } label: {
+                    Text("Trocar curso")
+                        .font(CampusTheme.font(size: 13.5, weight: .semibold))
+                        .foregroundStyle(accessibleAccent)
+                }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(appearance.accessibility.minTouchHeight)
+                .accessibilityLabel("Trocar curso de graduação")
+            }
         }
     }
 
@@ -371,52 +398,7 @@ public struct CurriculumMatrixView: View {
             .accessibilityValue(isSummaryExpanded ? "Expandido" : "Recolhido")
             .accessibilityHint(isSummaryExpanded ? "Toque para recolher" : "Toque para expandir")
 
-            if allowCourseSelection {
-                Button {
-                    showCoursePickerSheet = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.left.arrow.right")
-                            .font(CampusTheme.iconFont(size: 12.5, weight: .bold))
-                            .foregroundStyle(accessibleAccent)
-                            .accessibilityHidden(true)
-
-                        Text("Trocar curso")
-                            .font(CampusTheme.font(size: 13, weight: .bold))
-                            .foregroundStyle(accessibleAccent)
-
-                        Spacer(minLength: 4)
-
-                        Text("\(UfopCurriculumCatalog.allCourses.count) cursos")
-                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-
-                        Image(systemName: "chevron.right")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
-                    )
-                    .overlay {
-                        if highContrast {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Trocar curso de graduação")
-            }
-
             if isSummaryExpanded {
-                Divider()
-
                 if availableVersions.count > 1 {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Versão da matriz curricular")
@@ -508,7 +490,7 @@ public struct CurriculumMatrixView: View {
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Atenção: Matriz Curricular Legada (< \(course.effectiveFromYear)/\(course.effectiveFromSemester))")
+                Text("Atenção: Matriz Curricular Legada (< \(course.effectiveFromYear).\(course.effectiveFromSemester))")
                     .font(CampusTheme.tabularFont(size: 13, weight: .bold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                 Text("Ingresso detectado (\(status.studentEntryLabel ?? "anterior")) pode seguir PPC anterior ao currículo de referência \(status.matrixVersionLabel). Algumas disciplinas e pré-requisitos podem divergir.")
@@ -616,7 +598,7 @@ public struct CurriculumMatrixView: View {
                                     Button {
                                         openExternalUrl(driveUrl)
                                     } label: {
-                                        Label("PDF matriz 2026/2", systemImage: "doc.text")
+                                        Label("PDF matriz 2026.2", systemImage: "doc.text")
                                             .font(CampusTheme.font(size: 12, weight: .bold))
                                             .lineLimit(1)
                                             .foregroundStyle(accessibleAccent)
@@ -716,7 +698,7 @@ public struct CurriculumMatrixView: View {
 
                 Spacer()
 
-                Text(String(format: "%.2f", report.overallCre))
+                Text(String(format: "%.2f", report.overallCre).replacingOccurrences(of: ".", with: ","))
                     .font(CampusTheme.tabularFont(size: 26, weight: .bold))
                     .foregroundStyle(accent)
             }
@@ -725,11 +707,14 @@ public struct CurriculumMatrixView: View {
                 Button {
                     showTranscriptPicker = true
                 } label: {
-                    Label("Importar Histórico (PDF)", systemImage: "doc.text.fill")
-                        .font(CampusTheme.font(size: 13, weight: .bold))
+                    Label("Importar Histórico (PDF)", systemImage: "doc.text")
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(accent)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(appearance.accentColor.surface2(for: colorScheme))
+                        )
                 }
                 .buttonStyle(.plain)
 
@@ -743,10 +728,13 @@ public struct CurriculumMatrixView: View {
                     )
                 } label: {
                     Label("+ Simular nota", systemImage: "slider.horizontal.3")
-                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .liquidGlassCapsule(selected: false, accent: accent, highContrast: highContrast)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(appearance.accentColor.surface2(for: colorScheme))
+                        )
                 }
                 .buttonStyle(.plain)
             }
@@ -755,7 +743,7 @@ public struct CurriculumMatrixView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(simulatedExtras) { sim in
                         HStack {
-                            Text("\(sim.name) · \(sim.ch)h · Nota \(String(format: "%.1f", sim.grade))")
+                            Text("\(sim.name) · \(sim.ch)h · Nota \(String(format: "%.1f", sim.grade).replacingOccurrences(of: ".", with: ","))")
                                 .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                             Spacer()
                             Button(role: .destructive) {
@@ -799,7 +787,7 @@ public struct CurriculumMatrixView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
                             .foregroundStyle(CampusSemanticColors.warningVivid(for: colorScheme))
-                        Text("Resumo 2026/2 · Detalhamento PDF pendente na fonte pública")
+                        Text("Resumo 2026.2 · Detalhamento PDF pendente na fonte pública")
                             .font(CampusTheme.font(size: 14, weight: .bold))
                             .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                     }
@@ -843,53 +831,144 @@ public struct CurriculumMatrixView: View {
                 .padding(16)
                 .liquidGlassCard(tint: accent, highContrast: highContrast)
             } else {
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                    TextField("Filtrar código ou disciplina na matriz", text: $searchQuery)
-                        .font(CampusTheme.font(size: 14))
-                }
-                .padding(12)
-                .liquidGlassCard(cornerRadius: 14, highContrast: highContrast)
+                let reduceMotion = appearance.accessibility.reduceMotion
+                let minTouch = appearance.accessibility.minTouchHeight
+                let isSearching = !needle.isEmpty
 
-                ForEach(periods, id: \.self) { period in
-                    let items = filtered.filter { $0.period == period }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(period == 0 ? "Atividades Complementares / Estágio / TCC" : "\(period)º Período")
-                            .font(CampusTheme.tabularFont(size: 14, weight: .bold))
-                            .foregroundStyle(accent)
-
-                        ForEach(items) { subject in
-                            let codeUpper = subject.code.uppercased()
-                            let statusBadge: (String, Color) = {
-                                if approvedCodes.contains(codeUpper) { return ("Concluída", CampusTheme.algebraGreen) }
-                                if enrolledCodes.contains(codeUpper) { return ("Cursando", CampusTheme.mathBlue) }
-                                return ("\(subject.chs)h", CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            }()
-
-                            HStack(alignment: .top, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("\(subject.code) · \(subject.name)")
-                                        .font(CampusTheme.font(size: 13, weight: .bold))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                                    if !subject.prerequisites.isEmpty {
-                                        Text("Pré-req.: \(subject.prerequisites.joined(separator: ", "))")
-                                            .font(CampusTheme.font(size: 11))
-                                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                                    }
-                                }
-
-                                Spacer()
-
-                                Text(statusBadge.0)
-                                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                                    .foregroundStyle(statusBadge.1)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Capsule().fill(statusBadge.1.opacity(0.14)))
+                VStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(CampusTheme.iconFont(size: 15, weight: .regular))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                        TextField("Buscar código, nome ou departamento...", text: $searchQuery)
+                            .font(CampusTheme.font(size: 14))
+                        if !searchQuery.isEmpty {
+                            Button {
+                                searchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(CampusTheme.iconFont(size: 13, weight: .medium))
+                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                             }
-                            .padding(12)
-                            .liquidGlassCard(cornerRadius: 14, highContrast: highContrast)
+                            .buttonStyle(.plain)
+                            .minimumTouchTarget(minTouch)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: max(46, minTouch))
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor).opacity(0.65))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor), lineWidth: highContrast ? 1.5 : 1)
+                    )
+
+                    CampusSegmentedControl(
+                        items: MatrixGroupMode.allCases,
+                        selectedItem: groupMode,
+                        label: { $0.rawValue },
+                        onSelect: { groupMode = $0 }
+                    )
+                }
+
+                let groups: [(key: String, title: String, items: [UfopCurriculumSubject])] = {
+                    switch groupMode {
+                    case .byPeriod:
+                        return periods.map { period in
+                            let title = period == 0 ? "Atividades Curriculares" : "\(period)º Período"
+                            let items = filtered.filter { $0.period == period }
+                            return ("period_\(period)", title, items)
+                        }
+                    case .byDepartment:
+                        let grouped = Dictionary(grouping: filtered) {
+                            let dept = $0.departmentCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                            return dept.isEmpty ? "UFOP" : dept
+                        }
+                        return grouped.keys.sorted().map { dept in
+                            ("dept_\(dept)", dept, grouped[dept] ?? [])
+                        }
+                    }
+                }()
+
+                ForEach(groups, id: \.key) { group in
+                    let defaultOpen = isSearching || group.title.hasPrefix("1º") || group.title.hasPrefix("2º")
+                    let isExpanded = expandedGroups.contains(group.key) ? !defaultOpen : defaultOpen
+                    let totalHours = group.items.reduce(0) { $0 + $1.chs }
+
+                    CampusGroupedList(spacing: 8) {
+                        Button {
+                            if expandedGroups.contains(group.key) {
+                                expandedGroups.remove(group.key)
+                            } else {
+                                expandedGroups.insert(group.key)
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(group.title)
+                                        .font(CampusTheme.font(size: 15, weight: .bold))
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: appearance.accentColor))
+                                    Text("\(group.items.count) componentes · \(totalHours)h")
+                                        .font(CampusTheme.tabularFont(size: 12, weight: .regular))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                }
+                                Spacer(minLength: 4)
+                                CampusAccordionChevronCapsule(isExpanded: isExpanded, reduceMotion: reduceMotion)
+                            }
+                            .frame(minHeight: minTouch)
+                        }
+                        .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+
+                        if isExpanded {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(group.items) { subject in
+                                    let codeUpper = subject.code.uppercased()
+                                    let statusInfo: (String, Color) = {
+                                        if approvedCodes.contains(codeUpper) {
+                                            return ("✓ Aprovada", CampusSemanticColors.success(for: colorScheme))
+                                        }
+                                        if enrolledCodes.contains(codeUpper) {
+                                            return ("● Cursando", CampusSemanticColors.info(for: colorScheme))
+                                        }
+                                        return ("Pendente", CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                    }()
+                                    let deptKey = CampusStore.departmentColorKey(for: subject.departmentId.isEmpty ? subject.departmentCode : subject.departmentId)
+                                    let deptDotColor = CampusTheme.departmentColor(for: deptKey)
+
+                                    HStack(alignment: .center, spacing: 10) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack(spacing: 6) {
+                                                Circle()
+                                                    .fill(deptDotColor)
+                                                    .frame(width: 6, height: 6)
+                                                Text("\(subject.code) · \(subject.chs)h")
+                                                    .font(CampusTheme.tabularFont(size: 11.5, weight: .semibold))
+                                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                            }
+                                            Text(subject.name)
+                                                .font(CampusTheme.font(size: 14, weight: .semibold))
+                                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                                .lineLimit(2)
+                                            if !subject.prerequisites.isEmpty {
+                                                Text("Pré-req.: \(subject.prerequisites.joined(separator: ", "))")
+                                                    .font(CampusTheme.font(size: 11))
+                                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                                            }
+                                        }
+
+                                        Spacer(minLength: 6)
+
+                                        Text(statusInfo.0)
+                                            .font(CampusTheme.font(size: 12, weight: .semibold))
+                                            .foregroundStyle(statusInfo.1)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.vertical, 3)
+                                }
+                            }
+                            .padding(.top, 2)
                         }
                     }
                 }
@@ -997,7 +1076,7 @@ private struct CurriculumCoursePickerSheet: View {
                                                 }
                                             }
 
-                                            Text("Vigência a partir de \(version.effectiveFromYear)/\(version.effectiveFromSemester) · \(version.chTotal)h totais")
+                                            Text("Vigência a partir de \(version.effectiveFromYear).\(version.effectiveFromSemester) · \(version.chTotal)h totais")
                                                 .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                                         }

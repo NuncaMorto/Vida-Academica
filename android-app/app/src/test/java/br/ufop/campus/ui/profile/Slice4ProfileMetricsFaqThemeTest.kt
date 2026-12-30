@@ -109,19 +109,19 @@ class Slice4ProfileMetricsFaqThemeTest {
         val upDelta = computeCreDeltaSummary(listOf(base, up))
         assertNotNull(upDelta)
         assertEquals(CreDeltaDirection.POSITIVE, upDelta!!.direction)
-        assertEquals("+0,45 vs. 2025/2", upDelta.label)
+        assertEquals("+0,45 vs. 2025.2", upDelta.label)
 
         val same = base.copy(semester = "2026.1", cre = 8.00)
         val sameDelta = computeCreDeltaSummary(listOf(base, same))
         assertNotNull(sameDelta)
         assertEquals(CreDeltaDirection.NEUTRAL, sameDelta!!.direction)
-        assertEquals("0,00 vs. 2025/2", sameDelta.label)
+        assertEquals("0,00 vs. 2025.2", sameDelta.label)
 
         val down = base.copy(semester = "2026.1", cre = 7.35)
         val downDelta = computeCreDeltaSummary(listOf(base, down))
         assertNotNull(downDelta)
         assertEquals(CreDeltaDirection.NEGATIVE, downDelta!!.direction)
-        assertEquals("-0,65 vs. 2025/2", downDelta.label)
+        assertEquals("-0,65 vs. 2025.2", downDelta.label)
     }
 
     @Test
@@ -133,7 +133,7 @@ class Slice4ProfileMetricsFaqThemeTest {
 
         assertEquals("••", formatTranscriptCourseGrade(grade = 9.2, isCreHidden = true))
         assertEquals("••", formatTranscriptCourseGrade(grade = null, isCreHidden = true))
-        assertEquals("9.2", formatTranscriptCourseGrade(grade = 9.2, isCreHidden = false))
+        assertEquals("9,2", formatTranscriptCourseGrade(grade = 9.2, isCreHidden = false))
         assertEquals("--", formatTranscriptCourseGrade(grade = null, isCreHidden = false))
 
         val sparklineDesc = buildSparklineContentDescription(
@@ -142,9 +142,9 @@ class Slice4ProfileMetricsFaqThemeTest {
                 SemesterCreSummary("2026.1", 8.25, 240, 4, 0, 0, emptyList())
             )
         )
-        assertTrue(sparklineDesc.contains("2025/2"))
+        assertTrue(sparklineDesc.contains("2025.2"))
         assertTrue(sparklineDesc.contains("7,80"))
-        assertTrue(sparklineDesc.contains("2026/1"))
+        assertTrue(sparklineDesc.contains("2026.1"))
         assertTrue(sparklineDesc.contains("8,25"))
     }
 

@@ -168,40 +168,6 @@ internal fun CourseWorkloadSummaryCard(
                 )
             }
 
-            if (allowCourseSelection && onOpenCoursePicker != null) {
-                Surface(
-                    onClick = onOpenCoursePicker,
-                    enabled = catalogCourseCount > 0,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                    shape = CampusRadius.ChipShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = accentText,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SwapHoriz,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Trocar curso",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
             AnimatedVisibility(
                 visible = isSummaryExpanded,
                 enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
@@ -211,56 +177,21 @@ internal fun CourseWorkloadSummaryCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
                     ) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = course.code,
-                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = CampusSpacing.Sm, vertical = 3.dp)
-                                )
-                            }
-                            if (course.degree.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = course.degree,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = CampusSpacing.Sm, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            if (course.campus.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = DepartmentMathBlue.copy(alpha = 0.12f)
-                                ) {
-                                    Text(
-                                        text = course.campus,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = campusColor,
-                                        modifier = Modifier.padding(horizontal = CampusSpacing.Sm, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
+                        val courseMetaLine = buildList {
+                            add(course.code)
+                            if (course.degree.isNotBlank()) add(course.degree)
+                            if (course.campus.isNotBlank()) add(course.campus)
+                        }.joinToString(" · ")
+                        Text(
+                            text = courseMetaLine,
+                            style = MaterialTheme.typography.labelMedium.tabularNums(),
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentText
+                        )
 
                         val visibleStatus = course.status
                             .trim()
@@ -301,19 +232,19 @@ internal fun CourseWorkloadSummaryCard(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        WorkloadPill(label = "Total", hours = course.chTotal, highlighted = true)
-                        if (course.chMandatory > 0) WorkloadPill(label = "Obrig.", hours = course.chMandatory)
-                        if (course.chOptional > 0) WorkloadPill(label = "Elet./Opt.", hours = course.chOptional)
-                        if (course.chElective > 0) WorkloadPill(label = "Facult.", hours = course.chElective)
-                        if (course.chExtension > 0) WorkloadPill(label = "Extensão", hours = course.chExtension)
-                        if (course.chActivities > 0) WorkloadPill(label = "Ativ.", hours = course.chActivities)
-                    }
+                    val workloadSummaryLine = buildList {
+                        add("Total ${formatHoursPtBr(course.chTotal)}h")
+                        if (course.chMandatory > 0) add("Obrig. ${formatHoursPtBr(course.chMandatory)}h")
+                        if (course.chOptional > 0) add("Opt. ${formatHoursPtBr(course.chOptional)}h")
+                        if (course.chElective > 0) add("Facult. ${formatHoursPtBr(course.chElective)}h")
+                        if (course.chExtension > 0) add("Extensão ${formatHoursPtBr(course.chExtension)}h")
+                        if (course.chActivities > 0) add("Ativ. ${formatHoursPtBr(course.chActivities)}h")
+                    }.joinToString(" · ")
+                    Text(
+                        text = workloadSummaryLine,
+                        style = MaterialTheme.typography.bodySmall.tabularNums(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
                     if (evaluatedSubjects.isNotEmpty()) {
                         Text(
@@ -451,14 +382,14 @@ internal fun CurriculumEmptySubjectsNotice(
                     tint = accessibleTextColor(StatusCancelledAmber, isDark)
                 )
                 Text(
-                    text = "Resumo 2026/2 · Detalhamento PDF pendente na fonte pública",
+                    text = "Resumo 2026.2 · Detalhamento PDF pendente na fonte pública",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Text(
-                text = "As cargas horárias totais de ${normalizeCurriculumDisplayName(course.name)} já estão sincronizadas com o catálogo 2026/2 (${formatHoursPtBr(course.chTotal)}h totais). A lista individual de componentes curriculares aguarda disponibilidade na grade pública.",
+                text = "As cargas horárias totais de ${normalizeCurriculumDisplayName(course.name)} já estão sincronizadas com o catálogo 2026.2 (${formatHoursPtBr(course.chTotal)}h totais). A lista individual de componentes curriculares aguarda disponibilidade na grade pública.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -474,7 +405,7 @@ internal fun CurriculumEmptySubjectsNotice(
                         Button(
                             onClick = { onOpenUrl(matrixUrl) },
                             modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
@@ -489,7 +420,7 @@ internal fun CurriculumEmptySubjectsNotice(
                         OutlinedButton(
                             onClick = { onOpenUrl(driveUrl) },
                             modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                            shape = RoundedCornerShape(22.dp)
+                            shape = CampusRadius.ControlShape
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
@@ -504,7 +435,6 @@ internal fun CurriculumEmptySubjectsNotice(
             }
 
             if (legacyReferences.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
                     text = "PPCs e páginas oficiais de referência",
                     style = MaterialTheme.typography.labelLarge,
@@ -525,7 +455,7 @@ internal fun CurriculumEmptySubjectsNotice(
                 OutlinedButton(
                     onClick = onOpenCoursePicker,
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = CampusRadius.ControlShape
                 ) {
                     Text("Explorar outro dos $catalogCourseCount cursos")
                 }

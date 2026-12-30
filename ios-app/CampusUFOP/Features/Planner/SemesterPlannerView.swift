@@ -143,7 +143,7 @@ public struct SemesterPlannerView: View {
         }
         return scenarios.first ?? PlannerScenario(
             id: "plan-principal",
-            name: "Plano \(catalogData.semester) · Principal",
+            name: "Plano \(catalogData.semester.replacingOccurrences(of: "/", with: ".")) · Principal",
             maxHours: effectiveWeeklyLimit,
             items: [],
             blockedSlots: []
@@ -437,10 +437,17 @@ public struct SemesterPlannerView: View {
                         .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .lineLimit(1)
                 }
-                .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: appearance.accentColor))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .padding(.horizontal, CampusSpacing.md)
                 .frame(minHeight: 40)
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+                )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -548,7 +555,14 @@ public struct SemesterPlannerView: View {
                     }
                     .padding(.horizontal, CampusSpacing.md)
                     .frame(maxWidth: .infinity, minHeight: 40)
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+                    )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -570,16 +584,17 @@ public struct SemesterPlannerView: View {
             }
 
             if !headerCollapsed {
-                CampusSurfaceCard(cornerRadius: CampusRadius.control, padding: CampusSpacing.md) {
+                CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: CampusSpacing.md) {
                     VStack(alignment: .leading, spacing: CampusSpacing.sm) {
                         workloadBar(
                             totalHours: totalHours,
                             maxHours: effectiveWeeklyLimit,
                             extraHoursDelta: extraWeeklyHoursDelta,
-                            totalItems: scenario.items.count
+                            totalItems: scenario.items.count,
+                            conflictCount: conflictCount
                         )
 
-                        HStack(spacing: CampusSpacing.xs + 2) {
+                        HStack(spacing: CampusSpacing.sm) {
                             legendStatPill(
                                 label: "Inclusões",
                                 count: plannedCount,
@@ -613,71 +628,28 @@ public struct SemesterPlannerView: View {
                                         .minimumScaleFactor(0.85)
                                 }
                                 .foregroundStyle(onPrimaryAccent)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .liquidGlassCapsule(selected: true, accent: CampusSemanticColors.success(for: colorScheme), interactive: true, highContrast: hc)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(primaryAccent)
+                                )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
                             .minimumTouchTarget(minTouch)
                         }
                     }
                 }
             }
 
-            // Tabs Grade | Catálogo com destaque e animação de deslize
-            let tabs = PlannerCompactTab.allCases
-            let activeIndex = CGFloat(tabs.firstIndex(of: compactTab) ?? 0)
-            let tabSpacing = CampusSpacing.xs
-            HStack(spacing: tabSpacing) {
-                ForEach(tabs) { tab in
-                    let selected = compactTab == tab
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
-                            compactTab = tab
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: tab.systemImage)
-                                .font(CampusTheme.iconFont(size: 13, weight: selected ? .bold : .semibold))
-                                .accessibilityHidden(true)
-                            Text(tab.title)
-                                .font(CampusTypography.labelMedium(boldBoost: boldBoost))
-                        }
-                        .foregroundStyle(
-                            selected
-                                ? onPrimaryAccent
-                                : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
-                        )
-                        .frame(maxWidth: .infinity, minHeight: max(40, minTouch - 4))
-                        .contentShape(Capsule(style: .continuous))
+            CampusSegmentedControl(
+                items: PlannerCompactTab.allCases,
+                selectedItem: compactTab,
+                label: { $0.title },
+                onSelect: { tab in
+                    withAnimation(CampusMotion.fast(reduceMotion)) {
+                        compactTab = tab
                     }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-            }
-            .background {
-                GeometryReader { geo in
-                    let count = max(tabs.count, 1)
-                    let totalSpacing = tabSpacing * CGFloat(max(count - 1, 0))
-                    let slotWidth = max(1, (geo.size.width - totalSpacing) / CGFloat(count))
-                    let centerX = slotWidth / 2 + activeIndex * (slotWidth + tabSpacing)
-
-                    Capsule(style: .continuous)
-                        .fill(primaryAccent)
-                        .frame(width: slotWidth, height: geo.size.height)
-                        .position(x: centerX, y: geo.size.height / 2)
-                        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: compactTab)
-                }
-                .allowsHitTesting(false)
-            }
-            .padding(4)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: hc ? 2 : 1)
             )
         }
         .padding(.horizontal, CampusSpacing.lg)
@@ -707,12 +679,9 @@ public struct SemesterPlannerView: View {
                         .font(CampusTheme.tabularFont(size: 12, weight: .bold, boldBoost: boldBoost))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                     if extraHoursDelta > 0 {
-                        Text("+\(extraHoursDelta)h Aumento")
-                            .font(CampusTheme.tabularFont(size: 9.5, weight: .bold, boldBoost: boldBoost))
+                        Text("+\(extraHoursDelta)h")
+                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold, boldBoost: boldBoost))
                             .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
                     }
                     Text("· \(totalItems) \(totalItems == 1 ? "turma" : "turmas")")
                         .font(CampusTypography.bodySmall(boldBoost: boldBoost))
@@ -733,7 +702,7 @@ public struct SemesterPlannerView: View {
         }
     }
 
-    private func workloadBar(totalHours: Int, maxHours: Int, extraHoursDelta: Int, totalItems: Int) -> some View {
+    private func workloadBar(totalHours: Int, maxHours: Int, extraHoursDelta: Int, totalItems: Int, conflictCount: Int = 0) -> some View {
         let pctInt = maxHours > 0 ? Int((Double(totalHours) * 100.0 / Double(maxHours)).rounded()) : 0
         let clampedFraction = min(1.0, max(0.0, Double(totalHours) / Double(max(1, maxHours))))
         let warningTone = CampusSemanticColors.warning(for: colorScheme)
@@ -742,24 +711,21 @@ public struct SemesterPlannerView: View {
             if pctInt >= 90 { return warningTone }
             return CampusSemanticColors.success(for: colorScheme)
         }()
+        let extraSuffix = extraHoursDelta > 0 ? " (+\(extraHoursDelta)h)" : ""
+        let conflictsText = conflictCount == 1 ? "1 conflito" : "\(conflictCount) conflitos"
 
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text("\(totalHours)/\(maxHours)h semanais (\(pctInt)%) · \(totalItems) \(totalItems == 1 ? "turma" : "turmas")")
+                Text("\(totalHours)/\(maxHours)h\(extraSuffix) · \(totalItems) \(totalItems == 1 ? "turma" : "turmas") · \(conflictsText)")
                     .font(CampusTheme.tabularFont(size: 12, weight: .semibold, boldBoost: boldBoost))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
 
-                if extraHoursDelta > 0 {
-                    Text("+\(extraHoursDelta)h Aumento")
-                        .font(CampusTheme.tabularFont(size: 10, weight: .bold, boldBoost: boldBoost))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
-                }
+                Text("\(pctInt)%")
+                    .font(CampusTheme.tabularFont(size: 11.5, weight: .bold, boldBoost: boldBoost))
+                    .foregroundStyle(barTone)
             }
 
             GeometryReader { proxy in
@@ -787,34 +753,26 @@ public struct SemesterPlannerView: View {
             highlightLegend = isSelected ? nil : filter
             compactTab = .grid
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Circle()
                     .fill(tone)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 6, height: 6)
                     .accessibilityHidden(true)
                 Text("\(label) \(count)")
-                    .font(CampusTheme.tabularFont(size: 11, weight: .bold, boldBoost: boldBoost))
+                    .font(CampusTheme.tabularFont(size: 11.5, weight: isSelected ? .bold : .medium, boldBoost: boldBoost))
                     .foregroundStyle(
                         isSelected
                             ? tone
-                            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
+                            : CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
                     )
                     .lineLimit(1)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
             .frame(maxWidth: .infinity)
             .background(
-                Capsule(style: .continuous)
-                    .fill(
-                        isSelected
-                            ? tone.opacity(colorScheme == .dark ? 0.24 : 0.16)
-                            : CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor)
-                    )
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(isSelected ? tone : Color.clear, lineWidth: 1.2)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(isSelected ? tone.opacity(colorScheme == .dark ? 0.22 : 0.12) : Color.clear)
             )
         }
         .buttonStyle(.plain)

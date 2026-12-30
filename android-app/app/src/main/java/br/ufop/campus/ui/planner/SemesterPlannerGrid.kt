@@ -410,7 +410,7 @@ private fun TurnoDropdownPill(
         modifier = modifier
             .heightIn(min = minTouch)
             .minimumInteractiveComponentSize()
-            .clip(CampusRadius.ChipShape)
+            .clip(CampusRadius.ControlShape)
             .clickable(role = Role.Button, onClick = { expanded = true })
             .semantics {
                 contentDescription = "Filtrar turno da grade, atual ${selectedTurno.label}"
@@ -418,9 +418,9 @@ private fun TurnoDropdownPill(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = CampusRadius.ChipShape,
+            shape = CampusRadius.ControlShape,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = campusCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GRID_TOOLBAR_PILL_HEIGHT)
@@ -498,9 +498,9 @@ private fun CombinationStepper(
         // Fundo visual compacto da pílula (40.dp) sem inflar altura visual,
         // mantendo os alvos táteis das setas < e > >= 48.dp (ou 56.dp em alvos grandes).
         Surface(
-            shape = CampusRadius.ChipShape,
+            shape = CampusRadius.ControlShape,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = campusCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GRID_TOOLBAR_PILL_HEIGHT)

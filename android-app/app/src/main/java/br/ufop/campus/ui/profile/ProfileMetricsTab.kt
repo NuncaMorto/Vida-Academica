@@ -1,8 +1,10 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -14,24 +16,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -88,7 +89,7 @@ internal fun ProfileMetricsAndCreTab(
     val isLargeFont = effectiveFontScale >= 1.25f
     val isCreHidden by CampusRepositoryHolder.crePrivacyHidden.collectAsStateWithLifecycle()
     val semesterDisplay = remember(profileSummary.semester) {
-        profileSummary.semester.replace('.', '/')
+        profileSummary.semester.replace('/', '.')
     }
     val coursesInAttention = remember(currentDisciplines) {
         currentDisciplines.count { semanticAbsenceRiskLevel(it.currentAbsences, it.maxAbsences) == 1 }
@@ -113,64 +114,89 @@ internal fun ProfileMetricsAndCreTab(
             transcriptFeedbackIsError = transcriptFeedbackIsError
         )
 
-        // 2. Linha de 3 KPIs iguais em square redondo 16.dp (adaptável a fontes 130–145% sem ellipsis)
+        // 2. Faixa 3-colunas (Faltas | Disciplinas | Prazos) com separadores verticais estruturais (Opção A)
         val deadlinesCaption = if (profileSummary.completedAssessments == 1) {
             "1 concluído"
         } else {
             "${profileSummary.completedAssessments} concluídos"
         }
-        if (isLargeFont) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MetricsKpiCompactRowCard(
-                    label = "Faltas",
-                    value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
-                    caption = riskStatusLabel
-                )
-                MetricsKpiCompactRowCard(
-                    label = "Disciplinas",
-                    value = "${profileSummary.totalCourses}",
-                    caption = "em $semesterDisplay"
-                )
-                MetricsKpiCompactRowCard(
-                    label = "Prazos",
-                    value = "$totalDeadlines",
-                    caption = deadlinesCaption
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MetricsKpiSquareCard(
-                    label = "Faltas",
-                    value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
-                    caption = riskStatusLabel,
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CampusRadius.CardShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder(),
+            shadowElevation = campusCardElevation(1.dp)
+        ) {
+            if (isLargeFont) {
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                MetricsKpiSquareCard(
-                    label = "Disciplinas",
-                    value = "${profileSummary.totalCourses}",
-                    caption = "em $semesterDisplay",
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MetricsKpiCompactRowItem(
+                        label = "Faltas",
+                        value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
+                        caption = riskStatusLabel
+                    )
+                    MetricsKpiCompactRowItem(
+                        label = "Disciplinas",
+                        value = "${profileSummary.totalCourses}",
+                        caption = "em $semesterDisplay"
+                    )
+                    MetricsKpiCompactRowItem(
+                        label = "Prazos",
+                        value = "$totalDeadlines",
+                        caption = deadlinesCaption
+                    )
+                }
+            } else {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                MetricsKpiSquareCard(
-                    label = "Prazos",
-                    value = "$totalDeadlines",
-                    caption = deadlinesCaption,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MetricsKpiStripColumn(
+                        label = "Faltas",
+                        value = "${profileSummary.totalAbsences}/${profileSummary.totalMaxAbsences}",
+                        caption = riskStatusLabel,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    VerticalDivider(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(vertical = 4.dp),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    MetricsKpiStripColumn(
+                        label = "Disciplinas",
+                        value = "${profileSummary.totalCourses}",
+                        caption = "em $semesterDisplay",
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    VerticalDivider(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(vertical = 4.dp),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    MetricsKpiStripColumn(
+                        label = "Prazos",
+                        value = "$totalDeadlines",
+                        caption = deadlinesCaption,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
 
@@ -254,96 +280,79 @@ internal fun ProfileMetricsAndCreTab(
 }
 
 @Composable
-private fun MetricsKpiSquareCard(
+private fun MetricsKpiStripColumn(
     label: String,
     value: String,
     caption: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CampusRadius.ControlShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
+    Column(
+        modifier = modifier.padding(horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.tabularNums(),
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.tabularNums(),
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-private fun MetricsKpiCompactRowCard(
+private fun MetricsKpiCompactRowItem(
     label: String,
     value: String,
     caption: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        shape = CampusRadius.ControlShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation(1.dp)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = caption,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.tabularNums(),
-                fontWeight = FontWeight.ExtraBold,
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.tabularNums(),
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -445,7 +454,7 @@ private fun GroupedSemesterHistoryRow(
     val isDark = LocalCampusThemeController.current.isDark
     val minTouchTarget = campusMinTouchTarget()
     val accessibleAccent = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, MaterialTheme.colorScheme.surface)
-    val semLabel = summary.semester.replace('.', '/')
+    val semLabel = summary.semester.replace('/', '.')
     val isAllInProgressWithoutGrades = remember(summary.courses) {
         summary.courses.isNotEmpty() &&
             summary.courses.all { it.status.equals("CS", ignoreCase = true) && it.grade == null }
@@ -480,20 +489,23 @@ private fun GroupedSemesterHistoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                shape = CampusRadius.ChipShape,
-                color = if (isCurrent) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(accessibleAccent)
+                    )
+                }
                 Text(
                     text = semLabel,
-                    style = MaterialTheme.typography.labelSmall.tabularNums(),
+                    style = MaterialTheme.typography.titleSmall.tabularNums(),
                     fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    color = if (isCurrent) accessibleAccent else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -530,7 +542,6 @@ private fun GroupedSemesterHistoryRow(
                     .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
             ) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 if (isAllInProgressWithoutGrades) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -547,7 +558,7 @@ private fun GroupedSemesterHistoryRow(
                         FilledTonalButton(
                             onClick = { summary.courses.firstOrNull()?.let(onSelectCourse) },
                             modifier = Modifier.heightIn(min = minTouchTarget),
-                            shape = CampusRadius.ChipShape
+                            shape = CampusRadius.ControlShape
                         ) {
                             Text(
                                 text = "Simular notas",
@@ -579,7 +590,7 @@ private fun GroupedSemesterHistoryRow(
 private fun CancelledClassesFooterNote(totalCancelled: Int) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ) {
         Row(

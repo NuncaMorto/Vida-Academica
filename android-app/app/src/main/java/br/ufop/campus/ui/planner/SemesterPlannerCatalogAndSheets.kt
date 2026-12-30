@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -136,7 +137,7 @@ internal fun departmentAccentColor(departmentCode: String): Color {
 }
 
 internal enum class PlannerCatalogScopeFilter(val label: String) {
-    MATRIX_PENDING("Pendentes da matriz"),
+    MATRIX_PENDING("Minha matriz"),
     AVAILABLE("Disponíveis (UFOP)"),
     NO_CONFLICT("Sem conflito"),
     SELECTED("No plano"),
@@ -362,39 +363,46 @@ internal fun SemesterPlannerCatalogPane(
                 onAction = if (offerings.isEmpty()) onOpenRefreshSheet else null
             )
         } else {
-            LazyColumn(
+            Surface(
+                shape = CampusRadius.CardShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = campusCardBorder(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
-                contentPadding = PaddingValues(bottom = CampusSpacing.Lg)
+                    .weight(1f)
             ) {
-                items(
-                    items = filtered,
-                    key = { it.code },
-                    contentType = { "planner_catalog_offering" }
-                ) { offering ->
-                    val normCode = SemesterPlannerEngine.normalizeCode(offering.code)
-                    val selectedItem = itemsByCode[normCode]
-                    val evaluation = evaluationsByCode[normCode]
-                        ?: PlannerCurriculumEvaluation(status = PlannerAvailabilityStatus.AVAILABLE)
-                    val inConflict = selectedItem != null &&
-                        SemesterPlannerEngine.isDisciplineInConflict(offering.code, occupancy)
-                    val isExpanded = expandedDisciplineCode.equals(offering.code, ignoreCase = true)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    items(
+                        items = filtered,
+                        key = { it.code },
+                        contentType = { "planner_catalog_offering" }
+                    ) { offering ->
+                        val normCode = SemesterPlannerEngine.normalizeCode(offering.code)
+                        val selectedItem = itemsByCode[normCode]
+                        val evaluation = evaluationsByCode[normCode]
+                            ?: PlannerCurriculumEvaluation(status = PlannerAvailabilityStatus.AVAILABLE)
+                        val inConflict = selectedItem != null &&
+                            SemesterPlannerEngine.isDisciplineInConflict(offering.code, occupancy)
+                        val isExpanded = expandedDisciplineCode.equals(offering.code, ignoreCase = true)
 
-                    CatalogOfferingCard(
-                        offering = offering,
-                        selectedItem = selectedItem,
-                        evaluation = evaluation,
-                        inConflict = inConflict,
-                        isExpanded = isExpanded,
-                        occupancy = occupancy,
-                        blockedSlots = scenario.blockedSlots,
-                        isDark = isDark,
-                        onToggleExpand = { onToggleExpand(offering.code) },
-                        onToggleTurma = { turmaId -> onToggleTurma(offering.code, turmaId) },
-                        onSetSeatOrClassRequest = { nextType -> onSetSeatOrClassRequest(offering.code, nextType) }
-                    )
+                        CatalogOfferingCard(
+                            offering = offering,
+                            selectedItem = selectedItem,
+                            evaluation = evaluation,
+                            inConflict = inConflict,
+                            isExpanded = isExpanded,
+                            occupancy = occupancy,
+                            blockedSlots = scenario.blockedSlots,
+                            isDark = isDark,
+                            onToggleExpand = { onToggleExpand(offering.code) },
+                            onToggleTurma = { turmaId -> onToggleTurma(offering.code, turmaId) },
+                            onSetSeatOrClassRequest = { nextType -> onSetSeatOrClassRequest(offering.code, nextType) }
+                        )
+                    }
                 }
             }
         }
@@ -417,7 +425,7 @@ private fun PlannerSearchPillBar(
     }
 
     Surface(
-        shape = CampusRadius.ChipShape,
+        shape = CampusRadius.InputShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(if (isFocused) 1.5.dp else 1.dp, borderColor),
         modifier = Modifier
@@ -533,7 +541,7 @@ private fun CompactSelectorPill(
 ) {
     Surface(
         onClick = onClick,
-        shape = CampusRadius.ChipShape,
+        shape = CampusRadius.ControlShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         border = campusCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.minimumInteractiveComponentSize()
@@ -595,354 +603,317 @@ private fun CatalogOfferingCard(
         selectedItem != null && selectedItem.status == PlannerItemStatus.ENROLLED ->
             "Na grade · T${selectedItem.turmaId}" to plannerEnrolledColor(isDark)
         selectedItem != null ->
-            "Inclusão · T${selectedItem.turmaId}" to plannerPlannedColor(isDark)
+            "Planejado · T${selectedItem.turmaId}" to plannerPlannedColor(isDark)
         isCompleted -> "Concluída" to MaterialTheme.colorScheme.onSurfaceVariant
-        evaluation.unlockedByWaiver -> "Liberada · Quebra" to amberText
+        evaluation.unlockedByWaiver -> "Liberada" to amberText
         else -> "Disponível" to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val cardBorderColor = when {
-        inConflict -> plannerConflictColor(isDark).copy(alpha = 0.7f)
-        selectedItem?.status == PlannerItemStatus.ENROLLED -> plannerEnrolledColor(isDark).copy(alpha = 0.65f)
-        selectedItem?.status == PlannerItemStatus.PLANNED -> plannerPlannedColor(isDark).copy(alpha = 0.65f)
-        else -> MaterialTheme.colorScheme.outlineVariant
-    }
-
-    Surface(
-        shape = CampusRadius.CardShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, cardBorderColor),
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CampusRadius.ControlShape)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
+                .minimumInteractiveComponentSize()
+                .clickable(onClick = onToggleExpand),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Faixa colorida de departamento
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(deptColor)
-            )
-
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .clickable(onClick = onToggleExpand),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(deptColor)
+                    )
+                    Text(
+                        text = "${offering.code} · ${offering.hoursWeek}h/sem",
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = deptText,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(badgeColor)
+                        )
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Text(
+                    text = offering.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (evaluation.unlockedByWaiver ||
+                    evaluation.exceedsConsecutivePeriods ||
+                    evaluation.consecutivePeriodWaived ||
+                    evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (evaluation.unlockedByWaiver && selectedItem != null) {
+                            PlannerSemanticDotLabel(text = "Liberada", color = amberText)
+                        }
+                        if (evaluation.consecutivePeriodWaived || evaluation.exceedsConsecutivePeriods) {
+                            PlannerSemanticDotLabel(
+                                text = if (evaluation.consecutivePeriodWaived) "Quebra PC" else "Além PC",
+                                color = amberText
+                            )
+                        }
+                        if (evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE) {
+                            PlannerSemanticDotLabel(
+                                text = "Abertura",
+                                color = slateText
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (isExpanded) "Recolher turmas" else "Expandir turmas",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        if (isExpanded) {
+            Spacer(modifier = Modifier.height(6.dp))
+
+            if (isBlocked && !evaluation.note.isNullOrBlank()) {
+                Text(
+                    text = evaluation.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = plannerConflictColor(isDark),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            } else if (evaluation.unlockedByWaiver && !evaluation.note.isNullOrBlank()) {
+                Text(
+                    text = evaluation.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = amberText,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            } else if (isCompleted) {
+                Text(
+                    text = evaluation.note ?: "Disciplina já concluída na Grade Dinâmica.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+
+            // Ação rápida para marcar/desmarcar pedido de abertura de vaga ou turma
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                FilterChip(
+                    selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING,
+                    onClick = {
+                        val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING) {
+                            DynamicSeatRequestType.NONE
+                        } else {
+                            DynamicSeatRequestType.SEAT_OPENING
+                        }
+                        onSetSeatOrClassRequest(next)
+                    },
+                    label = { Text("Abertura de vaga", style = MaterialTheme.typography.labelSmall) },
+                    shape = CampusRadius.ControlShape,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+                FilterChip(
+                    selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING,
+                    onClick = {
+                        val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING) {
+                            DynamicSeatRequestType.NONE
+                        } else {
+                            DynamicSeatRequestType.CLASS_OPENING
+                        }
+                        onSetSeatOrClassRequest(next)
+                    },
+                    label = { Text("Abertura de turma", style = MaterialTheme.typography.labelSmall) },
+                    shape = CampusRadius.ControlShape,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                offering.turmas.forEach { turma ->
+                    val isPicked = selectedItem != null &&
+                        selectedItem.turmaId.equals(turma.id, ignoreCase = true)
+                    val conflicts = SemesterPlannerEngine.getTurmaConflictsWithPlan(
+                        code = offering.code,
+                        turma = turma,
+                        occupancy = occupancy,
+                        blockedSlots = blockedSlots
+                    )
+                    val hasConflict = conflicts.isNotEmpty()
+                    val rowBorder = when {
+                        isPicked -> plannerPlannedColor(isDark)
+                        hasConflict -> plannerConflictColor(isDark).copy(alpha = 0.7f)
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+
+                    Surface(
+                        shape = CampusRadius.ControlShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, rowBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                shape = CampusRadius.ChipShape,
-                                color = deptColor.copy(alpha = if (isDark) 0.20f else 0.12f)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = offering.code,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = deptText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    text = "Turma ${turma.displayLabel}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                            Text(
-                                text = "${offering.hoursWeek}h/sem",
-                                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Surface(
-                                shape = CampusRadius.ChipShape,
-                                color = badgeColor.copy(alpha = if (isDark) 0.20f else 0.12f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    if (isBlocked) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Lock,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(11.dp),
-                                            tint = badgeColor
-                                        )
-                                    } else if (inConflict) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.WarningAmber,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(11.dp),
-                                            tint = badgeColor
-                                        )
-                                    }
+                                Text(
+                                    text = SemesterPlannerEngine.formatSlotsCompact(turma.slots),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (turma.professorSummary.isNotBlank()) {
                                     Text(
-                                        text = badgeLabel,
+                                        text = turma.professorSummary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (hasConflict) {
+                                    Text(
+                                        text = "Conflita com ${conflicts.joinToString(", ")}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = badgeColor,
-                                        maxLines = 1
+                                        color = plannerConflictColor(isDark)
                                     )
                                 }
                             }
-                        }
 
-                        Text(
-                            text = offering.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            Spacer(modifier = Modifier.width(8.dp))
 
-                        if (evaluation.unlockedByWaiver ||
-                            evaluation.exceedsConsecutivePeriods ||
-                            evaluation.consecutivePeriodWaived ||
-                            evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE
-                        ) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (evaluation.unlockedByWaiver && selectedItem != null) {
-                                    Surface(shape = CampusRadius.ChipShape, color = amberBg) {
-                                        Text(
-                                            text = "Liberada · Quebra",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = amberText,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                if (evaluation.consecutivePeriodWaived || evaluation.exceedsConsecutivePeriods) {
-                                    Surface(shape = CampusRadius.ChipShape, color = amberBg) {
-                                        Text(
-                                            text = if (evaluation.consecutivePeriodWaived) "Quebra PC" else "Além PC",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = amberText,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                if (evaluation.seatOrClassRequest != DynamicSeatRequestType.NONE) {
-                                    Surface(shape = CampusRadius.ChipShape, color = slateBg) {
-                                        Text(
-                                            text = evaluation.seatOrClassRequest.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = slateText,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
+                            val btnLabel = when {
+                                isBlocked -> "Bloq."
+                                isPicked -> "Remover"
+                                hasConflict -> "Incluir (!)"
+                                else -> "Incluir"
                             }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (isExpanded) "Recolher turmas" else "Expandir turmas",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
-                if (isExpanded) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    if (isBlocked && !evaluation.note.isNullOrBlank()) {
-                        Text(
-                            text = evaluation.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = plannerConflictColor(isDark),
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
-                    } else if (evaluation.unlockedByWaiver && !evaluation.note.isNullOrBlank()) {
-                        Text(
-                            text = evaluation.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = amberText,
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
-                    } else if (isCompleted) {
-                        Text(
-                            text = evaluation.note ?: "Disciplina já concluída na Grade Dinâmica.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
-                    }
-
-                    // Ação rápida para marcar/desmarcar pedido de abertura de vaga ou turma
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    ) {
-                        FilterChip(
-                            selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING,
-                            onClick = {
-                                val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.SEAT_OPENING) {
-                                    DynamicSeatRequestType.NONE
-                                } else {
-                                    DynamicSeatRequestType.SEAT_OPENING
-                                }
-                                onSetSeatOrClassRequest(next)
-                            },
-                            label = { Text("Abertura de vaga", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                        FilterChip(
-                            selected = evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING,
-                            onClick = {
-                                val next = if (evaluation.seatOrClassRequest == DynamicSeatRequestType.CLASS_OPENING) {
-                                    DynamicSeatRequestType.NONE
-                                } else {
-                                    DynamicSeatRequestType.CLASS_OPENING
-                                }
-                                onSetSeatOrClassRequest(next)
-                            },
-                            label = { Text("Abertura de turma", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        offering.turmas.forEach { turma ->
-                            val isPicked = selectedItem != null &&
-                                selectedItem.turmaId.equals(turma.id, ignoreCase = true)
-                            val conflicts = SemesterPlannerEngine.getTurmaConflictsWithPlan(
-                                code = offering.code,
-                                turma = turma,
-                                occupancy = occupancy,
-                                blockedSlots = blockedSlots
-                            )
-                            val hasConflict = conflicts.isNotEmpty()
-                            val rowBorder = when {
-                                isPicked -> plannerPlannedColor(isDark)
-                                hasConflict -> plannerConflictColor(isDark).copy(alpha = 0.7f)
-                                else -> MaterialTheme.colorScheme.outlineVariant
+                            val btnColor = when {
+                                isBlocked -> MaterialTheme.colorScheme.surfaceVariant
+                                isPicked -> plannerConflictColor(isDark)
+                                hasConflict -> plannerConflictColor(isDark).copy(alpha = 0.85f)
+                                else -> plannerPlannedColor(isDark)
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                border = BorderStroke(1.dp, rowBorder),
-                                modifier = Modifier.fillMaxWidth()
+                                onClick = { onToggleTurma(turma.id) },
+                                enabled = !isBlocked,
+                                shape = CampusRadius.ControlShape,
+                                color = if (isBlocked) {
+                                    btnColor
+                                } else {
+                                    btnColor.copy(alpha = if (isDark) 0.20f else 0.14f)
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = "Turma ${turma.displayLabel}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = SemesterPlannerEngine.formatSlotsCompact(turma.slots),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (turma.professorSummary.isNotBlank()) {
-                                            Text(
-                                                text = turma.professorSummary,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (hasConflict) {
-                                            Text(
-                                                text = "Conflita com ${conflicts.joinToString(", ")}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = plannerConflictColor(isDark)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    val btnLabel = when {
-                                        isBlocked -> "Bloq."
-                                        isPicked -> "Remover"
-                                        hasConflict -> "Incluir (!)"
-                                        else -> "Incluir"
-                                    }
-                                    val btnColor = when {
-                                        isBlocked -> MaterialTheme.colorScheme.surfaceVariant
-                                        isPicked -> plannerConflictColor(isDark)
-                                        hasConflict -> plannerConflictColor(isDark).copy(alpha = 0.85f)
-                                        else -> plannerPlannedColor(isDark)
-                                    }
-
-                                    Surface(
-                                        onClick = { onToggleTurma(turma.id) },
-                                        enabled = !isBlocked,
-                                        shape = CampusRadius.ChipShape,
-                                        color = if (isBlocked) {
-                                            btnColor
-                                        } else {
-                                            btnColor.copy(alpha = if (isDark) 0.24f else 0.16f)
-                                        },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Text(
-                                            text = btnLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isBlocked) {
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                            } else {
-                                                accessibleTextColor(btnColor, isDark, MaterialTheme.colorScheme.surface)
-                                            },
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = btnLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isBlocked) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    } else {
+                                        accessibleTextColor(btnColor, isDark, MaterialTheme.colorScheme.surface)
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlannerSemanticDotLabel(
+    text: String,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -1318,6 +1289,7 @@ internal fun PlannerOptionsSheet(
                                         style = MaterialTheme.typography.labelSmall.tabularNums()
                                     )
                                 },
+                                shape = CampusRadius.ControlShape,
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             )
                         }

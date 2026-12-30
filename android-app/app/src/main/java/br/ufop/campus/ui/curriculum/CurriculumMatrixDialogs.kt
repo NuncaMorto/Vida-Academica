@@ -179,7 +179,7 @@ internal fun SubjectDetailDialog(
                 Button(
                     onClick = { onAddToActiveSemester(subject) },
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -197,9 +197,9 @@ internal fun SubjectDetailDialog(
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape
                 ) {
-                    Text("Em curso em $activeSemester")
+                    Text("Em curso em ${activeSemester.replace('/', '.')}")
                 }
             }
         },
@@ -333,7 +333,7 @@ internal fun CourseCatalogSwitcherDialog(
                             null
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = br.ufop.campus.ui.designsystem.CampusRadius.InputShape
                     )
 
                     LazyColumn(
@@ -469,10 +469,10 @@ internal fun CourseCatalogSwitcherDialog(
                                 version.effectiveFromSemester
                             )
                             val validityLabel = buildString {
-                                append("Vigência: ${version.effectiveFromYear}/${version.effectiveFromSemester}")
+                                append("Vigência: ${version.effectiveFromYear}.${version.effectiveFromSemester}")
                                 val untilYear = version.effectiveUntilYear
                                 if (untilYear != null) {
-                                    append(" – $untilYear/${version.effectiveUntilSemester ?: 2}")
+                                    append(" – $untilYear.${version.effectiveUntilSemester ?: 2}")
                                 } else {
                                     append(" – atual")
                                 }

@@ -96,7 +96,7 @@ private fun dynamicCardPaletteFor(
     }
 
     if (isEnrolled && status != DynamicCourseStatus.COMPLETED) {
-        val container = if (isDark) Color(0xFF341C22) else Color(0xFFF6E3E7)
+        val container = MaterialTheme.colorScheme.surface
         val primary = MaterialTheme.colorScheme.primary
         val accent = accessibleTextColor(primary, isDark, container)
         return DynamicCardPalette(
@@ -104,22 +104,22 @@ private fun dynamicCardPaletteFor(
             border = primary,
             accent = accent,
             titleColor = titleColor,
-            badgeBg = primary.copy(alpha = if (isDark) 0.25f else 0.14f)
+            badgeBg = primary.copy(alpha = if (isDark) 0.18f else 0.10f)
         )
     }
 
     return when (status) {
         DynamicCourseStatus.COMPLETED -> {
-            val container = if (isDark) Color(0xFF1B2B20) else Color(0xFFE6F3E7)
+            val container = MaterialTheme.colorScheme.surface
             val baseAccent = if (isDark) DarkStatusAttendingGreen else StatusAttendingGreen
             val accent = accessibleTextColor(baseAccent, isDark, container)
-            val border = if (highContrast) accent else if (isDark) Color(0xFF2E4A34) else StatusAttendingGreen.copy(alpha = 0.52f)
+            val border = if (highContrast) accent else MaterialTheme.colorScheme.outlineVariant
             DynamicCardPalette(
                 container = container,
                 border = border,
                 accent = accent,
                 titleColor = titleColor,
-                badgeBg = accent.copy(alpha = if (isDark) 0.22f else 0.14f)
+                badgeBg = accent.copy(alpha = if (isDark) 0.18f else 0.10f)
             )
         }
         DynamicCourseStatus.AVAILABLE -> {
@@ -135,14 +135,14 @@ private fun dynamicCardPaletteFor(
             )
         }
         DynamicCourseStatus.LOCKED -> {
-            val container = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.78f)
-            val accent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-            val border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+            val container = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.78f else 0.85f)
+            val accent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
+            val border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f)
             DynamicCardPalette(
                 container = container,
                 border = border,
                 accent = accent,
-                titleColor = titleColor.copy(alpha = 0.78f),
+                titleColor = titleColor.copy(alpha = 0.74f),
                 badgeBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
             )
         }
@@ -183,31 +183,25 @@ private fun DynamicLegendChip(
     label: String,
     palette: DynamicCardPalette
 ) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = palette.container,
-        border = BorderStroke(1.dp, palette.border)
+    Row(
+        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.titleColor,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(palette.accent)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -423,7 +417,7 @@ internal fun DynamicCourseCard(
             null
         } else {
             BorderStroke(
-                width = if (isEnrolled || status == DynamicCourseStatus.COMPLETED || highContrast) 1.5.dp else 1.dp,
+                width = if (isEnrolled || highContrast) 1.5.dp else 1.dp,
                 color = animatedBorder
             )
         }
@@ -540,34 +534,27 @@ internal fun DynamicCourseCard(
 private fun DynamicMicroBadge(
     label: String,
     textColor: Color,
-    bgColor: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    @Suppress("UNUSED_PARAMETER") bgColor: Color,
+    @Suppress("UNUSED_PARAMETER") icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = bgColor
+    Row(
+        modifier = Modifier.padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = textColor,
-                    modifier = Modifier.size(10.dp)
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                fontWeight = FontWeight.Bold,
-                color = textColor,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(textColor)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

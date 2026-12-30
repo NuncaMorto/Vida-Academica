@@ -218,10 +218,8 @@ internal fun DynamicMatrixPickerDialog(
                         null
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = br.ufop.campus.ui.designsystem.CampusRadius.InputShape
                 )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
                 if (filtered.isEmpty()) {
                     Box(
@@ -308,20 +306,14 @@ internal fun DynamicMatrixPickerDialog(
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
                                             if (isStudentCourse) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                                ) {
-                                                    Text(
-                                                        text = "Seu curso",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                                    )
-                                                }
+                                                Text(
+                                                    text = "· Seu curso",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
                                             }
                                         }
                                         Text(

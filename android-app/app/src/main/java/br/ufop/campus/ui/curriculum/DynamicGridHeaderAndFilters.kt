@@ -150,7 +150,7 @@ internal fun DynamicGridLandscapeToolbar(
     } else {
         0f
     }
-    val semesterDisplay = activeSemester.replace('.', '/')
+    val semesterDisplay = activeSemester.replace('/', '.')
 
     Surface(
         modifier = Modifier
@@ -158,7 +158,7 @@ internal fun DynamicGridLandscapeToolbar(
             .displayCutoutPadding()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = surfaceColor,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(2.dp)
@@ -243,20 +243,14 @@ internal fun DynamicGridLandscapeToolbar(
                             softWrap = false
                         )
                         if (showSemesterPillInHeader) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = semesterDisplay,
-                                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
+                            Text(
+                                text = "· $semesterDisplay",
+                                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                         Icon(
                             imageVector = Icons.Outlined.KeyboardArrowDown,
@@ -392,17 +386,15 @@ internal fun DynamicGridRulesPill(
     modifier: Modifier = Modifier
 ) {
     val hasRequests = activeRequestsCount > 0
-    val (amberText, amberBg) = amberBadgeColors(isDark)
-    val bgColor = if (hasRequests) amberBg else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fgColor = if (hasRequests) amberText else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (hasRequests) amberText.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
+    val (amberText, _) = amberBadgeColors(isDark)
+    val fgColor = MaterialTheme.colorScheme.onSurface
     val label = if (hasRequests) "Requerimentos · $activeRequestsCount" else "Regras · ${weeklyHoursLimit}h"
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(999.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
+        shape = br.ufop.campus.ui.designsystem.CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .semantics {
@@ -411,20 +403,29 @@ internal fun DynamicGridRulesPill(
             }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = null,
-                tint = fgColor,
-                modifier = Modifier.size(13.dp)
-            )
+            if (hasRequests) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(amberText)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.tabularNums(),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = fgColor,
                 maxLines = 1,
                 softWrap = false
@@ -444,7 +445,7 @@ private fun CompactLegendDot(
     ) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(color)
         )

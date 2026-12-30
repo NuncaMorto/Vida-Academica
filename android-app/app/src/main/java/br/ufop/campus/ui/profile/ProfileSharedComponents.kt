@@ -205,7 +205,7 @@ internal fun readUriText(context: Context, uri: Uri): String {
         ?: throw IllegalStateException("Não foi possível ler o arquivo selecionado.")
 }
 internal fun formatScore(value: Double, decimals: Int): String {
-    return String.format(Locale.US, "%.${decimals}f", value)
+    return String.format(Locale.forLanguageTag("pt-BR"), "%.${decimals}f", value)
 }
 @Composable
 internal fun PendingCalendarUpdateBanner(
@@ -461,20 +461,11 @@ internal fun SettingsMenuRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(
-            modifier = Modifier.size(40.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = iconTint.copy(alpha = if (isDark) 0.18f else 0.12f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accessibleTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+        br.ufop.campus.ui.designsystem.CampusLeadingIcon(
+            icon = icon,
+            size = 20.dp,
+            tint = accessibleTint
+        )
 
         Column(
             modifier = Modifier.weight(1f),

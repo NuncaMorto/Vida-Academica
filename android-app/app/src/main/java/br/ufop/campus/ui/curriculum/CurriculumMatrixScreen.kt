@@ -218,7 +218,7 @@ fun CurriculumMatrixModal(
     val mutationVersion by repository.mutationVersion.collectAsState()
 
     val studentProfile = remember(mutationVersion) { repository.getStudentProfile() }
-    val activeSemester = studentProfile.activeSemester.ifBlank { "2026.2" }
+    val activeSemester = studentProfile.activeSemester.ifBlank { "2026.2" }.replace('/', '.')
     val creReport = remember(mutationVersion) { repository.getAcademicCreReport() }
     val currentDisciplines = remember(mutationVersion, activeSemester) {
         repository.listDisciplines(activeSemester, null)

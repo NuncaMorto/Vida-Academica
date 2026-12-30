@@ -121,6 +121,7 @@ import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSegmentedControl
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
@@ -479,7 +480,7 @@ fun SemesterPlannerScreen(
             ?: scenarios.firstOrNull()
             ?: PlannerScenario(
                 id = "plan-principal",
-                name = "Plano ${activeSemester.replace('.', '/')} · Principal",
+                name = "Plano ${activeSemester.replace('/', '.')} · Principal",
                 maxHours = effectiveMaxHours
             )
     }
@@ -763,7 +764,7 @@ fun SemesterPlannerScreen(
                         ) {
                             CircularProgressIndicator()
                             Text(
-                                text = "Carregando ofertas de ${activeSemester.replace('.', '/')}...",
+                                text = "Carregando ofertas de ${activeSemester.replace('/', '.')}...",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1049,7 +1050,7 @@ fun SemesterPlannerScreen(
                     val nextNum = scenarios.size + 1
                     val newScenario = PlannerScenario(
                         id = "plan-${System.currentTimeMillis()}",
-                        name = "Plano ${activeSemester.replace('.', '/')} · Opção $nextNum",
+                        name = "Plano ${activeSemester.replace('/', '.')} · Opção $nextNum",
                         maxHours = effectiveMaxHours
                     )
                     val nextList = scenarios + newScenario
@@ -1392,20 +1393,14 @@ private fun PlannerTopBar(
         }
 
         if (weeklyHoursIncreaseExtra > 0) {
-            Surface(
-                shape = CampusRadius.ChipShape,
-                color = Color(if (isDark) 0xFF3A2B14 else 0xFFFEF5E7)
-            ) {
-                Text(
-                    text = "+${weeklyHoursIncreaseExtra}h Aumento",
-                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                    fontWeight = FontWeight.Bold,
-                    color = Color(if (isDark) 0xFFF5C26B else 0xFF8A5608),
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
+            Text(
+                text = "+${weeklyHoursIncreaseExtra}h",
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                fontWeight = FontWeight.SemiBold,
+                color = Color(if (isDark) 0xFFF5C26B else 0xFF8A5608),
+                maxLines = 1,
+                softWrap = false
+            )
         }
 
         LegendCounterPill(
@@ -1494,8 +1489,9 @@ private fun PlannerTopBar(
             } else {
                 Surface(
                     onClick = onOpenRefresh,
-                    shape = CampusRadius.ChipShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder(),
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Row(
@@ -1506,14 +1502,14 @@ private fun PlannerTopBar(
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Atualizar ofertas",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -1598,34 +1594,28 @@ private fun PortraitSummaryHeader(
 
             if (!collapsed) {
                 val turmasCount = activeScenario.items.size
+                val conflictsLabel = if (conflictsCount == 1) "1 conflito" else "$conflictsCount conflitos"
+                val extraSuffix = if (weeklyHoursIncreaseExtra > 0) " (+${weeklyHoursIncreaseExtra}h)" else ""
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "$totalWeeklyHours/${effectiveMaxHours}h semanais ($pct%) · $turmasCount ${if (turmasCount == 1) "turma" else "turmas"}",
+                        text = "$totalWeeklyHours/${effectiveMaxHours}h$extraSuffix · $turmasCount ${if (turmasCount == 1) "turma" else "turmas"} · $conflictsLabel",
                         style = MaterialTheme.typography.labelMedium.tabularNums(),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    if (weeklyHoursIncreaseExtra > 0) {
-                        Surface(
-                            shape = CampusRadius.ChipShape,
-                            color = Color(if (isDark) 0xFF3A2B14 else 0xFFFEF5E7)
-                        ) {
-                            Text(
-                                text = "+${weeklyHoursIncreaseExtra}h Aumento",
-                                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                fontWeight = FontWeight.Bold,
-                                color = Color(if (isDark) 0xFFF5C26B else 0xFF8A5608),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = "$pct%",
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        fontWeight = FontWeight.Bold,
+                        color = barColor
+                    )
                 }
                 LinearProgressIndicator(
                     progress = { ratio },
@@ -1641,7 +1631,7 @@ private fun PortraitSummaryHeader(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LegendCounterPill(
@@ -1658,7 +1648,7 @@ private fun PortraitSummaryHeader(
                         accentColor = plannerEnrolledColor(isDark),
                         selected = highlightLegend == PlannerLegendHighlight.ENROLLED,
                         onClick = { onToggleLegend(PlannerLegendHighlight.ENROLLED) },
-                        modifier = Modifier.weight(1.30f)
+                        modifier = Modifier.weight(1.25f)
                     )
                     LegendCounterPill(
                         label = "Conflitos",
@@ -1671,36 +1661,26 @@ private fun PortraitSummaryHeader(
                 }
 
                 if (plannedCount > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    Surface(
+                    Button(
                         onClick = onApplyToStudies,
-                        shape = CampusRadius.ChipShape,
-                        color = plannerPlannedColor(isDark).copy(alpha = if (isDark) 0.20f else 0.12f),
+                        shape = CampusRadius.ControlShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = minTouch)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.PlaylistAddCheck,
-                                contentDescription = null,
-                                tint = plannerPlannedColor(isDark),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Aplicar inclusões nas minhas matérias ($plannedCount)",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.PlaylistAddCheck,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Aplicar inclusões nas minhas matérias ($plannedCount)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1720,9 +1700,9 @@ private fun ScenarioDropdownPill(
     Box(modifier = modifier) {
         Surface(
             onClick = { expanded = true },
-            shape = CampusRadius.ChipShape,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = CampusRadius.ControlShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            border = campusCardBorder(),
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
@@ -1787,247 +1767,51 @@ private fun LegendCounterPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalCampusThemeController.current.isDark
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = CampusRadius.ChipShape,
-        color = if (selected) {
-            accentColor.copy(alpha = if (isDark) 0.28f else 0.18f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        },
-        border = BorderStroke(
-            width = if (selected) 1.3.dp else 1.dp,
-            color = if (selected) accentColor else MaterialTheme.colorScheme.outlineVariant
-        ),
+    Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
+            .clip(CampusRadius.ControlShape)
+            .background(
+                if (selected) accentColor.copy(alpha = 0.12f) else Color.Transparent
+            )
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 this.selected = selected
                 contentDescription = "$label: $count"
             }
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CampusRadius.ChipShape)
-                    .background(accentColor)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-                text = "$count",
-                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(accentColor)
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = "$label $count",
+            style = MaterialTheme.typography.labelSmall.tabularNums(),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
-
-private val PLANNER_TAB_SPRING_SPEC = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
 
 @Composable
 private fun PortraitTabBar(
     selectedTab: PortraitPlannerTab,
     onSelectTab: (PortraitPlannerTab) -> Unit
 ) {
-    val tabs = PortraitPlannerTab.entries
-    val tabCount = tabs.size
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val a11y = LocalCampusAccessibility.current.settings
-    val reduceMotion = a11y.reduceMotion
-    val highContrast = a11y.highContrastMode
-    val minTouch = campusTouchTargetSize()
-
-    val trackBg = if (highContrast) {
-        MaterialTheme.colorScheme.surface
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    }
-    val pillBg = if (highContrast) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val selectedContentColor = if (highContrast) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
-
-    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-    var isDragging by remember { mutableStateOf(false) }
-    var dragIndexFloat by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
-    var hoveredIndex by remember { mutableIntStateOf(selectedIndex) }
-    val currentSelectedTab by rememberUpdatedState(selectedTab)
-    val currentOnSelectTab by rememberUpdatedState(onSelectTab)
-    val visualSelectedTab = if (isDragging) {
-        tabs[hoveredIndex.coerceIn(0, tabCount - 1)]
-    } else {
-        selectedTab
-    }
-
-    val animatedIndexState = animateFloatAsState(
-        targetValue = if (isDragging) dragIndexFloat else selectedIndex.toFloat(),
-        animationSpec = if (reduceMotion || isDragging) snap() else PLANNER_TAB_SPRING_SPEC,
-        label = "PlannerTabPillSlideIndex"
+    CampusSegmentedControl(
+        items = PortraitPlannerTab.entries,
+        selectedItem = selectedTab,
+        onSelect = onSelectTab,
+        label = { it.label }
     )
-    val pillScaleState = animateFloatAsState(
-        targetValue = if (isDragging && !reduceMotion) 1.03f else 1f,
-        animationSpec = if (reduceMotion) snap() else PLANNER_TAB_SPRING_SPEC,
-        label = "PlannerTabPillScale"
-    )
-
-    val pillHeight = minTouch.coerceAtLeast(44.dp)
-
-    Surface(
-        shape = CampusRadius.ChipShape,
-        color = trackBg,
-        border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
-            ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CampusSpacing.Xs)
-        ) {
-            val gapDp = CampusSpacing.Xs
-            val gapPx = with(density) { gapDp.toPx() }
-            val totalWidthPx = constraints.maxWidth.toFloat()
-            val slotWidthPx = ((totalWidthPx - gapPx * (tabCount - 1)) / tabCount).coerceAtLeast(0f)
-            val slotWidthDp = with(density) { slotWidthPx.toDp() }
-            val rtlSign = if (isRtl) -1f else 1f
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(pillHeight)
-                    .pointerInput(totalWidthPx, slotWidthPx, gapPx, tabCount, isRtl) {
-                        val stepPx = slotWidthPx + gapPx
-                        if (stepPx <= 0f || tabCount <= 0) return@pointerInput
-                        fun computeIndexFloat(x: Float): Float {
-                            val visualX = if (isRtl) totalWidthPx - x else x
-                            return ((visualX - slotWidthPx / 2f) / stepPx)
-                                .coerceIn(0f, (tabCount - 1).toFloat())
-                        }
-                        detectHorizontalDragGestures(
-                            onDragStart = { startOffset ->
-                                val idxFloat = computeIndexFloat(startOffset.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, tabCount - 1)
-                                dragIndexFloat = idxFloat
-                                hoveredIndex = idx
-                                isDragging = true
-                                if (tabs[idx] != currentSelectedTab) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val idxFloat = computeIndexFloat(change.position.x)
-                                val idx = idxFloat.roundToInt().coerceIn(0, tabCount - 1)
-                                dragIndexFloat = idxFloat
-                                if (idx != hoveredIndex) {
-                                    hoveredIndex = idx
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            },
-                            onDragEnd = {
-                                val targetTab = tabs[hoveredIndex.coerceIn(0, tabCount - 1)]
-                                isDragging = false
-                                currentOnSelectTab(targetTab)
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                            }
-                        )
-                    }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(slotWidthDp)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            val currentIndex = if (isDragging) dragIndexFloat else animatedIndexState.value
-                            translationX = rtlSign * currentIndex * (slotWidthPx + gapPx)
-                            val s = pillScaleState.value
-                            scaleX = s
-                            scaleY = s
-                        }
-                        .clip(CampusRadius.ChipShape)
-                        .background(pillBg)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(gapDp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    tabs.forEach { tab ->
-                        val isVisuallySelected = visualSelectedTab == tab
-                        val isSemanticallySelected = selectedTab == tab
-                        val itemColor by animateColorAsState(
-                            targetValue = if (isVisuallySelected) {
-                                selectedContentColor
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = if (reduceMotion) snap() else spring(),
-                            label = "PlannerTabContent_${tab.name}"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .heightIn(min = pillHeight)
-                                .clip(CampusRadius.ChipShape)
-                                .semantics {
-                                    selected = isSemanticallySelected
-                                    contentDescription = "Aba ${tab.label}"
-                                }
-                                .clickable(
-                                    role = Role.Tab,
-                                    onClick = { onSelectTab(tab) }
-                                )
-                                .padding(horizontal = CampusSpacing.Sm),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = itemColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun hoursProgressColor(totalHours: Int, maxHours: Int, isDark: Boolean): Color {

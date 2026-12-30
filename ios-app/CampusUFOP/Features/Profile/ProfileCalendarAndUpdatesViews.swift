@@ -15,6 +15,7 @@ internal struct ProfileCalendarSectionView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isFiltersSheetPresented: Bool = false
+    @State private var expandedEventIds: Set<String> = []
 
     internal static func countActiveFilters(
         selectedSemester: String,
@@ -27,48 +28,90 @@ internal struct ProfileCalendarSectionView: View {
         return count
     }
 
+    private func officialReferenceLabel(for semester: String) -> String {
+        switch semester {
+        case "2026.2":
+            return "Resolução CUNI 2945 (ref. pública)"
+        case "2027.1", "2027.2":
+            return "Calendário Presencial 2027 (ref. UFOP)"
+        default:
+            return "Calendário Acadêmico (ref. UFOP)"
+        }
+    }
+
     var body: some View {
         let semesters = ["2026.2", "2027.1", "2027.2"]
-        let semEvents = calendarEvents.filter { $0.semester == selectedSemester }
+        let normalizedSelected = selectedSemester.replacingOccurrences(of: "/", with: ".")
+        let semEvents = calendarEvents.filter { $0.semester.replacingOccurrences(of: "/", with: ".") == normalizedSelected }
         let categories = ["Todos"] + Array(Set(semEvents.map(\.category))).sorted()
         let filtered = semEvents.filter {
             selectedCategory == "Todos" || $0.category == selectedCategory
         }
         let activeFilterCount = Self.countActiveFilters(
-            selectedSemester: selectedSemester,
+            selectedSemester: normalizedSelected,
             defaultSemester: defaultSemester,
             selectedCategory: selectedCategory
         )
         let filterLabel = activeFilterCount > 0 ? "Filtros (\(activeFilterCount))" : "Filtros"
+        let accessibleAccent = CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor)
 
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Semestre \(selectedSemester) · \(filtered.count)/\(semEvents.count) evento(s)")
-                        .font(CampusTheme.font(size: 15, weight: .bold))
+                    Text("Semestre \(normalizedSelected) · \(filtered.count)/\(semEvents.count) marcos")
+                        .font(CampusTheme.tabularFont(size: 15, weight: .bold))
                         .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                         .accessibilityAddTraits(.isHeader)
 
                     if selectedCategory != "Todos" {
-                        Text(selectedCategory)
+                        Text("\(selectedCategory) · \(officialReferenceLabel(for: normalizedSelected))")
                             .font(CampusTheme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme, accent: accentColor))
+                            .foregroundStyle(accessibleAccent)
                     } else {
-                        Text("Marcos oficiais do calendário UFOP")
-                            .font(CampusTheme.font(size: 12, weight: .medium))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                        Text(officialReferenceLabel(for: normalizedSelected))
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(accessibleAccent)
                     }
                 }
 
                 Spacer(minLength: 8)
 
-                CampusFilterChip(
-                    title: filterLabel,
-                    isSelected: activeFilterCount > 0,
-                    systemImage: "line.3.horizontal.decrease.circle"
-                ) {
+                Button {
                     isFiltersSheetPresented = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                        Text(filterLabel)
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                    }
+                    .foregroundStyle(
+                        activeFilterCount > 0
+                            ? accessibleAccent
+                            : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast)
+                    )
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(
+                                activeFilterCount > 0
+                                    ? accentColor.surface2(for: colorScheme)
+                                    : CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: accentColor)
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .strokeBorder(
+                                activeFilterCount > 0
+                                    ? primaryAccent.opacity(0.28)
+                                    : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: accentColor),
+                                lineWidth: highContrast ? 1.5 : 1
+                            )
+                    )
                 }
+                .buttonStyle(.plain)
+                .minimumTouchTarget(minTouch)
                 .accessibilityLabel(
                     activeFilterCount > 0
                         ? "Abrir filtros do calendário (\(activeFilterCount) ativos)"
@@ -76,32 +119,66 @@ internal struct ProfileCalendarSectionView: View {
                 )
             }
 
-            VStack(spacing: 10) {
-                ForEach(filtered) { ev in
-                    HStack(spacing: 12) {
-                        VStack(spacing: 1) {
-                            Text(ev.dayNumber)
-                                .font(CampusTheme.tabularFont(size: 15, weight: .bold))
-                                .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
-                            Text(ev.monthShort)
-                                .font(CampusTheme.font(size: 9, weight: .bold))
-                                .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
-                        }
-                        .frame(width: 44, height: 42)
-                        .background(RoundedRectangle(cornerRadius: 11).fill(accentColor.softTint(for: colorScheme)))
+            if filtered.isEmpty {
+                CampusSurfaceCard {
+                    Text("Nenhum marco encontrado para o filtro selecionado.")
+                        .font(CampusTheme.font(size: 13))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                }
+            } else {
+                CampusGroupedList(spacing: 10) {
+                    ForEach(filtered) { ev in
+                        let isExpanded = expandedEventIds.contains(ev.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                if isExpanded {
+                                    expandedEventIds.remove(ev.id)
+                                } else {
+                                    expandedEventIds.insert(ev.id)
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(spacing: 1) {
+                                        Text(ev.dayNumber)
+                                            .font(CampusTheme.tabularFont(size: 16, weight: .bold))
+                                            .foregroundStyle(accessibleAccent)
+                                        Text(ev.monthShort.uppercased())
+                                            .font(CampusTheme.font(size: 10, weight: .semibold))
+                                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                    }
+                                    .frame(width: 44)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(ev.title)
-                                .font(CampusTheme.font(size: 14, weight: .semibold))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            Text(ev.category)
-                                .font(CampusTheme.font(size: 11, weight: .bold))
-                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(ev.title)
+                                            .font(CampusTheme.font(size: 14, weight: .semibold))
+                                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                                            .multilineTextAlignment(.leading)
+                                        Text("\(ev.category) · \(ev.dayNumber) \(ev.monthShort)")
+                                            .font(CampusTheme.font(size: 12, weight: .regular))
+                                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                    }
+                                    Spacer(minLength: 4)
+                                    CampusAccordionChevronCapsule(isExpanded: isExpanded)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+                            .minimumTouchTarget(minTouch)
+
+                            if isExpanded {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Data: \(ev.dayNumber) \(ev.monthShort)")
+                                        .font(CampusTheme.font(size: 12, weight: .semibold))
+                                        .foregroundStyle(accessibleAccent)
+                                    Text("Categoria: \(ev.category) · Semestre \(ev.semester.replacingOccurrences(of: "/", with: "."))")
+                                        .font(CampusTheme.font(size: 12))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                }
+                                .padding(.leading, 56)
+                                .padding(.bottom, 4)
+                            }
                         }
-                        Spacer(minLength: 0)
                     }
-                    .padding(12)
-                    .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
                 }
             }
         }
@@ -176,7 +253,7 @@ internal struct ProfileCalendarSectionView: View {
                         .foregroundStyle(onPrimaryAccent)
                         .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
                         .background(
-                            RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                                 .fill(primaryAccent)
                         )
                 }

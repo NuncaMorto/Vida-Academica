@@ -175,7 +175,14 @@ public struct SemesterPlannerGridView: View {
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .padding(.horizontal, CampusSpacing.md)
                 .frame(maxWidth: .infinity, minHeight: toolbarControlHeight, maxHeight: toolbarControlHeight)
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+                )
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)
@@ -255,7 +262,14 @@ public struct SemesterPlannerGridView: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, minHeight: toolbarControlHeight, maxHeight: toolbarControlHeight)
-        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: hasCombos, highContrast: hc)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+        )
     }
 
     // MARK: - Cabeçalho dos Dias

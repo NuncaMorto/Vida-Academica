@@ -90,7 +90,7 @@ internal struct ProfileStudentIdentityCard: View {
             }
         }
         .padding(16)
-        .liquidGlassCard(cornerRadius: 24, tint: primaryAccent, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
     }
 }
 
@@ -405,7 +405,7 @@ internal struct ProfileEditSheetView: View {
                         .padding(.top, 8)
                     }
                     .padding(18)
-                    .liquidGlassCard(cornerRadius: 24, tint: accent, highContrast: hc)
+                    .liquidGlassCard(cornerRadius: CampusRadius.card, tint: accent, highContrast: hc)
                     .padding(20)
                 }
             }

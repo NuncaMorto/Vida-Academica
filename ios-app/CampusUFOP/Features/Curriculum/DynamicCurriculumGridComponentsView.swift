@@ -185,39 +185,31 @@ internal struct DynamicGridHeaderCard: View {
                         Button {
                             onOpenRulesSheet()
                         } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: requestsCount > 0 ? "doc.text.fill" : "slider.horizontal.3")
-                                    .font(CampusTheme.iconFont(size: 10.5, weight: .bold))
-                                    .accessibilityHidden(true)
+                            HStack(spacing: 6) {
+                                if requestsCount > 0 {
+                                    Circle()
+                                        .fill(CampusTheme.accessibleTextColor(CampusSemanticColors.warning(for: colorScheme), scheme: colorScheme))
+                                        .frame(width: 6, height: 6)
+                                } else {
+                                    Image(systemName: "slider.horizontal.3")
+                                        .font(CampusTheme.iconFont(size: 11, weight: .regular))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                        .accessibilityHidden(true)
+                                }
                                 Text(rulesPillLabel)
-                                    .font(CampusTheme.tabularFont(size: 11, weight: .bold))
+                                    .font(CampusTheme.tabularFont(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
                                     .lineLimit(1)
                             }
-                            .foregroundStyle(
-                                requestsCount > 0
-                                    ? CampusTheme.accessibleTextColor(CampusSemanticColors.warning(for: colorScheme), scheme: colorScheme)
-                                    : CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme)
-                            )
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 6)
                             .background(
-                                Capsule(style: .continuous)
-                                    .fill(
-                                        (requestsCount > 0
-                                            ? CampusSemanticColors.warning(for: colorScheme)
-                                            : primaryAccent)
-                                        .opacity(colorScheme == .dark ? 0.20 : 0.12)
-                                    )
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast))
                             )
                             .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(
-                                        (requestsCount > 0
-                                            ? CampusSemanticColors.warning(for: colorScheme)
-                                            : primaryAccent)
-                                        .opacity(0.45),
-                                        lineWidth: 1
-                                    )
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast), lineWidth: highContrast ? 1.5 : 1)
                             )
                         }
                         .buttonStyle(.plain)
@@ -283,25 +275,25 @@ internal struct DynamicGridHeaderCard: View {
                 }
 
                 HStack(spacing: CampusSpacing.md) {
-                    legendDot(label: "Concluída", color: palette.completed, icon: "checkmark.circle.fill")
-                    legendDot(label: "Disponível", color: palette.available, icon: "circle")
-                    legendDot(label: "Bloqueada", color: palette.locked, icon: "lock.fill")
+                    legendDot(label: "Concluída", color: palette.completed)
+                    legendDot(label: "Disponível", color: CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    legendDot(label: "Bloqueada", color: palette.locked)
                     Spacer(minLength: 0)
                 }
             }
         }
         .padding(isCollapsed ? CampusSpacing.md : CampusSpacing.lg)
-        .liquidGlassCard(cornerRadius: isCollapsed ? CampusRadius.control : CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: isCollapsed ? 16 : CampusRadius.card, tint: primaryAccent, highContrast: highContrast)
     }
 
-    private func legendDot(label: String, color: Color, icon: String) -> some View {
+    private func legendDot(label: String, color: Color) -> some View {
         let accessible = CampusTheme.accessibleTextColor(color, scheme: colorScheme)
-        return HStack(spacing: CampusSpacing.xs) {
-            Image(systemName: icon)
-                .font(CampusTheme.iconFont(size: 10.5, weight: .bold))
-                .foregroundStyle(accessible)
+        return HStack(spacing: 5) {
+            Circle()
+                .fill(accessible)
+                .frame(width: 6, height: 6)
             Text(label)
-                .font(CampusTheme.font(size: 11, weight: .semibold))
+                .font(CampusTheme.font(size: 11, weight: .medium))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
         }
     }
@@ -529,14 +521,10 @@ internal struct DynamicGridCourseCard: View {
                 return CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast).opacity(colorScheme == .dark ? 0.55 : 0.72)
             }
             switch status {
-            case .completed:
-                return stateColor.opacity(colorScheme == .dark ? 0.22 : 0.13)
-            case .available:
-                return unlockedByWaiver
-                    ? warningColor.opacity(colorScheme == .dark ? 0.14 : 0.08)
-                    : CampusTheme.cardBackground(for: colorScheme).opacity(colorScheme == .dark ? 0.85 : 0.92)
             case .locked:
-                return stateColor.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                return CampusTheme.cardBackground(for: colorScheme).opacity(colorScheme == .dark ? 0.76 : 0.86)
+            case .completed, .available:
+                return CampusTheme.cardBackground(for: colorScheme)
             }
         }()
 
@@ -547,14 +535,7 @@ internal struct DynamicGridCourseCard: View {
             if isWaived {
                 return CampusSemanticColors.neutral(for: colorScheme).opacity(0.65)
             }
-            switch status {
-            case .completed:
-                return stateColor.opacity(colorScheme == .dark ? 0.78 : 0.65)
-            case .available:
-                return stateColor.opacity(colorScheme == .dark ? 0.54 : 0.42)
-            case .locked:
-                return stateColor.opacity(colorScheme == .dark ? 0.44 : 0.34)
-            }
+            return CampusTheme.cardBorder(for: colorScheme, highContrast: false)
         }()
 
         let waiverBadgeText: String? = {
@@ -646,22 +627,22 @@ internal struct DynamicGridCourseCard: View {
             .padding(9)
             .frame(width: cardWidth, height: cardHeight, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(cardSurface)
             )
             .overlay(
                 Group {
                     if isWaived {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(
                                 borderStroke,
-                                style: StrokeStyle(lineWidth: highContrast ? 2 : 1.4, dash: [5, 3])
+                                style: StrokeStyle(lineWidth: highContrast ? 2 : 1.2, dash: [5, 3])
                             )
                     } else {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(
                                 borderStroke,
-                                lineWidth: highContrast ? 2 : (status == .completed ? 1.5 : 1)
+                                lineWidth: highContrast ? 2 : 1
                             )
                     }
                 }
@@ -701,12 +682,15 @@ internal struct DynamicGridCourseCard: View {
     }
 
     private func microBadge(text: String, fg: Color, bg: Color) -> some View {
-        Text(text)
-            .font(CampusTheme.font(size: 8.8, weight: .bold))
-            .foregroundStyle(fg)
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Capsule(style: .continuous).fill(bg))
+        HStack(spacing: 4) {
+            Circle()
+                .fill(fg)
+                .frame(width: 5.5, height: 5.5)
+            Text(text)
+                .font(CampusTheme.font(size: 9.5, weight: .semibold))
+                .foregroundStyle(fg)
+                .lineLimit(1)
+        }
+        .padding(.trailing, 3)
     }
 }

@@ -2,6 +2,7 @@ package br.ufop.campus.ui.curriculum
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -119,7 +121,7 @@ private fun AdaptiveRulesContainer(
                     .widthIn(max = 580.dp)
                     .heightIn(max = 360.dp)
                     .fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = CampusRadius.SheetShape,
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 4.dp,
                 border = campusCardBorder()
@@ -135,7 +137,7 @@ private fun AdaptiveRulesContainer(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = CampusRadius.SheetTopShape
         ) {
             Box(
                 modifier = Modifier
@@ -355,12 +357,14 @@ internal fun DynamicCourseExceptionsSheet(
                             selected = seatRequest == DynamicSeatRequestType.SEAT_OPENING,
                             onClick = { seatRequest = DynamicSeatRequestType.SEAT_OPENING },
                             label = { Text("Vaga") },
+                            shape = CampusRadius.ControlShape,
                             modifier = Modifier.minimumInteractiveComponentSize()
                         )
                         FilterChip(
                             selected = seatRequest == DynamicSeatRequestType.CLASS_OPENING,
                             onClick = { seatRequest = DynamicSeatRequestType.CLASS_OPENING },
                             label = { Text("Turma") },
+                            shape = CampusRadius.ControlShape,
                             modifier = Modifier.minimumInteractiveComponentSize()
                         )
                     }
@@ -383,6 +387,7 @@ internal fun DynamicCourseExceptionsSheet(
                                     selected = requestStatus == st,
                                     onClick = { requestStatus = st },
                                     label = { Text(st.label) },
+                                    shape = CampusRadius.ControlShape,
                                     modifier = Modifier.minimumInteractiveComponentSize()
                                 )
                             }
@@ -390,8 +395,6 @@ internal fun DynamicCourseExceptionsSheet(
                     }
                 }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             // Adaptação de caráter na grade
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -410,6 +413,7 @@ internal fun DynamicCourseExceptionsSheet(
                             selected = roleOverride == option,
                             onClick = { roleOverride = option },
                             label = { Text(option.label) },
+                            shape = CampusRadius.ControlShape,
                             modifier = Modifier.minimumInteractiveComponentSize()
                         )
                     }
@@ -764,6 +768,7 @@ internal fun DynamicSemesterRulesSheet(
                                     onSaveRuleSettings(next)
                                 },
                                 label = { Text(label, style = MaterialTheme.typography.labelSmall.tabularNums()) },
+                                shape = CampusRadius.ControlShape,
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             )
                         }
@@ -835,6 +840,7 @@ internal fun DynamicSemesterRulesSheet(
                                     onSaveRuleSettings(next)
                                 },
                                 label = { Text("$window períodos", style = MaterialTheme.typography.labelSmall.tabularNums()) },
+                                shape = CampusRadius.ControlShape,
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             )
                         }
@@ -876,64 +882,112 @@ internal fun DynamicSemesterRulesSheet(
                 } else {
                     if (colegiadoItems.isNotEmpty() || hasIncreaseRequest) {
                         ChecklistGroupLabel("Colegiado do Curso")
-                        if (hasIncreaseRequest) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = amberBg,
-                                border = BorderStroke(1.dp, amberText.copy(alpha = 0.25f)),
-                                modifier = Modifier.fillMaxWidth()
+                        Surface(
+                            shape = CampusRadius.CardShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = campusCardBorder(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = "Aumento de carga horária semanal: ${defaultWeeklyLimit}h → ${effectiveLimit}h (+${effectiveLimit - defaultWeeklyLimit}h)",
-                                    style = MaterialTheme.typography.bodySmall.tabularNums(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = amberText,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                                )
+                                if (hasIncreaseRequest) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(amberText)
+                                        )
+                                        Text(
+                                            text = "Aumento de carga horária: ${defaultWeeklyLimit}h → ${effectiveLimit}h (+${effectiveLimit - defaultWeeklyLimit}h)",
+                                            style = MaterialTheme.typography.bodySmall.tabularNums(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                colegiadoItems.forEach { (course, ov) ->
+                                    val tags = buildList {
+                                        if (ov.prerequisiteWaived) add("Quebra pré-req/CH")
+                                        if (ov.consecutivePeriodWaived) add("Quebra PC")
+                                    }.joinToString(" · ")
+                                    ChecklistCourseRow(
+                                        course = course,
+                                        detail = tags,
+                                        statusLabel = ov.requestStatus.label,
+                                        accentColor = amberText,
+                                        onClick = { onOpenCourse(course) }
+                                    )
+                                }
                             }
-                        }
-                        colegiadoItems.forEach { (course, ov) ->
-                            val tags = buildList {
-                                if (ov.prerequisiteWaived) add("Quebra pré-req/CH")
-                                if (ov.consecutivePeriodWaived) add("Quebra PC")
-                            }.joinToString(" · ")
-                            ChecklistCourseRow(
-                                course = course,
-                                detail = "$tags · ${ov.requestStatus.label}",
-                                accentColor = amberText,
-                                bgColor = amberBg,
-                                onClick = { onOpenCourse(course) }
-                            )
                         }
                     }
 
                     if (departamentoItems.isNotEmpty()) {
                         ChecklistGroupLabel("Departamentos")
-                        departamentoItems.forEach { (course, ov) ->
-                            ChecklistCourseRow(
-                                course = course,
-                                detail = "${ov.seatOrClassRequest.label} · ${ov.requestStatus.label}",
-                                accentColor = slateText,
-                                bgColor = slateBg,
-                                onClick = { onOpenCourse(course) }
-                            )
+                        Surface(
+                            shape = CampusRadius.CardShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = campusCardBorder(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                departamentoItems.forEach { (course, ov) ->
+                                    ChecklistCourseRow(
+                                        course = course,
+                                        detail = ov.seatOrClassRequest.label,
+                                        statusLabel = ov.requestStatus.label,
+                                        accentColor = slateText,
+                                        onClick = { onOpenCourse(course) }
+                                    )
+                                }
+                            }
                         }
                     }
 
                     if (adaptationItems.isNotEmpty()) {
                         ChecklistGroupLabel("Adaptações de matriz")
-                        adaptationItems.forEach { (course, ov) ->
-                            ChecklistCourseRow(
-                                course = course,
-                                detail = if (ov.roleOverride == DynamicCourseRoleOverride.WAIVED) {
-                                    "Dispensada" + if (ov.countsAsPrereqWhenWaived) " · conta como pré-req" else ""
-                                } else {
-                                    "Reclassificada como ${ov.roleOverride.label}"
-                                },
-                                accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                bgColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                onClick = { onOpenCourse(course) }
-                            )
+                        Surface(
+                            shape = CampusRadius.CardShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = campusCardBorder(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                adaptationItems.forEach { (course, ov) ->
+                                    ChecklistCourseRow(
+                                        course = course,
+                                        detail = if (ov.roleOverride == DynamicCourseRoleOverride.WAIVED) {
+                                            "Dispensada" + if (ov.countsAsPrereqWhenWaived) " · conta como pré-req" else ""
+                                        } else {
+                                            "Reclassificada como ${ov.roleOverride.label}"
+                                        },
+                                        statusLabel = "Editar",
+                                        accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        onClick = { onOpenCourse(course) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -997,57 +1051,61 @@ private fun ChecklistGroupLabel(title: String) {
 private fun ChecklistCourseRow(
     course: DynamicCourseNode,
     detail: String,
+    statusLabel: String,
     accentColor: Color,
-    bgColor: Color,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
+            .clip(CampusRadius.ControlShape)
             .clickable(
                 onClickLabel = "Abrir requerimentos de ${course.code}",
                 onClick = onClick
             )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = "${course.code}, ${course.name}. $detail. Toque para editar."
+                contentDescription = "${course.code}, ${course.name}. $detail · $statusLabel. Toque para editar."
             }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${course.code} · ${course.name}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Editar",
-                style = MaterialTheme.typography.labelSmall,
+                text = "${course.code} · ${course.name}",
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = accentColor,
-                modifier = Modifier.padding(start = 8.dp)
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

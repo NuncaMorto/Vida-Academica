@@ -1,13 +1,15 @@
 package br.ufop.campus.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,11 +67,11 @@ internal fun TranscriptCourseRow(
     val isDark = LocalCampusThemeController.current.isDark
     val surfaceColor = MaterialTheme.colorScheme.surface
     val minTouchTarget = campusMinTouchTarget()
-    val (statusBg, statusFg) = when (entry.status.uppercase()) {
-        "AP", "AE", "DE", "DJ" -> StatusAttendingGreen.copy(alpha = 0.14f) to accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
-        "CS" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        "RN", "RF", "NF" -> StatusAbsentRed.copy(alpha = 0.14f) to accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
-        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    val statusFg = when (entry.status.uppercase()) {
+        "AP", "AE", "DE", "DJ" -> accessibleTextColor(StatusAttendingGreen, isDark, surfaceColor)
+        "CS" -> accessibleTextColor(MaterialTheme.colorScheme.primary, isDark, surfaceColor)
+        "RN", "RF", "NF" -> accessibleTextColor(StatusAbsentRed, isDark, surfaceColor)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
@@ -77,8 +80,7 @@ internal fun TranscriptCourseRow(
             .fillMaxWidth()
             .heightIn(min = minTouchTarget),
         shape = CampusRadius.ControlShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = campusCardBorder()
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.35f)
     ) {
         Row(
             modifier = Modifier
@@ -89,45 +91,34 @@ internal fun TranscriptCourseRow(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Xs)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (entry.code.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = entry.code,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(statusFg)
+                    )
+                    val metaPrefix = buildString {
+                        if (entry.code.isNotBlank()) {
+                            append(entry.code)
+                            append(" · ")
                         }
+                        append(entry.status)
+                        append(" · ")
+                        append("${entry.workloadHours}h")
                     }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = statusBg
-                    ) {
-                        Text(
-                            text = entry.status,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = statusFg,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-
                     Text(
-                        text = "${entry.workloadHours}h",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = metaPrefix,
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = statusFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -153,36 +144,30 @@ internal fun TranscriptCourseRow(
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = campusCardBorder()
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = CampusSpacing.Md, vertical = CampusSpacing.Sm),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Nota",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = formatTranscriptCourseGrade(entry.grade, isCreHidden),
-                        style = MaterialTheme.typography.titleMedium.tabularNums(),
-                        fontWeight = FontWeight.Bold,
-                        color = if (!isCreHidden && entry.grade != null) {
-                            accessibleTextColor(
-                                if (entry.grade >= 6.0) StatusAttendingGreen else StatusAbsentRed,
-                                isDark,
-                                surfaceColor
-                            )
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
+                Text(
+                    text = "Nota",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = formatTranscriptCourseGrade(entry.grade, isCreHidden),
+                    style = MaterialTheme.typography.titleMedium.tabularNums(),
+                    fontWeight = FontWeight.Bold,
+                    color = if (!isCreHidden && entry.grade != null) {
+                        accessibleTextColor(
+                            if (entry.grade >= 6.0) StatusAttendingGreen else StatusAbsentRed,
+                            isDark,
+                            surfaceColor
+                        )
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
         }
     }
@@ -206,7 +191,7 @@ internal fun TranscriptGradeSimulatorDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "SIMULADOR DE NOTA & FALTAS · ${entry.semester}",
+                    text = "SIMULADOR DE NOTA & FALTAS · ${entry.semester.replace('/', '.')}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -235,8 +220,8 @@ internal fun TranscriptGradeSimulatorDialog(
                         validationError = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nota (0.0 a 10.0)") },
-                    placeholder = { Text("Ex.: 7.5 (ou vazio para sem nota)") },
+                    label = { Text("Nota (0,0 a 10,0)") },
+                    placeholder = { Text("Ex.: 7,5 (ou vazio para sem nota)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     trailingIcon = {
@@ -262,9 +247,9 @@ internal fun TranscriptGradeSimulatorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("6.0", "7.5", "8.5", "10.0").forEach { preset ->
+                    listOf("6,0", "7,5", "8,5", "10,0").forEach { preset ->
                         FilterChip(
-                            selected = gradeText.replace(",", ".") == preset,
+                            selected = gradeText.replace(".", ",") == preset,
                             onClick = {
                                 gradeText = preset
                                 validationError = null
@@ -354,14 +339,14 @@ internal fun TranscriptGradeSimulatorDialog(
                     } else {
                         val parsed = trimmed.replace(",", ".").toDoubleOrNull()
                         if (parsed == null || !parsed.isFinite() || parsed < 0.0 || parsed > 10.0) {
-                            validationError = "Informe uma nota válida entre 0.0 e 10.0."
+                            validationError = "Informe uma nota válida entre 0,0 e 10,0."
                         } else {
                             onSave(parsed, absences)
                         }
                     }
                 },
                 modifier = Modifier.heightIn(min = minTouchTarget),
-                shape = RoundedCornerShape(22.dp)
+                shape = CampusRadius.ControlShape
             ) {
                 Text("Aplicar")
             }

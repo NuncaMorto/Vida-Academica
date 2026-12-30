@@ -74,12 +74,12 @@ import br.ufop.campus.ui.designsystem.CampusBannerHost
 import br.ufop.campus.ui.designsystem.CampusBannerItem
 import br.ufop.campus.ui.designsystem.CampusBannerPriority
 import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusPredictiveSubViewHost
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
-import br.ufop.campus.ui.designsystem.CampusSquircleIconTile
 import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.profile.AcademicCalendarSubView
@@ -104,6 +104,7 @@ import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.semanticAbsenceRiskLevel
 import br.ufop.campus.ui.theme.tabularNums
@@ -289,7 +290,7 @@ fun CourseHubScreen(
     ) {
         dynamicGridSummary.totalGridHours.takeIf { it > 0 } ?: resolvedTotalCourseHours
     }
-    val displaySemester = remember(activeSemester) { activeSemester.replace('.', '/') }
+    val displaySemester = remember(activeSemester) { activeSemester.replace('/', '.') }
     val courseHeaderSubtitle = remember(studentProfile.courseName, displaySemester) {
         val cleanCourse = studentProfile.courseName.trim()
         if (cleanCourse.isNotBlank()) {
@@ -529,12 +530,17 @@ fun CourseHubScreen(
 
                     Column(
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        val approvedLabel = if (creReport.totalApproved == 1) {
+                            "1 aprovada"
+                        } else {
+                            "${creReport.totalApproved} aprovadas"
+                        }
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .clip(CampusRadius.ChipShape)
+                                .clip(CampusRadius.ControlShape)
                                 .clickable(
                                     role = Role.Button,
                                     onClickLabel = "Abrir Grade Dinâmica",
@@ -542,29 +548,19 @@ fun CourseHubScreen(
                                 ),
                             contentAlignment = Alignment.CenterEnd
                         ) {
-                            Surface(
-                                shape = CampusRadius.ChipShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = "$integralPercent% integralizado",
-                                    style = MaterialTheme.typography.labelMedium.tabularNums(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                            Text(
+                                text = if (isCreHidden) {
+                                    "$integralPercent% integralizado · CRE oculto"
+                                } else {
+                                    "$integralPercent% integralizado · $approvedLabel"
+                                },
+                                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                                fontWeight = FontWeight.SemiBold,
+                                color = campusAccentTextColor(),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        val approvedLabel = if (creReport.totalApproved == 1) {
-                            "1 aprovada"
-                        } else {
-                            "${creReport.totalApproved} aprovadas"
-                        }
-                        Text(
-                            text = if (isCreHidden) "CRE oculto" else approvedLabel,
-                            style = MaterialTheme.typography.labelSmall.tabularNums(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
 
@@ -973,18 +969,12 @@ fun CourseHubScreen(
                         backLabel = "Voltar para Curso",
                         trailingContent = if (layerSubView == CourseSubView.CRE_METRICS) {
                             {
-                                Surface(
-                                    shape = CampusRadius.ChipShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = displaySemester,
-                                        style = MaterialTheme.typography.labelMedium.tabularNums(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                    )
-                                }
+                                Text(
+                                    text = displaySemester,
+                                    style = MaterialTheme.typography.labelLarge.tabularNums(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         } else {
                             null
@@ -1092,16 +1082,16 @@ private fun DocumentAcceptedRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = campusTouchTargetSize())
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CampusSquircleIconTile(
+        CampusLeadingIcon(
             icon = Icons.Outlined.Description,
-            size = 40.dp,
-            iconSize = 20.dp,
-            selected = selected
+            size = 20.dp,
+            tint = if (selected) campusAccentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -1109,7 +1099,7 @@ private fun DocumentAcceptedRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = title,
@@ -1120,28 +1110,18 @@ private fun DocumentAcceptedRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Surface(
-                    shape = CampusRadius.ChipShape,
+                Text(
+                    text = "· $badge",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (accentBadge) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        campusAccentTextColor()
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (accentBadge) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
             Text(
                 text = subtitle,
@@ -1155,7 +1135,7 @@ private fun DocumentAcceptedRow(
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = "Selecionado",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = campusAccentTextColor(),
                 modifier = Modifier.size(18.dp)
             )
         }

@@ -168,13 +168,15 @@ public struct SemesterPlannerCatalogPaneView: View {
             if results.isEmpty {
                 emptyCatalogState
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: CampusSpacing.sm) {
-                        ForEach(results) { course in
-                            courseCatalogCard(for: course)
+                CampusSurfaceCard(cornerRadius: CampusRadius.card, padding: 10) {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 8) {
+                            ForEach(results) { course in
+                                courseCatalogCard(for: course)
+                            }
                         }
+                        .padding(.bottom, CampusSpacing.sm)
                     }
-                    .padding(.bottom, CampusSpacing.lg)
                 }
             }
         }
@@ -230,12 +232,19 @@ public struct SemesterPlannerCatalogPaneView: View {
         }
         .padding(.horizontal, CampusSpacing.md)
         .frame(minHeight: max(44, appearance.accessibility.compactControlHeight))
-        .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: false, highContrast: hc)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+        )
     }
 
     private var activeScopeLabel: String {
         if catalogFilter == .available && showOnlyMatrixPending && !curriculumMap.isEmpty {
-            return "Pendentes da matriz"
+            return "Minha matriz"
         }
         if catalogFilter == .all {
             return "Todas as disciplinas"
@@ -313,8 +322,15 @@ public struct SemesterPlannerCatalogPaneView: View {
                 }
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .padding(.horizontal, CampusSpacing.md)
-                .frame(maxWidth: .infinity, minHeight: max(36, appearance.accessibility.compactControlHeight))
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+                .frame(maxWidth: .infinity, minHeight: max(38, appearance.accessibility.compactControlHeight))
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+                )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -325,9 +341,9 @@ public struct SemesterPlannerCatalogPaneView: View {
                     departmentFilter = "ALL"
                 } label: {
                     if departmentFilter == "ALL" {
-                        Label("Todos os deptos.", systemImage: "checkmark")
+                        Label("Todos os depts.", systemImage: "checkmark")
                     } else {
-                        Text("Todos os deptos.")
+                        Text("Todos os depts.")
                     }
                 }
 
@@ -344,7 +360,7 @@ public struct SemesterPlannerCatalogPaneView: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Text(departmentFilter == "ALL" ? "Depto: Todos" : departmentFilter)
+                    Text(departmentFilter == "ALL" ? "Todos os depts." : departmentFilter)
                         .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
@@ -352,8 +368,15 @@ public struct SemesterPlannerCatalogPaneView: View {
                 }
                 .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
                 .padding(.horizontal, CampusSpacing.md)
-                .frame(maxWidth: .infinity, minHeight: max(36, appearance.accessibility.compactControlHeight))
-                .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: hc)
+                .frame(maxWidth: .infinity, minHeight: max(38, appearance.accessibility.compactControlHeight))
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor).opacity(0.65))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: appearance.accentColor), lineWidth: hc ? 1.5 : 1)
+                )
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -380,180 +403,153 @@ public struct SemesterPlannerCatalogPaneView: View {
         let accessibleWarning = CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme)
         let accessibleInfo = CampusTheme.accessibleTextColor(infoTone, scheme: colorScheme)
 
-        let badgeInfo: (text: String, fg: Color, bg: Color, icon: String?) = {
+        let badgeInfo: (text: String, fg: Color) = {
             if isBlocked {
-                let tone = CampusSemanticColors.danger(for: colorScheme)
-                return ("Bloqueada", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), "lock.fill")
+                return ("Bloqueada", CampusSemanticColors.danger(for: colorScheme))
             }
             if isCompleted {
-                let tone = CampusSemanticColors.neutral(for: colorScheme)
-                return ("Concluída", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), "checkmark.seal.fill")
+                return ("Concluída", CampusSemanticColors.neutral(for: colorScheme))
             }
             if inConflict {
-                let tone = CampusSemanticColors.danger(for: colorScheme)
-                return ("Conflito", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), "exclamationmark.triangle.fill")
+                return ("Conflito", CampusSemanticColors.danger(for: colorScheme))
             }
             if let selectedItem {
                 if selectedItem.status == .enrolled {
-                    return ("Na grade · T\(selectedItem.turmaId)", infoTone, infoTone.opacity(colorScheme == .dark ? 0.24 : 0.14), nil)
+                    return ("Na grade · T\(selectedItem.turmaId)", infoTone)
                 } else {
-                    let tone = CampusSemanticColors.success(for: colorScheme)
-                    return ("Inclusão · T\(selectedItem.turmaId)", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), nil)
+                    return ("Planejado · T\(selectedItem.turmaId)", CampusSemanticColors.success(for: colorScheme))
                 }
             }
             if unlockedByWaiver {
-                return ("Liberada · Quebra", accessibleWarning, warningTone.opacity(colorScheme == .dark ? 0.24 : 0.14), "key.fill")
+                return ("Liberada", accessibleWarning)
             }
             if effectiveRole == .waived {
-                let tone = CampusSemanticColors.neutral(for: colorScheme)
-                return ("Dispensada", tone, tone.opacity(colorScheme == .dark ? 0.24 : 0.14), "checkmark.seal")
+                return ("Dispensada", CampusSemanticColors.neutral(for: colorScheme))
             }
-            let neutral = CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
-            return ("Disponível", neutral, CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: appearance.accentColor), nil)
-        }()
-
-        let borderOverride: Color? = {
-            if inConflict || isBlocked { return CampusSemanticColors.danger(for: colorScheme).opacity(0.65) }
-            if let selectedItem {
-                return (selectedItem.status == .enrolled ? infoTone : CampusSemanticColors.success(for: colorScheme)).opacity(0.65)
-            }
-            if unlockedByWaiver || exceedsPc { return warningTone.opacity(0.55) }
-            return nil
+            return ("Disponível", CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
         }()
 
         let hasExtraTag = exceedsPc || pcWaived || seatRequest != .none || effectiveRole == .facultative
 
-        return AccentBarCardContainer(
-            accentColor: deptStyle.stripe,
-            highContrast: hc,
-            borderOverrideColor: borderOverride
-        ) {
-            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
-                Button {
-                    withAnimation(appearance.accessibility.reduceMotion ? nil : .snappy(duration: 0.22)) {
-                        expandedCourseCode = (expandedCourseCode == course.code) ? nil : course.code
-                    }
-                } label: {
-                    HStack(alignment: .top, spacing: CampusSpacing.sm) {
-                        VStack(alignment: .leading, spacing: CampusSpacing.xs) {
-                            HStack(spacing: CampusSpacing.xs + 2) {
-                                Text(course.code)
-                                    .font(CampusTheme.font(size: 11, weight: .heavy, boldBoost: boldBoost))
-                                    .foregroundStyle(deptStyle.pillForeground)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(deptStyle.pillBackground))
-
-                                Text("\(course.hoursWeek)h/sem")
-                                    .font(CampusTheme.tabularFont(size: 11, weight: .medium, boldBoost: boldBoost))
-                                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                                Spacer(minLength: 4)
-
-                                HStack(spacing: 3) {
-                                    if let icon = badgeInfo.icon {
-                                        Image(systemName: icon)
-                                            .font(CampusTheme.iconFont(size: 9.5, weight: .bold))
-                                            .accessibilityHidden(true)
-                                    }
-                                    Text(badgeInfo.text)
-                                        .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
-                                }
-                                .foregroundStyle(badgeInfo.fg)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(badgeInfo.bg))
-                            }
-
-                            Text(course.name)
-                                .font(CampusTypography.titleSmall(boldBoost: boldBoost))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
-                                .multilineTextAlignment(.leading)
-
-                            if hasExtraTag {
-                                HStack(spacing: 4) {
-                                    if exceedsPc {
-                                        plannerTagPill(text: "Quebra PC", fg: accessibleWarning, bg: warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                                    } else if pcWaived {
-                                        plannerTagPill(text: "PC lib.", fg: accessibleInfo, bg: infoTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                                    }
-                                    if seatRequest != .none {
-                                        plannerTagPill(text: seatRequest.label, fg: accessibleInfo, bg: infoTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                                    }
-                                    if effectiveRole == .facultative {
-                                        plannerTagPill(text: "Facultativa", fg: CampusTheme.secondaryText(for: colorScheme, highContrast: hc), bg: CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
-                                    }
-                                }
-                            }
-                        }
-
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                            .padding(.top, 4)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
+        return VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+            Button {
+                withAnimation(appearance.accessibility.reduceMotion ? nil : .snappy(duration: 0.22)) {
+                    expandedCourseCode = (expandedCourseCode == course.code) ? nil : course.code
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(course.code), \(course.name), \(course.hoursWeek) horas semanais, \(badgeInfo.text)\(exceedsPc ? ", quebra de períodos consecutivos" : "")\(seatRequest != .none ? ", \(seatRequest.label)" : "")")
-                .accessibilityHint(isExpanded ? "Toque para recolher turmas" : "Toque para expandir turmas")
+            } label: {
+                HStack(alignment: .top, spacing: CampusSpacing.sm) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(deptStyle.stripe)
+                                .frame(width: 6, height: 6)
 
-                if isExpanded {
-                    Divider()
-                        .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
+                            Text("\(course.code) · \(course.hoursWeek)h/sem")
+                                .font(CampusTheme.tabularFont(size: 11.5, weight: .semibold, boldBoost: boldBoost))
+                                .foregroundStyle(deptStyle.pillForeground)
 
-                    if let note = curriculumInfo?.prereqNote,
-                       isBlocked || isCompleted || unlockedByWaiver || exceedsPc || pcWaived || seatRequest != .none || effectiveRole == .waived {
-                        let noteColor: Color = {
-                            if isBlocked { return CampusSemanticColors.danger(for: colorScheme) }
-                            if unlockedByWaiver || exceedsPc { return accessibleWarning }
-                            if seatRequest != .none || pcWaived { return accessibleInfo }
-                            return CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
-                        }()
-                        let noteIcon: String = {
-                            if isBlocked { return "lock.fill" }
-                            if isCompleted { return "checkmark.seal.fill" }
-                            if unlockedByWaiver { return "key.fill" }
-                            if exceedsPc { return "exclamationmark.triangle.fill" }
-                            return "info.circle.fill"
-                        }()
-                        HStack(alignment: .top, spacing: 6) {
-                            Image(systemName: noteIcon)
-                                .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                                .foregroundStyle(noteColor)
-                                .padding(.top, 2)
-                                .accessibilityHidden(true)
-                            Text(note)
-                                .font(CampusTypography.bodySmall(boldBoost: boldBoost))
-                                .foregroundStyle(noteColor)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(badgeInfo.fg)
+                                    .frame(width: 6, height: 6)
+                                Text(badgeInfo.text)
+                                    .font(CampusTheme.font(size: 11, weight: .semibold, boldBoost: boldBoost))
+                                    .foregroundStyle(badgeInfo.fg)
+                            }
+                        }
+
+                        Text(course.name)
+                            .font(CampusTypography.titleSmall(boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: appearance.accentColor))
+                            .multilineTextAlignment(.leading)
+
+                        if hasExtraTag {
+                            HStack(spacing: 10) {
+                                if exceedsPc {
+                                    plannerTagPill(text: "Quebra PC", fg: accessibleWarning)
+                                } else if pcWaived {
+                                    plannerTagPill(text: "PC lib.", fg: accessibleInfo)
+                                }
+                                if seatRequest != .none {
+                                    plannerTagPill(text: "Abertura", fg: accessibleInfo)
+                                }
+                                if effectiveRole == .facultative {
+                                    plannerTagPill(text: "Facultativa", fg: CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                }
+                            }
                         }
                     }
 
-                    VStack(spacing: CampusSpacing.xs + 2) {
-                        ForEach(course.turmas) { turma in
-                            turmaOptionRow(
-                                course: course,
-                                turma: turma,
-                                selectedItem: selectedItem,
-                                isBlocked: isBlocked
-                            )
-                        }
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+                        .padding(.top, 4)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(course.code), \(course.name), \(course.hoursWeek) horas semanais, \(badgeInfo.text)\(exceedsPc ? ", quebra de períodos consecutivos" : "")\(seatRequest != .none ? ", \(seatRequest.label)" : "")")
+            .accessibilityHint(isExpanded ? "Toque para recolher turmas" : "Toque para expandir turmas")
+
+            if isExpanded {
+                if let note = curriculumInfo?.prereqNote,
+                   isBlocked || isCompleted || unlockedByWaiver || exceedsPc || pcWaived || seatRequest != .none || effectiveRole == .waived {
+                    let noteColor: Color = {
+                        if isBlocked { return CampusSemanticColors.danger(for: colorScheme) }
+                        if unlockedByWaiver || exceedsPc { return accessibleWarning }
+                        if seatRequest != .none || pcWaived { return accessibleInfo }
+                        return CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
+                    }()
+                    let noteIcon: String = {
+                        if isBlocked { return "lock.fill" }
+                        if isCompleted { return "checkmark.seal.fill" }
+                        if unlockedByWaiver { return "key.fill" }
+                        if exceedsPc { return "exclamationmark.triangle.fill" }
+                        return "info.circle.fill"
+                    }()
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: noteIcon)
+                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .foregroundStyle(noteColor)
+                            .padding(.top, 2)
+                            .accessibilityHidden(true)
+                        Text(note)
+                            .font(CampusTypography.bodySmall(boldBoost: boldBoost))
+                            .foregroundStyle(noteColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                VStack(spacing: CampusSpacing.xs + 2) {
+                    ForEach(course.turmas) { turma in
+                        turmaOptionRow(
+                            course: course,
+                            turma: turma,
+                            selectedItem: selectedItem,
+                            isBlocked: isBlocked
+                        )
                     }
                 }
             }
         }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
     }
 
-    private func plannerTagPill(text: String, fg: Color, bg: Color) -> some View {
-        Text(text)
-            .font(CampusTheme.font(size: 9.5, weight: .bold, boldBoost: boldBoost))
-            .foregroundStyle(fg)
-            .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(Capsule(style: .continuous).fill(bg))
+    private func plannerTagPill(text: String, fg: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(fg)
+                .frame(width: 6, height: 6)
+            Text(text)
+                .font(CampusTheme.font(size: 10.5, weight: .semibold, boldBoost: boldBoost))
+                .foregroundStyle(fg)
+                .lineLimit(1)
+        }
     }
 
     private func turmaOptionRow(
@@ -630,11 +626,11 @@ public struct SemesterPlannerCatalogPaneView: View {
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
                     .background(
-                        Capsule(style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                             .fill(buttonTone.opacity(colorScheme == .dark ? 0.22 : 0.14))
                     )
                     .overlay(
-                        Capsule(style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                             .strokeBorder(buttonTone.opacity(0.45), lineWidth: 1)
                     )
             }

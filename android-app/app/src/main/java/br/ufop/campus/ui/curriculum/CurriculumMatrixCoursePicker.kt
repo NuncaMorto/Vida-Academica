@@ -78,13 +78,14 @@ internal fun formatCurriculumTopBarSubtitle(course: UfopCourseCurriculum?): Stri
 @Composable
 internal fun CurriculumMatrixTopBar(
     selectedCourse: UfopCourseCurriculum?,
-    @Suppress("UNUSED_PARAMETER") catalogCourseCount: Int,
-    @Suppress("UNUSED_PARAMETER") allowCourseSelection: Boolean = false,
+    catalogCourseCount: Int,
+    allowCourseSelection: Boolean = false,
     minTouchTarget: Dp,
     onDismiss: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onOpenCoursePicker: () -> Unit,
+    onOpenCoursePicker: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenDynamicGrid: (() -> Unit)? = null
 ) {
+    val accentText = campusAccentTextColor()
     val topBarSubtitle = remember(
         selectedCourse?.code,
         selectedCourse?.curriculumVersion,
@@ -146,6 +147,26 @@ internal fun CurriculumMatrixTopBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (allowCourseSelection && catalogCourseCount > 0) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = minTouchTarget)
+                    .clip(CampusRadius.ControlShape)
+                    .clickable(onClickLabel = "Trocar curso", onClick = onOpenCoursePicker)
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    text = "Trocar curso",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentText,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -293,7 +314,7 @@ internal fun LegacyMatrixConsultationBanner(
     compatibility: CurriculumCompatibilityStatus,
     course: UfopCourseCurriculum
 ) {
-    val effectiveStartLabel = "${course.effectiveFromYear}/${course.effectiveFromSemester}"
+    val effectiveStartLabel = "${course.effectiveFromYear}.${course.effectiveFromSemester}"
     val entryLabel = compatibility.studentEntryLabel ?: "anterior a $effectiveStartLabel"
     Surface(
         modifier = Modifier.fillMaxWidth(),

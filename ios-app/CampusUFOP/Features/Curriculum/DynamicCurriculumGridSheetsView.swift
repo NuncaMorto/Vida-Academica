@@ -79,12 +79,9 @@ internal struct DynamicMatrixPickerSheet: View {
                                             .lineLimit(2)
 
                                         if isStudentCourse {
-                                            Text("Seu curso")
-                                                .font(CampusTheme.font(size: 10, weight: .bold))
-                                                .foregroundStyle(onPrimaryAccent)
-                                                .padding(.horizontal, 7)
-                                                .padding(.vertical, 2)
-                                                .background(Capsule(style: .continuous).fill(primaryAccent))
+                                            Text("· Seu curso")
+                                                .font(CampusTheme.font(size: 11, weight: .semibold))
+                                                .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
                                         }
                                     }
 
@@ -270,9 +267,6 @@ internal struct DynamicCourseExceptionsSheet: View {
                             .tint(warningTone)
 
                             if courseExceedsWindow || consecutivePeriodWaived {
-                                Divider()
-                                    .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-
                                 Toggle(isOn: $consecutivePeriodWaived) {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Quebra de períodos consecutivos")
@@ -341,9 +335,6 @@ internal struct DynamicCourseExceptionsSheet: View {
                             .pickerStyle(.segmented)
 
                             if hasProtocolRequest || roleOverride != .matrixDefault {
-                                Divider()
-                                    .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-
                                 Text("Situação do requerimento")
                                     .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
@@ -390,7 +381,7 @@ internal struct DynamicCourseExceptionsSheet: View {
                             .foregroundStyle(CampusSemanticColors.danger(for: colorScheme))
                             .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
                             .background(
-                                Capsule(style: .continuous)
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                                     .fill(CampusSemanticColors.danger(for: colorScheme).opacity(colorScheme == .dark ? 0.18 : 0.10))
                             )
                         }
@@ -542,12 +533,14 @@ internal struct DynamicSemesterRulesSheet: View {
                                 Spacer(minLength: 4)
 
                                 if extraDelta > 0 {
-                                    Text("+\(extraDelta)h Aumento")
-                                        .font(CampusTheme.tabularFont(size: 10.5, weight: .bold))
-                                        .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(Capsule(style: .continuous).fill(warningTone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
+                                            .frame(width: 6, height: 6)
+                                        Text("+\(extraDelta)h Aumento")
+                                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
+                                            .foregroundStyle(CampusTheme.accessibleTextColor(warningTone, scheme: colorScheme))
+                                    }
                                 }
                             }
 
@@ -584,7 +577,7 @@ internal struct DynamicSemesterRulesSheet: View {
                                                 .padding(.horizontal, 12)
                                                 .padding(.vertical, 6)
                                                 .background(
-                                                    Capsule(style: .continuous)
+                                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                                                         .fill(
                                                             isSelected
                                                                 ? primaryAccent
@@ -592,7 +585,7 @@ internal struct DynamicSemesterRulesSheet: View {
                                                         )
                                                 )
                                                 .overlay(
-                                                    Capsule(style: .continuous)
+                                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
                                                         .strokeBorder(
                                                             isSelected ? primaryAccent : CampusTheme.cardBorder(for: colorScheme, highContrast: hc),
                                                             lineWidth: 1
@@ -621,9 +614,6 @@ internal struct DynamicSemesterRulesSheet: View {
                             }
 
                             if extraDelta > 0 {
-                                Divider()
-                                    .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-
                                 Text("Situação do pedido de aumento de hora-aula")
                                     .font(CampusTypography.labelMedium(boldBoost: boldBoost))
                                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
@@ -855,11 +845,14 @@ internal struct DynamicSemesterRulesSheet: View {
             case .denied: return CampusSemanticColors.danger(for: colorScheme)
             }
         }()
-        return Text(status.label)
-            .font(CampusTheme.font(size: 10, weight: .bold))
-            .foregroundStyle(CampusTheme.accessibleTextColor(tone, scheme: colorScheme))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Capsule(style: .continuous).fill(tone.opacity(colorScheme == .dark ? 0.22 : 0.14)))
+        let accessible = CampusTheme.accessibleTextColor(tone, scheme: colorScheme)
+        return HStack(spacing: 5) {
+            Circle()
+                .fill(accessible)
+                .frame(width: 6, height: 6)
+            Text(status.label)
+                .font(CampusTheme.font(size: 11, weight: .semibold))
+                .foregroundStyle(accessible)
+        }
     }
 }

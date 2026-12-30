@@ -68,10 +68,10 @@ internal fun formatLegacyReferencesCountPtBr(count: Int): String =
 
 private fun formatReferenceValidity(ref: UfopLegacyReference): String? {
     val fromLabel = ref.effectiveFromYear?.let { year ->
-        "$year/${ref.effectiveFromSemester ?: 1}"
+        "$year.${ref.effectiveFromSemester ?: 1}"
     }
     val untilLabel = ref.effectiveUntilYear?.let { year ->
-        "$year/${ref.effectiveUntilSemester ?: 2}"
+        "$year.${ref.effectiveUntilSemester ?: 2}"
     }
     return when {
         fromLabel != null && untilLabel != null -> "Vigência: $fromLabel – $untilLabel"
@@ -174,7 +174,6 @@ internal fun CurriculumLegacyReferencesCard(
                 exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     references.forEach { ref ->
                         LegacyReferenceItemRow(
                             reference = ref,
@@ -201,7 +200,7 @@ internal fun CurriculumLegacyReferencesCard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = minTouchTarget),
-                                    shape = CampusRadius.ChipShape,
+                                    shape = CampusRadius.ControlShape,
                                     colors = footerButtonColors,
                                     border = campusCardBorder(),
                                     contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = 10.dp)
@@ -225,7 +224,7 @@ internal fun CurriculumLegacyReferencesCard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = minTouchTarget),
-                                    shape = CampusRadius.ChipShape,
+                                    shape = CampusRadius.ControlShape,
                                     colors = footerButtonColors,
                                     border = campusCardBorder(),
                                     contentPadding = PaddingValues(horizontal = CampusSpacing.Md, vertical = 10.dp)
@@ -237,7 +236,7 @@ internal fun CurriculumLegacyReferencesCard(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "PDF matriz 2026/2",
+                                        text = "PDF matriz 2026.2",
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -319,7 +318,7 @@ internal fun LegacyReferenceItemRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minTouchTarget),
-                shape = CampusRadius.ChipShape,
+                shape = CampusRadius.ControlShape,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = campusAccentTextColor()

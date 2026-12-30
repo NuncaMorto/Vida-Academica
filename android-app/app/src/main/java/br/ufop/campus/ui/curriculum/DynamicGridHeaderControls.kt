@@ -174,7 +174,7 @@ internal fun MatrixSelectorDropdownChip(
     Box(
         modifier = Modifier
             .defaultMinSize(minHeight = CampusLimits.MinTouchTarget)
-            .clip(CampusRadius.ChipShape)
+            .clip(CampusRadius.ControlShape)
             .clickable(
                 onClickLabel = "Selecionar matriz curricular",
                 onClick = onClick
@@ -187,9 +187,9 @@ internal fun MatrixSelectorDropdownChip(
     ) {
         Surface(
             modifier = Modifier.height(height),
-            shape = CampusRadius.ChipShape,
+            shape = CampusRadius.ControlShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = campusCardBorder()
         ) {
             Row(
                 modifier = Modifier
