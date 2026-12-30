@@ -63,10 +63,22 @@ data class ReleaseNoteEntry(
 object CampusReleaseNotes {
     val versions: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
-            version = "v1.9.39",
-            title = "Hotfix de Toques e Cliques nas Abas & Estabilidade",
+            version = "v1.9.40",
+            title = "Redesign Visual Rodada 3 (Opção A) & Fluidez 120 Hz",
             badge = "ATUAL",
             isLatest = true,
+            items = listOf(
+                "Novo sistema visual Editorial Calibrado (Opção A) em 100% do app: superfícies limpas com micro-tinta sutil nas 11 paletas (Claro e Escuro Warm Charcoal), raios concêntricos (20/12/28), listas agrupadas sem linhas divisórias e ícones soltos sem quadradinhos coloridos.",
+                "Estudos, Grade Semanal e Compartilhar QR ao vivo: matérias e atividades sem ruído visual, Grade Semanal limpa com barra lateral por departamento e novo sheet de compartilhamento com QR Code ao vivo direto na tela.",
+                "Curso, CRE, Matriz, Grade Dinâmica e Planejador: números padronizados em PT-BR (vírgula decimal e período 2026.2), gráfico do CRE com coeficientes acima dos pontos e visualização limpa sem card-dentro-de-card.",
+                "Perfil, Configurações, Subtelas e Ajuda & FAQ renovados: prévia da cor do tema em Configurações, Segurança & Backup sem corte no título, Acessibilidade com grade de fonte 100%–145%, Tour Guiado em 4 etapas e animações fluidas 120 Hz respeitando Reduzir Movimento."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.9.39",
+            title = "Hotfix de Toques e Cliques nas Abas & Estabilidade",
+            badge = "ANTERIOR",
+            isLatest = false,
             items = listOf(
                 "Hotfix de cliques ignorados nas abas (Hoje, Estudos, Curso e Perfil): corrigida a regressão da v1.9.38 que cancelava toques físicos com micro-movimento (especialmente em telas 120 Hz), com proteção automática em teste para evitar retorno.",
                 "Diálogo de compartilhamento da Grade blindado contra travamento em caso de falha na exportação.",

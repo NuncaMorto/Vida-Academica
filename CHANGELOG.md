@@ -10,6 +10,19 @@ Todas as compilações instaláveis (Android `.apk` e iOS `.ipa` não assinado) 
 
 ---
 
+## v1.9.40 — Redesign Visual Rodada 3 (Opção A · Android & iOS) & Sistema de Movimento 120Hz
+
+- **Android (`1.9.40` · Beta) & iOS (`1.9.40`):**
+  - **Novo sistema visual Editorial Calibrado (Opção A · 100% do app):** superfícies limpas (`surface1`) com micro-tinta sutil nas 11 paletas oficiais (Claro e Escuro Warm Charcoal), raios concêntricos padronizados (`20/12/28`), listas agrupadas sem linhas divisórias `1px`, ícones leves soltos (sem quadradinhos coloridos de fundo) e eliminação do excesso de pílulas.
+  - **Entrada, Hoje & Campus:** tela de Boas-vindas com o medalhão oficial do app, Tour Guiado enxuto em 4 etapas, aba **Hoje** mais calma (card de férias compacto e lista de calendário limpa) e **Mapa 2D / Ônibus** com horários tabulares e seção *Favoritas* destacada.
+  - **Estudos, Grade Semanal & Compartilhamento QR:** lista agrupada de matérias limpa, correção de cor do CTA em *Editar/Adicionar horário* respeitando o tema ativo, Grade Semanal sem caixas cinzas em horários livres (com barra lateral de `3dp` por departamento) e novo sheet **Compartilhar grade** (`Enviar minha grade | Importar de amigo`) exibindo o **QR Code ao vivo** direto na tela.
+  - **Curso, Métricas/CRE, Matriz, Grade Dinâmica & Planejador:** padronização PT-BR de decimais com vírgula (`5,46`) e períodos (`2026.2`), gráfico de evolução do CRE com coeficientes acima das bolinhas e eliminação de card-dentro-de-card em Matriz, Grade Dinâmica, Regras/Checklist e Planejador.
+  - **Perfil, Subtelas, FAQ & Estabilidade:** **Configurações** com prévia da cor do tema ativo, **Personalização**, **Notificações**, **Segurança & Backup** (título sem truncamento e card *Proteção local ativa*), **Acessibilidade**, **Feedback & Suporte**, **Pesquisas da Comunidade**, **Atualizações** e **Ajuda & FAQ** com card *Projeto estudantil independente* limpo, além de sistema de movimento fluido 120 Hz respeitando `reduceMotion`.
+
+<!-- versionCode: 57 -->
+
+---
+
 ## v1.9.39 — Hotfix de Toques e Cliques nas Abas (Android 120Hz) & Blindagem de Compartilhamento
 
 - **Android (`1.9.39` · Beta) & iOS (`1.9.39`):**
