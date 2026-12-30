@@ -25,6 +25,9 @@
 - **Compose / IHC:**
   - Não usar `LazyVerticalGrid` com spans dinâmicos alternando bloco/barra (causa travamento/sumiço de cards em `DisciplinesScreen.kt`); preferir `LazyColumn` com chaves distintas por modo.
   - Garantir alvo tátil `>= 48dp` com `minimumInteractiveComponentSize()` sem inflar a altura visual de pílulas/filtros compactos quando alvos grandes estiver desligado.
+- **Assinatura de APK Beta (`debug.keystore`):**
+  - **Nunca** disparar `build-and-release.yml` com `platform=both`/`android` + `android_build_type=debug` para publicar APK Beta: o runner Ubuntu efêmero do GitHub Actions gera um `debug.keystore` aleatório diferente do PC local, quebrando a atualização por cima dos testadores.
+  - Para releases Beta, sempre gerar e publicar o APK **localmente** (`.\scripts\build-apk.ps1` + `.\scripts\publish-release.ps1 -Tag vX.Y.Z -Prerelease -AndroidOnly`) para manter a assinatura do `~/.android/debug.keystore` local, e disparar `build-and-release.yml` com **`platform=ios`** apenas para anexar o `.ipa` (ou usar `android_build_type=release` com keystore fixa nos Secrets).
 
 ## 5. Fluxo Pós-Prompt, Matriz de Verificação & Paridade Android ↔ iOS
 - **Regra de Ouro Pós-Prompt:** rodar `.\scripts\verify-all.ps1 -ChangedOnly -Compact` antes de finalizar qualquer tarefa (ou `.\scripts\verify-all.ps1 -Full -VerifyUniffiBindings` antes de releases e merges para `main`).
@@ -38,7 +41,7 @@
   | **Android** (`android-app/`) | `$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; $env:ANDROID_HOME=Join-Path $env:LOCALAPPDATA "Android\Sdk"; Push-Location android-app; .\gradlew.bat :app:testDebugUnitTest --no-daemon --offline; $ec=$LASTEXITCODE; Pop-Location; exit $ec`; APK: `.\scripts\build-apk.ps1` (`-Release`/`-RebuildFfi`, valida `.so`, `aapt2`, `apksigner`) |
   | **iOS** (`ios-app/`) | `.\scripts\check-swift-hygiene.ps1` + `bash -n scripts/build-ios-*.sh` (se `.sh` alterado) |
   | **Download Page** (`docs/`) | `node --check docs/app.js` + `.\scripts\bump-version.ps1 -CheckOnly` |
-  | **Versão / Release** (`CHANGELOG.md`, `build.gradle.kts`, `project.yml`) | `.\scripts\bump-version.ps1 -CheckOnly -Strict`; `python scripts/extract-release-notes.py --strict`; release Beta: `.\scripts\publish-release.ps1 -Tag vX.Y.Z -Prerelease -AndroidOnly` |
+  | **Versão / Release** (`CHANGELOG.md`, `build.gradle.kts`, `project.yml`) | `.\scripts\bump-version.ps1 -CheckOnly -Strict`; `python scripts/extract-release-notes.py --strict`; release Beta: `.\scripts\build-apk.ps1` + `.\scripts\publish-release.ps1 -Tag vX.Y.Z -Prerelease -AndroidOnly` + `build-and-release.yml` (`platform=ios` para anexar `.ipa`) |
 - **Paridade Android ↔ iOS:**
   - Contratos, estados e persistência equivalentes entre `core/ffi/` + `core/map/` (Android) e `CoreFFI/` + `Core/Map/` (iOS).
   - Strings em PT-BR sem vazar termos técnicos internos; acessibilidade consistente (`>= 48dp` no Compose, rótulos/hierarquia VoiceOver no SwiftUI).
