@@ -40,12 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.DisciplineSummaryCard
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusRepository
 import br.ufop.campus.ui.theme.LocalCampusThemeController
-import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.parseHexColor
 
@@ -212,7 +211,7 @@ fun AddCourseBottomSheet(
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -254,11 +253,7 @@ fun AddCourseBottomSheet(
                     },
                     enabled = name.trim().isNotEmpty(),
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = accessibleContentColorOn(accentColor)
-                    )
+                    shape = CampusRadius.ControlShape
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

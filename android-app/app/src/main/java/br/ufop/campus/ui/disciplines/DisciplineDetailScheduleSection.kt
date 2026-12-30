@@ -1,7 +1,8 @@
 package br.ufop.campus.ui.disciplines
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -35,8 +37,8 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AbsenceHistoryEntry
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.accessibleContentColorOn
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 
 private val ISO_DATE_DAY_MONTH_REGEX = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
@@ -139,8 +141,8 @@ internal fun DisciplineAbsenceHistoryAccordion(
         if (absenceHistory.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(CampusCardRadius),
-                color = MaterialTheme.colorScheme.surface,
+                shape = CampusRadius.ControlShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
                 border = campusCardBorder()
             ) {
                 Text(
@@ -210,6 +212,7 @@ internal fun DisciplineScheduleSlotsAccordion(
         grouped = true,
         onToggle = onToggleExpanded
     ) {
+        val themeAccent = campusAccentTextColor()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -218,11 +221,11 @@ internal fun DisciplineScheduleSlotsAccordion(
             FilledTonalButton(
                 onClick = onToggleAddSlotForm,
                 modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                shape = RoundedCornerShape(22.dp),
+                shape = CampusRadius.ControlShape,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = accentColor.copy(alpha = 0.14f),
-                    contentColor = accessibleAccent
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = themeAccent
                 )
             ) {
                 Icon(
@@ -235,7 +238,7 @@ internal fun DisciplineScheduleSlotsAccordion(
                     text = if (showAddSlotForm) "Fechar" else "Adicionar horário",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (showAddSlotForm) MaterialTheme.colorScheme.onSurfaceVariant else accessibleAccent
+                    color = if (showAddSlotForm) MaterialTheme.colorScheme.onSurfaceVariant else themeAccent
                 )
             }
         }
@@ -313,9 +316,9 @@ private fun InlineSlotEditorCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+        border = campusCardBorder()
     ) {
         Column(
             modifier = Modifier
@@ -323,12 +326,23 @@ private fun InlineSlotEditorCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = accentColor,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
             DetailScheduleSlotEditorFields(
                 draft = draft,
@@ -349,7 +363,7 @@ private fun InlineSlotEditorCard(
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -361,12 +375,8 @@ private fun InlineSlotEditorCard(
                 Button(
                     onClick = onSave,
                     modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                    shape = RoundedCornerShape(22.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = accessibleContentColorOn(accentColor)
-                    )
+                    shape = CampusRadius.ControlShape,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

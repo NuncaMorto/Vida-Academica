@@ -2,49 +2,59 @@ package br.ufop.campus.ui.disciplines
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.StatusAbsentRed
+import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 
 private val WORKLOAD_OPTIONS = listOf(30, 45, 60, 72, 90)
 
 @Composable
 internal fun AddCourseHeader(
     semester: String,
-    minTouchTarget: Dp,
+    @Suppress("UNUSED_PARAMETER") minTouchTarget: Dp,
     onDismiss: () -> Unit
 ) {
+    val a11y = LocalCampusAccessibility.current.settings
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -66,15 +76,31 @@ internal fun AddCourseHeader(
             )
         }
 
-        IconButton(
+        Surface(
             onClick = onDismiss,
-            modifier = Modifier.size(minTouchTarget)
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(closeVisualSize)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Fechar cadastro de disciplina"
+                },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
         ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Fechar cadastro de disciplina",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -94,7 +120,7 @@ internal fun AddCourseIdentityFields(
         label = { Text("Nome") },
         placeholder = { Text("Ex.: Engenharia de Software I") },
         singleLine = true,
-        shape = RoundedCornerShape(16.dp)
+        shape = CampusRadius.InputShape
     )
 
     OutlinedTextField(
@@ -104,7 +130,7 @@ internal fun AddCourseIdentityFields(
         label = { Text("Professor(a)") },
         placeholder = { Text("Opcional · deixe em branco para preencher depois") },
         singleLine = true,
-        shape = RoundedCornerShape(16.dp)
+        shape = CampusRadius.InputShape
     )
 }
 
@@ -112,11 +138,12 @@ internal fun AddCourseIdentityFields(
 @Composable
 internal fun AddCourseWorkloadSection(
     selectedWorkloadHours: Int,
-    accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     minTouchTarget: Dp,
     onSelectPresetWorkload: (Int) -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     // Carga horária (30h até 90h) com limite de faltas direto nos chips
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -158,10 +185,18 @@ internal fun AddCourseWorkloadSection(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = accentColor.copy(alpha = 0.16f),
-                        selectedLabelColor = accessibleAccent
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = themeAccent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f),
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                     )
                 )
             }
@@ -176,7 +211,7 @@ internal fun InlineErrorBanner(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = CampusRadius.ControlShape,
         color = StatusAbsentRed.copy(alpha = 0.12f),
         border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.45f))
     ) {

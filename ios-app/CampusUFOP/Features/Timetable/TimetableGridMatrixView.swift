@@ -7,6 +7,7 @@ internal struct TimetableGridMatrixView: View {
     let weekdays: [String]
     let timeRanges: [String]
     let slots: [TimetableSlotCell]
+    let selectedCellId: String?
     let isHorizontalOrientation: Bool
     let isReducedMode: Bool
     let isRegular: Bool
@@ -16,6 +17,38 @@ internal struct TimetableGridMatrixView: View {
     let highContrast: Bool
     let onSelectCell: (TimetableSlotCell) -> Void
     let onSelectFriendCell: (TimetableSlotCell) -> Void
+
+    init(
+        store: CampusStore,
+        weekdays: [String],
+        timeRanges: [String],
+        slots: [TimetableSlotCell],
+        selectedCellId: String? = nil,
+        isHorizontalOrientation: Bool,
+        isReducedMode: Bool,
+        isRegular: Bool,
+        isFriendMode: Bool,
+        todayWeekdayShort: String?,
+        resolvedAccent: CampusAccentColor,
+        highContrast: Bool,
+        onSelectCell: @escaping (TimetableSlotCell) -> Void,
+        onSelectFriendCell: @escaping (TimetableSlotCell) -> Void
+    ) {
+        self.store = store
+        self.weekdays = weekdays
+        self.timeRanges = timeRanges
+        self.slots = slots
+        self.selectedCellId = selectedCellId
+        self.isHorizontalOrientation = isHorizontalOrientation
+        self.isReducedMode = isReducedMode
+        self.isRegular = isRegular
+        self.isFriendMode = isFriendMode
+        self.todayWeekdayShort = todayWeekdayShort
+        self.resolvedAccent = resolvedAccent
+        self.highContrast = highContrast
+        self.onSelectCell = onSelectCell
+        self.onSelectFriendCell = onSelectFriendCell
+    }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -48,101 +81,138 @@ internal struct TimetableGridMatrixView: View {
         }
     }
 
-    // MARK: - Vertical Grid (Time rows x Weekday columns)
+    // MARK: - Vertical Grid (Option A: clean surface, subtle horizontal time lines, zero gray empty boxes)
 
     private var verticalGridCard: some View {
         let primary = resolvedAccent.primary(for: colorScheme)
+        let highlight = resolvedAccent.highlight(for: colorScheme)
+        let lineColor = resolvedAccent.outlineVariant(for: colorScheme).opacity(highContrast ? 0.85 : 0.45)
 
         return ScrollView(.horizontal, showsIndicators: false) {
-            VStack(spacing: cellSpacing) {
+            VStack(spacing: 0) {
                 HStack(spacing: cellSpacing) {
-                    Text("HORÁRIO")
-                        .font(CampusTheme.font(size: 10, weight: .bold))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                        .frame(width: 72, alignment: .leading)
-
-                    ForEach(weekdays, id: \.self) { day in
-                        let isToday = day == todayWeekdayShort
-                        Text(isToday ? "\(day) •" : day)
-                            .font(CampusTheme.font(size: 12, weight: .bold))
-                            .foregroundStyle(isToday ? resolvedAccent.onPrimary(for: colorScheme) : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(width: verticalColWidth, height: 32)
-                            .liquidGlassCapsule(selected: isToday, accent: primary, interactive: false, highContrast: highContrast)
-                    }
-                }
-
-                ForEach(timeRanges, id: \.self) { range in
-                    HStack(spacing: cellSpacing) {
-                        Text(range.replacingOccurrences(of: "–", with: "\n"))
-                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(width: 72, alignment: .leading)
-
-                        ForEach(weekdays, id: \.self) { day in
-                            let match = slots.first { $0.weekdayShort == day && $0.timeRange == range }
-                            gridCellView(cell: match, isTodayColumn: day == todayWeekdayShort)
-                                .frame(width: verticalColWidth, height: verticalCellHeight)
-                        }
-                    }
-                }
-            }
-            .padding(14)
-        }
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: primary, highContrast: highContrast)
-    }
-
-    // MARK: - Horizontal Grid (Weekday rows x Time columns)
-
-    private var horizontalGridCard: some View {
-        let primary = resolvedAccent.primary(for: colorScheme)
-
-        return ScrollView(.horizontal, showsIndicators: false) {
-            VStack(spacing: cellSpacing) {
-                HStack(spacing: cellSpacing) {
-                    Text("DIA")
-                        .font(CampusTheme.font(size: 10, weight: .bold))
+                    Text("HORA")
+                        .font(CampusTheme.font(size: 10, weight: .semibold))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                         .frame(width: 58, alignment: .leading)
 
-                    ForEach(timeRanges, id: \.self) { range in
-                        Text(range)
-                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(width: horizontalColWidth, height: 32)
-                            .liquidGlassCapsule(selected: false, accent: primary, interactive: false, highContrast: highContrast)
+                    ForEach(weekdays, id: \.self) { day in
+                        let isToday = day == todayWeekdayShort
+                        VStack(spacing: 3) {
+                            Text(day)
+                                .font(CampusTheme.font(size: 12, weight: isToday ? .bold : .semibold))
+                                .foregroundStyle(
+                                    isToday
+                                        ? highlight
+                                        : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast)
+                                )
+                            Circle()
+                                .fill(isToday ? primary : Color.clear)
+                                .frame(width: 4, height: 4)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(width: verticalColWidth, height: 30)
                     }
                 }
+                .padding(.bottom, 6)
 
-                ForEach(weekdays, id: \.self) { day in
-                    let isToday = day == todayWeekdayShort
-                    HStack(spacing: cellSpacing) {
-                        Text(isToday ? "\(day)\nHOJE" : day)
-                            .font(CampusTheme.font(size: 11, weight: .bold))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(isToday ? resolvedAccent.onPrimary(for: colorScheme) : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(width: 58, height: verticalCellHeight)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(isToday ? primary : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: resolvedAccent))
-                            )
-
-                        ForEach(timeRanges, id: \.self) { range in
-                            let match = slots.first { $0.weekdayShort == day && $0.timeRange == range }
-                            gridCellView(cell: match, isTodayColumn: isToday)
-                                .frame(width: horizontalColWidth, height: verticalCellHeight)
+                ForEach(Array(timeRanges.enumerated()), id: \.element) { idx, range in
+                    VStack(spacing: 0) {
+                        if idx > 0 {
+                            Rectangle()
+                                .fill(lineColor)
+                                .frame(height: highContrast ? 1 : 0.5)
                         }
+
+                        HStack(spacing: cellSpacing) {
+                            Text(range.replacingOccurrences(of: "–", with: "\n"))
+                                .font(CampusTheme.tabularFont(size: 11, weight: .medium))
+                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                                .frame(width: 58, alignment: .leading)
+
+                            ForEach(weekdays, id: \.self) { day in
+                                let match = slots.first { $0.weekdayShort == day && $0.timeRange == range }
+                                gridCellView(cell: match, isTodayColumn: day == todayWeekdayShort)
+                                    .frame(width: verticalColWidth, height: verticalCellHeight)
+                            }
+                        }
+                        .padding(.vertical, 4)
                     }
                 }
             }
-            .padding(14)
+            .padding(CampusSpacing.md)
         }
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: primary, highContrast: highContrast)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
+    }
+
+    // MARK: - Horizontal Grid (Weekday rows x Time columns, Option A)
+
+    private var horizontalGridCard: some View {
+        let primary = resolvedAccent.primary(for: colorScheme)
+        let highlight = resolvedAccent.highlight(for: colorScheme)
+        let lineColor = resolvedAccent.outlineVariant(for: colorScheme).opacity(highContrast ? 0.85 : 0.45)
+
+        return ScrollView(.horizontal, showsIndicators: false) {
+            VStack(spacing: 0) {
+                HStack(spacing: cellSpacing) {
+                    Text("DIA")
+                        .font(CampusTheme.font(size: 10, weight: .semibold))
+                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                        .frame(width: 52, alignment: .leading)
+
+                    ForEach(timeRanges, id: \.self) { range in
+                        Text(range)
+                            .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .frame(width: horizontalColWidth, height: 28)
+                    }
+                }
+                .padding(.bottom, 6)
+
+                ForEach(Array(weekdays.enumerated()), id: \.element) { idx, day in
+                    let isToday = day == todayWeekdayShort
+                    VStack(spacing: 0) {
+                        if idx > 0 {
+                            Rectangle()
+                                .fill(lineColor)
+                                .frame(height: highContrast ? 1 : 0.5)
+                        }
+
+                        HStack(spacing: cellSpacing) {
+                            VStack(spacing: 2) {
+                                Text(day)
+                                    .font(CampusTheme.font(size: 12, weight: isToday ? .bold : .semibold))
+                                    .foregroundStyle(isToday ? highlight : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                if isToday {
+                                    Circle()
+                                        .fill(primary)
+                                        .frame(width: 4, height: 4)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .frame(width: 52, height: verticalCellHeight)
+
+                            ForEach(timeRanges, id: \.self) { range in
+                                let match = slots.first { $0.weekdayShort == day && $0.timeRange == range }
+                                gridCellView(cell: match, isTodayColumn: isToday)
+                                    .frame(width: horizontalColWidth, height: verticalCellHeight)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            .padding(CampusSpacing.md)
+        }
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 
     @ViewBuilder
     private func gridCellView(cell: TimetableSlotCell?, isTodayColumn: Bool) -> some View {
         if let cell {
             let deptColor = CampusTheme.departmentColor(for: cell.colorKey)
+            let primary = resolvedAccent.primary(for: colorScheme)
+            let isSelected = cell.id == selectedCellId
             let isEad = isFriendMode
                 ? CampusStore.isEadText(cell.roomLabel)
                 : store.isCourseEad(cell.disciplineId)
@@ -155,47 +225,50 @@ internal struct TimetableGridMatrixView: View {
                     onSelectCell(cell)
                 }
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(cell.disciplineShortName)
-                        .font(CampusTheme.font(size: 12, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+                HStack(spacing: 0) {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(deptColor)
+                        .frame(width: 3)
+                        .padding(.vertical, 6)
+                        .padding(.leading, 5)
 
-                    Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(cell.disciplineShortName)
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: resolvedAccent))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
 
-                    Text(roomSub)
-                        .font(CampusTheme.font(size: 10, weight: .semibold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .lineLimit(1)
+                        Spacer(minLength: 0)
+
+                        Text(roomSub)
+                            .font(CampusTheme.font(size: 10, weight: .medium))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(CampusTheme.departmentSoftTint(for: cell.colorKey, scheme: colorScheme))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(CampusTheme.departmentSoftTint(for: cell.colorKey, scheme: colorScheme).opacity(colorScheme == .dark ? 0.78 : 0.72))
                 )
             }
             .buttonStyle(
                 TimetableOccupiedCellButtonStyle(
-                    accentColor: deptColor,
-                    isTodayColumn: isTodayColumn,
+                    primaryColor: primary,
+                    isSelected: isSelected,
+                    highContrast: highContrast,
                     reduceMotion: reduceMotion
                 )
             )
             .campusHoverLift()
             .accessibilityLabel("\(cell.disciplineShortName), \(cell.weekdayShort) \(cell.timeRange), \(roomSub)")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(
-                    isTodayColumn
-                        ? resolvedAccent.primary(for: colorScheme).opacity(colorScheme == .dark ? 0.08 : 0.05)
-                        : CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast, accent: resolvedAccent).opacity(0.45)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: highContrast ? 1 : 0)
-                )
+            Color.clear
+                .accessibilityHidden(true)
         }
     }
 
@@ -225,21 +298,22 @@ internal struct TimetableGridMatrixView: View {
 }
 
 private struct TimetableOccupiedCellButtonStyle: ButtonStyle {
-    let accentColor: Color
-    let isTodayColumn: Bool
+    let primaryColor: Color
+    let isSelected: Bool
+    let highContrast: Bool
     let reduceMotion: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        let borderOpacity = configuration.isPressed ? 0.88 : (isTodayColumn ? 0.85 : 0.52)
-        let borderWidth: CGFloat = configuration.isPressed ? 1.75 : (isTodayColumn ? 1.5 : 1.25)
+        let showFocusBorder = isSelected || configuration.isPressed || highContrast
+        let borderWidth: CGFloat = isSelected ? 1.5 : (configuration.isPressed ? 1.5 : (highContrast ? 1.25 : 0))
 
         configuration.label
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(accentColor.opacity(borderOpacity), lineWidth: borderWidth)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(showFocusBorder ? primaryColor : Color.clear, lineWidth: borderWidth)
             )
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1.0)
-            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.78), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1.0)
+            .animation(CampusMotion.pressTactile(reduceMotion), value: configuration.isPressed)
     }
 }
 
@@ -256,17 +330,23 @@ internal struct TimetableLegendSectionView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: CampusSpacing.sm) {
             Text("Legenda das disciplinas")
-                .font(CampusTheme.font(size: 15, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                .font(CampusTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
 
-            VStack(spacing: 8) {
+            CampusGroupedList(
+                spacing: CampusSpacing.sm,
+                cornerRadius: CampusRadius.grouped,
+                padding: CampusSpacing.md,
+                showDividers: false
+            ) {
                 ForEach(entries) { entry in
                     HStack(spacing: 10) {
                         Circle()
                             .fill(CampusTheme.departmentColor(for: entry.colorKey))
-                            .frame(width: 10, height: 10)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
 
                         Text(entry.title)
                             .font(CampusTheme.font(size: 13, weight: .semibold))
@@ -278,9 +358,7 @@ internal struct TimetableLegendSectionView: View {
                             .font(CampusTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .liquidGlassCard(cornerRadius: 14, highContrast: highContrast)
+                    .padding(.vertical, 4)
                 }
             }
         }
@@ -347,8 +425,11 @@ internal struct TimetableFriendBottomCardView: View {
                     Label("Minha grade", systemImage: "person.fill")
                         .font(CampusTheme.font(size: 13, weight: .bold))
                         .foregroundStyle(onPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: highContrast)
+                        .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(primary)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -358,16 +439,23 @@ internal struct TimetableFriendBottomCardView: View {
                 } label: {
                     let destructiveTint = CampusSemanticColors.destructive(for: colorScheme)
                     Label("Remover", systemImage: "trash")
-                        .font(CampusTheme.font(size: 13, weight: .bold))
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(destructiveTint)
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .liquidGlassCapsule(selected: false, accent: destructiveTint, interactive: true, highContrast: highContrast)
+                        .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(destructiveTint.opacity(colorScheme == .dark ? 0.16 : 0.08))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .strokeBorder(destructiveTint.opacity(0.28), lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
             }
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: 20, tint: primary, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 }

@@ -50,6 +50,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.CampusRepositoryHolder
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.ui.designsystem.CampusGroupedList
+import br.ufop.campus.ui.designsystem.CampusHeaderIconAction
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusSearchWithFilterBar
 import br.ufop.campus.ui.designsystem.CampusSpacing
@@ -130,34 +132,17 @@ fun DisciplinesScreen(
                 verticalArrangement = Arrangement.spacedBy(if (a11y.largeTouchTargets) 12.dp else 10.dp)
             ) {
                 if (!embeddedInStudies) {
-                    // 1. Header compacto: Título + Semestre + único botão "+" (>= 48.dp)
+                    // 1. Header compacto: Título + Semestre + único botão "+" tonal (>= 48.dp)
                     item(key = "disciplines_header") {
                         CampusPageHeader(
                             title = "Disciplinas",
-                            subtitle = "Semestre ${uiState.selectedSemester}",
+                            subtitle = "${uiState.selectedSemester} · ${uiState.disciplines.size} matérias",
                             trailingAction = {
-                                Surface(
-                                    onClick = { viewModel.openAddCourseSheet() },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-                                        .clip(CircleShape)
-                                        .semantics { role = Role.Button },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    border = campusCardBorder()
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(minTouchTarget),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Add,
-                                            contentDescription = "Adicionar disciplina",
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
+                                CampusHeaderIconAction(
+                                    icon = Icons.Rounded.Add,
+                                    contentDescription = "Adicionar disciplina",
+                                    onClick = { viewModel.openAddCourseSheet() }
+                                )
                             }
                         )
                     }
@@ -191,18 +176,18 @@ fun DisciplinesScreen(
                         )
                     }
                 } else if (layoutMode == "LIST") {
-                    itemsIndexed(
-                        items = uiState.disciplines,
-                        key = { _, it -> "list_${it.courseId}" },
-                        contentType = { _, _ -> "discipline_list_card" }
-                    ) { idx, card ->
-                        val courseSlots = uiState.slotsByCourseId[card.courseId].orEmpty()
-                        br.ufop.campus.ui.designsystem.CampusStaggeredReveal(
-                            index = idx,
-                            reduceMotion = a11y.reduceMotion,
-                            key = "list_${card.courseId}"
-                        ) {
-                            DisciplineListCard(
+                    item(
+                        key = "list_grouped_${uiState.disciplines.size}_${uiState.selectedSemester}_${uiState.selectedDepartmentId.orEmpty()}",
+                        contentType = "discipline_grouped_list"
+                    ) {
+                        CampusGroupedList(
+                            items = uiState.disciplines,
+                            showDividers = false,
+                            itemSpacing = 4.dp,
+                            contentPadding = PaddingValues(vertical = CampusSpacing.Sm)
+                        ) { _, card ->
+                            val courseSlots = uiState.slotsByCourseId[card.courseId].orEmpty()
+                            DisciplineGroupedListRow(
                                 card = card,
                                 slots = courseSlots,
                                 isDark = isDark,

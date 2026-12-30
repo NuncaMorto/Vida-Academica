@@ -1,11 +1,11 @@
 package br.ufop.campus.ui.disciplines
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusCardBorder
 
 internal data class ScheduleTimeBlock(
     val startTime: String = "08:00",
@@ -94,12 +98,13 @@ internal fun InitialScheduleSlotSection(
     onToggleInclude: (Boolean) -> Unit,
     onDraftChange: (ScheduleSlotDraft) -> Unit
 ) {
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     // Horário semanal inicial (opcional)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(br.ufop.campus.ui.theme.CampusCardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = br.ufop.campus.ui.theme.campusCardBorder()
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder()
     ) {
         Column(
             modifier = Modifier
@@ -131,16 +136,20 @@ internal fun InitialScheduleSlotSection(
                     onCheckedChange = onToggleInclude,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = accentColor,
-                        checkedBorderColor = accentColor,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = MaterialTheme.colorScheme.primary,
                         uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                         uncheckedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
             }
 
-            if (includeInitialSlot) {
+            AnimatedVisibility(
+                visible = includeInitialSlot,
+                enter = CampusMotion.expandFadeEnter(reduceMotion),
+                exit = CampusMotion.shrinkFadeExit(reduceMotion)
+            ) {
                 ScheduleSlotEditorFields(
                     draft = slotDraft,
                     accentColor = accentColor,

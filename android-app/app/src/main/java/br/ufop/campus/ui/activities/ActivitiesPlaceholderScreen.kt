@@ -3,9 +3,9 @@ package br.ufop.campus.ui.activities
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,15 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +30,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,31 +42,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.ffi.DisciplineDetail
 import br.ufop.campus.core.map.MapMeetingFocusRequest
+import br.ufop.campus.ui.designsystem.CampusGroupedList
 import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSearchWithFilterBar
 import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
 import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
 import br.ufop.campus.ui.theme.LocalCampusThemeController
-import br.ufop.campus.ui.theme.StatusAttendingGreen
-import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,7 +82,7 @@ fun ActivitiesPlaceholderScreen(
     val isDark = LocalCampusThemeController.current.isDark
     val adaptive = LocalCampusAdaptiveLayout.current
     val a11y = LocalCampusAccessibility.current.settings
-    val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
+    val minTouchTarget = campusTouchTargetSize()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -100,12 +96,62 @@ fun ActivitiesPlaceholderScreen(
         }
     }
 
-    fun handleToggleAssessmentCompleted(assessmentId: String, nextCompleted: Boolean) {
+    fun showActionFeedbackSnackbar(
+        message: String,
+        actionLabel: String? = null,
+        duration: SnackbarDuration = SnackbarDuration.Short,
+        onAction: (() -> Unit)? = null
+    ) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = actionLabel,
+                withDismissAction = actionLabel == null,
+                duration = duration
+            )
+            if (result == SnackbarResult.ActionPerformed && onAction != null) {
+                onAction()
+            }
+        }
+    }
+
+    fun handleToggleAssessmentCompleted(
+        assessmentId: String,
+        nextCompleted: Boolean,
+        titleForFeedback: String? = null
+    ) {
         runCatching {
             repository.toggleAssessmentCompleted(
                 assessmentId = assessmentId,
                 completed = nextCompleted
             )
+        }.onSuccess {
+            if (!titleForFeedback.isNullOrBlank()) {
+                val feedbackMsg = if (nextCompleted) {
+                    "\"$titleForFeedback\" marcada como concluída"
+                } else {
+                    "\"$titleForFeedback\" reaberta"
+                }
+                showActionFeedbackSnackbar(
+                    message = feedbackMsg,
+                    actionLabel = "Desfazer",
+                    duration = SnackbarDuration.Long,
+                    onAction = {
+                        runCatching {
+                            repository.toggleAssessmentCompleted(
+                                assessmentId = assessmentId,
+                                completed = !nextCompleted
+                            )
+                        }.onFailure { revertErr ->
+                            showActionErrorSnackbar(
+                                revertErr.message?.takeIf { it.isNotBlank() }
+                                    ?: "Não foi possível desfazer a alteração."
+                            )
+                        }
+                    }
+                )
+            }
         }.onFailure { err ->
             showActionErrorSnackbar(
                 err.message?.takeIf { it.isNotBlank() }
@@ -129,21 +175,6 @@ fun ActivitiesPlaceholderScreen(
     var activeCourseDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreateAssessmentSheet by rememberSaveable { mutableStateOf(false) }
     var emptyCoursesNotice by remember { mutableStateOf(false) }
-    var syllabusImportToastMessage by remember { mutableStateOf<String?>(null) }
-    var syllabusImportToastNonce by remember { mutableIntStateOf(0) }
-    var syllabusImportToastIsWarning by remember { mutableStateOf(false) }
-    var lastToastMessage by remember { mutableStateOf("") }
-    var lastToastIsWarning by remember { mutableStateOf(false) }
-
-    LaunchedEffect(syllabusImportToastMessage, syllabusImportToastNonce) {
-        val activeMsg = syllabusImportToastMessage ?: return@LaunchedEffect
-        lastToastMessage = activeMsg
-        lastToastIsWarning = syllabusImportToastIsWarning
-        delay(4000L)
-        if (syllabusImportToastMessage == activeMsg) {
-            syllabusImportToastMessage = null
-        }
-    }
 
     val allSemesterEntries = remember(mutationVersion, activeSemester) {
         repository.listAllAssessments(semester = activeSemester, kindFilter = null)
@@ -240,12 +271,12 @@ fun ActivitiesPlaceholderScreen(
                     }
                 ),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = if (embeddedInStudies) CampusSpacing.Sm else 20.dp,
+                start = CampusSpacing.Xl,
+                end = CampusSpacing.Xl,
+                top = if (embeddedInStudies) CampusSpacing.Sm else CampusSpacing.Xl,
                 bottom = (adaptive.bottomContentPaddingDp + 52).dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
             if (!embeddedInStudies) {
                 item(key = "activities_header") {
@@ -299,8 +330,14 @@ fun ActivitiesPlaceholderScreen(
                         key = { row -> "act_onlydone_row_${row.joinToString("_") { it.assessment.id }}" }
                     ) { rowEntries ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(
+                                    fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                    fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                    placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
                             verticalAlignment = Alignment.Top
                         ) {
                             rowEntries.forEach { entry ->
@@ -313,7 +350,8 @@ fun ActivitiesPlaceholderScreen(
                                         onToggleCompleted = {
                                             handleToggleAssessmentCompleted(
                                                 assessmentId = entry.assessment.id,
-                                                nextCompleted = !entry.assessment.completed
+                                                nextCompleted = !entry.assessment.completed,
+                                                titleForFeedback = entry.assessment.title
                                             )
                                         },
                                         onClick = { activeAssessmentDetailId = entry.assessment.id }
@@ -326,34 +364,55 @@ fun ActivitiesPlaceholderScreen(
                         }
                     }
                 } else {
-                    items(
-                        items = filteredEntries,
-                        key = { "onlydone_${it.assessment.id}" }
-                    ) { entry ->
-                        ConsolidatedAssessmentCard(
-                            entry = entry,
-                            courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
-                            isDark = isDark,
-                            minTouchTarget = minTouchTarget,
-                            onToggleCompleted = {
-                                handleToggleAssessmentCompleted(
-                                    assessmentId = entry.assessment.id,
-                                    nextCompleted = !entry.assessment.completed
-                                )
-                            },
-                            onClick = { activeAssessmentDetailId = entry.assessment.id }
-                        )
+                    item(
+                        key = "onlydone_grouped_list",
+                        contentType = "activities_grouped_list"
+                    ) {
+                        CampusGroupedList(
+                            items = filteredEntries,
+                            showDividers = false,
+                            itemSpacing = 4.dp,
+                            contentPadding = PaddingValues(vertical = CampusSpacing.Sm),
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                            )
+                        ) { _, entry ->
+                            ConsolidatedAssessmentGroupedRow(
+                                entry = entry,
+                                courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
+                                isDark = isDark,
+                                minTouchTarget = minTouchTarget,
+                                onToggleCompleted = {
+                                    handleToggleAssessmentCompleted(
+                                        assessmentId = entry.assessment.id,
+                                        nextCompleted = !entry.assessment.completed,
+                                        titleForFeedback = entry.assessment.title
+                                    )
+                                },
+                                onClick = { activeAssessmentDetailId = entry.assessment.id }
+                            )
+                        }
                     }
                 }
             } else {
                 horizonGroups.forEach { group ->
                     item(key = "horizon_header_${group.horizon.name}") {
-                        ActivitiesHorizonHeader(
-                            horizon = group.horizon,
-                            label = group.label,
-                            count = group.items.size,
-                            isDark = isDark
-                        )
+                        Box(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                            )
+                        ) {
+                            ActivitiesHorizonHeader(
+                                horizon = group.horizon,
+                                label = group.label,
+                                count = group.items.size,
+                                isDark = isDark
+                            )
+                        }
                     }
                     if (useTwoColumnCards) {
                         val rows = group.items.chunked(2)
@@ -362,8 +421,14 @@ fun ActivitiesPlaceholderScreen(
                             key = { row -> "hz_${group.horizon.name}_${row.joinToString("_") { it.assessment.id }}" }
                         ) { rowEntries ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(
+                                        fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                        fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
+                                        placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
                                 verticalAlignment = Alignment.Top
                             ) {
                                 rowEntries.forEach { entry ->
@@ -374,12 +439,11 @@ fun ActivitiesPlaceholderScreen(
                                             isDark = isDark,
                                             minTouchTarget = minTouchTarget,
                                             onToggleCompleted = {
-                                                runCatching {
-                                                    repository.toggleAssessmentCompleted(
-                                                        assessmentId = entry.assessment.id,
-                                                        completed = !entry.assessment.completed
-                                                    )
-                                                }
+                                                handleToggleAssessmentCompleted(
+                                                    assessmentId = entry.assessment.id,
+                                                    nextCompleted = !entry.assessment.completed,
+                                                    titleForFeedback = entry.assessment.title
+                                                )
                                             },
                                             onClick = { activeAssessmentDetailId = entry.assessment.id }
                                         )
@@ -391,18 +455,22 @@ fun ActivitiesPlaceholderScreen(
                             }
                         }
                     } else {
-                        items(
-                            items = group.items,
-                            key = { "hz_${group.horizon.name}_${it.assessment.id}" }
-                        ) { entry ->
-                            Box(
+                        item(
+                            key = "hz_group_${group.horizon.name}",
+                            contentType = "activities_grouped_list"
+                        ) {
+                            CampusGroupedList(
+                                items = group.items,
+                                showDividers = false,
+                                itemSpacing = 4.dp,
+                                contentPadding = PaddingValues(vertical = CampusSpacing.Sm),
                                 modifier = Modifier.animateItem(
                                     fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
                                     fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
                                     placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
                                 )
-                            ) {
-                                ConsolidatedAssessmentCard(
+                            ) { _, entry ->
+                                ConsolidatedAssessmentGroupedRow(
                                     entry = entry,
                                     courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
                                     isDark = isDark,
@@ -410,7 +478,8 @@ fun ActivitiesPlaceholderScreen(
                                     onToggleCompleted = {
                                         handleToggleAssessmentCompleted(
                                             assessmentId = entry.assessment.id,
-                                            nextCompleted = !entry.assessment.completed
+                                            nextCompleted = !entry.assessment.completed,
+                                            titleForFeedback = entry.assessment.title
                                         )
                                     },
                                     onClick = { activeAssessmentDetailId = entry.assessment.id }
@@ -431,66 +500,66 @@ fun ActivitiesPlaceholderScreen(
                             onToggle = { completedSectionExpanded = !completedSectionExpanded }
                         )
                     }
-                    if (completedSectionExpanded) {
-                        if (useTwoColumnCards) {
-                            val doneRows = completedMatchingEntries.chunked(2)
-                            items(
-                                items = doneRows,
-                                key = { row -> "done_row_${row.joinToString("_") { it.assessment.id }}" }
-                            ) { rowEntries ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    rowEntries.forEach { entry ->
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            ConsolidatedAssessmentCard(
-                                                entry = entry,
-                                                courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
-                                                isDark = isDark,
-                                                minTouchTarget = minTouchTarget,
-                                                onToggleCompleted = {
-                                                    runCatching {
-                                                        repository.toggleAssessmentCompleted(
-                                                            assessmentId = entry.assessment.id,
-                                                            completed = !entry.assessment.completed
-                                                        )
-                                                    }
-                                                },
-                                                onClick = { activeAssessmentDetailId = entry.assessment.id }
-                                            )
+                    item(
+                        key = "completed_collapse_body",
+                        contentType = "activities_completed_body"
+                    ) {
+                        AnimatedVisibility(
+                            visible = completedSectionExpanded,
+                            enter = CampusMotion.expandFadeEnter(a11y.reduceMotion),
+                            exit = CampusMotion.shrinkFadeExit(a11y.reduceMotion)
+                        ) {
+                            if (useTwoColumnCards) {
+                                val doneRows = completedMatchingEntries.chunked(2)
+                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
+                                    doneRows.forEach { rowEntries ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            rowEntries.forEach { entry ->
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    ConsolidatedAssessmentCard(
+                                                        entry = entry,
+                                                        courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
+                                                        isDark = isDark,
+                                                        minTouchTarget = minTouchTarget,
+                                                        onToggleCompleted = {
+                                                            handleToggleAssessmentCompleted(
+                                                                assessmentId = entry.assessment.id,
+                                                                nextCompleted = !entry.assessment.completed,
+                                                                titleForFeedback = entry.assessment.title
+                                                            )
+                                                        },
+                                                        onClick = { activeAssessmentDetailId = entry.assessment.id }
+                                                    )
+                                                }
+                                            }
+                                            if (rowEntries.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
                                         }
                                     }
-                                    if (rowEntries.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
                                 }
-                            }
-                        } else {
-                            items(
-                                items = completedMatchingEntries,
-                                key = { "done_${it.assessment.id}" }
-                            ) { entry ->
-                                Box(
-                                    modifier = Modifier.animateItem(
-                                        fadeInSpec = CampusMotion.fastTween(a11y.reduceMotion),
-                                        fadeOutSpec = CampusMotion.fastTween(a11y.reduceMotion),
-                                        placementSpec = CampusMotion.spatialSnappy(a11y.reduceMotion)
-                                    )
-                                ) {
-                                    ConsolidatedAssessmentCard(
+                            } else {
+                                CampusGroupedList(
+                                    items = completedMatchingEntries,
+                                    showDividers = false,
+                                    itemSpacing = 4.dp,
+                                    contentPadding = PaddingValues(vertical = CampusSpacing.Sm)
+                                ) { _, entry ->
+                                    ConsolidatedAssessmentGroupedRow(
                                         entry = entry,
                                         courseCode = courseCodeById[entry.assessment.courseId].orEmpty(),
                                         isDark = isDark,
                                         minTouchTarget = minTouchTarget,
                                         onToggleCompleted = {
-                                            runCatching {
-                                                repository.toggleAssessmentCompleted(
-                                                    assessmentId = entry.assessment.id,
-                                                    completed = !entry.assessment.completed
-                                                )
-                                            }
+                                            handleToggleAssessmentCompleted(
+                                                assessmentId = entry.assessment.id,
+                                                nextCompleted = !entry.assessment.completed,
+                                                titleForFeedback = entry.assessment.title
+                                            )
                                         },
                                         onClick = { activeAssessmentDetailId = entry.assessment.id }
                                     )
@@ -513,90 +582,85 @@ fun ActivitiesPlaceholderScreen(
             }
         }
 
-        // Pop-up flutuante com auto-dismiss (~4s) para feedback de importação do Plano de Ensino
-        AnimatedVisibility(
-            visible = syllabusImportToastMessage != null,
-            enter = CampusMotion.topHudEnter(a11y.reduceMotion),
-            exit = CampusMotion.topHudExit(a11y.reduceMotion),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            val toastIsWarning = if (syllabusImportToastMessage != null) {
-                syllabusImportToastIsWarning
-            } else {
-                lastToastIsWarning
-            }
-            val toastText = syllabusImportToastMessage ?: lastToastMessage
-            val accentStatusColor = if (toastIsWarning) {
-                accessibleTextColor(StatusCancelledAmber, isDark, MaterialTheme.colorScheme.surface)
-            } else {
-                accessibleTextColor(StatusAttendingGreen, isDark, MaterialTheme.colorScheme.surface)
-            }
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { syllabusImportToastMessage = null }
-                    .semantics {
-                        liveRegion = LiveRegionMode.Polite
-                    },
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.2.dp, accentStatusColor.copy(alpha = 0.5f)),
-                shadowElevation = 10.dp,
-                tonalElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = if (toastIsWarning) {
-                            Icons.Outlined.WarningAmber
-                        } else {
-                            Icons.Outlined.CheckCircle
-                        },
-                        contentDescription = null,
-                        tint = accentStatusColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = toastText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(
-                        onClick = { syllabusImportToastMessage = null },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .semantics { contentDescription = "Fechar aviso" }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Fechar",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        }
-
+        // Snackbar escura editorial (Opção A) para ações, exclusão com Desfazer e importação de plano
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 112.dp)
-        )
+                .padding(start = CampusSpacing.Lg, end = CampusSpacing.Lg, bottom = 112.dp)
+        ) { snackbarData ->
+            val darkSnackbarBg = if (isDark) Color(0xFF282325) else Color(0xFF1F1C1E)
+            val actionAccent = accessibleTextColor(
+                baseColor = MaterialTheme.colorScheme.primary,
+                isDarkSurface = true,
+                surfaceColor = darkSnackbarBg
+            )
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                shape = CampusRadius.ControlShape,
+                color = darkSnackbarBg,
+                contentColor = Color.White,
+                border = if (isDark || a11y.highContrastMode) {
+                    BorderStroke(1.dp, Color.White.copy(alpha = if (a11y.highContrastMode) 0.45f else 0.14f))
+                } else {
+                    null
+                },
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = CampusSpacing.Lg,
+                            end = CampusSpacing.Sm,
+                            top = 10.dp,
+                            bottom = 10.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
+                ) {
+                    Text(
+                        text = snackbarData.visuals.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val actionLabel = snackbarData.visuals.actionLabel
+                    if (!actionLabel.isNullOrBlank()) {
+                        TextButton(
+                            onClick = { snackbarData.performAction() },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = actionAccent
+                            )
+                        }
+                    } else if (snackbarData.visuals.withDismissAction) {
+                        IconButton(
+                            onClick = { snackbarData.dismiss() },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Fechar aviso",
+                                tint = Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         if (activeAssessmentEntry != null) {
             AssessmentDetailBottomSheet(
@@ -606,7 +670,8 @@ fun ActivitiesPlaceholderScreen(
                 onToggleCompleted = { completed ->
                     handleToggleAssessmentCompleted(
                         assessmentId = activeAssessmentEntry.assessment.id,
-                        nextCompleted = completed
+                        nextCompleted = completed,
+                        titleForFeedback = activeAssessmentEntry.assessment.title
                     )
                 },
                 onSaveEdit = { courseId, title, kind, dueDate, dueTime, completed ->
@@ -633,15 +698,11 @@ fun ActivitiesPlaceholderScreen(
                         repository.deleteAssessment(deletedItem.id)
                     }.onSuccess {
                         activeAssessmentDetailId = null
-                        scope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            val result = snackbarHostState.showSnackbar(
-                                message = "Avaliação \"${deletedItem.title}\" excluída",
-                                actionLabel = "Desfazer",
-                                withDismissAction = true,
-                                duration = SnackbarDuration.Long
-                            )
-                            if (result == SnackbarResult.ActionPerformed) {
+                        showActionFeedbackSnackbar(
+                            message = "Avaliação \"${deletedItem.title}\" excluída",
+                            actionLabel = "Desfazer",
+                            duration = SnackbarDuration.Long,
+                            onAction = {
                                 runCatching {
                                     val restored = repository.createAssessment(
                                         courseId = deletedItem.courseId,
@@ -660,7 +721,7 @@ fun ActivitiesPlaceholderScreen(
                                     )
                                 }
                             }
-                        }
+                        )
                     }.onFailure { err ->
                         showActionErrorSnackbar(
                             err.message?.takeIf { it.isNotBlank() }
@@ -789,11 +850,12 @@ fun ActivitiesPlaceholderScreen(
                 disciplines = disciplines,
                 initialCourseId = selectedFilterCourseIds.firstOrNull() ?: disciplines.first().courseId,
                 onDismiss = { showCreateAssessmentSheet = false },
-                onSyllabusImported = { message, isWarning ->
-                    syllabusImportToastMessage = message
-                    syllabusImportToastIsWarning = isWarning
-                    syllabusImportToastNonce += 1
+                onSyllabusImported = { message, _ ->
                     showCreateAssessmentSheet = false
+                    showActionFeedbackSnackbar(
+                        message = message,
+                        duration = SnackbarDuration.Long
+                    )
                 },
                 onSave = { courseId, title, kind, dueDate, dueTime ->
                     runCatching {
@@ -803,6 +865,11 @@ fun ActivitiesPlaceholderScreen(
                             kind = kind,
                             dueDate = dueDate,
                             dueTime = dueTime
+                        )
+                    }.onFailure { err ->
+                        showActionErrorSnackbar(
+                            err.message?.takeIf { it.isNotBlank() }
+                                ?: "Não foi possível salvar a avaliação."
                         )
                     }
                     showCreateAssessmentSheet = false

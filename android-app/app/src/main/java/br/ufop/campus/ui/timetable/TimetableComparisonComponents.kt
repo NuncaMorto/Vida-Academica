@@ -10,14 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -28,7 +27,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,15 +45,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.FriendScheduleInfo
 import br.ufop.campus.core.ffi.StudentProfile
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.StatusAbsentRed
-import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,11 +95,12 @@ internal fun GradeSelectorDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.CardShape,
             containerColor = MaterialTheme.colorScheme.surface,
             border = campusCardBorder()
         ) {
             val isViewingMyGrade = activeFriend == null
+            val themeAccent = campusAccentTextColor()
             DropdownMenuItem(
                 leadingIcon = {
                     FriendAvatarBadge(
@@ -120,7 +122,7 @@ internal fun GradeSelectorDropdown(
                             color = if (isViewingMyGrade) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
-                                accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
+                                themeAccent
                             }
                         )
                         val mySubtitle = when {
@@ -147,22 +149,16 @@ internal fun GradeSelectorDropdown(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selecionado",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = themeAccent,
                             modifier = Modifier.size(18.dp)
                         )
                     } else {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "Voltar",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
+                        Text(
+                            text = "Voltar",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = themeAccent
+                        )
                     }
                 },
                 onClick = {
@@ -172,10 +168,7 @@ internal fun GradeSelectorDropdown(
             )
 
             if (friendSchedules.isNotEmpty()) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                Spacer(modifier = Modifier.height(4.dp))
                 friendSchedules.forEach { friend ->
                     val isSelected = activeFriend?.id == friend.id
                     DropdownMenuItem(
@@ -233,10 +226,7 @@ internal fun GradeSelectorDropdown(
                     )
                 }
             } else {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                )
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier
                         .widthIn(max = 260.dp)
@@ -348,16 +338,18 @@ internal fun FriendScheduleFooterCard(
     minTouchTarget: Dp,
     onBackToMyGrade: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-        border = br.ufop.campus.ui.theme.campusCardBorder()
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation(1.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -382,7 +374,7 @@ internal fun FriendScheduleFooterCard(
                         text = friend.courseName.ifBlank { "Estudante" },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = themeAccent
                     )
                     Text(
                         text = "Grade compartilhada · Semestre $semester",
@@ -397,16 +389,16 @@ internal fun FriendScheduleFooterCard(
             FilledTonalButton(
                 onClick = onBackToMyGrade,
                 modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(22.dp),
+                shape = CampusRadius.ControlShape,
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = themeAccent
                 )
             ) {
                 Text(
                     text = "Minha grade",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -423,6 +415,8 @@ internal fun RemoveFriendConfirmDialog(
     // IHC-02: Confirmação antes de remover grade de um amigo
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = CampusRadius.CardShape,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = "Remover grade de ${friendToDelete.friendName}?",
@@ -457,7 +451,7 @@ internal fun RemoveFriendConfirmDialog(
                     containerColor = StatusAbsentRed,
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(50)
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Remover",

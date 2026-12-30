@@ -23,31 +23,43 @@ internal struct DisciplineWeeklySlotsSection: View {
     let onSubmitSlots: ([DisciplineSlotBatchEntry]) -> Void
     let onDeleteSlot: (String) -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activeAccent: CampusAccentColor { appearance?.accentColor ?? .red }
+    private var reduceMotion: Bool { systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let highlight = activeAccent.highlight(for: colorScheme)
+
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
             HStack(alignment: .center) {
                 Spacer()
 
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                    if reduceMotion {
                         isAddingSlot.toggle()
                         slotConflictError = nil
+                    } else {
+                        withAnimation(CampusMotion.standard(false)) {
+                            isAddingSlot.toggle()
+                            slotConflictError = nil
+                        }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Image(systemName: isAddingSlot ? "xmark" : "plus")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .semibold))
                         Text(isAddingSlot ? "Fechar" : "Adicionar horário")
-                            .font(CampusTheme.font(size: 12, weight: .bold))
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .foregroundStyle(highlight)
+                    .padding(.horizontal, CampusSpacing.md)
+                    .padding(.vertical, 8)
                     .background(
-                        Capsule(style: .continuous)
-                            .fill(CampusTheme.departmentSoftTint(for: colorKey, scheme: colorScheme))
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(activeAccent.surface2(for: colorScheme))
                     )
                 }
                 .buttonStyle(.plain)
@@ -69,13 +81,12 @@ internal struct DisciplineWeeklySlotsSection: View {
 
             if slots.isEmpty {
                 Text("Nenhum horário semanal cadastrado para esta disciplina.")
-                    .font(CampusTheme.font(size: 13, weight: .medium))
+                    .font(CampusTheme.font(size: 13, weight: .regular))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
+                    .padding(.vertical, CampusSpacing.sm)
             } else {
-                VStack(spacing: 10) {
+                VStack(spacing: CampusSpacing.sm) {
                     ForEach(slots) { slot in
                         DisciplineScheduleSlotRow(
                             slot: slot,
@@ -85,8 +96,12 @@ internal struct DisciplineWeeklySlotsSection: View {
                             highContrast: highContrast,
                             minTouch: minTouch,
                             onDelete: {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                if reduceMotion {
                                     onDeleteSlot(slot.slotId)
+                                } else {
+                                    withAnimation(CampusMotion.fast(false)) {
+                                        onDeleteSlot(slot.slotId)
+                                    }
                                 }
                             }
                         )
@@ -136,7 +151,13 @@ private struct DisciplineAddSlotCard: View {
     @Binding var slotConflictError: String?
     let onSubmitSlots: ([DisciplineSlotBatchEntry]) -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+
+    private var activeAccent: CampusAccentColor { appearance?.accentColor ?? .red }
+    private var primaryAccent: Color { activeAccent.primary(for: colorScheme) }
+    private var onPrimaryAccent: Color { activeAccent.onPrimary(for: colorScheme) }
+    private var highlightAccent: Color { activeAccent.highlight(for: colorScheme) }
 
     @State private var selectedDays: Set<Int> = [1]
     @State private var timeBlocks: [SlotTimeBlockDraft] = [
@@ -220,9 +241,17 @@ private struct DisciplineAddSlotCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Novo horário (\(courseName))")
-                .font(CampusTheme.font(size: 13, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(deptColor)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+
+                Text("Novo horário · \(courseName)")
+                    .font(CampusTheme.font(size: 13, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+                    .lineLimit(1)
+            }
 
             if let slotConflictError {
                 DisciplineDetailFeedbackBanner(
@@ -253,13 +282,30 @@ private struct DisciplineAddSlotCard: View {
                         } label: {
                             Text(option.label)
                                 .font(CampusTheme.font(size: 11, weight: .bold))
-                                .foregroundStyle(isSelected ? .white : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                                .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                                 .frame(maxWidth: .infinity, minHeight: 36)
-                                .liquidGlassCapsule(selected: isSelected, accent: deptColor, interactive: true, highContrast: highContrast)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(
+                                            isSelected
+                                                ? primaryAccent
+                                                : activeAccent.surface2(for: colorScheme).opacity(0.65)
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .strokeBorder(
+                                            highContrast
+                                                ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                                                : Color.clear,
+                                            lineWidth: highContrast ? 1.5 : 0
+                                        )
+                                )
                         }
                         .buttonStyle(.plain)
                         .minimumTouchTarget(minTouch)
                         .accessibilityLabel("\(option.fullName)\(isSelected ? ", selecionado" : "")")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
             }
@@ -274,11 +320,11 @@ private struct DisciplineAddSlotCard: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle")
-                            .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                            .font(CampusTheme.iconFont(size: 13, weight: .medium))
                         Text("Adicionar outro bloco (intervalo)")
                             .font(CampusTheme.font(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                    .foregroundStyle(highlightAccent)
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)
@@ -355,18 +401,18 @@ private struct DisciplineAddSlotCard: View {
                 }
             }
 
-            LiquidGlassPrimaryButton(tint: deptColor, foreground: .white, minHeight: max(44, minTouch)) {
+            LiquidGlassPrimaryButton(tint: primaryAccent, foreground: onPrimaryAccent, minHeight: max(48, minTouch)) {
                 submitAll()
             } label: {
                 let buttonLabel = totalCombinations == 1
-                    ? "Salvar horário na grade"
-                    : "Salvar \(totalCombinations) horários na grade"
-                Label(buttonLabel, systemImage: "calendar.badge.plus")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
+                    ? "Salvar alterações"
+                    : "Salvar \(totalCombinations) horários"
+                Text(buttonLabel)
+                    .font(CampusTheme.font(size: 14, weight: .bold))
             }
         }
-        .padding(14)
-        .liquidGlassCard(cornerRadius: 16, tint: deptColor, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 
     @ViewBuilder
@@ -425,14 +471,14 @@ private struct DisciplineAddSlotCard: View {
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     DatePicker("", selection: startBinding, displayedComponents: .hourAndMinute)
                         .labelsHidden()
-                        .tint(deptColor)
+                        .tint(primaryAccent)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                    RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                        .fill(activeAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
                 )
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -441,14 +487,14 @@ private struct DisciplineAddSlotCard: View {
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     DatePicker("", selection: endBinding, displayedComponents: .hourAndMinute)
                         .labelsHidden()
-                        .tint(deptColor)
+                        .tint(primaryAccent)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                    RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                        .fill(activeAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
                 )
             }
 
@@ -464,13 +510,20 @@ private struct DisciplineAddSlotCard: View {
                     } label: {
                         Text(shortcut.label)
                             .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                            .foregroundStyle(isSelected ? .white : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .liquidGlassCapsule(selected: isSelected, accent: deptColor, interactive: true, highContrast: highContrast)
+                            .foregroundStyle(isSelected ? onPrimaryAccent : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(
+                                        isSelected
+                                            ? primaryAccent
+                                            : activeAccent.surface2(for: colorScheme).opacity(0.65)
+                                    )
+                            )
                     }
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
         }
@@ -479,8 +532,8 @@ private struct DisciplineAddSlotCard: View {
     private func menuRowLabel(title: String, value: String, systemImage: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
-                .font(CampusTheme.iconFont(size: 13, weight: .semibold))
-                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                .font(CampusTheme.iconFont(size: 14, weight: .regular))
+                .foregroundStyle(highlightAccent)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -488,21 +541,21 @@ private struct DisciplineAddSlotCard: View {
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
                 Text(value)
                     .font(CampusTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
                     .lineLimit(1)
             }
 
             Spacer(minLength: 6)
 
             Image(systemName: "chevron.up.chevron.down")
-                .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                .font(CampusTheme.iconFont(size: 11, weight: .semibold))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, CampusSpacing.md)
         .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                .fill(activeAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
         )
     }
 
@@ -567,23 +620,19 @@ private struct DisciplineScheduleSlotRow: View {
             return "\(cleanBuilding) · \(cleanRoom)"
         }()
 
-        HStack(spacing: 12) {
-            Text(slot.dayLabel)
-                .font(CampusTheme.font(size: 12, weight: .bold))
-                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                .frame(width: 46, height: 38)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(CampusTheme.departmentSoftTint(for: colorKey, scheme: colorScheme))
-                )
+        HStack(spacing: CampusSpacing.md) {
+            Circle()
+                .fill(deptColor)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(slot.timeRange)
-                    .font(CampusTheme.tabularFont(size: 14, weight: .bold))
+                Text("\(slot.dayLabel) · \(slot.timeRange)")
+                    .font(CampusTheme.tabularFont(size: 14, weight: .semibold))
                     .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
 
                 Text(locationLabel)
-                    .font(CampusTheme.font(size: 12, weight: .medium))
+                    .font(CampusTheme.font(size: 12, weight: .regular))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .lineLimit(1)
             }
@@ -595,19 +644,15 @@ private struct DisciplineScheduleSlotRow: View {
             } label: {
                 let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
                 Image(systemName: "trash")
-                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .regular))
                     .foregroundStyle(destructiveTone)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        Circle()
-                            .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
-                    )
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
             .accessibilityLabel("Remover horário \(slot.dayLabel) \(slot.startTime)")
         }
-        .padding(12)
-        .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
+        .padding(.vertical, 6)
     }
 }

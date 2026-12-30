@@ -25,7 +25,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Schedule
@@ -194,10 +199,10 @@ internal fun DisciplinesEmptyStateCard(
                     }
                 },
                 modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(22.dp),
+                shape = CampusRadius.ControlShape,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    contentColor = campusAccentTextColor()
                 )
             ) {
                 if (searchQuery.isBlank()) {
@@ -262,25 +267,109 @@ private fun formatCourseSlotsSummary(slots: List<CourseScheduleSlotItem>): Strin
 }
 
 @Composable
-private fun DisciplineCodeChip(
-    label: String,
-    accentColor: Color,
-    textColor: Color
+private fun DisciplineCodeDotLine(
+    codeLabel: String,
+    workloadHours: Int,
+    accentColor: Color
 ) {
-    Surface(
-        shape = RoundedCornerShape(CampusPillRadius),
-        color = accentColor.copy(alpha = 0.14f),
-        border = campusCardBorder(1.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(accentColor)
         )
+        Text(
+            text = if (workloadHours > 0) "$codeLabel · ${workloadHours}h" else codeLabel,
+            style = MaterialTheme.typography.labelSmall.tabularNums(),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+internal fun DisciplineGroupedListRow(
+    card: DisciplineSummaryCard,
+    slots: List<CourseScheduleSlotItem>,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    val state = rememberDisciplineCardDisplayState(card = card, slots = slots, isDark = isDark)
+    val a11y = LocalCampusAccessibility.current.settings
+    val minRowHeight = if (a11y.largeTouchTargets) 64.dp else 56.dp
+    val absencePct = if (card.maxAbsences > 0) {
+        ((card.currentAbsences * 100f) / card.maxAbsences).toInt().coerceAtLeast(0)
+    } else {
+        0
+    }
+    val absenceSubtitle = if (state.riskLevel >= 1) {
+        state.riskLabel
+    } else {
+        "$absencePct% faltas"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minRowHeight)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CampusSpacing.Lg, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = state.cardDescription
+            },
+        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            DisciplineCodeDotLine(
+                codeLabel = state.codeChipLabel,
+                workloadHours = card.workloadHours,
+                accentColor = state.accentColor
+            )
+            Text(
+                text = state.displayTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = state.scheduleSummary ?: "Horário a definir",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "${card.currentAbsences}/${card.maxAbsences}",
+                style = MaterialTheme.typography.titleSmall.tabularNums(),
+                fontWeight = FontWeight.SemiBold,
+                color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = absenceSubtitle,
+                style = MaterialTheme.typography.labelSmall.tabularNums(),
+                color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -293,20 +382,19 @@ internal fun DisciplineGridCard(
     onClick: () -> Unit
 ) {
     val state = rememberDisciplineCardDisplayState(card = card, slots = slots, isDark = isDark)
-    val cardContainerColor = when (state.riskLevel) {
-        2 -> StatusAbsentRed.copy(alpha = if (isDark) 0.14f else 0.08f)
-        1 -> StatusCancelledAmber.copy(alpha = if (isDark) 0.14f else 0.08f)
-        else -> MaterialTheme.colorScheme.surface
-    }
-
     val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && !reduceMotion) 0.955f else 1f,
+        targetValue = if (isPressed && !reduceMotion) 0.975f else 1f,
         animationSpec = CampusMotion.pressSpring(reduceMotion),
         label = "DisciplineGridCardPressScale"
     )
+    val absencePct = if (card.maxAbsences > 0) {
+        ((card.currentAbsences * 100f) / card.maxAbsences).toInt().coerceAtLeast(0)
+    } else {
+        0
+    }
 
     Surface(
         onClick = onClick,
@@ -314,7 +402,7 @@ internal fun DisciplineGridCard(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
-            .heightIn(min = 128.dp)
+            .heightIn(min = 124.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -323,132 +411,81 @@ internal fun DisciplineGridCard(
                 contentDescription = state.cardDescription
             },
         shape = RoundedCornerShape(CampusCardRadius),
-        color = cardContainerColor,
+        color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
-        shadowElevation = if (state.riskLevel == 0) campusCardElevation() else 0.dp
+        shadowElevation = campusCardElevation()
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            if (showColorAccentBar) {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 14.dp)
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(state.accentColor)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DisciplineCodeDotLine(
+                    codeLabel = state.codeChipLabel,
+                    workloadHours = card.workloadHours,
+                    accentColor = state.accentColor
+                )
+                Text(
+                    text = state.displayTitle,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(horizontal = if (showColorAccentBar) 10.dp else 12.dp, vertical = 11.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DisciplineCodeChip(
-                            label = state.codeChipLabel,
-                            accentColor = state.accentColor,
-                            textColor = state.accessibleDeptTextColor
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
                     Text(
-                        text = state.displayTitle,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 18.sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 3,
+                        text = "${card.currentAbsences}/${card.maxAbsences}",
+                        style = MaterialTheme.typography.titleMedium.tabularNums(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (state.riskLevel >= 1) state.riskLabel else "$absencePct% faltas",
+                        style = MaterialTheme.typography.labelSmall.tabularNums(),
+                        color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                val animatedProgress = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
+                    target = state.progress,
+                    reduceMotion = reduceMotion,
+                    key = card.courseId
+                )
+                val animatedRiskColor by animateColorAsState(
+                    targetValue = state.riskColor,
+                    animationSpec = CampusMotion.standardTween(reduceMotion),
+                    label = "DisciplineCardRiskColor"
+                )
 
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = buildAnnotatedString {
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    append("${card.currentAbsences}")
-                                }
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    append("/${card.maxAbsences}")
-                                }
-                            },
-                            style = MaterialTheme.typography.titleMedium.tabularNums(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        if (state.riskLevel >= 1) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AbsenceRiskBadge(
-                                riskLevel = state.riskLevel,
-                                riskLabel = state.riskLabel,
-                                riskColor = state.riskColor
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    val animatedProgress = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
-                        target = state.progress,
-                        reduceMotion = reduceMotion,
-                        key = card.courseId
-                    )
-                    val animatedRiskColor by animateColorAsState(
-                        targetValue = state.riskColor,
-                        animationSpec = CampusMotion.standardTween(reduceMotion),
-                        label = "DisciplineCardRiskColor"
-                    )
-
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = animatedRiskColor,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                        gapSize = 0.dp,
-                        drawStopIndicator = {}
-                    )
-                }
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = animatedRiskColor,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
+                )
             }
         }
     }
@@ -462,211 +499,18 @@ internal fun DisciplineListCard(
     showColorAccentBar: Boolean = false,
     onClick: () -> Unit
 ) {
-    val state = rememberDisciplineCardDisplayState(card = card, slots = slots, isDark = isDark)
-    val cardContainerColor = when (state.riskLevel) {
-        2 -> StatusAbsentRed.copy(alpha = if (isDark) 0.14f else 0.08f)
-        1 -> StatusCancelledAmber.copy(alpha = if (isDark) 0.14f else 0.08f)
-        else -> MaterialTheme.colorScheme.surface
-    }
-
-    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && !reduceMotion) 0.96f else 1f,
-        animationSpec = CampusMotion.pressSpring(reduceMotion),
-        label = "DisciplineListCardPressScale"
-    )
-    val animatedProgress = br.ufop.campus.ui.designsystem.rememberFillOnEnterProgress(
-        target = state.progress,
-        reduceMotion = reduceMotion,
-        key = card.courseId
-    )
-    val animatedRiskColor by animateColorAsState(
-        targetValue = state.riskColor,
-        animationSpec = CampusMotion.standardTween(reduceMotion),
-        label = "DisciplineListRiskColor"
-    )
-
     Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .semantics(mergeDescendants = true) {
-                contentDescription = state.cardDescription
-            },
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CampusCardRadius),
-        color = cardContainerColor,
+        color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
-        shadowElevation = if (state.riskLevel == 0) campusCardElevation() else 0.dp
+        shadowElevation = campusCardElevation()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            if (showColorAccentBar) {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 14.dp)
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(state.accentColor)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DisciplineCodeChip(
-                        label = state.codeChipLabel,
-                        accentColor = state.accentColor,
-                        textColor = state.accessibleDeptTextColor
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = state.displayTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = state.scheduleSummary ?: "Horário a definir",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = buildAnnotatedString {
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (state.riskLevel > 0) state.riskColor else MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    append("${card.currentAbsences}")
-                                }
-                                withStyle(
-                                    SpanStyle(
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    append("/${card.maxAbsences}")
-                                }
-                            },
-                            style = MaterialTheme.typography.titleMedium.tabularNums()
-                        )
-                        if (state.riskLevel >= 1) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            AbsenceRiskBadge(
-                                riskLevel = state.riskLevel,
-                                riskLabel = state.riskLabel,
-                                riskColor = state.riskColor
-                            )
-                        }
-                    }
-                }
-
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = animatedRiskColor,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {}
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AbsenceRiskBadge(
-    riskLevel: Int,
-    riskLabel: String,
-    riskColor: Color
-) {
-    val riskIcon = if (riskLevel >= 2) Icons.Outlined.ErrorOutline else Icons.Outlined.WarningAmber
-    Surface(
-        shape = RoundedCornerShape(CampusPillRadius),
-        color = riskColor.copy(alpha = 0.14f),
-        border = campusCardBorder(1.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Icon(
-                imageVector = riskIcon,
-                contentDescription = null,
-                tint = riskColor,
-                modifier = Modifier.size(11.dp)
-            )
-            Text(
-                text = riskLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = riskColor,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        DisciplineGroupedListRow(
+            card = card,
+            slots = slots,
+            isDark = isDark,
+            onClick = onClick
+        )
     }
 }

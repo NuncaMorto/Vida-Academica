@@ -20,13 +20,16 @@ public struct TimetableGridView: View {
     @Bindable public var store: CampusStore
     public let onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)?
     public let isEmbeddedInStudies: Bool
+    private var externalSharePresented: Binding<Bool>?
     public let onClose: () -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var selectedFilter: String = "Todas"
+    @State private var focusedCell: TimetableSlotCell?
     @State private var selectedCell: TimetableSlotCell?
     @State private var pendingCellFollowUp: PendingTimetableCellFollowUp?
     @State private var selectedFriendCell: TimetableSlotCell?
@@ -46,19 +49,22 @@ public struct TimetableGridView: View {
         store: CampusStore,
         onOpenLocationInMap: ((CampusMapMeetingRequest) -> Void)? = nil,
         isEmbeddedInStudies: Bool = false,
+        externalSharePresented: Binding<Bool>? = nil,
         onClose: @escaping () -> Void = {}
     ) {
         self.store = store
         self.onOpenLocationInMap = onOpenLocationInMap
         self.isEmbeddedInStudies = isEmbeddedInStudies
+        self.externalSharePresented = externalSharePresented
         self.onClose = onClose
     }
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
-    private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
-    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
+    private var reduceMotion: Bool { systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false) }
+    private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
+    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
     private var isHorizontalOrientation: Bool {
         isEmbeddedInStudies ? store.timetableEmbeddedHorizontal : store.timetableModalHorizontal
     }
@@ -251,11 +257,19 @@ public struct TimetableGridView: View {
                             )
                         }
 
+                        let activeFocusedCell: TimetableSlotCell? = {
+                            if let focusedCell, filteredSlots.contains(where: { $0.id == focusedCell.id }) {
+                                return focusedCell
+                            }
+                            return nil
+                        }()
+
                         TimetableGridMatrixView(
                             store: store,
                             weekdays: timetable.weekdays,
                             timeRanges: displayedTimeRanges,
                             slots: filteredSlots,
+                            selectedCellId: activeFocusedCell?.id,
                             isHorizontalOrientation: isHorizontalOrientation,
                             isReducedMode: store.timetableReducedMode,
                             isRegular: isRegular,
@@ -263,9 +277,30 @@ public struct TimetableGridView: View {
                             todayWeekdayShort: todayWeekdayShort,
                             resolvedAccent: resolvedAccent,
                             highContrast: hc,
-                            onSelectCell: { selectedCell = $0 },
-                            onSelectFriendCell: { selectedFriendCell = $0 }
+                            onSelectCell: { cell in
+                                if reduceMotion {
+                                    focusedCell = cell
+                                } else {
+                                    withAnimation(CampusMotion.fast(false)) {
+                                        focusedCell = cell
+                                    }
+                                }
+                            },
+                            onSelectFriendCell: { cell in
+                                if reduceMotion {
+                                    focusedCell = cell
+                                } else {
+                                    withAnimation(CampusMotion.fast(false)) {
+                                        focusedCell = cell
+                                    }
+                                }
+                            }
                         )
+
+                        if let activeFocusedCell {
+                            selectedCourseBottomCard(cell: activeFocusedCell, friend: friend)
+                                .transition(CampusMotion.expandFadeTransition(reduceMotion))
+                        }
 
                         if !legendEntries.isEmpty {
                             TimetableLegendSectionView(
@@ -354,10 +389,18 @@ public struct TimetableGridView: View {
         }
         .onChange(of: store.selectedSemesterFilter) { _, _ in
             selectedFilter = "Todas"
+            focusedCell = nil
             cachedMyBundleJson = store.exportMyGradeBundleJson(semester: store.selectedSemesterFilter)
         }
         .onChange(of: store.selectedFriendScheduleId) { _, _ in
             selectedFilter = "Todas"
+            focusedCell = nil
+        }
+        .onChange(of: externalSharePresented?.wrappedValue ?? false) { _, shouldPresent in
+            if shouldPresent {
+                qrSheetMode = .myQr
+                externalSharePresented?.wrappedValue = false
+            }
         }
         .background(
             AirDropProximityBridge(
@@ -487,6 +530,14 @@ public struct TimetableGridView: View {
                 studentDisplayName: studentDisplayName,
                 semesterLabel: store.selectedSemesterFilter,
                 initialMode: mode,
+                mySuggestedFilename: mySuggestedFilename,
+                myShareTitle: myShareTitle,
+                onImportFile: {
+                    qrSheetMode = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        showFileImporter = true
+                    }
+                },
                 onScannedPreview: { preview in
                     pendingScannedGrade = preview
                     qrSheetMode = nil
@@ -495,6 +546,7 @@ public struct TimetableGridView: View {
                     qrSheetMode = nil
                 }
             )
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .sheet(item: $pendingIncomingGrade) { preview in
             IncomingGradeConfirmSheetView(
@@ -513,6 +565,7 @@ public struct TimetableGridView: View {
                     pendingIncomingGrade = nil
                 }
             )
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .fileImporter(
             isPresented: $showFileImporter,
@@ -553,6 +606,118 @@ public struct TimetableGridView: View {
             }
         } message: {
             Text(importErrorMessage ?? "Arquivo .ufopgrade inválido.")
+        }
+    }
+
+    // MARK: - Selected Course Bottom Card (Option A: whole card opens course, only round map button on right)
+
+    private func selectedCourseBottomCard(
+        cell: TimetableSlotCell,
+        friend: FriendSchedule?
+    ) -> some View {
+        let deptColor = CampusTheme.departmentColor(for: cell.colorKey)
+        let detail = friend == nil ? store.getDisciplineDetail(disciplineId: cell.disciplineId) : nil
+        let matchedFriendCourse = friend?.courses.first { $0.courseId == cell.disciplineId }
+        let isEad = friend != nil
+            ? CampusStore.isEadText(cell.roomLabel)
+            : (store.isCourseEad(cell.disciplineId) || CampusStore.isEadText(cell.roomLabel))
+        let courseCode = friend != nil
+            ? (matchedFriendCourse?.code ?? "")
+            : (detail?.summary.code ?? "")
+        let courseTitle = friend != nil
+            ? (matchedFriendCourse?.name ?? cell.disciplineShortName)
+            : (detail?.summary.name ?? cell.disciplineShortName)
+        let roomDesc: String = {
+            if isEad { return "A distância (EAD)" }
+            if friend == nil, let slotMeta = store.courseScheduleSlots.first(where: { $0.slotId == cell.id }) {
+                let r = slotMeta.room.trimmingCharacters(in: .whitespacesAndNewlines)
+                if r.isEmpty { return slotMeta.building.isEmpty ? "Local não informado" : slotMeta.building }
+                return slotMeta.building.isEmpty ? r : "\(slotMeta.building) · \(r)"
+            }
+            return cell.roomLabel.isEmpty ? "Local não informado" : cell.roomLabel
+        }()
+        let metaLine = courseCode.isEmpty
+            ? "\(cell.weekdayShort) · \(cell.timeRange)"
+            : "\(courseCode) · \(cell.weekdayShort) \(cell.timeRange)"
+        let canOpenMap = !isEad && onOpenLocationInMap != nil
+
+        return ZStack(alignment: .trailing) {
+            Button {
+                if friend != nil {
+                    selectedFriendCell = cell
+                } else if let liveDetail = store.getDisciplineDetail(disciplineId: cell.disciplineId) {
+                    openedDisciplineDetail = liveDetail
+                } else {
+                    selectedCell = cell
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(deptColor)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+
+                        Text(metaLine)
+                            .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .lineLimit(1)
+                    }
+
+                    Text(courseTitle)
+                        .font(CampusTheme.font(size: 15, weight: .semibold, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: resolvedAccent))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    Text(roomDesc)
+                        .font(CampusTheme.font(size: 12, weight: .regular, boldBoost: boldBoost))
+                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                        .lineLimit(1)
+                }
+                .padding(.vertical, CampusSpacing.md + 2)
+                .padding(.leading, CampusSpacing.lg)
+                .padding(.trailing, canOpenMap ? 68 : CampusSpacing.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, interactive: true, highContrast: hc)
+            }
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+            .campusHoverLift()
+            .accessibilityLabel("\(courseTitle), \(metaLine), \(roomDesc)")
+            .accessibilityHint("Toque para abrir detalhes da disciplina")
+
+            if canOpenMap {
+                Button {
+                    let req = friend != nil
+                        ? friendMeetingRequest(for: cell, course: matchedFriendCourse)
+                        : meetingRequest(for: cell)
+                    if !isEmbeddedInStudies {
+                        onClose()
+                    }
+                    onOpenLocationInMap?(req)
+                } label: {
+                    Image(systemName: "map")
+                        .font(CampusTheme.iconFont(size: 16, weight: .medium))
+                        .foregroundStyle(resolvedAccent.highlight(for: colorScheme))
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
+                        .overlay {
+                            if hc {
+                                Circle()
+                                    .strokeBorder(
+                                        CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: resolvedAccent),
+                                        lineWidth: 1.5
+                                    )
+                            }
+                        }
+                        .frame(minWidth: minTouch, minHeight: minTouch)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, CampusSpacing.md)
+                .campusHoverLift()
+                .accessibilityLabel("Ver \(roomDesc) no mapa")
+            }
         }
     }
 

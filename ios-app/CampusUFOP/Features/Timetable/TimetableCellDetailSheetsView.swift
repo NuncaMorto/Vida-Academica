@@ -32,123 +32,98 @@ internal struct TimetableCellDetailSheet: View {
             return cell.roomLabel.isEmpty ? "Local não informado" : cell.roomLabel
         }()
 
-        ZStack {
-            LiquidGlassBackdrop(accent: accent, highContrast: hc)
+        CampusSheetScaffold(
+            title: detail?.summary.name ?? cell.disciplineShortName,
+            subtitle: "\(detail?.summary.code ?? cell.weekdayShort) · \(cell.weekdayShort) \(cell.timeRange)",
+            onClose: onClose
+        ) {
+            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                HStack(alignment: .center, spacing: CampusSpacing.md) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(deptColor)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text((detail?.summary.code ?? cell.weekdayShort).uppercased())
-                            .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                            .tracking(0.8)
-                            .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-
-                        Text(detail?.summary.name ?? cell.disciplineShortName)
-                            .font(CampusTheme.font(size: 20, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            .lineLimit(2)
-
-                        Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
-                            .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .padding(.top, 2)
-                    }
-
-                    Spacer(minLength: 4)
-
-                    Button {
-                        onClose()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                            .frame(width: 38, height: 38)
-                            .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityLabel("Fechar")
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "mappin.and.ellipse")
-                                .font(CampusTheme.font(size: 14, weight: .medium))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            Text(roomDesc)
+                                .font(CampusTheme.font(size: 14, weight: .semibold))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
                                 .lineLimit(2)
+                        }
 
-                            if let summary = detail?.summary {
-                                Label(
-                                    "\(summary.currentAbsences)/\(summary.maxAbsences) faltas",
-                                    systemImage: "exclamationmark.circle"
-                                )
+                        if let summary = detail?.summary {
+                            Text("\(summary.currentAbsences)/\(summary.maxAbsences) faltas")
                                 .font(CampusTheme.tabularFont(size: 13, weight: .medium))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            }
-
-                            if !prof.isEmpty {
-                                Label(prof, systemImage: "person.fill")
-                                    .font(CampusTheme.font(size: 13, weight: .medium))
-                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            }
                         }
 
-                        Spacer(minLength: 6)
-
-                        if !isEad, let onOpenLocationInMap {
-                            Button {
-                                onOpenLocationInMap()
-                            } label: {
-                                Image(systemName: "map.fill")
-                                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                                    .foregroundStyle(accent.textOnHighlightSurface(for: colorScheme))
-                                    .frame(width: 42, height: 42)
-                                    .background(Circle().fill(accent.surface2(for: colorScheme)))
-                                    .overlay {
-                                        if hc {
-                                            Circle()
-                                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                                        }
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                            .minimumTouchTarget(minTouch)
-                            .campusHoverLift()
-                            .accessibilityLabel("Ver \(roomDesc) no mapa")
+                        if !prof.isEmpty {
+                            Text(prof)
+                                .font(CampusTheme.font(size: 13, weight: .regular))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
                     }
+
+                    Spacer(minLength: 6)
+
+                    if !isEad, let onOpenLocationInMap {
+                        Button {
+                            onOpenLocationInMap()
+                        } label: {
+                            Image(systemName: "map")
+                                .font(CampusTheme.iconFont(size: 16, weight: .medium))
+                                .foregroundStyle(accent.highlight(for: colorScheme))
+                                .frame(width: 42, height: 42)
+                                .background(Circle().fill(accent.surface2(for: colorScheme)))
+                                .overlay {
+                                    if hc {
+                                        Circle()
+                                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: accent), lineWidth: 1.5)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
+                        .campusHoverLift()
+                        .accessibilityLabel("Ver \(roomDesc) no mapa")
+                    }
                 }
-                .padding(14)
+                .padding(CampusSpacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .liquidGlassCard(cornerRadius: 18, tint: deptColor, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
 
                 Spacer()
-
-                VStack(spacing: 10) {
-                    LiquidGlassPrimaryButton(tint: accent.primary(for: colorScheme), foreground: accent.onPrimary(for: colorScheme), minHeight: max(48, minTouch)) {
-                        onQuickCheckIn()
-                    } label: {
-                        Label("Fazer check-in desta aula", systemImage: "checkmark.circle.fill")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
-                    }
-
-                    Button {
-                        onOpenDiscipline()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("Abrir matéria")
-                                .font(CampusTheme.font(size: 14, weight: .bold))
-                            Image(systemName: "chevron.right")
-                                .font(CampusTheme.iconFont(size: 12, weight: .bold))
-                        }
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: deptColor, interactive: true, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
-            .padding(20)
+            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.top, CampusSpacing.sm)
+        } footer: {
+            VStack(spacing: CampusSpacing.sm + 2) {
+                LiquidGlassPrimaryButton(
+                    tint: accent.primary(for: colorScheme),
+                    foreground: accent.onPrimary(for: colorScheme),
+                    minHeight: max(48, minTouch)
+                ) {
+                    onQuickCheckIn()
+                } label: {
+                    Text("Fazer check-in desta aula")
+                        .font(CampusTheme.font(size: 15, weight: .bold))
+                }
+
+                Button {
+                    onOpenDiscipline()
+                } label: {
+                    Text("Abrir matéria")
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
+                        .frame(maxWidth: .infinity, minHeight: max(46, minTouch))
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(accent.surface2(for: colorScheme))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }
@@ -172,105 +147,81 @@ internal struct FriendTimetableCellDetailSheet: View {
         let roomDesc = isEad ? "A distância (EAD)" : (cell.roomLabel.isEmpty ? "Local não informado" : cell.roomLabel)
         let badgeText = (course?.code.isEmpty == false) ? (course?.code ?? cell.weekdayShort) : cell.weekdayShort
 
-        ZStack {
-            LiquidGlassBackdrop(accent: accent, highContrast: hc)
+        CampusSheetScaffold(
+            title: course?.name ?? cell.disciplineShortName,
+            subtitle: "\(badgeText) · Grade de \(friend.friendName)",
+            onClose: onClose
+        ) {
+            VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                HStack(alignment: .center, spacing: CampusSpacing.md) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(deptColor)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Text(badgeText.uppercased())
-                                .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                                .tracking(0.8)
-                                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-
-                            Text("· Grade de \(friend.friendName)")
-                                .font(CampusTheme.font(size: 11, weight: .semibold))
+                            Text("\(cell.weekdayShort) · \(cell.timeRange)")
+                                .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         }
 
-                        Text(course?.name ?? cell.disciplineShortName)
-                            .font(CampusTheme.font(size: 20, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        Text(roomDesc)
+                            .font(CampusTheme.font(size: 14, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
                             .lineLimit(2)
 
-                        Label("\(cell.weekdayShort) · \(cell.timeRange)", systemImage: "clock.fill")
-                            .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .padding(.top, 2)
+                        Text("Modo somente leitura (grade de amigo)")
+                            .font(CampusTheme.font(size: 12, weight: .regular))
+                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
                     }
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 6)
 
-                    Button {
-                        onClose()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                            .frame(width: 38, height: 38)
-                            .liquidGlassCapsule(selected: false, accent: deptColor, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityLabel("Fechar")
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(roomDesc, systemImage: isEad ? "laptopcomputer" : "mappin.and.ellipse")
-                                .font(CampusTheme.font(size: 14, weight: .medium))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                .lineLimit(2)
-
-                            Label("Modo somente leitura (grade de amigo)", systemImage: "eye")
-                                .font(CampusTheme.font(size: 12, weight: .medium))
-                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                        }
-
-                        Spacer(minLength: 6)
-
-                        if !isEad, let onOpenLocationInMap {
-                            Button {
-                                onOpenLocationInMap()
-                            } label: {
-                                Image(systemName: "map.fill")
-                                    .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                                    .foregroundStyle(accent.textOnHighlightSurface(for: colorScheme))
-                                    .frame(width: 42, height: 42)
-                                    .background(Circle().fill(accent.surface2(for: colorScheme)))
-                                    .overlay {
-                                        if hc {
-                                            Circle()
-                                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                                        }
+                    if !isEad, let onOpenLocationInMap {
+                        Button {
+                            onOpenLocationInMap()
+                        } label: {
+                            Image(systemName: "map")
+                                .font(CampusTheme.iconFont(size: 16, weight: .medium))
+                                .foregroundStyle(accent.highlight(for: colorScheme))
+                                .frame(width: 42, height: 42)
+                                .background(Circle().fill(accent.surface2(for: colorScheme)))
+                                .overlay {
+                                    if hc {
+                                        Circle()
+                                            .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: accent), lineWidth: 1.5)
                                     }
-                            }
-                            .buttonStyle(.plain)
-                            .minimumTouchTarget(minTouch)
-                            .campusHoverLift()
-                            .accessibilityLabel("Ver \(roomDesc) no mapa")
+                                }
                         }
+                        .buttonStyle(.plain)
+                        .minimumTouchTarget(minTouch)
+                        .campusHoverLift()
+                        .accessibilityLabel("Ver \(roomDesc) no mapa")
                     }
                 }
-                .padding(14)
+                .padding(CampusSpacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .liquidGlassCard(cornerRadius: 16, tint: deptColor, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
 
                 Spacer()
-
-                Button {
-                    onClose()
-                } label: {
-                    Text("Fechar")
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
-                        .liquidGlassCapsule(selected: false, accent: deptColor, interactive: true, highContrast: hc)
-                }
-                .buttonStyle(.plain)
             }
-            .padding(20)
+            .padding(.horizontal, CampusSpacing.xl)
+            .padding(.top, CampusSpacing.sm)
+        } footer: {
+            Button {
+                onClose()
+            } label: {
+                Text("Fechar")
+                    .font(CampusTheme.font(size: 14, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
+                    .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(accent.surface2(for: colorScheme))
+                    )
+            }
+            .buttonStyle(.plain)
         }
     }
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -55,15 +54,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.UfopBuildingOption
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusRepository
-import br.ufop.campus.ui.theme.LocalCampusThemeController
-import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 
 @Composable
 internal fun DetailScheduleSlotEditorFields(
     draft: ScheduleSlotDraft,
-    accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
     chipMinHeight: Dp,
     onDraftChange: (ScheduleSlotDraft) -> Unit,
     ufopBuildings: List<UfopBuildingOption>? = null,
@@ -71,10 +70,7 @@ internal fun DetailScheduleSlotEditorFields(
     allowMultiBlock: Boolean = true
 ) {
     val localRepository = LocalCampusRepository.current
-    val isDark = LocalCampusThemeController.current.isDark
-    val accessibleAccent = remember(accentColor, isDark) {
-        accessibleTextColor(accentColor, isDark)
-    }
+    val themeAccent = campusAccentTextColor()
     val density = LocalDensity.current
 
     val resolvedBuildings = remember(ufopBuildings, localRepository) {
@@ -172,12 +168,22 @@ internal fun DetailScheduleSlotEditorFields(
                                 )
                             }
                         },
-                        modifier = Modifier.heightIn(min = chipMinHeight),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = chipMinHeight),
                         label = { Text(label) },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.ControlShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accentColor.copy(alpha = 0.18f),
-                            selectedLabelColor = accessibleAccent
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = themeAccent
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f),
+                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                         )
                     )
                 }
@@ -195,8 +201,7 @@ internal fun DetailScheduleSlotEditorFields(
             TimeBlockRowEditor(
                 startTime = draft.startTime,
                 endTime = draft.endTime,
-                accentColor = accentColor,
-                accessibleAccent = accessibleAccent,
+                themeAccent = themeAccent,
                 chipMinHeight = chipMinHeight,
                 onStartChange = { nextStart ->
                     val currentDuration = computeDurationMinutes(draft.startTime, draft.endTime)
@@ -219,8 +224,8 @@ internal fun DetailScheduleSlotEditorFields(
             draft.extraBlocks.forEachIndexed { idx, block ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
                     border = campusCardBorder()
                 ) {
                     Column(
@@ -259,8 +264,7 @@ internal fun DetailScheduleSlotEditorFields(
                         TimeBlockRowEditor(
                             startTime = block.startTime,
                             endTime = block.endTime,
-                            accentColor = accentColor,
-                            accessibleAccent = accessibleAccent,
+                            themeAccent = themeAccent,
                             chipMinHeight = chipMinHeight,
                             onStartChange = { nextStart ->
                                 val currentDuration = computeDurationMinutes(block.startTime, block.endTime)
@@ -314,7 +318,7 @@ internal fun DetailScheduleSlotEditorFields(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = accessibleAccent,
+                        tint = themeAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -322,7 +326,7 @@ internal fun DetailScheduleSlotEditorFields(
                         text = "Adicionar outro horário (intervalo)",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = accessibleAccent
+                        color = themeAccent
                     )
                 }
             }
@@ -344,8 +348,8 @@ internal fun DetailScheduleSlotEditorFields(
                         .onGloballyPositioned { coords ->
                             campusAnchorWidthPx = coords.size.width
                         },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surface,
                     border = campusCardBorder()
                 ) {
                     Row(
@@ -358,7 +362,7 @@ internal fun DetailScheduleSlotEditorFields(
                         Icon(
                             imageVector = Icons.Outlined.LocationOn,
                             contentDescription = null,
-                            tint = accessibleAccent,
+                            tint = themeAccent,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -387,7 +391,7 @@ internal fun DetailScheduleSlotEditorFields(
                     } else {
                         Modifier
                     },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.CardShape,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     campusOptions.forEach { campusLabel ->
@@ -397,7 +401,7 @@ internal fun DetailScheduleSlotEditorFields(
                                 Text(
                                     text = campusLabel,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) accessibleAccent else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) themeAccent else MaterialTheme.colorScheme.onSurface
                                 )
                             },
                             trailingIcon = if (isSelected) {
@@ -405,7 +409,7 @@ internal fun DetailScheduleSlotEditorFields(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = accessibleAccent,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -448,9 +452,9 @@ internal fun DetailScheduleSlotEditorFields(
                         .onGloballyPositioned { coords ->
                             buildingAnchorWidthPx = coords.size.width
                         },
-                    shape = RoundedCornerShape(14.dp),
-                    color = accentColor.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = campusCardBorder()
                 ) {
                     Row(
                         modifier = Modifier
@@ -462,7 +466,7 @@ internal fun DetailScheduleSlotEditorFields(
                         Icon(
                             imageVector = Icons.Outlined.Apartment,
                             contentDescription = null,
-                            tint = accessibleAccent,
+                            tint = themeAccent,
                             modifier = Modifier.size(18.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -470,7 +474,7 @@ internal fun DetailScheduleSlotEditorFields(
                                 text = matchedBuilding?.shortName
                                     ?: draft.building.ifBlank { "Selecionar prédio ou unidade" },
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -488,7 +492,7 @@ internal fun DetailScheduleSlotEditorFields(
                         Icon(
                             imageVector = Icons.Outlined.KeyboardArrowDown,
                             contentDescription = "Escolher prédio",
-                            tint = accessibleAccent,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -502,7 +506,7 @@ internal fun DetailScheduleSlotEditorFields(
                     } else {
                         Modifier
                     }).heightIn(max = 320.dp),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.CardShape,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     filteredBuildings.forEach { buildingOption ->
@@ -513,7 +517,7 @@ internal fun DetailScheduleSlotEditorFields(
                                     Text(
                                         text = buildingOption.shortName,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (isSelected) accessibleAccent else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSelected) themeAccent else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -531,7 +535,7 @@ internal fun DetailScheduleSlotEditorFields(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = accessibleAccent,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -564,7 +568,7 @@ internal fun DetailScheduleSlotEditorFields(
                 )
             },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp)
+            shape = CampusRadius.InputShape
         )
     }
 }
@@ -573,8 +577,7 @@ internal fun DetailScheduleSlotEditorFields(
 private fun TimeBlockRowEditor(
     startTime: String,
     endTime: String,
-    accentColor: Color,
-    accessibleAccent: Color,
+    themeAccent: Color,
     chipMinHeight: Dp,
     onStartChange: (String) -> Unit,
     onEndChange: (String) -> Unit,
@@ -596,7 +599,7 @@ private fun TimeBlockRowEditor(
                 label = { Text("Início") },
                 placeholder = { Text("08:00") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = CampusRadius.InputShape
             )
             OutlinedTextField(
                 value = endTime,
@@ -605,7 +608,7 @@ private fun TimeBlockRowEditor(
                 label = { Text("Término") },
                 placeholder = { Text("09:40") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = CampusRadius.InputShape
             )
         }
 
@@ -620,7 +623,9 @@ private fun TimeBlockRowEditor(
                 FilterChip(
                     selected = isSelected,
                     onClick = { onSelectDuration(durationMinutes) },
-                    modifier = Modifier.heightIn(min = chipMinHeight),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = chipMinHeight),
                     label = {
                         Text(
                             text = label,
@@ -629,24 +634,34 @@ private fun TimeBlockRowEditor(
                             softWrap = false
                         )
                     },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = accentColor.copy(alpha = 0.18f),
-                        selectedLabelColor = accessibleAccent
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = themeAccent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f),
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                     )
                 )
             }
         }
     }
 }
+
 @Composable
 internal fun DetailUfopBuildingPickerDialog(
     buildings: List<UfopBuildingOption>,
     selectedBuildingShortName: String,
-    accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
     onSelectBuilding: (UfopBuildingOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(buildings, searchQuery) {
         val q = searchQuery.trim()
@@ -663,7 +678,7 @@ internal fun DetailUfopBuildingPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = CampusRadius.CardShape,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -696,7 +711,7 @@ internal fun DetailUfopBuildingPickerDialog(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 LazyColumn(
@@ -714,16 +729,16 @@ internal fun DetailUfopBuildingPickerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectBuilding(b) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CampusRadius.ControlShape,
                             color = if (isSelected) {
-                                accentColor.copy(alpha = 0.14f)
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                MaterialTheme.colorScheme.surface
                             },
                             border = if (isSelected) {
-                                BorderStroke(1.5.dp, accentColor.copy(alpha = 0.55f))
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                             } else {
-                                br.ufop.campus.ui.theme.campusCardBorder()
+                                campusCardBorder()
                             }
                         ) {
                             Row(
@@ -737,8 +752,8 @@ internal fun DetailUfopBuildingPickerDialog(
                                     Text(
                                         text = "${b.shortName} · ${b.campusName}",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) themeAccent else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = b.fullName,
@@ -750,7 +765,7 @@ internal fun DetailUfopBuildingPickerDialog(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = "Selecionado",
-                                        tint = accentColor,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

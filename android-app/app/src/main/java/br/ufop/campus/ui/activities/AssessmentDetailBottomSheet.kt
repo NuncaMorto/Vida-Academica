@@ -1,10 +1,6 @@
 package br.ufop.campus.ui.activities
 
-import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -17,9 +13,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,27 +24,23 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -69,7 +61,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,19 +75,23 @@ import br.ufop.campus.core.ffi.extractDepartmentAcronym
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
-import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.components.defaultTodayIsoDate
 import br.ufop.campus.ui.components.formatIsoToBrDate
+import br.ufop.campus.ui.designsystem.CampusFilterChip
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
+import br.ufop.campus.ui.designsystem.campusTouchTargetSize
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
-import br.ufop.campus.ui.theme.CampusSheetRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.accessibleContentColorOn
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
 import br.ufop.campus.ui.theme.tabularNums
@@ -126,7 +125,8 @@ fun AssessmentDetailBottomSheet(
         reduceMotion = a11y.reduceMotion,
         onDismiss = onDismiss
     )
-    val minTouchTarget = if (a11y.largeTouchTargets) 56.dp else 48.dp
+    val minTouchTarget = campusTouchTargetSize()
+    val closeVisualSize = if (a11y.largeTouchTargets) 44.dp else 36.dp
     val item = entry.assessment
 
     var isEditing by remember(item.id) { mutableStateOf(false) }
@@ -147,9 +147,6 @@ fun AssessmentDetailBottomSheet(
     val headerAccentColor = parseHexColor(
         if (isEditing && selectedCourse != null) selectedCourse.colorHex else entry.colorHex
     )
-    val accessibleHeaderAccent = remember(headerAccentColor, isDark) {
-        accessibleTextColor(headerAccentColor, isDark)
-    }
     val rawCourseName = if (isEditing && selectedCourse != null) selectedCourse.name else entry.courseName
     val rawDeptAcronym = extractDepartmentAcronym(
         if (isEditing && selectedCourse != null) selectedCourse.departmentName else entry.departmentName
@@ -163,7 +160,7 @@ fun AssessmentDetailBottomSheet(
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = CampusRadius.CardShape,
             title = {
                 Text(
                     text = "Excluir avaliação?",
@@ -196,7 +193,7 @@ fun AssessmentDetailBottomSheet(
                         onDelete()
                     },
                     modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = CampusRadius.ControlShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StatusAbsentRed,
                         contentColor = accessibleContentColorOn(StatusAbsentRed)
@@ -214,7 +211,7 @@ fun AssessmentDetailBottomSheet(
         modifier = Modifier.statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
         Column(
@@ -222,29 +219,31 @@ fun AssessmentDetailBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 6.dp)
+                .padding(start = CampusSpacing.Xxl, end = CampusSpacing.Xxl, top = 6.dp)
                 .navigationBarsPadding()
-                .padding(bottom = 24.dp)
+                .padding(bottom = CampusSpacing.Xxl)
         ) {
-            // Header: Disciplina + Título + Botão Fechar (>= 48.dp)
+            // Header: ponto 6.dp da disciplina + Título + Botão Fechar (>= 48.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(headerAccentColor)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = headerCourseLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = accessibleHeaderAccent,
-                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -252,266 +251,211 @@ fun AssessmentDetailBottomSheet(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isEditing) "Editar avaliação" else formatAcademicAssessmentTitle(item.title),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() }
                     )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(CampusSpacing.Md))
 
-                IconButton(
+                Surface(
                     onClick = animatedDismiss,
-                    modifier = Modifier.size(minTouchTarget)
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(closeVisualSize)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Fechar"
+                        },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
                 ) {
-                    Surface(
-                        modifier = Modifier.size(if (a11y.largeTouchTargets) 44.dp else 36.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Fechar",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(CampusSpacing.Lg))
 
-            androidx.compose.animation.AnimatedContent(
+            AnimatedContent(
                 targetState = isEditing,
                 transitionSpec = { CampusMotion.crossfadeTransform(a11y.reduceMotion) },
                 label = "AssessmentDetailMode"
             ) { editingMode ->
                 if (!editingMode) {
-                    val accentColor = parseHexColor(entry.colorHex)
-                    val accessibleAccent = remember(accentColor, isDark) {
-                        accessibleTextColor(accentColor, isDark)
-                    }
                     val accessibleGreen = remember(isDark) {
                         accessibleTextColor(StatusAttendingGreen, isDark)
                     }
                     val accessibleRed = remember(isDark) {
                         accessibleTextColor(StatusAbsentRed, isDark)
                     }
+                    val themeAccent = campusAccentTextColor()
                     val isCompleted = item.completed
-                    val rawBadgeColor = if (isCompleted) StatusAttendingGreen else accentColor
-                    val badgeColor = if (isCompleted) accessibleGreen else accessibleAccent
-                    val tagVisualHeight = if (a11y.largeTouchTargets) 40.dp else 32.dp
-                    val secondaryButtonHeight = if (a11y.largeTouchTargets) minTouchTarget else 40.dp
-                    val primaryButtonHeight = if (a11y.largeTouchTargets) 52.dp else 44.dp
+                    val isOverdue = remember(item.dueDate, isCompleted) {
+                        !isCompleted && overdueDaysFor(item.dueDate) != null
+                    }
+                    val secondaryButtonHeight = if (a11y.largeTouchTargets) minTouchTarget else 44.dp
+                    val primaryButtonHeight = if (a11y.largeTouchTargets) minTouchTarget else 48.dp
 
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Card de metadados ricos
+                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
+                        // Resumo limpo (Opção A): zero linhas divisórias 1px internas
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(CampusCardRadius),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = CampusRadius.CardShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
                             border = campusCardBorder()
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(CampusSpacing.Lg),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                // Data (sinal único de atraso: apenas a data em vermelho)
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = rawBadgeColor.copy(alpha = 0.14f),
-                                        border = campusCardBorder(1.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = item.dayNumber,
-                                                style = MaterialTheme.typography.titleMedium.tabularNums(),
-                                                fontWeight = FontWeight.Bold,
-                                                color = badgeColor
-                                            )
-                                            Text(
-                                                text = item.monthShort.uppercase(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = badgeColor
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(14.dp))
-
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Event,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = "Data: ${formatIsoToBrDate(item.dueDate)}",
-                                                style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Schedule,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = if (item.dueTime.isNotBlank()) {
-                                                    "Horário: ${item.dueTime}"
-                                                } else {
-                                                    "Horário: Não informado"
-                                                },
-                                                style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    thickness = 1.dp
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Chip do tipo de avaliação (compacto 32.dp)
-                                    Surface(
-                                        modifier = Modifier.heightIn(min = tagVisualHeight),
-                                        shape = RoundedCornerShape(CampusPillRadius),
-                                        color = accentColor.copy(alpha = 0.14f),
-                                        border = campusCardBorder(1.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = item.kind,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = accessibleAccent
-                                            )
-                                        }
-                                    }
-
-                                    // Chip de status (pendente / concluída)
-                                    Surface(
-                                        modifier = Modifier.heightIn(min = tagVisualHeight),
-                                        shape = RoundedCornerShape(CampusPillRadius),
-                                        color = if (isCompleted) {
-                                            StatusAttendingGreen.copy(alpha = 0.16f)
+                                    Icon(
+                                        imageVector = Icons.Outlined.Event,
+                                        contentDescription = null,
+                                        tint = if (isOverdue) {
+                                            accessibleRed
                                         } else {
-                                            MaterialTheme.colorScheme.surface
+                                            MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        border = campusCardBorder(1.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .heightIn(min = tagVisualHeight)
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isCompleted) {
-                                                    Icons.Default.CheckCircle
-                                                } else {
-                                                    Icons.Outlined.RadioButtonUnchecked
-                                                },
-                                                contentDescription = null,
-                                                tint = if (isCompleted) {
-                                                    accessibleGreen
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Text(
-                                                text = if (isCompleted) "Concluída" else "Pendente",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isCompleted) {
-                                                    accessibleGreen
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = formatIsoToBrDate(item.dueDate),
+                                        style = MaterialTheme.typography.bodyMedium.tabularNums(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isOverdue) {
+                                            accessibleRed
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
                                         }
-                                    }
+                                    )
                                 }
 
-                                if (onOpenDiscipline != null) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                        thickness = 1.dp
+                                // Horário
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Surface(
-                                        onClick = onOpenDiscipline,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = minTouchTarget),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surface
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                                                contentDescription = null,
-                                                tint = accessibleAccent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = "Ver disciplina",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = accessibleAccent,
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                    Text(
+                                        text = if (item.dueTime.isNotBlank()) {
+                                            item.dueTime
+                                        } else {
+                                            "Horário não informado"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium.tabularNums(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                // Tipo e status em texto limpo sem excesso de pílulas
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCompleted) {
+                                            Icons.Outlined.CheckCircle
+                                        } else {
+                                            Icons.Outlined.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isCompleted) {
+                                            accessibleGreen
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            if (item.kind.isNotBlank()) {
+                                                append(item.kind)
+                                                append(" · ")
+                                            }
+                                            append(if (isCompleted) "Concluída" else "Pendente")
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isCompleted) {
+                                            accessibleGreen
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
                                         }
-                                    }
+                                    )
                                 }
                             }
                         }
 
-                        // Ações secundárias limpas e neutras: Editar + Excluir (sem conflito vermelho)
+                        // Link Ver disciplina (limpo, sem divisória 1px)
+                        if (onOpenDiscipline != null) {
+                            Surface(
+                                onClick = onOpenDiscipline,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .defaultMinSize(minHeight = minTouchTarget)
+                                    .semantics { role = Role.Button },
+                                shape = CampusRadius.ControlShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = campusCardBorder()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = CampusSpacing.Lg, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                        contentDescription = null,
+                                        tint = themeAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Ver disciplina",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = themeAccent,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = themeAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Ações secundárias (radius 12.dp): Editar + Excluir
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -530,11 +474,12 @@ fun AssessmentDetailBottomSheet(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .minimumInteractiveComponentSize()
                                     .defaultMinSize(minHeight = secondaryButtonHeight),
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                shape = CampusRadius.ControlShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                             ) {
@@ -557,11 +502,12 @@ fun AssessmentDetailBottomSheet(
                                 onClick = { showDeleteConfirmDialog = true },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .minimumInteractiveComponentSize()
                                     .defaultMinSize(minHeight = secondaryButtonHeight),
-                                shape = RoundedCornerShape(CampusPillRadius),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                shape = CampusRadius.ControlShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                                     contentColor = accessibleRed
                                 )
                             ) {
@@ -569,7 +515,7 @@ fun AssessmentDetailBottomSheet(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = null,
                                     tint = accessibleRed,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
@@ -583,7 +529,7 @@ fun AssessmentDetailBottomSheet(
                             }
                         }
 
-                        // Único CTA primário claro para concluir / reabrir
+                        // CTA primário na cor do tema ativo (radius 12.dp)
                         Button(
                             onClick = {
                                 onToggleCompleted(!isCompleted)
@@ -591,9 +537,10 @@ fun AssessmentDetailBottomSheet(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
                                 .defaultMinSize(minHeight = primaryButtonHeight),
-                            shape = RoundedCornerShape(CampusPillRadius),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            shape = CampusRadius.ControlShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -602,14 +549,14 @@ fun AssessmentDetailBottomSheet(
                             Text(
                                 text = if (isCompleted) "Reabrir atividade" else "Marcar como concluída",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
                         }
                     }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.Md)) {
                         OutlinedTextField(
                             value = editTitle,
                             onValueChange = {
@@ -626,7 +573,7 @@ fun AssessmentDetailBottomSheet(
                                 null
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = CampusRadius.InputShape
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -634,25 +581,19 @@ fun AssessmentDetailBottomSheet(
                                 text = "Tipo",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
+                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
                             ) {
                                 ASSESSMENT_KIND_OPTIONS.forEach { option ->
                                     val selected = editKind.equals(option, ignoreCase = true)
-                                    FilterChip(
+                                    CampusFilterChip(
+                                        label = option,
                                         selected = selected,
-                                        onClick = { editKind = option },
-                                        modifier = Modifier.heightIn(min = if (a11y.largeTouchTargets) minTouchTarget else 36.dp),
-                                        label = { Text(option) },
-                                        shape = RoundedCornerShape(22.dp),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = headerAccentColor.copy(alpha = 0.18f),
-                                            selectedLabelColor = accessibleHeaderAccent
-                                        )
+                                        onClick = { editKind = option }
                                     )
                                 }
                             }
@@ -664,42 +605,29 @@ fun AssessmentDetailBottomSheet(
                                     text = "Disciplina",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
                                 ) {
                                     disciplines.forEach { course ->
                                         val isSelected = editCourseId == course.courseId
                                         val courseColor = parseHexColor(course.colorHex)
-                                        val accessibleCourseColor = accessibleTextColor(courseColor, isDark)
-                                        FilterChip(
+                                        CampusFilterChip(
+                                            label = course.name,
                                             selected = isSelected,
                                             onClick = { editCourseId = course.courseId },
-                                            modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
                                             leadingIcon = {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(8.dp)
+                                                        .size(6.dp)
                                                         .clip(CircleShape)
                                                         .background(courseColor)
                                                 )
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = course.name,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            },
-                                            shape = RoundedCornerShape(22.dp),
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = courseColor.copy(alpha = 0.16f),
-                                                selectedLabelColor = accessibleCourseColor
-                                            )
+                                            }
                                         )
                                     }
                                 }
@@ -743,14 +671,14 @@ fun AssessmentDetailBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = minTouchTarget),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CampusRadius.ControlShape,
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = CampusSpacing.Lg, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -787,8 +715,9 @@ fun AssessmentDetailBottomSheet(
                                     showTitleError = false
                                 },
                                 modifier = buttonModifier
-                                    .defaultMinSize(minHeight = minTouchTarget.coerceAtLeast(50.dp)),
-                                shape = RoundedCornerShape(50),
+                                    .minimumInteractiveComponentSize()
+                                    .defaultMinSize(minHeight = minTouchTarget),
+                                shape = CampusRadius.ControlShape,
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -821,8 +750,9 @@ fun AssessmentDetailBottomSheet(
                                     isEditing = false
                                 },
                                 modifier = buttonModifier
-                                    .defaultMinSize(minHeight = minTouchTarget.coerceAtLeast(50.dp)),
-                                shape = RoundedCornerShape(50),
+                                    .minimumInteractiveComponentSize()
+                                    .defaultMinSize(minHeight = minTouchTarget),
+                                shape = CampusRadius.ControlShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -830,6 +760,7 @@ fun AssessmentDetailBottomSheet(
                             ) {
                                 Text(
                                     text = "Salvar alterações",
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -839,8 +770,8 @@ fun AssessmentDetailBottomSheet(
                         if (useStackedEditActions) {
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
                             ) {
                                 cancelEditButton(Modifier)
                                 saveEditButton(Modifier)
@@ -848,7 +779,7 @@ fun AssessmentDetailBottomSheet(
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
                             ) {
                                 cancelEditButton(Modifier.weight(1f))
                                 saveEditButton(Modifier.weight(1.35f))

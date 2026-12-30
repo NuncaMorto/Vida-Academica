@@ -42,33 +42,20 @@ internal struct ActivitiesHeaderView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CampusSpacing.xs) {
-            Text("SEMESTRE \(semesterFilter)")
-                .font(CampusTheme.tabularFont(size: 11, weight: .bold, boldBoost: boldBoost))
-                .tracking(1.5)
-                .foregroundStyle(CampusTheme.accessibleTextColor(accent, scheme: colorScheme, accent: activePalette))
+        let sem = semesterFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "2026.2" : semesterFilter
+        let subtitle = pendingCount == 1
+            ? "\(sem) · 1 prazo pendente"
+            : "\(sem) · \(pendingCount) prazos pendentes"
 
-            CampusPageHeader(
-                title: "Atividades",
-                subtitle: "\(pendingCount) pendentes · \(completedCount) concluídas"
-            ) {
-                Button(action: onAddAssessment) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
-                        Text("Novo prazo")
-                            .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
-                    }
-                    .foregroundStyle(onPrimary)
-                    .padding(.horizontal, CampusSpacing.md)
-                    .padding(.vertical, 7)
-                    .liquidGlassCapsule(selected: true, accent: accent, highContrast: hc)
-                }
-                .buttonStyle(.plain)
-                .minimumTouchTarget(minTouch)
-                .campusHoverLift()
-                .accessibilityLabel("Adicionar avaliação ou prazo")
-            }
+        CampusPageHeader(
+            title: "Atividades",
+            subtitle: subtitle
+        ) {
+            CampusHeaderIconAction(
+                systemImage: "plus",
+                accessibilityLabel: "Novo prazo",
+                action: onAddAssessment
+            )
         }
     }
 }

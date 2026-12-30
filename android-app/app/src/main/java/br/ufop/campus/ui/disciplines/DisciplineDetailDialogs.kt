@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -35,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,8 +45,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.ui.components.CampusDatePickerField
 import br.ufop.campus.ui.components.CampusTimePickerField
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.accessibleContentColorOn
+import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,8 +58,8 @@ internal fun DisciplineEditCourseDialog(
     professor: String,
     workloadText: String,
     parsedWorkload: Int?,
-    accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     chipMinHeight: Dp,
     minTouchTarget: Dp,
     onNameChange: (String) -> Unit,
@@ -65,9 +68,10 @@ internal fun DisciplineEditCourseDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = CampusRadius.CardShape,
         title = {
             Text(
                 text = "Editar disciplina",
@@ -83,7 +87,7 @@ internal fun DisciplineEditCourseDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Nome da disciplina") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = CampusRadius.InputShape
                 )
                 OutlinedTextField(
                     value = professor,
@@ -92,7 +96,7 @@ internal fun DisciplineEditCourseDialog(
                     label = { Text("Professor(a)") },
                     placeholder = { Text("Opcional · deixe em branco para preencher depois") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = CampusRadius.InputShape
                 )
                 Text(
                     text = "Carga horária (h)",
@@ -105,15 +109,26 @@ internal fun DisciplineEditCourseDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     EDIT_WORKLOAD_PRESETS.forEach { preset ->
+                        val isSelected = parsedWorkload == preset
                         FilterChip(
-                            selected = parsedWorkload == preset,
+                            selected = isSelected,
                             onClick = { onWorkloadTextChange(preset.toString()) },
-                            modifier = Modifier.heightIn(min = chipMinHeight),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = chipMinHeight),
                             label = { Text("${preset}h") },
-                            shape = RoundedCornerShape(20.dp),
+                            shape = CampusRadius.ControlShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accentColor.copy(alpha = 0.18f),
-                                selectedLabelColor = accessibleAccent
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = themeAccent
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f),
+                                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                             )
                         )
                     }
@@ -127,7 +142,7 @@ internal fun DisciplineEditCourseDialog(
                     label = { Text("Carga horária personalizada") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = CampusRadius.InputShape
                 )
             }
         },
@@ -147,11 +162,7 @@ internal fun DisciplineEditCourseDialog(
                 onClick = onSave,
                 enabled = name.isNotBlank() && parsedWorkload != null,
                 modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = accessibleContentColorOn(accentColor)
-                )
+                shape = CampusRadius.ControlShape
             ) {
                 Text("Salvar")
             }
@@ -165,17 +176,18 @@ internal fun DisciplineEditAbsencesDialog(
     currentAbsences: Int,
     maxAbsences: Int,
     absencesInputDraft: String,
-    accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     minTouchTarget: Dp,
     onDraftChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onApply: (Int) -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     val parsedDraft = absencesInputDraft.toIntOrNull()?.coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = CampusRadius.CardShape,
         title = {
             Text(
                 text = "Editar total de faltas",
@@ -219,7 +231,7 @@ internal fun DisciplineEditAbsencesDialog(
                         label = { Text("Total de faltas") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = CampusRadius.InputShape
                     )
 
                     FilledTonalIconButton(
@@ -229,8 +241,8 @@ internal fun DisciplineEditAbsencesDialog(
                         },
                         modifier = Modifier.size(minTouchTarget),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = accentColor.copy(alpha = 0.16f),
-                            contentColor = accessibleAccent
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = themeAccent
                         )
                     ) {
                         Icon(
@@ -263,11 +275,7 @@ internal fun DisciplineEditAbsencesDialog(
                 onClick = { onApply(parsedDraft ?: currentAbsences) },
                 enabled = parsedDraft != null,
                 modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = accessibleContentColorOn(accentColor)
-                )
+                shape = CampusRadius.ControlShape
             ) {
                 Text("Aplicar")
             }
@@ -283,8 +291,8 @@ internal fun DisciplineAddAssessmentFormCard(
     newKind: String,
     newDateText: String,
     newTimeText: String,
-    accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     secondaryControlHeight: Dp,
     secondaryChipHeight: Dp,
     minTouchTarget: Dp,
@@ -295,11 +303,12 @@ internal fun DisciplineAddAssessmentFormCard(
     onCancel: () -> Unit,
     onSave: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+        border = campusCardBorder()
     ) {
         Column(
             modifier = Modifier
@@ -310,7 +319,7 @@ internal fun DisciplineAddAssessmentFormCard(
             Text(
                 text = "Novo prazo em $courseName",
                 style = MaterialTheme.typography.labelLarge,
-                color = accentColor,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold
             )
 
@@ -321,7 +330,7 @@ internal fun DisciplineAddAssessmentFormCard(
                 label = { Text("Título da avaliação ou entrega") },
                 placeholder = { Text("Ex.: Lista 3 de Exercícios") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = CampusRadius.InputShape
             )
 
             FlowRow(
@@ -334,12 +343,22 @@ internal fun DisciplineAddAssessmentFormCard(
                     FilterChip(
                         selected = selected,
                         onClick = { onKindChange(kindOption) },
-                        modifier = Modifier.heightIn(min = secondaryChipHeight),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = secondaryChipHeight),
                         label = { Text(kindOption) },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.ControlShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accentColor.copy(alpha = 0.18f),
-                            selectedLabelColor = accessibleAccent
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = themeAccent
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f),
+                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                         )
                     )
                 }
@@ -367,7 +386,7 @@ internal fun DisciplineAddAssessmentFormCard(
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -380,12 +399,8 @@ internal fun DisciplineAddAssessmentFormCard(
                     onClick = onSave,
                     enabled = newTitle.isNotBlank(),
                     modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                    shape = RoundedCornerShape(22.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = accessibleContentColorOn(accentColor)
-                    )
+                    shape = CampusRadius.ControlShape,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -417,7 +432,7 @@ internal fun DisciplineDeleteCourseSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = secondaryControlHeight),
-            shape = RoundedCornerShape(22.dp),
+            shape = CampusRadius.ControlShape,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.50f)),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -439,7 +454,7 @@ internal fun DisciplineDeleteCourseSection(
     } else {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = CampusRadius.CardShape,
             color = StatusAbsentRed.copy(alpha = 0.10f),
             border = BorderStroke(1.dp, StatusAbsentRed.copy(alpha = 0.45f))
         ) {
@@ -468,7 +483,7 @@ internal fun DisciplineDeleteCourseSection(
                     OutlinedButton(
                         onClick = onCancelConfirm,
                         modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.ControlShape,
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -479,7 +494,7 @@ internal fun DisciplineDeleteCourseSection(
                     Button(
                         onClick = onConfirmDelete,
                         modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = CampusRadius.ControlShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StatusAbsentRed,
                             contentColor = accessibleContentColorOn(StatusAbsentRed)

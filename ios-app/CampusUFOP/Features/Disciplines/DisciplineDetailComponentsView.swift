@@ -36,17 +36,28 @@ internal struct DisciplineDetailTextField: View {
     @Binding var text: String
     let highContrast: Bool
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let activeAccent = appearance?.accentColor ?? .red
         TextField(placeholder, text: $text)
-            .font(CampusTheme.font(size: 13, weight: .medium))
-            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .font(CampusTheme.font(size: 14, weight: .regular))
+            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+            .padding(.horizontal, CampusSpacing.md)
+            .padding(.vertical, 11)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: highContrast))
+                RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                    .fill(activeAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                    .strokeBorder(
+                        highContrast
+                            ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                            : activeAccent.outlineVariant(for: colorScheme).opacity(0.55),
+                        lineWidth: highContrast ? 1.5 : 1
+                    )
             )
     }
 }
@@ -62,53 +73,39 @@ internal struct DisciplineDetailTopBar: View {
     let minTouch: CGFloat
     let onClose: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let activeAccent = appearance?.accentColor ?? .red
         let deptAcronym = CampusStore.departmentAcronym(from: summary.department)
-        let accessibleDept = CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme)
-
-        HStack(spacing: 8) {
-            if !deptAcronym.isEmpty {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(deptColor)
-                        .frame(width: 8, height: 8)
-                    Text(deptAcronym)
-                        .font(CampusTheme.font(size: 13, weight: .semibold))
-                        .foregroundStyle(accessibleDept)
-                        .lineLimit(1)
-                }
+        let metaLine: String = {
+            var parts: [String] = []
+            if !summary.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                parts.append(summary.code.trimmingCharacters(in: .whitespacesAndNewlines))
+            } else if !deptAcronym.isEmpty {
+                parts.append(deptAcronym)
             }
-
-            Text(summary.code)
-                .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                .foregroundStyle(accessibleDept)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(CampusTheme.departmentSoftTint(for: summary.colorKey, scheme: colorScheme))
-                )
-                .lineLimit(1)
-
-            Text(summary.semester)
-                .font(CampusTheme.tabularFont(size: 12, weight: .bold))
-                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .liquidGlassCapsule(selected: false, accent: deptColor, interactive: false, highContrast: highContrast)
-
+            if !summary.semester.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                parts.append(summary.semester)
+            }
             if isEadCourse {
-                Text("EAD")
-                    .font(CampusTheme.font(size: 11, weight: .bold))
-                    .foregroundStyle(CampusTheme.mathBlue)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(CampusTheme.mathBlue.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                    )
+                parts.append("EAD")
+            }
+            return parts.joined(separator: " · ")
+        }()
+
+        HStack(spacing: CampusSpacing.sm) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(deptColor)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+
+                Text(metaLine)
+                    .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .lineLimit(1)
             }
 
             Spacer()
@@ -117,10 +114,19 @@ internal struct DisciplineDetailTopBar: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 14, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                    .frame(width: 40, height: 40)
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, highContrast: highContrast)
+                    .frame(width: 36, height: 36)
+                    .background(
+                        Circle()
+                            .fill(activeAccent.surface2(for: colorScheme).opacity(0.78))
+                    )
+                    .overlay {
+                        if highContrast {
+                            Circle()
+                                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent), lineWidth: 1.5)
+                        }
+                    }
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
@@ -165,38 +171,37 @@ internal struct DisciplineDetailLocationShortcutRow: View {
     let minTouch: CGFloat
     let onTap: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
+        let activeAccent = appearance?.accentColor ?? .red
+        let highlight = activeAccent.highlight(for: colorScheme)
+        let reduceMotion = systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+
         Button {
             onTap()
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "mappin.and.ellipse")
-                    .font(CampusTheme.iconFont(size: 16, weight: .bold))
-                    .foregroundStyle(primaryAccent)
-                    .frame(width: 36, height: 36)
-                    .background(
-                        Circle()
-                            .fill(primaryAccent.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                    )
+            HStack(spacing: CampusSpacing.md) {
+                CampusLeadingIcon(systemImage: "mappin.and.ellipse", size: 18, tint: highlight)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text("Prédio / Sala")
-                            .font(CampusTheme.font(size: 11, weight: .bold))
+                            .font(CampusTheme.font(size: 11, weight: .semibold))
                             .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
 
                         if let scheduleLabel, !scheduleLabel.isEmpty {
                             Text("· \(scheduleLabel)")
-                                .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                                .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                                .font(CampusTheme.tabularFont(size: 11, weight: .medium))
+                                .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                         }
                     }
 
                     Text(locationText)
                         .font(CampusTheme.font(size: 14, weight: .semibold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -204,18 +209,18 @@ internal struct DisciplineDetailLocationShortcutRow: View {
                 Spacer(minLength: 6)
 
                 HStack(spacing: 4) {
-                    Text("Ver no mapa")
-                        .font(CampusTheme.font(size: 12, weight: .bold))
+                    Text("Mapa")
+                        .font(CampusTheme.font(size: 12, weight: .semibold))
                     Image(systemName: "chevron.right")
-                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 11, weight: .semibold))
                 }
-                .foregroundStyle(primaryAccent)
+                .foregroundStyle(highlight)
             }
-            .padding(14)
+            .padding(CampusSpacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .liquidGlassCard(cornerRadius: 18, tint: primaryAccent, interactive: true, highContrast: highContrast)
+            .liquidGlassCard(cornerRadius: CampusRadius.card, interactive: true, highContrast: highContrast)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
         .minimumTouchTarget(minTouch)
         .campusHoverLift()
         .accessibilityLabel("Prédio / Sala: \(locationText). Ver no mapa")
@@ -330,17 +335,17 @@ internal struct DisciplineAbsenceReportCard: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast))
-                        .frame(height: 8)
+                        .fill(accentObj.outlineVariant(for: colorScheme).opacity(0.45))
+                        .frame(height: 5)
 
                     if progress > 0 {
                         Capsule(style: .continuous)
                             .fill(barColor)
-                            .frame(width: max(12, proxy.size.width * progress), height: 8)
+                            .frame(width: max(8, proxy.size.width * progress), height: 5)
                     }
                 }
             }
-            .frame(height: 8)
+            .frame(height: 5)
 
             HStack {
                 Text(remaining == 1 ? "Margem restante: 1 falta" : "Margem restante: \(remaining) faltas")
@@ -354,8 +359,8 @@ internal struct DisciplineAbsenceReportCard: View {
                     .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: barColor, highContrast: highContrast, useSurface2: true)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
         .alert("Editar faltas", isPresented: $showManualAlert) {
             TextField("Quantidade de faltas", text: $manualDraft)
                 #if os(iOS)
@@ -386,15 +391,19 @@ internal struct DisciplineEadAndSyllabusCard: View {
     let syllabusReportMessage: String?
     let onImportSyllabus: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let activeAccent = appearance?.accentColor ?? .red
+        let highlight = activeAccent.highlight(for: colorScheme)
+
+        VStack(alignment: .leading, spacing: CampusSpacing.lg) {
             Toggle(isOn: $isEadBinding) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label("Disciplina a distância (EAD)", systemImage: "laptopcomputer")
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    Text("Disciplina a distância (EAD)")
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
 
                     Text("Exibe \"A distância (EAD)\" em vez de prédio e sala.")
                         .font(CampusTheme.font(size: 12))
@@ -404,13 +413,10 @@ internal struct DisciplineEadAndSyllabusCard: View {
             .tint(primaryAccent)
             .disabled(!isStoreAvailable)
 
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast))
-
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
                 Text("Plano de Ensino (PDF)")
-                    .font(CampusTheme.font(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .font(CampusTheme.font(size: 14, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
 
                 Text("Importe o PDF do plano de ensino para cadastrar provas, seminários e trabalhos automaticamente. O arquivo é processado em memória e excluído.")
                     .font(CampusTheme.font(size: 12))
@@ -419,15 +425,27 @@ internal struct DisciplineEadAndSyllabusCard: View {
                 Button {
                     onImportSyllabus()
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: CampusSpacing.sm) {
                         Image(systemName: "doc.text.magnifyingglass")
-                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 14, weight: .medium))
                         Text("Importar Plano de Ensino (PDF)")
-                            .font(CampusTheme.font(size: 13, weight: .bold))
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(CampusTheme.accessibleTextColor(primaryAccent, scheme: colorScheme))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .liquidGlassCapsule(selected: false, accent: primaryAccent, interactive: true, highContrast: highContrast)
+                    .foregroundStyle(highlight)
+                    .frame(maxWidth: .infinity, minHeight: max(44, minTouch))
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(activeAccent.surface2(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .strokeBorder(
+                                highContrast
+                                    ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: activeAccent)
+                                    : activeAccent.outlineVariant(for: colorScheme).opacity(0.6),
+                                lineWidth: highContrast ? 1.5 : 1
+                            )
+                    )
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
@@ -446,8 +464,8 @@ internal struct DisciplineEadAndSyllabusCard: View {
                 DisciplineDetailFeedbackBanner(text: syllabusReportMessage, color: primaryAccent, icon: "checkmark.seal.fill", highContrast: highContrast)
             }
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: 18, tint: primaryAccent, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 }
 
@@ -575,20 +593,20 @@ internal struct DisciplineDeleteCourseButton: View {
         } label: {
             let destructiveTone = CampusSemanticColors.destructive(for: colorScheme)
             HStack(spacing: 8) {
-                Image(systemName: "trash.fill")
-                    .font(CampusTheme.iconFont(size: 14, weight: .semibold))
+                Image(systemName: "trash")
+                    .font(CampusTheme.iconFont(size: 14, weight: .medium))
                 Text("Remover disciplina")
-                    .font(CampusTheme.font(size: 15, weight: .bold))
+                    .font(CampusTheme.font(size: 15, weight: .semibold))
             }
             .foregroundStyle(destructiveTone)
             .frame(maxWidth: .infinity, minHeight: max(48, minTouch))
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(destructiveTone.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(destructiveTone.opacity(colorScheme == .dark ? 0.16 : 0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(destructiveTone.opacity(0.32), lineWidth: 1)
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .strokeBorder(destructiveTone.opacity(0.28), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

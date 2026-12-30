@@ -12,6 +12,7 @@ public struct DisciplineDetailSheetView: View {
     @Environment(CampusStore.self) private var environmentStore: CampusStore?
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var notesText: String
     @State private var localAssessments: [AssessmentItem]
@@ -58,7 +59,8 @@ public struct DisciplineDetailSheetView: View {
     private var activeStore: CampusStore? { store ?? environmentStore }
     private var resolvedAccent: CampusAccentColor { appearance?.accentColor ?? .red }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
-    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? 48 }
+    private var reduceMotion: Bool { systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false) }
+    private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
 
     private var resolvedDetail: DisciplineDetail {
         if let activeStore, let live = activeStore.getDisciplineDetail(disciplineId: detail.summary.id) {
@@ -214,7 +216,7 @@ public struct DisciplineDetailSheetView: View {
         }
     }
 
-    // MARK: - Grouped 26pt Accordion Container
+    // MARK: - Grouped 20pt Accordion Container (Option A: zero 1px dividers)
 
     private func groupedDetailSectionsContainer(currentDetail: DisciplineDetail) -> some View {
         let doneCount = currentDetail.assessments.filter(\.completed).count
@@ -223,7 +225,12 @@ public struct DisciplineDetailSheetView: View {
         let assessPill = "\(doneCount)/\(currentDetail.assessments.count)"
         let notesPill = notesText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Sem notas" : "Salva"
 
-        return VStack(spacing: 0) {
+        return CampusGroupedList(
+            spacing: CampusSpacing.xs,
+            cornerRadius: CampusRadius.grouped,
+            padding: CampusSpacing.xs,
+            showDividers: false
+        ) {
             groupedAccordionRow(
                 title: "Histórico de faltas",
                 counter: historyPill,
@@ -235,9 +242,6 @@ public struct DisciplineDetailSheetView: View {
                     highContrast: hc
                 )
             }
-
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
 
             groupedAccordionRow(
                 title: "Horários semanais",
@@ -262,9 +266,6 @@ public struct DisciplineDetailSheetView: View {
                     }
                 )
             }
-
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
 
             groupedAccordionRow(
                 title: "Prazos e avaliações",
@@ -295,9 +296,6 @@ public struct DisciplineDetailSheetView: View {
                 )
             }
 
-            Divider()
-                .overlay(CampusTheme.cardBorder(for: colorScheme, highContrast: hc))
-
             groupedAccordionRow(
                 title: "Anotações",
                 counter: notesPill,
@@ -309,7 +307,6 @@ public struct DisciplineDetailSheetView: View {
                 )
             }
         }
-        .liquidGlassCard(cornerRadius: CampusTheme.groupedCornerRadius, highContrast: hc)
     }
 
     private func groupedAccordionRow<Content: View>(
@@ -320,40 +317,45 @@ public struct DisciplineDetailSheetView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                if reduceMotion {
                     expanded.wrappedValue.toggle()
+                } else {
+                    withAnimation(CampusMotion.standard(false)) {
+                        expanded.wrappedValue.toggle()
+                    }
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: CampusSpacing.sm) {
                     Text(title)
-                        .font(CampusTheme.font(size: 15, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .font(CampusTheme.font(size: 15, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: resolvedAccent))
                         .lineLimit(1)
 
                     Spacer()
 
                     Text(counter)
-                        .font(CampusTheme.tabularFont(size: 11, weight: .semibold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(resolvedAccent.surface2(for: colorScheme)))
-
-                    Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
-                        .font(CampusTheme.iconFont(size: 12, weight: .bold))
+                        .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+
+                    CampusAccordionChevronCapsule(
+                        isExpanded: expanded.wrappedValue,
+                        reduceMotion: reduceMotion
+                    )
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.horizontal, CampusSpacing.md)
+                .padding(.vertical, 10)
+                .frame(minHeight: minTouch)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
+            .buttonStyle(ChevronCapsuleAccordionButtonStyle())
+            .accessibilityLabel("\(title), \(counter)")
+            .accessibilityValue(expanded.wrappedValue ? "Expandido" : "Recolhido")
 
             if expanded.wrappedValue {
                 content()
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, CampusSpacing.md)
+                    .padding(.bottom, CampusSpacing.md)
+                    .transition(CampusMotion.expandFadeTransition(reduceMotion))
             }
         }
     }

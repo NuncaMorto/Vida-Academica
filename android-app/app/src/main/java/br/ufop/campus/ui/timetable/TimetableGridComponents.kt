@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.timetable
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,10 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +64,7 @@ import br.ufop.campus.core.ffi.TimetableCell
 import br.ufop.campus.core.ffi.TimetableRow
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.theme.CampusCardRadius
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.accessibleTextColor
 import br.ufop.campus.ui.theme.campusAccentTextColor
@@ -85,7 +91,6 @@ internal fun TimetableWeeklyGrid(
     val fontScale = LocalDensity.current.fontScale
     val fitAllDaysInWidth = isLandscape || displayDays.size <= 5
     val compactFiveDayFit = !isLandscape && displayDays.size <= 5
-    val rowSpacing = if (isReducedMode) 4.dp else 6.dp
     val colSpacing = if (compactFiveDayFit || isReducedMode) 3.dp else 8.dp
     val gridPadding = if (compactFiveDayFit || isReducedMode) 6.dp else 12.dp
     val headerRowHeight = scaledTimetableMetric(
@@ -114,10 +119,14 @@ internal fun TimetableWeeklyGrid(
         maxScale = 1.4f
     )
 
-    // Matriz da Grade: em 5 dias (SEG..SEX) ou Paisagem distribui igualmente sem cortar QUA; com Sáb em Retrato permite rolagem suave
+    val timeLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.50f else 0.45f)
+    val rowVerticalPad = if (isReducedMode) 3.dp else 4.dp
+
+    // Matriz da Grade (Opção A): superfície limpa com linhas horizontais estruturais sutis de horário,
+    // sem caixas cinzas em horários livres.
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(if (isReducedMode) 18.dp else CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)
@@ -125,13 +134,14 @@ internal fun TimetableWeeklyGrid(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(gridPadding),
-            verticalArrangement = Arrangement.spacedBy(rowSpacing)
+                .padding(gridPadding)
         ) {
             if (fitAllDaysInWidth) {
                 // Header row (HORA + SEG..SEX)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(colSpacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -169,7 +179,7 @@ internal fun TimetableWeeklyGrid(
                                 ),
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelectedDay) {
-                                    accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
+                                    campusAccentTextColor()
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -180,21 +190,33 @@ internal fun TimetableWeeklyGrid(
                     }
                 }
 
-                // Bandas (linhas de horário + faixas vazias colapsadas)
+                // Bandas (linhas horizontais sutis de horário + faixas vazias colapsadas)
                 displayBands.forEach { band ->
                     when (band) {
                         is TimetableGridBand.CollapsedEmptyGap -> {
-                            CollapsedAfternoonGapBar(
-                                gap = band,
-                                isDark = isDark,
-                                minTouchTarget = if (largeTouchTargets) 56.dp else 40.dp,
-                                onExpand = onToggleGapExpanded
+                            HorizontalDivider(
+                                color = timeLineColor,
+                                thickness = 0.75.dp
                             )
+                            Box(modifier = Modifier.padding(vertical = 6.dp)) {
+                                CollapsedAfternoonGapBar(
+                                    gap = band,
+                                    isDark = isDark,
+                                    minTouchTarget = if (largeTouchTargets) 56.dp else 40.dp,
+                                    onExpand = onToggleGapExpanded
+                                )
+                            }
                         }
                         is TimetableGridBand.SlotRow -> {
                             val row = band.row
+                            HorizontalDivider(
+                                color = timeLineColor,
+                                thickness = 0.75.dp
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = rowVerticalPad),
                                 horizontalArrangement = Arrangement.spacedBy(colSpacing),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -256,9 +278,10 @@ internal fun TimetableWeeklyGrid(
                                                 }
                                             )
                                         } else {
-                                            EmptyTimetableCellCard(
-                                                cellHeight = cellRowHeight,
-                                                isReducedMode = isReducedMode || compactFiveDayFit
+                                            Spacer(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(cellRowHeight)
                                             )
                                         }
                                     }
@@ -281,7 +304,7 @@ internal fun TimetableWeeklyGrid(
                                 text = "Recolher horários vagos",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
+                                color = campusAccentTextColor()
                             )
                         }
                     }
@@ -289,17 +312,25 @@ internal fun TimetableWeeklyGrid(
             } else {
                 // Layout rolável horizontalmente (quando há sábado em retrato)
                 val slotRows = displayBands.filterIsInstance<TimetableGridBand.SlotRow>().map { it.row }
+                val hairlineModifier = Modifier.drawBehind {
+                    drawLine(
+                        color = timeLineColor,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 0.75.dp.toPx()
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(colSpacing)
                 ) {
                     Column(
-                        modifier = Modifier.width(timeColWidth),
-                        verticalArrangement = Arrangement.spacedBy(rowSpacing)
+                        modifier = Modifier.width(timeColWidth)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(bottom = 4.dp)
                                 .height(headerRowHeight),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -316,6 +347,8 @@ internal fun TimetableWeeklyGrid(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .then(hairlineModifier)
+                                    .padding(vertical = rowVerticalPad)
                                     .height(cellRowHeight),
                                 contentAlignment = Alignment.CenterStart
                             ) {
@@ -343,57 +376,67 @@ internal fun TimetableWeeklyGrid(
                     ) {
                         displayDays.forEach { (dayNumber, dayShort) ->
                             val fullDayName = fullDayNamePt(dayNumber)
+                            val isSelectedDay = selectedCellKey?.startsWith("${dayNumber}_") == true
                             Column(
-                                modifier = Modifier.width(portraitDayColWidth),
-                                verticalArrangement = Arrangement.spacedBy(rowSpacing)
+                                modifier = Modifier.width(portraitDayColWidth)
                             ) {
-                                Surface(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .padding(bottom = 4.dp)
                                         .height(headerRowHeight)
                                         .semantics { contentDescription = fullDayName },
-                                    shape = RoundedCornerShape(if (isReducedMode) 8.dp else 12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = dayShort,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontSize = if (isReducedMode) 11.sp else 12.sp
-                                            ),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Text(
+                                        text = dayShort,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = if (isReducedMode) 11.sp else 12.sp
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelectedDay) {
+                                            campusAccentTextColor()
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1
+                                    )
                                 }
                                 slotRows.forEach { row ->
                                     val cell = row.cellsByDay[dayNumber]
-                                    if (cell != null) {
-                                        val cellKey = buildTimetableCellSelectionKey(
-                                            dayOfWeek = dayNumber,
-                                            rowStartTime = row.startTime,
-                                            cell = cell
-                                        )
-                                        OccupiedTimetableCellCard(
-                                            cell = cell,
-                                            dayFullName = fullDayName,
-                                            startTime = row.startTime,
-                                            endTime = row.endTime,
-                                            cellHeight = cellRowHeight,
-                                            isReducedMode = isReducedMode,
-                                            isCompactFiveDayFit = false,
-                                            isSelected = selectedCellKey == cellKey,
-                                            isDark = isDark,
-                                            onClick = {
-                                                onCellClick(cell, dayNumber, row.startTime, row.endTime)
-                                            }
-                                        )
-                                    } else {
-                                        EmptyTimetableCellCard(
-                                            cellHeight = cellRowHeight,
-                                            isReducedMode = isReducedMode
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(hairlineModifier)
+                                            .padding(vertical = rowVerticalPad)
+                                    ) {
+                                        if (cell != null) {
+                                            val cellKey = buildTimetableCellSelectionKey(
+                                                dayOfWeek = dayNumber,
+                                                rowStartTime = row.startTime,
+                                                cell = cell
+                                            )
+                                            OccupiedTimetableCellCard(
+                                                cell = cell,
+                                                dayFullName = fullDayName,
+                                                startTime = row.startTime,
+                                                endTime = row.endTime,
+                                                cellHeight = cellRowHeight,
+                                                isReducedMode = isReducedMode,
+                                                isCompactFiveDayFit = false,
+                                                isSelected = selectedCellKey == cellKey,
+                                                isDark = isDark,
+                                                onClick = {
+                                                    onCellClick(cell, dayNumber, row.startTime, row.endTime)
+                                                }
+                                            )
+                                        } else {
+                                            Spacer(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(cellRowHeight)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -412,14 +455,14 @@ private fun CollapsedAfternoonGapBar(
     minTouchTarget: Dp,
     onExpand: () -> Unit
 ) {
-    val actionColor = accessibleTextColor(MaterialTheme.colorScheme.primary, isDark)
+    val actionColor = campusAccentTextColor()
     Surface(
         onClick = onExpand,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = minTouchTarget),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.7f else 0.65f),
+        shape = CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.45f),
         border = campusCardBorder(1.dp)
     ) {
         Row(
@@ -460,154 +503,149 @@ internal fun SelectedTimetableInspectorCard(
     actionLabel: String = "Abrir matéria",
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)? = null
 ) {
+    val a11y = LocalCampusAccessibility.current.settings
     val accentColor = remember(detailInfo.cell.colorHex) { parseHexColor(detailInfo.cell.colorHex) }
-    val readableAccent = remember(accentColor, isDark) { accessibleTextColor(accentColor, isDark) }
+    val themeAccent = campusAccentTextColor()
     val canOpenInMap = onOpenLocationInMap != null && !detailInfo.isEad && detailInfo.fullLocation.isNotBlank()
     val scheduleText = detailInfo.scheduleDaysSummary.ifBlank {
         "${detailInfo.dayFullName} · ${detailInfo.startTime}–${detailInfo.endTime}"
     }
+    val metaParts = buildList {
+        if (detailInfo.fullLocation.isNotBlank()) add(detailInfo.fullLocation)
+        if (detailInfo.professor.isNotBlank()) add(detailInfo.professor)
+        if (detailInfo.currentAbsences != null && detailInfo.maxAbsences != null) {
+            add("${detailInfo.currentAbsences} de ${detailInfo.maxAbsences} faltas")
+        }
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && canOpenCourse && !a11y.reduceMotion) 0.975f else 1f,
+        animationSpec = CampusMotion.pressSpring(a11y.reduceMotion),
+        label = "SelectedTimetableInspectorPressScale"
+    )
 
     Surface(
         onClick = onOpenDetailsDialog,
         enabled = canOpenCourse,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .semantics {
+                if (canOpenCourse) {
+                    onClick(label = actionLabel, action = null)
+                }
+            },
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.25.dp, accentColor.copy(alpha = if (isDark) 0.55f else 0.45f)),
+        border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (detailInfo.cell.code.isNotBlank()) {
+                if (detailInfo.cell.code.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(accentColor)
+                        )
                         Text(
                             text = detailInfo.cell.code.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.5.sp
                             ),
-                            fontWeight = FontWeight.Bold,
-                            color = readableAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+                Text(
+                    text = detailInfo.cell.courseName,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = scheduleText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (metaParts.isNotEmpty()) {
                     Text(
-                        text = detailInfo.cell.courseName,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        text = metaParts.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                if (canOpenInMap) {
-                    Spacer(modifier = Modifier.width(10.dp))
-                    val mapButtonVisualSize = if (minTouchTarget > 48.dp) 44.dp else 40.dp
-                    Surface(
-                        onClick = {
-                            onOpenLocationInMap?.invoke(
-                                MapMeetingFocusRequest(
-                                    courseCode = detailInfo.cell.code,
-                                    section = detailInfo.section,
-                                    weekday = detailInfo.dayOfWeek,
-                                    startTime = detailInfo.startTime,
-                                    fallbackBuildingRaw = detailInfo.rawLocationForMap
-                                )
-                            )
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(mapButtonVisualSize),
-                        shape = CircleShape,
-                        color = accentColor.copy(alpha = if (isDark) 0.22f else 0.13f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = if (isDark) 0.42f else 0.26f))
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.LocationOn,
-                                contentDescription = "Ver sala no mapa",
-                                tint = readableAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
             }
 
-            Text(
-                text = scheduleText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            val metaParts = buildList {
-                if (detailInfo.fullLocation.isNotBlank()) add(detailInfo.fullLocation)
-                if (detailInfo.professor.isNotBlank()) add(detailInfo.professor)
-                if (detailInfo.currentAbsences != null && detailInfo.maxAbsences != null) {
-                    add("${detailInfo.currentAbsences} de ${detailInfo.maxAbsences} faltas")
-                }
-            }
-            if (metaParts.isNotEmpty() || canOpenCourse) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (metaParts.isNotEmpty()) {
-                        Text(
-                            text = metaParts.joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+            if (canOpenInMap) {
+                val mapButtonVisualSize = if (minTouchTarget > 48.dp) 44.dp else 40.dp
+                Surface(
+                    onClick = {
+                        onOpenLocationInMap?.invoke(
+                            MapMeetingFocusRequest(
+                                courseCode = detailInfo.cell.code,
+                                section = detailInfo.section,
+                                weekday = detailInfo.dayOfWeek,
+                                startTime = detailInfo.startTime,
+                                fallbackBuildingRaw = detailInfo.rawLocationForMap
+                            )
                         )
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(mapButtonVisualSize),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.85f else 0.78f),
+                    border = if (a11y.highContrastMode) {
+                        campusCardBorder(1.5.dp)
                     } else {
-                        Spacer(modifier = Modifier.weight(1f))
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                     }
-                    if (canOpenCourse) {
-                        val actionTint = campusAccentTextColor()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = actionLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = actionTint,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = actionTint,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocationOn,
+                            contentDescription = "Ver sala no mapa",
+                            tint = themeAccent,
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
                 }
             }
@@ -678,12 +716,14 @@ internal fun TimetableCellDetailDialog(
 ) {
     // IHC-05: Diálogo de detalhes completos ao tocar em uma célula ocupada da grade
     val accentColor = parseHexColor(detailInfo.cell.colorHex)
-    val readableAccent = accessibleTextColor(accentColor, isDark)
+    val themeAccent = campusAccentTextColor()
     val canOpenInMap = onOpenLocationInMap != null &&
         !detailInfo.isEad &&
         detailInfo.fullLocation.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = CampusRadius.CardShape,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -692,7 +732,7 @@ internal fun TimetableCellDetailDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(6.dp)
                             .clip(CircleShape)
                             .background(accentColor)
                     )
@@ -704,8 +744,8 @@ internal fun TimetableCellDetailDialog(
                             }
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = readableAccent,
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
@@ -740,21 +780,21 @@ internal fun TimetableCellDetailDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(12.dp),
-                        color = accentColor.copy(alpha = if (isDark) 0.14f else 0.08f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
+                        shape = CampusRadius.ControlShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.72f else 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.LocationOn,
                                 contentDescription = null,
-                                tint = readableAccent,
+                                tint = themeAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -767,13 +807,13 @@ internal fun TimetableCellDetailDialog(
                             Text(
                                 text = "Ver no mapa",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = readableAccent,
+                                color = themeAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = readableAccent,
+                                tint = themeAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -851,7 +891,36 @@ private fun OccupiedTimetableCellCard(
         animationSpec = CampusMotion.pressSpring(reduceMotion),
         label = "OccupiedTimetableCellPressScale"
     )
-    val cellShape = RoundedCornerShape(if (isReducedMode || isCompactFiveDayFit) 12.dp else 14.dp)
+    val cellShape = RoundedCornerShape(if (isCompactFiveDayFit) 10.dp else 12.dp)
+    val containerColor by animateColorAsState(
+        targetValue = accentColor.copy(
+            alpha = when {
+                isSelected -> if (isDark) 0.22f else 0.14f
+                isPressed -> if (isDark) 0.20f else 0.13f
+                else -> if (isDark) 0.14f else 0.08f
+            }
+        ),
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "OccupiedTimetableCellBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primary
+            isPressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            else -> accentColor.copy(alpha = if (isDark) 0.28f else 0.18f)
+        },
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "OccupiedTimetableCellBorderColor"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = when {
+            isSelected -> 1.5.dp
+            isPressed -> 1.25.dp
+            else -> 0.75.dp
+        },
+        animationSpec = CampusMotion.spatialSnappy(reduceMotion),
+        label = "OccupiedTimetableCellBorderWidth"
+    )
 
     Surface(
         onClick = onClick,
@@ -869,168 +938,132 @@ private fun OccupiedTimetableCellCard(
                 role = Role.Button
             },
         shape = cellShape,
-        color = accentColor.copy(
-            alpha = when {
-                isSelected -> if (isDark) 0.28f else 0.18f
-                isPressed -> if (isDark) 0.25f else 0.18f
-                else -> if (isDark) 0.18f else 0.12f
-            }
-        ),
-        border = BorderStroke(
-            width = when {
-                isSelected -> 2.dp
-                isPressed -> 1.5.dp
-                else -> 1.dp
-            },
-            color = accentColor.copy(
-                alpha = when {
-                    isSelected -> 0.95f
-                    isPressed -> 0.82f
-                    isDark -> 0.56f
-                    else -> 0.42f
-                }
-            )
-        )
+        color = containerColor,
+        border = BorderStroke(width = borderWidth, color = borderColor)
     ) {
-        if (isCompactFiveDayFit) {
-            val shortCode = cell.code.ifBlank { cell.courseName.take(8) }
-            Column(
+        Row(modifier = Modifier.fillMaxSize()) {
+            // Barra lateral de 3.dp na cor do departamento/matéria (Opção A)
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = shortCode,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        lineHeight = 11.5.sp,
-                        letterSpacing = (-0.2).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = readableAccent,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = compactLocation,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
-                        lineHeight = 11.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        } else {
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Barra lateral na cor padronizada do departamento
-                Box(
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(accentColor)
+            )
+
+            if (isCompactFiveDayFit) {
+                val shortCode = cell.code.ifBlank { cell.courseName.take(8) }
+                Column(
                     modifier = Modifier
-                        .width(if (isReducedMode) 4.dp else 5.dp)
+                        .weight(1f)
                         .fillMaxHeight()
-                        .background(accentColor)
-                )
+                        .padding(horizontal = 3.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = shortCode,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            lineHeight = 11.5.sp,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = readableAccent,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = compactLocation,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else if (isReducedMode) {
+                val shortCode = cell.code.ifBlank { cell.courseName.take(10) }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = shortCode,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            lineHeight = 13.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                if (isReducedMode) {
-                    val shortCode = cell.code.ifBlank { cell.courseName.take(10) }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.Center
+                    Text(
+                        text = compactLocation,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = cell.courseName,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = shortCode,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.5.sp,
-                                lineHeight = 13.sp
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
                         Text(
                             text = compactLocation,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                lineHeight = 12.5.sp
-                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = cell.courseName,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        if (classCountBadge != null) {
                             Text(
-                                text = compactLocation,
+                                text = classCountBadge,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                color = readableAccent,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                softWrap = false
                             )
-                            if (classCountBadge != null) {
-                                Text(
-                                    text = classCountBadge,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = readableAccent,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
                         }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun EmptyTimetableCellCard(
-    cellHeight: Dp,
-    isReducedMode: Boolean = false
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(cellHeight),
-        shape = RoundedCornerShape(if (isReducedMode) 10.dp else 14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.32f),
-        border = campusCardBorder(1.dp)
-    ) {}
 }

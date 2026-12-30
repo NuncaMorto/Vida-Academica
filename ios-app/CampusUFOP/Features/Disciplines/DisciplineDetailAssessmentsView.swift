@@ -18,34 +18,41 @@ internal struct DisciplineAssessmentsSection: View {
     let onToggleAssessment: (String) -> Void
     let onDeleteAssessment: (String) -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activeAccent: CampusAccentColor { appearance?.accentColor ?? .red }
+    private var reduceMotion: Bool { systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
-                Text("Prazos e avaliações")
-                    .font(CampusTheme.font(size: 17, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+        let highlight = activeAccent.highlight(for: colorScheme)
 
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
+            HStack(alignment: .center) {
                 Spacer()
 
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                    if reduceMotion {
                         isAddingAssessment.toggle()
+                    } else {
+                        withAnimation(CampusMotion.standard(false)) {
+                            isAddingAssessment.toggle()
+                        }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Image(systemName: isAddingAssessment ? "xmark" : "plus")
-                            .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                            .font(CampusTheme.iconFont(size: 11, weight: .semibold))
                         Text(isAddingAssessment ? "Fechar" : "Novo prazo")
-                            .font(CampusTheme.font(size: 12, weight: .bold))
+                            .font(CampusTheme.font(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .foregroundStyle(highlight)
+                    .padding(.horizontal, CampusSpacing.md)
+                    .padding(.vertical, 8)
                     .background(
-                        Capsule(style: .continuous)
-                            .fill(CampusTheme.departmentSoftTint(for: colorKey, scheme: colorScheme))
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(activeAccent.surface2(for: colorScheme))
                     )
                 }
                 .buttonStyle(.plain)
@@ -71,10 +78,9 @@ internal struct DisciplineAssessmentsSection: View {
                     .font(CampusTheme.font(size: 13))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
+                    .padding(.vertical, CampusSpacing.sm)
             } else {
-                VStack(spacing: 10) {
+                VStack(spacing: CampusSpacing.sm) {
                     ForEach(assessments) { item in
                         DisciplineAssessmentRow(
                             item: item,
@@ -102,51 +108,55 @@ private struct DisciplineAddAssessmentCard: View {
     @Binding var newAssessmentDueTime: String
     let onSubmit: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     private let assessmentKinds = ["Trabalho", "Seminário", "Prova"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Nova avaliação (\(courseName))")
-                .font(CampusTheme.font(size: 13, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+        let activeAccent = appearance?.accentColor ?? .red
+        let primary = activeAccent.primary(for: colorScheme)
+        let onPrimary = activeAccent.onPrimary(for: colorScheme)
 
-            HStack(spacing: 8) {
-                ForEach(assessmentKinds, id: \.self) { kind in
-                    let isSelected = newAssessmentKind == kind
-                    Button {
-                        newAssessmentKind = kind
-                    } label: {
-                        Text(kind)
-                            .font(CampusTheme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(isSelected ? .white : CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .liquidGlassCapsule(selected: isSelected, accent: deptColor, interactive: true, highContrast: highContrast)
-                    }
-                    .buttonStyle(.plain)
-                }
+        VStack(alignment: .leading, spacing: CampusSpacing.md) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(deptColor)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+
+                Text("Nova avaliação · \(courseName)")
+                    .font(CampusTheme.font(size: 13, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
+                    .lineLimit(1)
             }
+
+            CampusSegmentedControl(
+                items: assessmentKinds,
+                selectedItem: newAssessmentKind,
+                label: { $0 },
+                onSelect: { newAssessmentKind = $0 }
+            )
 
             DisciplineDetailTextField(placeholder: "Título (ex.: Prova 1, Seminário)", text: $newAssessmentTitle, highContrast: highContrast)
 
             HStack(spacing: 10) {
                 DatePicker("Data", selection: $newAssessmentDueDate, displayedComponents: .date)
                     .labelsHidden()
+                    .tint(primary)
                     .environment(\.locale, Locale(identifier: "pt_BR"))
 
                 DisciplineDetailTextField(placeholder: "Horário (18:00)", text: $newAssessmentDueTime, highContrast: highContrast)
             }
 
-            LiquidGlassPrimaryButton(tint: deptColor, foreground: .white, minHeight: 44) {
+            LiquidGlassPrimaryButton(tint: primary, foreground: onPrimary, minHeight: 48) {
                 onSubmit()
             } label: {
-                Label("Adicionar em Prazos e Atividades", systemImage: "checkmark.circle.fill")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
+                Text("Salvar avaliação")
+                    .font(CampusTheme.font(size: 14, weight: .bold))
             }
         }
-        .padding(14)
-        .liquidGlassCard(cornerRadius: 16, tint: deptColor, highContrast: highContrast)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: highContrast)
     }
 }
 
@@ -159,64 +169,60 @@ private struct DisciplineAssessmentRow: View {
     let onToggle: () -> Void
     let onDelete: () -> Void
 
+    @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
-        HStack(spacing: 14) {
+        let activeAccent = appearance?.accentColor ?? .red
+        let primary = activeAccent.primary(for: colorScheme)
+        let reduceMotion = systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+
+        HStack(spacing: CampusSpacing.md) {
             VStack(spacing: 1) {
                 Text(item.dayNumber)
                     .font(CampusTheme.tabularFont(size: 16, weight: .bold))
-                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
 
                 Text(item.monthShort)
-                    .font(CampusTheme.font(size: 10, weight: .bold))
-                    .tracking(0.8)
-                    .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
+                    .font(CampusTheme.font(size: 10, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
             }
-            .frame(width: 48, height: 46)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(CampusTheme.departmentSoftTint(for: colorKey, scheme: colorScheme))
-            )
+            .frame(width: 40)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(formatAcademicAssessmentTitle(item.title))
-                    .font(CampusTheme.font(size: 15, weight: .semibold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast))
+                    .font(CampusTheme.font(size: 14, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: activeAccent))
                     .strikethrough(item.completed, color: CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
 
-                HStack(spacing: 6) {
-                    Text(item.kind)
-                        .font(CampusTheme.font(size: 11, weight: .bold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(deptColor, scheme: colorScheme))
-
-                    if !item.subtitle.isEmpty {
-                        Text("•")
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                        Text(item.subtitle)
-                            .font(CampusTheme.font(size: 12))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                    }
-                }
+                Text(item.subtitle.isEmpty ? item.kind : "\(item.kind) · \(item.subtitle)")
+                    .font(CampusTheme.font(size: 12))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
+                    .lineLimit(1)
             }
 
             Spacer()
 
             Button {
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                if reduceMotion {
                     onToggle()
+                } else {
+                    withAnimation(CampusMotion.fast(false)) {
+                        onToggle()
+                    }
                 }
             } label: {
                 Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
-                    .font(CampusTheme.iconFont(size: 22, weight: .semibold))
-                    .foregroundStyle(item.completed ? deptColor : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
+                    .font(CampusTheme.iconFont(size: 21, weight: .regular))
+                    .foregroundStyle(item.completed ? primary : CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
             }
             .buttonStyle(.plain)
             .minimumTouchTarget(minTouch)
             .accessibilityLabel(item.completed ? "Desmarcar conclusão" : "Marcar avaliação como concluída")
         }
-        .padding(12)
-        .liquidGlassCard(cornerRadius: 16, highContrast: highContrast)
+        .padding(.vertical, 6)
         .contextMenu {
             Button {
                 onToggle()

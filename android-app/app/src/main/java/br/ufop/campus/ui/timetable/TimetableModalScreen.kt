@@ -1,5 +1,7 @@
 package br.ufop.campus.ui.timetable
 
+import android.content.ClipData
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -74,6 +75,7 @@ import br.ufop.campus.core.ffi.UfopGradeCodec
 import br.ufop.campus.core.map.CampusUiBreadcrumbs
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.storage.GradeExportStorage
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.disciplines.DisciplineDetailBottomSheet
 import br.ufop.campus.ui.theme.CampusCardRadius
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
@@ -331,6 +333,7 @@ fun TimetableModalScreen(
         }
     }
     var pendingSuggestedFilename by remember { mutableStateOf("grade_ufop.ufopgrade") }
+    var isExportingGradeFile by remember { mutableStateOf(false) }
     var feedbackBannerMessage by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
@@ -385,7 +388,62 @@ fun TimetableModalScreen(
         val rawName = studentProfile.fullName.ifBlank { "estudante_ufop" }
         val sanitizedName = sanitizeFilenameToken(rawName)
         pendingSuggestedFilename = "grade_${sanitizedName}.ufopgrade"
-        showShareDialog = true
+        activeQrSheetTab = GradeQrTab.MY_QR
+    }
+
+    val handleExportGradeFile: () -> Unit = {
+        if (!isExportingGradeFile) {
+            coroutineScope.launch {
+                isExportingGradeFile = true
+                val shareUriResult = try {
+                    runCatching {
+                        val payload = freshExportBundleJson.ifBlank {
+                            withContext(Dispatchers.IO) {
+                                repository.exportMyGradeBundleJson(effectiveSemester)
+                            }
+                        }
+                        withContext(Dispatchers.IO) {
+                            GradeExportStorage.createShareableFileUri(
+                                context = context,
+                                filename = pendingSuggestedFilename,
+                                jsonPayload = payload
+                            )
+                        }
+                    }
+                } finally {
+                    isExportingGradeFile = false
+                }
+                shareUriResult.onSuccess { shareUri ->
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_SUBJECT, pendingSuggestedFilename)
+                        putExtra(Intent.EXTRA_STREAM, shareUri)
+                        clipData = ClipData.newRawUri(pendingSuggestedFilename, shareUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(
+                        sendIntent,
+                        "Enviar arquivo da grade"
+                    ).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching {
+                        context.startActivity(chooser)
+                    }.onSuccess {
+                        activeQrSheetTab = null
+                        feedbackBannerMessage = "Arquivo da grade pronto para envio!"
+                    }.onFailure { err ->
+                        activeQrSheetTab = null
+                        feedbackBannerMessage = err.message
+                            ?: "Não foi possível abrir o compartilhamento do arquivo."
+                    }
+                }.onFailure { err ->
+                    activeQrSheetTab = null
+                    feedbackBannerMessage = err.message
+                        ?: "Erro ao preparar o arquivo da grade para envio."
+                }
+            }
+        }
     }
 
     LaunchedEffect(shareTriggerNonce) {
@@ -530,6 +588,18 @@ fun TimetableModalScreen(
                         bundleJson = freshExportBundleJson,
                         minTouchTarget = minTouchTarget,
                         initialTab = initialTab,
+                        isExportingFile = isExportingGradeFile,
+                        onExportFile = handleExportGradeFile,
+                        onImportFile = {
+                            activeQrSheetTab = null
+                            openUfopGradeLauncher.launch(
+                                arrayOf("*/*", "application/json", "application/octet-stream")
+                            )
+                        },
+                        onOpenImportTextDialog = {
+                            activeQrSheetTab = null
+                            showImportFriendDialog = true
+                        },
                         onQrScanned = { rawQr ->
                             activeQrSheetTab = null
                             UfopGradeCodec.parseAndValidatePreview(
@@ -803,9 +873,7 @@ fun TimetableModalScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(if (isReducedMode) 10.dp else 14.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(if (isReducedMode) 12.dp else 16.dp))
 
                         TimetableDepartmentLegend(
                             legend = timetable.legend,
@@ -906,7 +974,7 @@ private fun TimetableFeedbackBanner(
             .defaultMinSize(minHeight = 48.dp)
             .padding(bottom = 8.dp)
             .clickable(onClick = onDismiss),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.ControlShape,
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)

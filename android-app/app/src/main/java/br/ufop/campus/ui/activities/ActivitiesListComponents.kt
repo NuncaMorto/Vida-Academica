@@ -1,35 +1,32 @@
 package br.ufop.campus.ui.activities
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.rotate
-import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.theme.LocalCampusAccessibility
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,13 +34,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -52,14 +50,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import br.ufop.campus.core.ffi.AssessmentWithCourse
 import br.ufop.campus.core.ffi.extractLeadingCourseCode
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
 import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
+import br.ufop.campus.ui.designsystem.CampusHeaderIconAction
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusPageHeader
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSpacing
+import br.ufop.campus.ui.designsystem.CampusSurfaceCard
 import br.ufop.campus.ui.disciplines.normalizeAssessmentDateInput
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
@@ -135,70 +137,22 @@ internal fun ActivitiesHeader(
     minTouchTarget: Dp,
     onNewDeadlineClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "SEMESTRE $activeSemester",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Atividades",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "$pendingCount pendentes · $completedCount concluídas",
-                style = MaterialTheme.typography.bodyMedium.tabularNums(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        val newDeadlineHeight = if (largeTouchTargets) minTouchTarget else 38.dp
-        Surface(
-            onClick = onNewDeadlineClick,
-            modifier = Modifier
-                .let {
-                    if (largeTouchTargets) {
-                        it.defaultMinSize(minHeight = minTouchTarget)
-                    } else {
-                        it.minimumInteractiveComponentSize()
-                    }
-                }
-                .semantics { role = Role.Button },
-            shape = RoundedCornerShape(CampusPillRadius),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = newDeadlineHeight)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Nova avaliação",
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Novo prazo",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
+    val subtitle = if (pendingCount == 1) {
+        "$activeSemester · 1 pendente · $completedCount concluídas"
+    } else {
+        "$activeSemester · $pendingCount pendentes · $completedCount concluídas"
     }
+    CampusPageHeader(
+        title = "Atividades",
+        subtitle = subtitle,
+        trailingAction = {
+            CampusHeaderIconAction(
+                icon = Icons.Rounded.Add,
+                contentDescription = "Novo prazo",
+                onClick = onNewDeadlineClick
+            )
+        }
+    )
 }
 
 @Composable
@@ -217,33 +171,36 @@ internal fun ActivitiesSyllabusImportBanner(
     val bannerTextColor = accessibleTextColor(rawBannerColor, isDark)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = rawBannerColor.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, rawBannerColor.copy(alpha = 0.35f))
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, rawBannerColor.copy(alpha = 0.35f)),
+        shadowElevation = campusCardElevation()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(start = CampusSpacing.Lg, end = CampusSpacing.Xs, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = bannerTextColor,
                 modifier = Modifier.weight(1f)
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(minTouchTarget)
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Fechar aviso",
-                    tint = bannerTextColor,
-                    modifier = Modifier.size(16.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -252,16 +209,14 @@ internal fun ActivitiesSyllabusImportBanner(
 
 @Composable
 internal fun ActivitiesEmptyCoursesBanner() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+    CampusSurfaceCard(
+        useSurface2 = true,
+        contentPadding = PaddingValues(horizontal = CampusSpacing.Lg, vertical = CampusSpacing.Md)
     ) {
         Text(
             text = "Adicione ou importe disciplinas primeiro na aba Estudos ou no Perfil para cadastrar prazos.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -271,12 +226,8 @@ internal fun ActivitiesEmptyStateCard(
     hasDisciplines: Boolean,
     typeFilterLabel: String
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surface,
-        border = campusCardBorder(),
-        shadowElevation = campusCardElevation()
+    CampusSurfaceCard(
+        contentPadding = PaddingValues(CampusSpacing.Xl)
     ) {
         val emptyText = if (!hasDisciplines) {
             "Nenhuma avaliação cadastrada ainda. Importe seu atestado ou crie disciplinas para adicionar prazos."
@@ -286,8 +237,7 @@ internal fun ActivitiesEmptyStateCard(
         Text(
             text = emptyText,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(18.dp)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -299,55 +249,26 @@ internal fun ActivitiesHorizonHeader(
     count: Int,
     isDark: Boolean
 ) {
-    val dotColor = when (horizon) {
-        ActivityTimeHorizon.OVERDUE -> accessibleTextColor(StatusAbsentRed, isDark)
-        ActivityTimeHorizon.THIS_WEEK -> MaterialTheme.colorScheme.primary
-        ActivityTimeHorizon.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
+            .padding(top = CampusSpacing.Sm, bottom = 2.dp, start = 2.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(dotColor)
-        )
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (horizon == ActivityTimeHorizon.OVERDUE) {
-                dotColor
-            } else {
-                MaterialTheme.colorScheme.onBackground
-            },
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() }
         )
-        Surface(
-            shape = RoundedCornerShape(CampusPillRadius),
-            color = if (horizon == ActivityTimeHorizon.OVERDUE) {
-                StatusAbsentRed.copy(alpha = if (isDark) 0.20f else 0.12f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelSmall.tabularNums(),
-                fontWeight = FontWeight.Bold,
-                color = if (horizon == ActivityTimeHorizon.OVERDUE) {
-                    dotColor
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-        }
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium.tabularNums(),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -360,29 +281,37 @@ internal fun ActivitiesCompletedCollapseHeader(
     onToggle: () -> Unit
 ) {
     val greenColor = accessibleTextColor(StatusAttendingGreen, isDark)
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val chevronRotationState = animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = CampusMotion.fastTween(reduceMotion),
+        label = "ActivitiesCompletedChevron"
+    )
     Surface(
         onClick = onToggle,
         modifier = Modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = minTouchTarget)
             .semantics { role = Role.Button },
-        shape = RoundedCornerShape(CampusCardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = campusCardBorder()
+        shape = CampusRadius.CardShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = campusCardBorder(),
+        shadowElevation = campusCardElevation()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = CampusSpacing.Lg, vertical = CampusSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CheckCircle,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = null,
                     tint = greenColor,
                     modifier = Modifier.size(18.dp)
@@ -390,36 +319,53 @@ internal fun ActivitiesCompletedCollapseHeader(
                 Text(
                     text = "Concluídas",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Surface(
-                    shape = RoundedCornerShape(CampusPillRadius),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Text(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.labelSmall.tabularNums(),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+                Text(
+                    text = "· $count",
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
-            val chevronRotationState = animateFloatAsState(
-                targetValue = if (expanded) 180f else 0f,
-                animationSpec = CampusMotion.fastTween(reduceMotion),
-                label = "ActivitiesCompletedChevron"
-            )
             Icon(
                 imageVector = Icons.Default.ExpandMore,
                 contentDescription = if (expanded) "Recolher concluídas" else "Expandir concluídas",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = chevronRotationState.value }
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = chevronRotationState.value }
             )
         }
     }
+}
+
+@Composable
+internal fun ConsolidatedAssessmentGroupedRow(
+    entry: AssessmentWithCourse,
+    courseCode: String,
+    isDark: Boolean,
+    minTouchTarget: Dp,
+    onToggleCompleted: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val a11y = LocalCampusAccessibility.current.settings
+    val minRowHeight = if (a11y.largeTouchTargets) 64.dp else 56.dp
+
+    AssessmentRowBody(
+        entry = entry,
+        courseCode = courseCode,
+        isDark = isDark,
+        minTouchTarget = minTouchTarget,
+        onToggleCompleted = onToggleCompleted,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = minRowHeight)
+            .clickable(onClick = onClick)
+            .padding(start = 6.dp, end = CampusSpacing.Lg, top = 8.dp, bottom = 8.dp)
+    )
 }
 
 @Composable
@@ -431,10 +377,57 @@ internal fun ConsolidatedAssessmentCard(
     onToggleCompleted: () -> Unit,
     onClick: () -> Unit
 ) {
-    val accentColor = parseHexColor(entry.colorHex)
-    val accessibleAccent = remember(accentColor, isDark) {
-        accessibleTextColor(accentColor, isDark)
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.975f else 1f,
+        animationSpec = CampusMotion.pressSpring(reduceMotion),
+        label = "ConsolidatedAssessmentCardPress"
+    )
+    val isCompleted = entry.assessment.completed
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
+        shape = CampusRadius.CardShape,
+        color = if (isCompleted) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = campusCardBorder(),
+        shadowElevation = if (isCompleted) 0.dp else campusCardElevation()
+    ) {
+        AssessmentRowBody(
+            entry = entry,
+            courseCode = courseCode,
+            isDark = isDark,
+            minTouchTarget = minTouchTarget,
+            onToggleCompleted = onToggleCompleted,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = CampusSpacing.Md, top = 10.dp, bottom = 10.dp)
+        )
     }
+}
+
+@Composable
+private fun AssessmentRowBody(
+    entry: AssessmentWithCourse,
+    courseCode: String,
+    isDark: Boolean,
+    minTouchTarget: Dp,
+    onToggleCompleted: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accentColor = remember(entry.colorHex) { parseHexColor(entry.colorHex) }
     val accessibleGreen = remember(isDark) {
         accessibleTextColor(StatusAttendingGreen, isDark)
     }
@@ -448,209 +441,169 @@ internal fun ConsolidatedAssessmentCard(
     }
     val isOverdue = overdueDays != null
     val formattedTitle = remember(item.title) { formatAcademicAssessmentTitle(item.title) }
-    val rawBadgeColor = when {
-        isCompleted -> StatusAttendingGreen
-        isOverdue -> StatusAbsentRed
-        else -> accentColor
+    val resolvedCode = remember(courseCode, entry.courseName) {
+        courseCode.trim().ifBlank { extractLeadingCourseCode(entry.courseName) }
     }
-    val badgeColor = when {
-        isCompleted -> accessibleGreen
-        isOverdue -> accessibleRed
-        else -> accessibleAccent
+    val cleanCourseName = remember(entry.courseName, resolvedCode) {
+        stripLeadingCourseCodePrefix(entry.courseName, resolvedCode)
     }
-
-    val overdueContainerColor = if (isDark) {
-        Color(0xFF2B1C1E)
-    } else {
-        Color(0xFFFFF5F5)
+    val courseLine = remember(resolvedCode, cleanCourseName) {
+        listOf(resolvedCode, cleanCourseName).filter { it.isNotBlank() }.joinToString(" · ")
     }
-    val cardBorder = if (isOverdue) {
-        BorderStroke(1.dp, StatusAbsentRed.copy(alpha = if (isDark) 0.36f else 0.28f))
-    } else {
-        campusCardBorder()
+    val dateCompact = remember(item.dayNumber, item.monthShort) {
+        "${item.dayNumber} ${item.monthShort.lowercase()}"
     }
-
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
-        color = when {
-            isCompleted -> MaterialTheme.colorScheme.surfaceContainerLow
-            isOverdue -> overdueContainerColor
-            else -> MaterialTheme.colorScheme.surface
-        },
-        border = cardBorder,
-        shadowElevation = if (isCompleted) 0.dp else campusCardElevation()
+    val subtitleLine = remember(item.kind, item.dueTime, isCompleted) {
+        buildList {
+            if (item.kind.isNotBlank()) add(item.kind)
+            if (item.dueTime.isNotBlank()) add(item.dueTime)
+            if (isCompleted) add("Concluída")
+        }.joinToString(" · ")
+    }
+    val rowAccessibilityDescription = remember(
+        formattedTitle,
+        courseLine,
+        dateCompact,
+        subtitleLine,
+        overdueDays,
+        isCompleted
     ) {
+        buildString {
+            append(formattedTitle)
+            if (courseLine.isNotBlank()) append(", $courseLine")
+            if (subtitleLine.isNotBlank()) append(", $subtitleLine")
+            append(", entrega em $dateCompact")
+            if (overdueDays != null) {
+                append(", em atraso há $overdueDays ")
+                append(if (overdueDays == 1L) "dia" else "dias")
+            } else if (isCompleted) {
+                append(", concluída")
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = onToggleCompleted,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
+        ) {
+            Icon(
+                imageVector = if (isCompleted) {
+                    Icons.Default.CheckCircle
+                } else {
+                    Icons.Outlined.RadioButtonUnchecked
+                },
+                contentDescription = if (isCompleted) {
+                    "Desmarcar conclusão de $formattedTitle"
+                } else {
+                    "Marcar $formattedTitle como concluída"
+                },
+                tint = if (isCompleted) {
+                    accessibleGreen
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(2.dp))
+
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = rowAccessibilityDescription
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Md)
         ) {
-            IconButton(
-                onClick = onToggleCompleted,
-                modifier = Modifier.size(minTouchTarget)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    imageVector = if (isCompleted) {
-                        Icons.Default.CheckCircle
-                    } else {
-                        Icons.Outlined.RadioButtonUnchecked
-                    },
-                    contentDescription = if (isCompleted) {
-                        "Desmarcar conclusão"
-                    } else {
-                        "Marcar como concluída"
-                    },
-                    tint = if (isCompleted) {
-                        accessibleGreen
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {},
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    modifier = Modifier.defaultMinSize(minWidth = 54.dp, minHeight = 54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = rawBadgeColor.copy(alpha = 0.14f),
-                    border = campusCardBorder(1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                if (courseLine.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = item.dayNumber,
-                            style = MaterialTheme.typography.titleMedium.tabularNums(),
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(accentColor)
                         )
                         Text(
-                            text = item.monthShort.uppercase(),
+                            text = courseLine,
                             style = MaterialTheme.typography.labelSmall,
-                            color = badgeColor
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    val resolvedCode = remember(courseCode, entry.courseName) {
-                        courseCode.trim().ifBlank { extractLeadingCourseCode(entry.courseName) }
-                    }
-                    val cleanCourseName = remember(entry.courseName, resolvedCode) {
-                        stripLeadingCourseCodePrefix(entry.courseName, resolvedCode)
-                    }
-                    if (resolvedCode.isNotBlank() || overdueDays != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (resolvedCode.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(CampusPillRadius),
-                                    color = accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
-                                ) {
-                                    Text(
-                                        text = resolvedCode,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accessibleAccent,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
-                            if (overdueDays != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(CampusPillRadius),
-                                    color = StatusAbsentRed.copy(alpha = if (isDark) 0.24f else 0.14f)
-                                ) {
-                                    Text(
-                                        text = "Há ${overdueDays}d",
-                                        style = MaterialTheme.typography.labelSmall.tabularNums(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = accessibleRed,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (cleanCourseName.isNotBlank()) {
-                        Text(
-                            text = cleanCourseName,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.5.sp,
-                                lineHeight = 15.sp
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = accessibleAccent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                Text(
+                    text = formattedTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isCompleted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    textDecoration = if (isCompleted) {
+                        TextDecoration.LineThrough
+                    } else {
+                        TextDecoration.None
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitleLine.isNotBlank()) {
                     Text(
-                        text = formattedTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isCompleted) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        textDecoration = if (isCompleted) {
-                            TextDecoration.LineThrough
-                        } else {
-                            TextDecoration.None
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val suffix = if (isCompleted) " · Concluída" else ""
-                    val timePart = if (item.dueTime.isNotBlank()) " · ${item.dueTime}" else ""
-                    Text(
-                        text = "${item.kind}$timePart$suffix",
+                        text = subtitleLine,
                         style = MaterialTheme.typography.bodySmall.tabularNums(),
-                        color = when {
-                            isCompleted -> accessibleGreen
-                            isOverdue -> accessibleRed
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isCompleted) {
+                            accessibleGreen
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Atraso com sinal único (Opção A): apenas a data em vermelho quando atrasada
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = dateCompact,
+                    style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isOverdue) {
+                        accessibleRed
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }

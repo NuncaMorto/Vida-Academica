@@ -100,189 +100,148 @@ public struct IncomingGradeConfirmSheetView: View {
     }
 
     public var body: some View {
-        let accent = appearance?.accentColor ?? .green
+        let accent = appearance?.accentColor ?? .red
         let primary = accent.primary(for: colorScheme)
         let onPrimary = accent.onPrimary(for: colorScheme)
         let hc = appearance?.accessibility.highContrastMode ?? false
-        let minTouch = max(48, appearance?.accessibility.minTouchHeight ?? 48)
+        let minTouch = max(CampusLimits.minTouchTarget, appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget)
 
-        ZStack {
-            LiquidGlassBackdrop(accent: accent, highContrast: hc)
-
-            VStack(spacing: 0) {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("GRADE COMPARTILHADA")
-                            .font(CampusTheme.font(size: 11, weight: .bold))
-                            .tracking(0.9)
-                            .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                        Text("Confirmar Importação")
-                            .font(CampusTheme.font(size: 22, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    }
-
-                    Spacer()
-
-                    Button {
-                        onCancel()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                            .frame(width: 38, height: 38)
-                            .liquidGlassCapsule(selected: false, accent: primary, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityLabel("Fechar confirmação de importação")
+        CampusSheetScaffold(
+            title: "Confirmar importação",
+            subtitle: "Grade compartilhada · \(preview.semester)",
+            onClose: onCancel
+        ) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: CampusSpacing.lg) {
+                    friendIdentityCard(accent: accent, primary: primary, onPrimary: onPrimary, hc: hc)
+                    metricsRow(accent: accent, primary: primary, hc: hc)
+                    infoNoticeCard(accent: accent, primary: primary, hc: hc)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
-
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        friendIdentityCard(primary: primary, onPrimary: onPrimary, hc: hc)
-                        metricsRow(primary: primary, hc: hc)
-                        infoNoticeCard(primary: primary, hc: hc)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 16)
+                .padding(.horizontal, CampusSpacing.xl)
+                .padding(.top, CampusSpacing.sm)
+                .padding(.bottom, CampusSpacing.lg)
+            }
+        } footer: {
+            VStack(spacing: CampusSpacing.sm + 2) {
+                LiquidGlassPrimaryButton(
+                    tint: primary,
+                    foreground: onPrimary,
+                    minHeight: minTouch
+                ) {
+                    onConfirm()
+                } label: {
+                    Text(confirmButtonTitle)
+                        .font(CampusTheme.font(size: 15, weight: .bold))
                 }
 
-                VStack(spacing: 10) {
-                    LiquidGlassPrimaryButton(
-                        tint: primary,
-                        foreground: onPrimary,
-                        minHeight: minTouch
-                    ) {
-                        onConfirm()
-                    } label: {
-                        Label(confirmButtonTitle, systemImage: "person.badge.plus")
-                            .font(CampusTheme.font(size: 15, weight: .bold))
-                    }
-
-                    Button {
-                        onCancel()
-                    } label: {
-                        Text("Cancelar")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                            .frame(maxWidth: .infinity, minHeight: minTouch)
-                            .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
-                    }
-                    .buttonStyle(.plain)
+                Button {
+                    onCancel()
+                } label: {
+                    Text("Cancelar")
+                        .font(CampusTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
+                        .frame(maxWidth: .infinity, minHeight: minTouch)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(accent.surface2(for: colorScheme))
+                        )
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 22)
-                .padding(.top, 6)
+                .buttonStyle(.plain)
             }
         }
         .preferredColorScheme(appearance?.resolvedColorScheme)
     }
 
-    private func friendIdentityCard(primary: Color, onPrimary: Color, hc: Bool) -> some View {
+    private func friendIdentityCard(accent: CampusAccentColor, primary: Color, onPrimary: Color, hc: Bool) -> some View {
         HStack(spacing: 14) {
             FriendAvatarCircleView(
                 name: preview.friendName,
                 avatarBase64: preview.avatarBase64,
-                size: 62,
+                size: 56,
                 accent: primary,
                 onAccent: onPrimary
             )
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(preview.friendName)
-                    .font(CampusTheme.font(size: 19, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                    .font(CampusTheme.font(size: 18, weight: .semibold))
+                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
                     .lineLimit(2)
 
                 if !preview.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(preview.courseName)
-                        .font(CampusTheme.font(size: 13, weight: .semibold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
+                        .font(CampusTheme.font(size: 13, weight: .medium))
+                        .foregroundStyle(accent.highlight(for: colorScheme))
                         .lineLimit(2)
                 }
 
-                HStack(spacing: 8) {
-                    Text("Semestre \(preview.semester)")
-                        .font(CampusTheme.tabularFont(size: 11, weight: .bold))
-                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc))
-                        )
-
-                    Text(preview.sourceLabel)
-                        .font(CampusTheme.font(size: 11, weight: .semibold))
-                        .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
-                        .lineLimit(1)
-                }
+                Text("\(preview.semester) · \(preview.sourceLabel)")
+                    .font(CampusTheme.tabularFont(size: 12, weight: .medium))
+                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 0)
         }
-        .padding(16)
-        .liquidGlassCard(cornerRadius: 22, tint: primary, highContrast: hc)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
     }
 
-    private func metricsRow(primary: Color, hc: Bool) -> some View {
-        HStack(spacing: 12) {
+    private func metricsRow(accent: CampusAccentColor, primary: Color, hc: Bool) -> some View {
+        HStack(spacing: CampusSpacing.md) {
             statTile(
                 value: "\(preview.courseCount)",
                 label: preview.courseCount == 1 ? "Disciplina" : "Disciplinas",
-                icon: "book.closed.fill",
-                tint: CampusTheme.compPurple,
+                icon: "book.closed",
+                accent: accent,
                 hc: hc
             )
             statTile(
                 value: "\(preview.slotCount)",
                 label: preview.slotCount == 1 ? "Horário" : "Horários",
-                icon: "clock.fill",
-                tint: primary,
+                icon: "clock",
+                accent: accent,
                 hc: hc
             )
         }
     }
 
-    private func statTile(value: String, label: String, icon: String, tint: Color, hc: Bool) -> some View {
+    private func statTile(value: String, label: String, icon: String, accent: CampusAccentColor, hc: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(CampusTheme.iconFont(size: 13, weight: .semibold))
-                    .foregroundStyle(CampusTheme.accessibleTextColor(tint, scheme: colorScheme))
+                    .font(CampusTheme.iconFont(size: 13, weight: .regular))
+                    .foregroundStyle(accent.highlight(for: colorScheme))
+                    .accessibilityHidden(true)
                 Text(label)
-                    .font(CampusTheme.font(size: 12, weight: .semibold))
+                    .font(CampusTheme.font(size: 12, weight: .medium))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
             }
 
             Text(value)
-                .font(CampusTheme.tabularFont(size: 26, weight: .bold))
-                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                .font(CampusTheme.tabularFont(size: 24, weight: .bold))
+                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .liquidGlassCard(cornerRadius: CampusTheme.cardCornerRadius, tint: tint, highContrast: hc)
+        .padding(CampusSpacing.lg)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
     }
 
-    private func infoNoticeCard(primary: Color, hc: Bool) -> some View {
+    private func infoNoticeCard(accent: CampusAccentColor, primary: Color, hc: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "checkmark.shield.fill")
-                .font(CampusTheme.iconFont(size: 16, weight: .semibold))
-                .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
+            Image(systemName: "checkmark.shield")
+                .font(CampusTheme.iconFont(size: 16, weight: .regular))
+                .foregroundStyle(accent.highlight(for: colorScheme))
                 .padding(.top, 1)
+                .accessibilityHidden(true)
 
             Text("A grade deste amigo ficará salva de forma independente no seu aparelho, sem alterar suas próprias disciplinas, faltas ou agenda.")
                 .font(CampusTheme.font(size: 13))
                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(CampusSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liquidGlassCard(cornerRadius: 16, tint: primary, highContrast: hc)
+        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
     }
 }

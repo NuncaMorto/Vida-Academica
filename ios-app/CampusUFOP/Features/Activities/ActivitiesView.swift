@@ -6,7 +6,9 @@ public struct ActivitiesView: View {
 
     @Environment(CampusStore.self) private var store
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     private var externalSelectedTypes: Binding<Set<String>>?
     private var externalOnlyCompleted: Binding<Bool>?
@@ -23,8 +25,9 @@ public struct ActivitiesView: View {
     @State private var isCompletedExpanded: Bool = false
     @State private var isAddAssessmentSheetPresented: Bool = false
     @State private var syllabusBannerMessage: String? = nil
-    @State private var syllabusBannerIsWarning: Bool = false
+    @State private var lastImportedAssessmentIds: [String] = []
     @State private var activeAssessmentDetail: AcademicActivityItem?
+    @State private var openedDisciplineDetail: DisciplineDetail?
     @State private var assessmentPendingDelete: AcademicActivityItem?
 
     private let activityTypes = ["Prova", "Trabalho", "Seminário"]
@@ -77,6 +80,18 @@ public struct ActivitiesView: View {
 
     private var hc: Bool {
         appearance?.accessibility.highContrastMode ?? false
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
+    private var minTouch: CGFloat {
+        appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
+    }
+
+    private var boldBoost: Bool {
+        appearance?.accessibility.boldTextBoost ?? false
     }
 
     private var availableDisciplineNames: [String] {
@@ -165,19 +180,6 @@ public struct ActivitiesView: View {
             searchQuery: searchQueryBinding.wrappedValue,
             courseCodeById: courseCodeById
         )
-    }
-
-    private var syllabusBannerItems: [CampusBannerItem] {
-        guard let syllabusBannerMessage else { return [] }
-        return [
-            CampusBannerItem(
-                id: "activities-syllabus-feedback",
-                priority: syllabusBannerIsWarning ? .warning : .info,
-                title: syllabusBannerMessage,
-                systemImage: syllabusBannerIsWarning ? "exclamationmark.triangle.fill" : "checkmark.seal.fill",
-                dismissible: true
-            )
-        ]
     }
 
     private func groupedPendingHorizons(
@@ -289,23 +291,15 @@ public struct ActivitiesView: View {
             }
             .scrollPosition(id: scrollAnchorBinding)
 
-            if !syllabusBannerItems.isEmpty {
+            if let message = syllabusBannerMessage {
                 VStack {
-                    CampusBannerHost(
-                        items: syllabusBannerItems,
-                        onDismiss: { _ in
-                            withAnimation(.snappy) {
-                                syllabusBannerMessage = nil
-                            }
-                        }
-                    )
-                    .padding(.horizontal, isRegular ? CampusSpacing.xxl : CampusSpacing.lg)
-                    .padding(.top, CampusSpacing.sm)
-                    .campusReadableWidth(isRegular ? 760 : .infinity)
-
                     Spacer()
+                    syllabusImportDarkSnackbar(message: message)
+                        .padding(.horizontal, isRegular ? CampusSpacing.xxl : CampusSpacing.lg)
+                        .padding(.bottom, isRegular ? 24 : 96)
+                        .campusReadableWidth(isRegular ? 680 : .infinity)
                 }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(CampusMotion.bottomSheetTransition(reduceMotion))
                 .zIndex(20)
             }
         }
@@ -320,18 +314,23 @@ public struct ActivitiesView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationCornerRadius(CampusRadius.sheet)
         }
         .sheet(isPresented: addAssessmentPresentedBinding) {
             AddAssessmentSheetView(
                 store: store,
                 disciplines: store.disciplines,
-                onSyllabusImported: { message, isWarning in
+                onSyllabusImported: { message, _ in
                     syllabusBannerMessage = message
-                    syllabusBannerIsWarning = isWarning
+                    addAssessmentPresentedBinding.wrappedValue = false
+                },
+                onSyllabusImportedWithIds: { message, _, importedIds in
+                    syllabusBannerMessage = message
+                    lastImportedAssessmentIds = importedIds
                     addAssessmentPresentedBinding.wrappedValue = false
                 },
                 onSave: { courseId, title, kind, dueDate, dueTime in
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    if reduceMotion {
                         _ = store.createAssessment(
                             courseId: courseId,
                             title: title,
@@ -339,6 +338,16 @@ public struct ActivitiesView: View {
                             dueDate: dueDate,
                             dueTime: dueTime
                         )
+                    } else {
+                        withAnimation(CampusMotion.standard(false)) {
+                            _ = store.createAssessment(
+                                courseId: courseId,
+                                title: title,
+                                kind: kind,
+                                dueDate: dueDate,
+                                dueTime: dueTime
+                            )
+                        }
                     }
                     addAssessmentPresentedBinding.wrappedValue = false
                 },
@@ -354,6 +363,12 @@ public struct ActivitiesView: View {
             AssessmentDetailSheetView(
                 activity: item,
                 store: store,
+                onOpenDiscipline: { disciplineId in
+                    activeAssessmentDetail = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        openedDisciplineDetail = store.getDisciplineDetail(disciplineId: disciplineId)
+                    }
+                },
                 onRequestDelete: { target in
                     activeAssessmentDetail = nil
                     assessmentPendingDelete = target
@@ -364,6 +379,22 @@ public struct ActivitiesView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationCornerRadius(CampusRadius.sheet)
+        }
+        .sheet(item: $openedDisciplineDetail) { detail in
+            DisciplineDetailSheetView(
+                detail: detail,
+                store: store,
+                onUpdateNotes: { updatedNotes in
+                    store.updateDisciplineNotes(disciplineId: detail.summary.id, notes: updatedNotes)
+                },
+                onDeleteCourse: {
+                    store.deleteCourse(courseId: detail.summary.id)
+                },
+                onClose: {
+                    openedDisciplineDetail = nil
+                }
+            )
             .presentationCornerRadius(CampusRadius.sheet)
         }
         .confirmationDialog(
@@ -387,5 +418,76 @@ public struct ActivitiesView: View {
         } message: { item in
             Text("Deseja remover '\(item.title)' de \(item.disciplineName)?")
         }
+    }
+
+    private func syllabusImportDarkSnackbar(message: String) -> some View {
+        let activePalette = appearance?.accentColor ?? .red
+        let snackbarBg = colorScheme == .dark ? Color(hex: 0x2B272A) : Color(hex: 0x1C191B)
+        let undoColor = activePalette.highlight(for: .dark)
+
+        return HStack(spacing: CampusSpacing.md) {
+            Text(message)
+                .font(CampusTheme.font(size: 13, weight: .medium, boldBoost: boldBoost))
+                .foregroundStyle(Color.white)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !lastImportedAssessmentIds.isEmpty {
+                Button {
+                    let idsToUndo = lastImportedAssessmentIds
+                    lastImportedAssessmentIds = []
+                    for id in idsToUndo {
+                        store.deleteAssessment(assessmentId: id)
+                    }
+                    if reduceMotion {
+                        syllabusBannerMessage = nil
+                    } else {
+                        withAnimation(CampusMotion.fast(false)) {
+                            syllabusBannerMessage = nil
+                        }
+                    }
+                } label: {
+                    Text("Desfazer")
+                        .font(CampusTheme.font(size: 13, weight: .bold, boldBoost: boldBoost))
+                        .foregroundStyle(undoColor)
+                        .padding(.horizontal, CampusSpacing.sm)
+                        .minimumTouchTarget(minTouch)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Desfazer importação do plano de ensino")
+            }
+
+            Button {
+                if reduceMotion {
+                    syllabusBannerMessage = nil
+                    lastImportedAssessmentIds = []
+                } else {
+                    withAnimation(CampusMotion.fast(false)) {
+                        syllabusBannerMessage = nil
+                        lastImportedAssessmentIds = []
+                    }
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(CampusTheme.iconFont(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.75))
+                    .frame(minWidth: minTouch, minHeight: minTouch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fechar aviso")
+        }
+        .padding(.leading, CampusSpacing.lg)
+        .padding(.trailing, CampusSpacing.xs)
+        .padding(.vertical, CampusSpacing.sm)
+        .background(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .fill(snackbarBg)
+                .shadow(color: Color.black.opacity(0.22), radius: 10, x: 0, y: 4)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .strokeBorder(hc ? Color.white.opacity(0.6) : Color.white.opacity(0.08), lineWidth: hc ? 1.5 : 1)
+        )
     }
 }

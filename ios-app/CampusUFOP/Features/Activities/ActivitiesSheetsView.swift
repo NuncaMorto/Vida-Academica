@@ -27,11 +27,13 @@ public struct AssessmentDetailSheetView: View {
 
     public let activity: AcademicActivityItem
     @Bindable public var store: CampusStore
+    public let onOpenDiscipline: ((String) -> Void)?
     public let onRequestDelete: (AcademicActivityItem) -> Void
     public let onClose: () -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var isEditing: Bool = false
     @State private var editTitle: String = ""
@@ -43,11 +45,13 @@ public struct AssessmentDetailSheetView: View {
     public init(
         activity: AcademicActivityItem,
         store: CampusStore,
+        onOpenDiscipline: ((String) -> Void)? = nil,
         onRequestDelete: @escaping (AcademicActivityItem) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.activity = activity
         self.store = store
+        self.onOpenDiscipline = onOpenDiscipline
         self.onRequestDelete = onRequestDelete
         self.onClose = onClose
     }
@@ -77,78 +81,86 @@ public struct AssessmentDetailSheetView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: CampusSpacing.lg) {
                     CampusSurfaceCard(
-                        cornerRadius: CampusRadius.card - 6,
-                        tint: courseColor,
+                        cornerRadius: CampusRadius.card,
                         interactive: false,
                         padding: CampusSpacing.lg
                     ) {
-                        VStack(alignment: .leading, spacing: CampusSpacing.md + 2) {
-                            HStack(spacing: CampusSpacing.md) {
-                                VStack(spacing: 1) {
-                                    Text(current.dueDay)
-                                        .font(CampusTheme.tabularFont(size: 16, weight: .bold, boldBoost: boldBoost))
-                                        .foregroundStyle(courseColor)
-                                    Text(current.dueMonth)
-                                        .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
-                                        .foregroundStyle(courseColor)
-                                }
-                                .frame(width: 48, height: 48)
-                                .background(RoundedRectangle(cornerRadius: CampusRadius.control - 4).fill(courseColor.opacity(0.16)))
+                        VStack(alignment: .leading, spacing: CampusSpacing.md) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(courseColor)
+                                    .frame(width: 6, height: 6)
+                                    .accessibilityHidden(true)
 
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Label("Data: \(formattedDisplayDate(current.dueDate))", systemImage: "calendar")
+                                Text("\(current.kind) · \(current.isCompleted ? "Concluída" : "Pendente")")
+                                    .font(CampusTheme.font(size: 12, weight: .semibold, boldBoost: boldBoost))
+                                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            }
+
+                            VStack(alignment: .leading, spacing: CampusSpacing.sm) {
+                                HStack(spacing: CampusSpacing.sm) {
+                                    Image(systemName: "calendar")
+                                        .font(CampusTheme.iconFont(size: 15, weight: .regular))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                        .accessibilityHidden(true)
+                                    Text("Data: \(formattedDisplayDate(current.dueDate))")
                                         .font(CampusTheme.tabularFont(size: 14, weight: .semibold, boldBoost: boldBoost))
-                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                                    Label("Horário: \(current.dueTime)", systemImage: "clock")
+                                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accentObj))
+                                }
+
+                                HStack(spacing: CampusSpacing.sm) {
+                                    Image(systemName: "clock")
+                                        .font(CampusTheme.iconFont(size: 15, weight: .regular))
+                                        .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                                        .accessibilityHidden(true)
+                                    Text("Horário: \(current.dueTime)")
                                         .font(CampusTheme.tabularFont(size: 13, weight: .regular, boldBoost: boldBoost))
                                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                                 }
                             }
 
-                            Divider()
-
-                            HStack(alignment: .center, spacing: CampusSpacing.sm) {
-                                Text(current.kind)
-                                    .font(CampusTheme.font(size: 12, weight: .bold, boldBoost: boldBoost))
-                                    .foregroundStyle(courseColor)
-                                    .padding(.horizontal, CampusSpacing.md)
-                                    .padding(.vertical, 6)
-                                    .background(Capsule().fill(courseColor.opacity(0.16)))
-
-                                HStack(spacing: 5) {
-                                    Image(systemName: current.isCompleted ? "checkmark.circle.fill" : "circle")
-                                        .font(CampusTheme.iconFont(size: 12, weight: .semibold))
-                                    Text(current.isCompleted ? "Concluída" : "Pendente")
-                                        .font(CampusTheme.font(size: 12, weight: .semibold, boldBoost: boldBoost))
+                            if let onOpenDiscipline {
+                                Button {
+                                    onOpenDiscipline(current.disciplineId)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text("Ver disciplina")
+                                            .font(CampusTheme.font(size: 13, weight: .semibold, boldBoost: boldBoost))
+                                        Image(systemName: "chevron.right")
+                                            .font(CampusTheme.iconFont(size: 11, weight: .semibold))
+                                    }
+                                    .foregroundStyle(accentObj.highlight(for: colorScheme))
+                                    .frame(minHeight: minTouch)
+                                    .contentShape(Rectangle())
                                 }
-                                .foregroundStyle(
-                                    current.isCompleted
-                                        ? accentObj.onPrimary(for: colorScheme)
-                                        : CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
-                                )
-                                .padding(.horizontal, CampusSpacing.md)
-                                .padding(.vertical, 6)
-                                .liquidGlassCapsule(selected: current.isCompleted, accent: accent, interactive: false, highContrast: hc)
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Ver disciplina \(current.disciplineName)")
                             }
                         }
                     }
 
                     if isEditing {
                         CampusSurfaceCard(
-                            cornerRadius: CampusRadius.control,
+                            cornerRadius: CampusRadius.card,
                             interactive: false,
-                            padding: CampusSpacing.md + 2
+                            padding: CampusSpacing.lg
                         ) {
                             VStack(alignment: .leading, spacing: CampusSpacing.md) {
                                 TextField("Título", text: $editTitle)
+                                    .font(CampusTheme.font(size: 14, weight: .regular, boldBoost: boldBoost))
                                     .padding(.horizontal, CampusSpacing.md)
-                                    .padding(.vertical, 10)
-                                    .liquidGlassCard(cornerRadius: CampusRadius.control - 4, highContrast: hc)
+                                    .padding(.vertical, 11)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                                            .fill(accentObj.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
+                                    )
 
-                                Picker("Tipo", selection: $editKind) {
-                                    ForEach(kinds, id: \.self) { Text($0).tag($0) }
-                                }
-                                .pickerStyle(.segmented)
+                                CampusSegmentedControl(
+                                    items: kinds,
+                                    selectedItem: editKind,
+                                    label: { $0 },
+                                    onSelect: { editKind = $0 }
+                                )
 
                                 DatePicker("Data e horário", selection: $editDate)
                                     .tint(accent)
@@ -183,22 +195,40 @@ public struct AssessmentDetailSheetView: View {
                             }
                             isEditing.toggle()
                         } label: {
-                            Label(isEditing ? "Cancelar edição" : "Editar", systemImage: "pencil")
-                                .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            Label(isEditing ? "Cancelar" : "Editar", systemImage: "pencil")
+                                .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accentObj))
                                 .frame(maxWidth: .infinity, minHeight: minTouch)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(accentObj.surface2(for: colorScheme))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .strokeBorder(
+                                            hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: accentObj) : accentObj.outlineVariant(for: colorScheme).opacity(0.6),
+                                            lineWidth: hc ? 1.5 : 1
+                                        )
+                                )
                         }
                         .buttonStyle(.plain)
 
                         Button(role: .destructive) {
                             onRequestDelete(current)
                         } label: {
+                            let destructive = CampusSemanticColors.overdue(for: colorScheme)
                             Label("Excluir", systemImage: "trash")
                                 .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
-                                .foregroundStyle(CampusSemanticColors.overdue(for: colorScheme))
+                                .foregroundStyle(destructive)
                                 .frame(maxWidth: .infinity, minHeight: minTouch)
-                                .liquidGlassCapsule(selected: false, accent: accent, highContrast: hc)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(destructive.opacity(colorScheme == .dark ? 0.16 : 0.08))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .strokeBorder(destructive.opacity(0.28), lineWidth: 1)
+                                )
                         }
                         .buttonStyle(.plain)
                     }
@@ -251,6 +281,7 @@ public struct AddAssessmentSheetView: View {
     public let store: CampusStore?
     public let disciplines: [DisciplineSummaryCard]
     public let onSyllabusImported: ((String, Bool) -> Void)?
+    public let onSyllabusImportedWithIds: ((String, Bool, [String]) -> Void)?
     public let onSave: (String, String, String, String, String) -> Void
     public let onCancel: () -> Void
 
@@ -271,12 +302,14 @@ public struct AddAssessmentSheetView: View {
         store: CampusStore? = nil,
         disciplines: [DisciplineSummaryCard],
         onSyllabusImported: ((String, Bool) -> Void)? = nil,
+        onSyllabusImportedWithIds: ((String, Bool, [String]) -> Void)? = nil,
         onSave: @escaping (String, String, String, String, String) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.store = store
         self.disciplines = disciplines
         self.onSyllabusImported = onSyllabusImported
+        self.onSyllabusImportedWithIds = onSyllabusImportedWithIds
         self.onSave = onSave
         self.onCancel = onCancel
         self._selectedCourseId = State(initialValue: disciplines.first?.id ?? "calc-ii")
@@ -360,20 +393,29 @@ public struct AddAssessmentSheetView: View {
                         .accessibilityLabel("Disciplina: \(selectedDisc?.name ?? "nenhuma selecionada")")
                     }
 
-                    Picker("Categoria", selection: $selectedKind) {
-                        ForEach(kinds, id: \.self) { Text($0).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    CampusSegmentedControl(
+                        items: kinds,
+                        selectedItem: selectedKind,
+                        label: { $0 },
+                        onSelect: { selectedKind = $0 }
+                    )
 
                     TextField("Título (ex.: Prova 1, Trabalho Prático)", text: $title)
+                        .font(CampusTheme.font(size: 14, weight: .regular, boldBoost: boldBoost))
                         .padding(.horizontal, CampusSpacing.md)
-                        .padding(.vertical, 10)
-                        .liquidGlassCard(cornerRadius: CampusRadius.control - 2, highContrast: hc)
+                        .padding(.vertical, 11)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                                .fill(accentObj.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
+                        )
 
                     DatePicker("Data e hora de entrega", selection: $dueDateTime)
                         .tint(accent)
                         .padding(CampusSpacing.md)
-                        .liquidGlassCard(cornerRadius: CampusRadius.control - 2, highContrast: hc)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.input, style: .continuous)
+                                .fill(accentObj.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0.45))
+                        )
                 }
                 .padding(CampusSpacing.xl)
             }
@@ -441,7 +483,10 @@ public struct AddAssessmentSheetView: View {
                             .foregroundStyle(accentObj.onPrimary(for: colorScheme))
                             .padding(.horizontal, CampusSpacing.md + 2)
                             .padding(.vertical, 9)
-                            .liquidGlassCapsule(selected: true, accent: accent, highContrast: hc)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(accent)
+                            )
                     }
                     .buttonStyle(.plain)
                     .minimumTouchTarget(minTouch)
@@ -471,7 +516,9 @@ public struct AddAssessmentSheetView: View {
         do {
             guard let url = try result.get().first else { return }
             let text = try SecurePdfProcessor.extractTextAndDeleteTemp(from: url)
+            let existingIds = Set(store.academicActivities.map(\.id))
             let (report, importedCount) = store.importSyllabusAutoDetectCourse(text: text, semester: store.selectedSemesterFilter)
+            let newIds = store.academicActivities.map(\.id).filter { !existingIds.contains($0) }
             if !report.matchedCourse {
                 syllabusFeedbackIsError = true
                 syllabusFeedbackMessage = report.errorMessage
@@ -498,7 +545,9 @@ public struct AddAssessmentSheetView: View {
                 }
                 let msg = bannerParts.joined(separator: " ")
                 let hasWarning = report.warningMessage != nil || !report.hasGradeDistribution || !report.hasAssessmentDates
-                if importedCount > 0, let onSyllabusImported {
+                if importedCount > 0, let onSyllabusImportedWithIds {
+                    onSyllabusImportedWithIds(msg, hasWarning, newIds)
+                } else if importedCount > 0, let onSyllabusImported {
                     onSyllabusImported(msg, hasWarning)
                 } else {
                     syllabusFeedbackIsError = false

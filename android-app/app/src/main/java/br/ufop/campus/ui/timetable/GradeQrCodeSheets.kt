@@ -22,8 +22,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,24 +33,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import br.ufop.campus.ui.designsystem.CampusMotion
-import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,10 +77,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,9 +88,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import br.ufop.campus.core.ffi.UfopGradeCodec
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusSheetRadius
-import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSegmentedControl
+import br.ufop.campus.ui.designsystem.CampusSheetScaffoldContent
+import br.ufop.campus.ui.designsystem.SyncDialogSystemBars
+import br.ufop.campus.ui.designsystem.rememberAnimatedSheetDismiss
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import com.google.zxing.BarcodeFormat
@@ -119,8 +114,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal enum class GradeQrTab(val label: String) {
-    MY_QR("Meu QR Code"),
-    SCAN_QR("Ler QR Code")
+    MY_QR("Enviar minha grade"),
+    SCAN_QR("Importar de amigo")
 }
 
 private sealed interface QrGenerationState {
@@ -138,6 +133,10 @@ internal fun GradeQrCodeSheet(
     bundleJson: String,
     minTouchTarget: Dp,
     initialTab: GradeQrTab = GradeQrTab.MY_QR,
+    isExportingFile: Boolean = false,
+    onExportFile: (() -> Unit)? = null,
+    onImportFile: (() -> Unit)? = null,
+    onOpenImportTextDialog: (() -> Unit)? = null,
     onQrScanned: (String) -> Unit,
     onCopiedFeedback: (String) -> Unit,
     onDismiss: () -> Unit
@@ -145,7 +144,12 @@ internal fun GradeQrCodeSheet(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val animatedDismiss = rememberAnimatedSheetDismiss(
+        sheetState = sheetState,
+        onDismiss = onDismiss
+    )
     val displayName = studentName.ifBlank { "Estudante UFOP" }
+    val reduceMotion = LocalCampusAccessibility.current.settings.reduceMotion
 
     var activeTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var copiedInline by remember(bundleJson) { mutableStateOf(false) }
@@ -194,6 +198,10 @@ internal fun GradeQrCodeSheet(
         initialValue = QrGenerationState.Loading,
         key1 = bundleJson
     ) {
+        if (bundleJson.isBlank()) {
+            value = QrGenerationState.Loading
+            return@produceState
+        }
         value = withContext(Dispatchers.Default) {
             runCatching {
                 val qrText = UfopGradeCodec.encodeCompactQr(bundleJson)
@@ -236,231 +244,120 @@ internal fun GradeQrCodeSheet(
         }
     }
 
+    val sheetSubtitle = if (activeTab == GradeQrTab.MY_QR) {
+        when (coursesCount) {
+            0 -> "$displayName · $semester"
+            1 -> "$semester · 1 matéria"
+            else -> "$semester · $coursesCount matérias"
+        }
+    } else {
+        "Escaneie o QR Code ou importe de um colega"
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isExportingFile) onDismiss() },
         sheetState = sheetState,
         modifier = Modifier.statusBarsPadding(),
         scrimColor = Color.Black.copy(alpha = 0.56f),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = CampusSheetRadius, topEnd = CampusSheetRadius)
+        shape = CampusRadius.SheetTopShape
     ) {
         SyncDialogSystemBars()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        CampusSheetScaffoldContent(
+            title = "Compartilhar grade",
+            subtitle = sheetSubtitle,
+            onDismiss = { if (!isExportingFile) animatedDismiss() }
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (activeTab == GradeQrTab.MY_QR) {
-                        "QR Code da Grade"
-                    } else {
-                        "Ler QR Code de colega"
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = if (activeTab == GradeQrTab.MY_QR) {
-                        val semFormatted = semester.replace('.', '/')
-                        if (coursesCount > 0) {
-                            "$semFormatted · $coursesCount disciplinas selecionadas"
-                        } else {
-                            "$displayName · Semestre $semFormatted"
-                        }
-                    } else {
-                        "Aponte para o QR Code de um colega (Android ou iOS)"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            GradeQrTabSelector(
-                activeTab = activeTab,
-                minTouchTarget = minTouchTarget,
-                onSelectTab = { selectedTab -> activeTab = selectedTab }
-            )
-
-            // Mantém altura mínima consistente entre as duas abas para evitar salto vertical
-            // na barra de abas ao alternar "Meu QR Code" ↔ "Ler QR Code".
-            val qrTabBodyMinHeight = if (minTouchTarget > 48.dp) 392.dp else 376.dp
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = qrTabBodyMinHeight),
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val reduceMotion = br.ufop.campus.ui.theme.LocalCampusAccessibility.current.settings.reduceMotion
-                AnimatedContent(
-                    targetState = activeTab,
-                    transitionSpec = {
-                        CampusMotion.directionalTabTransform(
-                            reduceMotion = reduceMotion,
-                            forward = targetState.ordinal >= initialState.ordinal
-                        )
-                    },
-                    label = "GradeQrTabContentTransition"
-                ) { tab ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        when (tab) {
-                            GradeQrTab.MY_QR -> {
-                                MyGradeQrTabContent(
-                                    displayName = displayName,
-                                    qrState = qrState,
-                                    copiedInline = copiedInline,
-                                    minTouchTarget = minTouchTarget,
-                                    onCopyPayload = { payload ->
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        clipboard?.setPrimaryClip(
-                                            ClipData.newPlainText("Código QR da Grade UFOP", payload)
-                                        )
-                                        copiedInline = true
-                                        onCopiedFeedback("Código QR copiado para a área de transferência!")
-                                    }
-                                )
-                            }
-
-                            GradeQrTab.SCAN_QR -> {
-                                GradeQrScannerTabContent(
-                                    cameraPermissionGranted = cameraPermissionGranted,
-                                    cameraInitError = cameraInitError,
-                                    invalidQrWarning = invalidQrWarning,
-                                    minTouchTarget = minTouchTarget,
-                                    onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                                    onOpenSettings = {
-                                        runCatching {
-                                            val settingsIntent = Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                Uri.fromParts("package", context.packageName, null)
-                                            )
-                                            context.startActivity(settingsIntent)
-                                        }
-                                    },
-                                    onQrScanned = onQrScanned,
-                                    onInvalidQrFound = {
-                                        invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
-                                    },
-                                    onCameraInitError = { errorMessage ->
-                                        cameraInitError = errorMessage
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            OutlinedButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = minTouchTarget),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
+                CampusSegmentedControl(
+                    items = GradeQrTab.entries,
+                    selectedItem = activeTab,
+                    onSelect = { selectedTab -> activeTab = selectedTab },
+                    label = { it.label }
                 )
-            ) {
-                Text(
-                    text = "Fechar",
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
 
-            Spacer(modifier = Modifier.height(4.dp))
-        }
-    }
-}
-
-@Composable
-private fun GradeQrTabSelector(
-    activeTab: GradeQrTab,
-    minTouchTarget: Dp,
-    onSelectTab: (GradeQrTab) -> Unit
-) {
-    val tabMinHeight = maxOf(48.dp, minTouchTarget)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = campusCardBorder()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GradeQrTab.entries.forEach { tab ->
-                val isSelected = tab == activeTab
-                Surface(
+                // Mantém altura mínima consistente entre as duas abas para evitar salto vertical
+                // no segmentado ao alternar "Enviar minha grade" ↔ "Importar de amigo".
+                val qrTabBodyMinHeight = if (minTouchTarget > 48.dp) 372.dp else 356.dp
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = tabMinHeight)
-                        .clip(RoundedCornerShape(12.dp))
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.Tab,
-                            onClick = { onSelectTab(tab) }
-                        )
-                        .semantics { selected = isSelected },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        Color.Transparent
-                    },
-                    contentColor = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                        .fillMaxWidth()
+                        .heightIn(min = qrTabBodyMinHeight),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = tabMinHeight)
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            CampusMotion.directionalTabTransform(
+                                reduceMotion = reduceMotion,
+                                forward = targetState.ordinal >= initialState.ordinal
+                            )
+                        },
+                        label = "GradeQrTabContentTransition"
+                    ) { tab ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            when (tab) {
+                                GradeQrTab.MY_QR -> {
+                                    MyGradeQrTabContent(
+                                        displayName = displayName,
+                                        qrState = qrState,
+                                        copiedInline = copiedInline,
+                                        isExportingFile = isExportingFile,
+                                        minTouchTarget = minTouchTarget,
+                                        onCopyPayload = { payload ->
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            clipboard?.setPrimaryClip(
+                                                ClipData.newPlainText("Código QR da Grade UFOP", payload)
+                                            )
+                                            copiedInline = true
+                                            onCopiedFeedback("Código da grade copiado para a área de transferência!")
+                                        },
+                                        onExportFile = onExportFile
+                                    )
+                                }
+
+                                GradeQrTab.SCAN_QR -> {
+                                    GradeQrScannerTabContent(
+                                        cameraPermissionGranted = cameraPermissionGranted,
+                                        cameraInitError = cameraInitError,
+                                        invalidQrWarning = invalidQrWarning,
+                                        minTouchTarget = minTouchTarget,
+                                        onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                                        onOpenSettings = {
+                                            runCatching {
+                                                val settingsIntent = Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.fromParts("package", context.packageName, null)
+                                                )
+                                                context.startActivity(settingsIntent)
+                                            }
+                                        },
+                                        onQrScanned = onQrScanned,
+                                        onInvalidQrFound = {
+                                            invalidQrWarning = "QR Code reconhecido, mas não é uma grade do Vida Acadêmica."
+                                        },
+                                        onCameraInitError = { errorMessage ->
+                                            cameraInitError = errorMessage
+                                        },
+                                        onImportFile = onImportFile,
+                                        onOpenImportTextDialog = onOpenImportTextDialog
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -473,39 +370,43 @@ private fun MyGradeQrTabContent(
     displayName: String,
     qrState: QrGenerationState,
     copiedInline: Boolean,
+    isExportingFile: Boolean,
     minTouchTarget: Dp,
-    onCopyPayload: (String) -> Unit
+    onCopyPayload: (String) -> Unit,
+    onExportFile: (() -> Unit)?
 ) {
+    val themeAccent = campusAccentTextColor()
+
     when (qrState) {
         is QrGenerationState.Loading -> {
             Surface(
-                modifier = Modifier.size(252.dp),
-                shape = RoundedCornerShape(CampusCardRadius),
+                modifier = Modifier.size(244.dp),
+                shape = CampusRadius.CardShape,
                 color = Color.White,
                 border = campusCardBorder(),
-                shadowElevation = campusCardElevation(2.dp)
+                shadowElevation = campusCardElevation(1.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
 
         is QrGenerationState.Ready -> {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = CampusRadius.CardShape,
                 color = Color.White,
                 border = campusCardBorder(),
                 tonalElevation = 0.dp,
-                shadowElevation = 2.dp
+                shadowElevation = campusCardElevation(1.dp)
             ) {
                 Image(
                     bitmap = qrState.bitmap,
                     contentDescription = "QR Code da grade de $displayName",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .padding(18.dp)
-                        .sizeIn(maxWidth = 220.dp, maxHeight = 220.dp)
+                        .padding(16.dp)
+                        .sizeIn(maxWidth = 216.dp, maxHeight = 216.dp)
                         .fillMaxWidth()
                         .aspectRatio(1f)
                 )
@@ -515,7 +416,7 @@ private fun MyGradeQrTabContent(
         is QrGenerationState.Error -> {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.errorContainer,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
             ) {
@@ -540,62 +441,102 @@ private fun MyGradeQrTabContent(
     }
 
     Text(
-        text = "Escaneie em outro dispositivo em\nEstudos → Grade → Compartilhar → Ler QR Code.",
+        text = "Aponte a câmera de outro celular em Estudos → Grade → Compartilhar.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
     )
 
     if (copiedInline) {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = "Código QR copiado para a área de transferência",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = themeAccent,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Código copiado para a área de transferência",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = themeAccent
+            )
         }
     }
 
     val readyState = qrState as? QrGenerationState.Ready
-    FilledTonalButton(
-        onClick = {
-            val payload = readyState?.qrPayload ?: return@FilledTonalButton
-            onCopyPayload(payload)
-        },
-        enabled = readyState != null,
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = minTouchTarget),
-        shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = Icons.Outlined.ContentCopy,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "Copiar código QR",
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        FilledTonalButton(
+            onClick = {
+                val payload = readyState?.qrPayload ?: return@FilledTonalButton
+                onCopyPayload(payload)
+            },
+            enabled = readyState != null && !isExportingFile,
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = minTouchTarget),
+            shape = CampusRadius.ControlShape,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = themeAccent
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Copiar código",
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (onExportFile != null) {
+            OutlinedButton(
+                onClick = onExportFile,
+                enabled = !isExportingFile,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = minTouchTarget),
+                shape = CampusRadius.ControlShape,
+                border = campusCardBorder()
+            ) {
+                if (isExportingFile) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = themeAccent
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Exportar arquivo",
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -609,13 +550,15 @@ private fun GradeQrScannerTabContent(
     onOpenSettings: () -> Unit,
     onQrScanned: (String) -> Unit,
     onInvalidQrFound: () -> Unit,
-    onCameraInitError: (String?) -> Unit
+    onCameraInitError: (String?) -> Unit,
+    onImportFile: (() -> Unit)?,
+    onOpenImportTextDialog: (() -> Unit)?
 ) {
     if (!cameraPermissionGranted) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(CampusCardRadius),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = CampusRadius.CardShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
             border = campusCardBorder()
         ) {
             Column(
@@ -636,32 +579,41 @@ private fun GradeQrScannerTabContent(
             }
         }
 
-        Button(
-            onClick = onRequestPermission,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = minTouchTarget),
-            shape = RoundedCornerShape(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Permitir câmera",
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        }
+            Button(
+                onClick = onRequestPermission,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = minTouchTarget),
+                shape = CampusRadius.ControlShape
+            ) {
+                Text(
+                    text = "Permitir câmera",
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-        OutlinedButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = minTouchTarget),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Text(
-                text = "Abrir configurações",
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = minTouchTarget),
+                shape = CampusRadius.ControlShape,
+                border = campusCardBorder()
+            ) {
+                Text(
+                    text = "Configurações",
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     } else {
         GradeQrCameraPreview(
@@ -672,7 +624,7 @@ private fun GradeQrScannerTabContent(
 
         if (cameraInitError == null && invalidQrWarning == null) {
             Text(
-                text = "Centralize o QR Code do colega dentro da moldura para importar automaticamente",
+                text = "Centralize o QR Code do colega dentro da moldura para importar automaticamente.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -682,7 +634,7 @@ private fun GradeQrScannerTabContent(
         if (cameraInitError != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.errorContainer
             ) {
                 Text(
@@ -697,7 +649,7 @@ private fun GradeQrScannerTabContent(
         if (invalidQrWarning != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
             ) {
@@ -717,6 +669,66 @@ private fun GradeQrScannerTabContent(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+    }
+
+    if (onImportFile != null || onOpenImportTextDialog != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (onImportFile != null) {
+                OutlinedButton(
+                    onClick = onImportFile,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = minTouchTarget),
+                    shape = CampusRadius.ControlShape,
+                    border = campusCardBorder()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Arquivo",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (onOpenImportTextDialog != null) {
+                OutlinedButton(
+                    onClick = onOpenImportTextDialog,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = minTouchTarget),
+                    shape = CampusRadius.ControlShape,
+                    border = campusCardBorder()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Colar código",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

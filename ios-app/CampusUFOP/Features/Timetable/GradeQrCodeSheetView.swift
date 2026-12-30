@@ -6,9 +6,9 @@ import UIKit
 
 // MARK: - QR Code Generator & Camera Scanner Sheet (UFOPG1:)
 
-public enum GradeQrMode: String, CaseIterable, Identifiable, Sendable {
-    case myQr = "Meu QR Code"
-    case scanQr = "Ler QR Code"
+public enum GradeQrMode: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case myQr = "Enviar minha grade"
+    case scanQr = "Importar de amigo"
 
     public var id: String { rawValue }
 }
@@ -18,14 +18,19 @@ public struct GradeQrCodeSheetView: View {
     public let studentDisplayName: String
     public let semesterLabel: String
     public let initialMode: GradeQrMode
+    public let mySuggestedFilename: String?
+    public let myShareTitle: String?
+    public let onImportFile: (() -> Void)?
     public let onScannedPreview: (IncomingGradePreview) -> Void
     public let onClose: () -> Void
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var mode: GradeQrMode
+    @State private var isTransitionForward: Bool = true
     @State private var copiedFeedback: Bool = false
     @State private var cameraAuthStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var isCameraUnavailable: Bool = false
@@ -38,6 +43,9 @@ public struct GradeQrCodeSheetView: View {
         studentDisplayName: String,
         semesterLabel: String,
         initialMode: GradeQrMode = .myQr,
+        mySuggestedFilename: String? = nil,
+        myShareTitle: String? = nil,
+        onImportFile: (() -> Void)? = nil,
         onScannedPreview: @escaping (IncomingGradePreview) -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -45,43 +53,84 @@ public struct GradeQrCodeSheetView: View {
         self.studentDisplayName = studentDisplayName
         self.semesterLabel = semesterLabel
         self.initialMode = initialMode
+        self.mySuggestedFilename = mySuggestedFilename
+        self.myShareTitle = myShareTitle
+        self.onImportFile = onImportFile
         self.onScannedPreview = onScannedPreview
         self.onClose = onClose
         self._mode = State(initialValue: initialMode)
     }
 
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
+    private var resolvedFilename: String {
+        if let mySuggestedFilename, !mySuggestedFilename.isEmpty {
+            return mySuggestedFilename
+        }
+        return UfopGradeCodec.suggestedFilename(forStudentName: studentDisplayName)
+    }
+
+    private var resolvedShareTitle: String {
+        if let myShareTitle, !myShareTitle.isEmpty {
+            return myShareTitle
+        }
+        return "Grade de \(studentDisplayName) · \(semesterLabel)"
+    }
+
     public var body: some View {
-        let accent = appearance?.accentColor ?? .green
+        let accent = appearance?.accentColor ?? .red
         let primary = accent.primary(for: colorScheme)
         let hc = appearance?.accessibility.highContrastMode ?? false
-        let minTouch = max(48, appearance?.accessibility.minTouchHeight ?? 48)
+        let minTouch = max(CampusLimits.minTouchTarget, appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget)
+        let segmentTransition = CampusMotion.directionalSegmentTransition(
+            forward: isTransitionForward,
+            reduceMotion: reduceMotion
+        )
 
-        ZStack {
-            LiquidGlassBackdrop(accent: accent, highContrast: hc)
-
+        CampusSheetScaffold(
+            title: "Compartilhar grade",
+            subtitle: "\(studentDisplayName) · \(semesterLabel)",
+            onClose: onClose
+        ) {
             VStack(spacing: 0) {
-                topBar(primary: primary, hc: hc, minTouch: minTouch)
-
-                Picker("Modo do QR Code", selection: $mode) {
-                    ForEach(GradeQrMode.allCases) { item in
-                        Text(item.rawValue).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
-
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        if mode == .myQr {
-                            myQrSection(primary: primary, hc: hc, minTouch: minTouch)
+                CampusSegmentedControl(
+                    items: GradeQrMode.allCases,
+                    selectedItem: mode,
+                    label: { $0.rawValue },
+                    onSelect: { next in
+                        guard next != mode else { return }
+                        isTransitionForward = next == .scanQr
+                        if reduceMotion {
+                            mode = next
                         } else {
-                            scannerSection(primary: primary, hc: hc, minTouch: minTouch)
+                            withAnimation(CampusMotion.standard(false)) {
+                                mode = next
+                            }
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 28)
+                )
+                .padding(.horizontal, CampusSpacing.xl)
+                .padding(.top, CampusSpacing.xs)
+                .padding(.bottom, CampusSpacing.md)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    ZStack(alignment: .top) {
+                        if mode == .myQr {
+                            myQrSection(accent: accent, primary: primary, hc: hc, minTouch: minTouch)
+                                .id(GradeQrMode.myQr)
+                                .transition(segmentTransition)
+                        } else {
+                            scannerSection(accent: accent, primary: primary, hc: hc, minTouch: minTouch)
+                                .id(GradeQrMode.scanQr)
+                                .transition(segmentTransition)
+                        }
+                    }
+                    .clipped()
+                    .padding(.horizontal, CampusSpacing.xl)
+                    .padding(.top, CampusSpacing.xs)
+                    .padding(.bottom, CampusSpacing.xxl)
                 }
             }
         }
@@ -102,42 +151,7 @@ public struct GradeQrCodeSheetView: View {
         }
     }
 
-    // MARK: - Top Bar
-
-    private func topBar(primary: Color, hc: Bool, minTouch: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("QR CODE DA GRADE")
-                    .font(CampusTheme.font(size: 11, weight: .bold))
-                    .tracking(0.9)
-                    .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                Text(mode == .myQr ? "Compartilhar Offline" : "Escanear Colega")
-                    .font(CampusTheme.font(size: 22, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-            }
-
-            Spacer()
-
-            Button {
-                onClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                    .frame(width: 38, height: 38)
-                    .liquidGlassCapsule(selected: false, accent: primary, highContrast: hc)
-            }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .accessibilityLabel("Fechar QR Code")
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
-    }
-
-    // MARK: - My QR Code Section
+    // MARK: - My QR Code Section (Live QR Code + Copiar código + Exportar arquivo in radius 12)
 
     private func computeCompactQrState() -> (payload: String?, errorMessage: String?) {
         do {
@@ -149,69 +163,106 @@ public struct GradeQrCodeSheetView: View {
     }
 
     @ViewBuilder
-    private func myQrSection(primary: Color, hc: Bool, minTouch: CGFloat) -> some View {
+    private func myQrSection(accent: CampusAccentColor, primary: Color, hc: Bool, minTouch: CGFloat) -> some View {
         let state = computeCompactQrState()
+        let onPrimary = accent.onPrimary(for: colorScheme)
 
         if let qrPayload = state.payload {
             if let qrImage = generateQrImage(from: qrPayload) {
-                VStack(spacing: 16) {
-                    VStack(spacing: 14) {
+                VStack(spacing: CampusSpacing.lg) {
+                    VStack(spacing: CampusSpacing.md) {
                         Image(uiImage: qrImage)
                             .interpolation(.none)
                             .resizable()
                             .scaledToFit()
-                            .frame(maxWidth: 236, maxHeight: 236)
+                            .frame(maxWidth: 232, maxHeight: 232)
                             .accessibilityLabel("QR Code da grade horária de \(studentDisplayName)")
                     }
-                    .padding(22)
+                    .padding(CampusSpacing.xl)
                     .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
                             .fill(Color.white)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: hc ? 1.5 : 0)
+                        RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                            .strokeBorder(
+                                hc
+                                    ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: accent)
+                                    : accent.outlineVariant(for: colorScheme).opacity(0.6),
+                                lineWidth: hc ? 1.5 : 1
+                            )
                     )
-                    .shadow(color: CampusTheme.cardShadow(for: colorScheme), radius: 12, x: 0, y: 6)
 
-                    VStack(spacing: 6) {
+                    VStack(spacing: 4) {
                         Text(studentDisplayName)
-                            .font(CampusTheme.font(size: 18, weight: .bold))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .font(CampusTheme.font(size: 16, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
 
-                        Text("Semestre \(semesterLabel)")
-                            .font(CampusTheme.tabularFont(size: 13, weight: .semibold))
+                        Text("\(semesterLabel) · 100% offline · Android ↔ iOS")
+                            .font(CampusTheme.tabularFont(size: 12, weight: .medium))
                             .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-
-                        Text("100% offline · Android ↔ iOS")
-                            .font(CampusTheme.font(size: 11, weight: .bold))
-                            .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .liquidGlassCapsule(selected: false, accent: primary, interactive: false, highContrast: hc)
-                            .padding(.top, 2)
                     }
 
-                    Button {
-                        UIPasteboard.general.string = qrPayload
-                        withAnimation(.snappy) {
-                            copiedFeedback = true
+                    HStack(spacing: CampusSpacing.sm + 2) {
+                        Button {
+                            UIPasteboard.general.string = qrPayload
+                            if reduceMotion {
+                                copiedFeedback = true
+                            } else {
+                                withAnimation(CampusMotion.fast(false)) {
+                                    copiedFeedback = true
+                                }
+                            }
+                        } label: {
+                            Label(
+                                copiedFeedback ? "Copiado" : "Copiar código",
+                                systemImage: copiedFeedback ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
+                            .frame(maxWidth: .infinity, minHeight: minTouch)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(accent.surface2(for: colorScheme))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .strokeBorder(
+                                        hc
+                                            ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: accent)
+                                            : accent.outlineVariant(for: colorScheme).opacity(0.55),
+                                        lineWidth: hc ? 1.5 : 1
+                                    )
+                            )
                         }
-                    } label: {
-                        Label(
-                            copiedFeedback ? "Código QR copiado!" : "Copiar código QR",
-                            systemImage: copiedFeedback ? "checkmark.circle.fill" : "doc.on.doc"
-                        )
-                        .font(CampusTheme.font(size: 14, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                        .frame(maxWidth: .infinity, minHeight: minTouch)
-                        .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
+                        .buttonStyle(.plain)
+
+                        ShareLink(
+                            item: UfopGradeTransferable(
+                                jsonPayload: myBundleJson,
+                                suggestedFilename: resolvedFilename,
+                                displayTitle: resolvedShareTitle
+                            ),
+                            preview: SharePreview(
+                                resolvedFilename,
+                                icon: Image(systemName: "calendar.badge.plus")
+                            )
+                        ) {
+                            Label("Exportar arquivo", systemImage: "square.and.arrow.up")
+                                .font(CampusTheme.font(size: 13, weight: .semibold))
+                                .foregroundStyle(onPrimary)
+                                .frame(maxWidth: .infinity, minHeight: minTouch)
+                                .background(
+                                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                        .fill(primary)
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-                .padding(18)
+                .padding(CampusSpacing.lg)
                 .frame(maxWidth: .infinity)
-                .liquidGlassCard(cornerRadius: 22, tint: primary, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
             } else {
                 errorFallbackCard(
                     title: "QR Code muito denso",
@@ -231,8 +282,8 @@ public struct GradeQrCodeSheetView: View {
     // MARK: - Scanner Section
 
     @ViewBuilder
-    private func scannerSection(primary: Color, hc: Bool, minTouch: CGFloat) -> some View {
-        VStack(spacing: 14) {
+    private func scannerSection(accent: CampusAccentColor, primary: Color, hc: Bool, minTouch: CGFloat) -> some View {
+        VStack(spacing: CampusSpacing.md + 2) {
             if cameraAuthStatus == .authorized && !isCameraUnavailable {
                 ZStack {
                     QrScannerViewControllerRepresentable(
@@ -243,32 +294,32 @@ public struct GradeQrCodeSheetView: View {
                             isCameraUnavailable = true
                         }
                     )
-                    .frame(height: 330)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .frame(height: 310)
+                    .clipShape(RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous))
 
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.85), lineWidth: 2.5)
-                        .frame(width: 210, height: 210)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.85), lineWidth: 2)
+                        .frame(width: 200, height: 200)
                         .shadow(color: Color.black.opacity(0.35), radius: 6)
                 }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: CampusRadius.card, style: .continuous)
+                        .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc, accent: accent), lineWidth: 1)
                 )
 
-                Text("Aponte a câmera para o QR Code UFOPG1: de um colega.")
-                    .font(CampusTheme.font(size: 13, weight: .medium))
+                Text("Aponte a câmera para o QR Code da grade de um colega.")
+                    .font(CampusTheme.font(size: 13, weight: .regular))
                     .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     .multilineTextAlignment(.center)
             } else if cameraAuthStatus == .denied || cameraAuthStatus == .restricted {
                 VStack(spacing: 12) {
-                    Image(systemName: "camera.fill")
-                        .font(CampusTheme.iconFont(size: 32, weight: .light))
+                    Image(systemName: "camera")
+                        .font(CampusTheme.iconFont(size: 30, weight: .light))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
                     Text("Permissão de câmera necessária")
-                        .font(CampusTheme.font(size: 16, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .font(CampusTheme.font(size: 16, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
 
                     Text("Autorize o acesso à câmera nos Ajustes para ler o QR Code da grade de seus colegas.")
                         .font(CampusTheme.font(size: 13))
@@ -281,16 +332,19 @@ public struct GradeQrCodeSheetView: View {
                         }
                     } label: {
                         Label("Abrir Ajustes", systemImage: "gear")
-                            .font(CampusTheme.font(size: 14, weight: .bold))
-                            .foregroundStyle(appearance?.accentColor.onPrimary(for: colorScheme) ?? .white)
+                            .font(CampusTheme.font(size: 14, weight: .semibold))
+                            .foregroundStyle(accent.onPrimary(for: colorScheme))
                             .frame(maxWidth: .infinity, minHeight: minTouch)
-                            .liquidGlassCapsule(selected: true, accent: primary, interactive: true, highContrast: hc)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(primary)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(20)
+                .padding(CampusSpacing.xl)
                 .frame(maxWidth: .infinity)
-                .liquidGlassCard(cornerRadius: 22, tint: primary, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
             } else if cameraAuthStatus == .notDetermined {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -300,25 +354,25 @@ public struct GradeQrCodeSheetView: View {
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity)
-                .liquidGlassCard(cornerRadius: 22, tint: primary, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
             } else {
                 VStack(spacing: 10) {
-                    Image(systemName: "video.slash.fill")
-                        .font(CampusTheme.iconFont(size: 30, weight: .light))
+                    Image(systemName: "video.slash")
+                        .font(CampusTheme.iconFont(size: 28, weight: .light))
                         .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
 
                     Text("Câmera indisponível neste aparelho")
-                        .font(CampusTheme.font(size: 16, weight: .bold))
-                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                        .font(CampusTheme.font(size: 16, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
 
-                    Text("Você ainda pode colar um código UFOPG1: copiado da área de transferência abaixo.")
+                    Text("Você pode colar um código copiado ou importar um arquivo de grade abaixo.")
                         .font(CampusTheme.font(size: 13))
                         .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                         .multilineTextAlignment(.center)
                 }
-                .padding(20)
+                .padding(CampusSpacing.xl)
                 .frame(maxWidth: .infinity)
-                .liquidGlassCard(cornerRadius: 22, tint: primary, highContrast: hc)
+                .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
             }
 
             if let scanErrorMessage {
@@ -326,21 +380,45 @@ public struct GradeQrCodeSheetView: View {
                 Text(scanErrorMessage)
                     .font(CampusTheme.font(size: 12, weight: .semibold))
                     .foregroundStyle(errorTone)
-                    .padding(12)
+                    .padding(CampusSpacing.md)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .liquidGlassCard(cornerRadius: 14, tint: errorTone, highContrast: hc)
+                    .background(
+                        RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                            .fill(errorTone.opacity(0.12))
+                    )
             }
 
-            Button {
-                pasteClipboardCode()
-            } label: {
-                Label("Colar código UFOPG1: copiado", systemImage: "doc.on.clipboard")
-                    .font(CampusTheme.font(size: 13, weight: .bold))
-                    .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
-                    .frame(maxWidth: .infinity, minHeight: minTouch)
-                    .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: hc)
+            HStack(spacing: CampusSpacing.sm + 2) {
+                Button {
+                    pasteClipboardCode()
+                } label: {
+                    Label("Colar código", systemImage: "doc.on.clipboard")
+                        .font(CampusTheme.font(size: 13, weight: .semibold))
+                        .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: accent))
+                        .frame(maxWidth: .infinity, minHeight: minTouch)
+                        .background(
+                            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                .fill(accent.surface2(for: colorScheme))
+                        )
+                }
+                .buttonStyle(.plain)
+
+                if let onImportFile {
+                    Button {
+                        onImportFile()
+                    } label: {
+                        Label("Importar arquivo", systemImage: "doc.badge.plus")
+                            .font(CampusTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(accent.highlight(for: colorScheme))
+                            .frame(maxWidth: .infinity, minHeight: minTouch)
+                            .background(
+                                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                                    .fill(accent.surface2(for: colorScheme))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .buttonStyle(.plain)
         }
     }
 

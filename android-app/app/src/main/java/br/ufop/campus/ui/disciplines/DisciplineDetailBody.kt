@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -235,11 +234,6 @@ internal fun DisciplineDetailBodyContent(
                 onToggle = onToggleHistoryExpanded
             )
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                thickness = 1.dp
-            )
-
             DisciplineScheduleSlotsAccordion(
                 courseName = summary.name,
                 scheduleSlots = scheduleSlots,
@@ -267,11 +261,6 @@ internal fun DisciplineDetailBodyContent(
                 onCancelEditSlot = onCancelEditSlot,
                 onSaveEditSlot = onSaveEditSlot,
                 onDeleteSlot = onDeleteSlot
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                thickness = 1.dp
             )
 
             DisciplineAssessmentsAccordion(
@@ -307,11 +296,6 @@ internal fun DisciplineDetailBodyContent(
                 onSaveAssessment = onSaveAssessment,
                 onToggleAssessmentCompleted = onToggleAssessmentCompleted,
                 onSelectAssessment = onSelectAssessment
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                thickness = 1.dp
             )
 
             DisciplineNotesAccordion(

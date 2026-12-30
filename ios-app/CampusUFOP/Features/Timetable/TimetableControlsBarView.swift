@@ -15,21 +15,13 @@ internal struct TimetableTopBarView: View {
     var body: some View {
         CampusPageHeader(
             title: activeFriend == nil ? "Grade Horária" : "Grade de \(activeFriend?.friendName ?? "")",
-            subtitle: "Semestre \(timetable.semester)"
+            subtitle: timetable.semester
         ) {
-            Button {
-                onClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(CampusTheme.iconFont(size: 14, weight: .bold))
-                    .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: highContrast))
-                    .frame(width: 40, height: 40)
-                    .liquidGlassCapsule(selected: false, accent: resolvedAccent.primary(for: colorScheme), highContrast: highContrast)
-            }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .campusHoverLift()
-            .accessibilityLabel("Fechar grade")
+            CampusHeaderIconAction(
+                systemImage: "xmark",
+                accessibilityLabel: "Fechar grade",
+                action: onClose
+            )
         }
     }
 }
@@ -63,11 +55,12 @@ internal struct TimetableControlsBarView: View {
 
     var body: some View {
         let primary = resolvedAccent.primary(for: colorScheme)
-        let controlSize: CGFloat = minTouch >= 56 ? 52 : 40
+        let highlight = resolvedAccent.highlight(for: colorScheme)
+        let controlSize: CGFloat = minTouch >= 56 ? 52 : 38
         let semesters = store.availableSemesters
         let showFreeSlots = !hideEmptyHours
 
-        // Controles compactos da grade: Seletor de perfil, Semestre (quando >1), Horários livres, Compartilhar e Overflow (⋯)
+        // Controles compactos da grade (Opção A · radius 12): Minha grade, Semestre (quando >1), Horários livres e Overflow (⋯)
         HStack(spacing: CampusSpacing.sm) {
             ownerPickerMenu(primary: primary, activeFriend: activeFriend)
                 .layoutPriority(0)
@@ -84,19 +77,35 @@ internal struct TimetableControlsBarView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: showFreeSlots ? "clock.fill" : "clock")
-                        .font(CampusTheme.iconFont(size: 11, weight: .bold))
+                        .font(CampusTheme.iconFont(size: 12, weight: showFreeSlots ? .semibold : .regular))
                     Text("Horários livres")
-                        .font(CampusTheme.font(size: 11, weight: .bold))
+                        .font(CampusTheme.font(size: 12, weight: .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(
                     showFreeSlots
-                        ? resolvedAccent.onPrimary(for: colorScheme)
+                        ? highlight
                         : CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: resolvedAccent)
                 )
                 .padding(.horizontal, 10)
                 .frame(minHeight: controlSize)
-                .liquidGlassCapsule(selected: showFreeSlots, accent: primary, interactive: true, highContrast: highContrast)
+                .background(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .fill(
+                            showFreeSlots
+                                ? resolvedAccent.surface2(for: colorScheme)
+                                : CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: resolvedAccent)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                        .strokeBorder(
+                            showFreeSlots
+                                ? (highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: resolvedAccent) : primary.opacity(0.32))
+                                : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: resolvedAccent),
+                            lineWidth: highContrast ? 1.5 : 1
+                        )
+                )
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -105,53 +114,18 @@ internal struct TimetableControlsBarView: View {
             .campusHoverLift()
             .accessibilityLabel("Horários livres")
             .accessibilityValue(showFreeSlots ? "Ativado" : "Desativado")
+            .accessibilityAddTraits(showFreeSlots ? .isSelected : [])
 
             Spacer(minLength: CampusSpacing.xs)
 
-            if canShareMyBundle {
-                ShareLink(
-                    item: UfopGradeTransferable(
-                        jsonPayload: myBundleJson,
-                        suggestedFilename: mySuggestedFilename,
-                        displayTitle: myShareTitle
-                    ),
-                    preview: SharePreview(
-                        mySuggestedFilename,
-                        icon: Image(systemName: "calendar.badge.plus")
-                    )
+            if !isEmbeddedInStudies {
+                CampusHeaderIconAction(
+                    systemImage: "square.and.arrow.up",
+                    accessibilityLabel: "Compartilhar grade"
                 ) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
-                        .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
-                        .frame(width: controlSize, height: controlSize)
-                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
-                        .overlay {
-                            if highContrast {
-                                Circle()
-                                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: true), lineWidth: 1.5)
-                            }
-                        }
+                    onOpenQr(.myQr)
                 }
-                .buttonStyle(.plain)
-                .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
-                .minimumTouchTarget(minTouch)
-                .campusHoverLift()
-                .accessibilityLabel("Compartilhar minha grade em arquivo .ufopgrade")
-            } else {
-                Button {} label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(CampusTheme.iconFont(size: 15, weight: .bold))
-                        .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: highContrast))
-                        .frame(width: controlSize, height: controlSize)
-                        .background(Circle().fill(resolvedAccent.surface2(for: colorScheme).opacity(0.6)))
-                }
-                .buttonStyle(.plain)
-                .disabled(true)
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(2)
-                .minimumTouchTarget(minTouch)
-                .accessibilityLabel("Adicione disciplinas para compartilhar sua grade")
             }
 
             CampusOverflowMenu(actions: buildOverflowActions())
@@ -257,16 +231,23 @@ internal struct TimetableControlsBarView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(store.selectedSemesterFilter.replacingOccurrences(of: ".", with: "/"))
-                    .font(CampusTheme.tabularFont(size: 12, weight: .bold))
+                Text(store.selectedSemesterFilter)
+                    .font(CampusTheme.tabularFont(size: 12, weight: .semibold))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .font(CampusTheme.iconFont(size: 9, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 9, weight: .semibold))
             }
-            .foregroundStyle(CampusTheme.accessibleTextColor(primary, scheme: colorScheme, accent: resolvedAccent))
+            .foregroundStyle(resolvedAccent.highlight(for: colorScheme))
             .padding(.horizontal, 10)
-            .frame(minHeight: minTouch >= 56 ? 52 : 40)
-            .liquidGlassCapsule(selected: false, accent: primary, interactive: true, highContrast: highContrast)
+            .frame(minHeight: minTouch >= 56 ? 52 : 38)
+            .background(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: resolvedAccent))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: resolvedAccent), lineWidth: highContrast ? 1.5 : 1)
+            )
         }
         .fixedSize(horizontal: true, vertical: false)
         .minimumTouchTarget(minTouch)
@@ -316,28 +297,44 @@ internal struct TimetableControlsBarView: View {
                         onAccent: resolvedAccent.onPrimary(for: colorScheme)
                     )
                     Text(activeFriend.friendName)
-                        .font(CampusTheme.font(size: 12, weight: .bold))
+                        .font(CampusTheme.font(size: 12, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 } else {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(CampusTheme.iconFont(size: 13, weight: .semibold))
+                    Image(systemName: "person.crop.circle")
+                        .font(CampusTheme.iconFont(size: 14, weight: .regular))
                     Text("Minha grade")
-                        .font(CampusTheme.font(size: 12, weight: .bold))
+                        .font(CampusTheme.font(size: 12, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 Image(systemName: "chevron.down")
-                    .font(CampusTheme.iconFont(size: 10, weight: .bold))
+                    .font(CampusTheme.iconFont(size: 10, weight: .semibold))
             }
             .foregroundStyle(
                 activeFriend == nil
-                    ? CampusTheme.accessibleTextColor(primary, scheme: colorScheme, accent: resolvedAccent)
-                    : resolvedAccent.onPrimary(for: colorScheme)
+                    ? CampusTheme.primaryText(for: colorScheme, highContrast: highContrast, accent: resolvedAccent)
+                    : resolvedAccent.highlight(for: colorScheme)
             )
             .padding(.horizontal, 12)
-            .frame(minHeight: minTouch >= 56 ? 52 : 40)
-            .liquidGlassCapsule(selected: activeFriend != nil, accent: primary, interactive: true, highContrast: highContrast)
+            .frame(minHeight: minTouch >= 56 ? 52 : 38)
+            .background(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .fill(
+                        activeFriend != nil
+                            ? resolvedAccent.surface2(for: colorScheme)
+                            : CampusTheme.cardBackground(for: colorScheme, highContrast: highContrast, accent: resolvedAccent)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                    .strokeBorder(
+                        activeFriend != nil
+                            ? (highContrast ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: resolvedAccent) : primary.opacity(0.32))
+                            : CampusTheme.cardBorder(for: colorScheme, highContrast: highContrast, accent: resolvedAccent),
+                        lineWidth: highContrast ? 1.5 : 1
+                    )
+            )
         }
         .minimumTouchTarget(minTouch)
         .accessibilityLabel("Selecionar grade exibida")

@@ -1,16 +1,9 @@
 package br.ufop.campus.ui.disciplines
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,32 +17,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import br.ufop.campus.ui.designsystem.CampusMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -64,14 +52,15 @@ import br.ufop.campus.core.ffi.AssessmentItem
 import br.ufop.campus.core.ffi.AttendanceStatus
 import br.ufop.campus.core.ffi.CourseScheduleSlotItem
 import br.ufop.campus.core.ffi.formatAcademicAssessmentTitle
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusGroupedRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusLeadingIcon
+import br.ufop.campus.ui.designsystem.CampusMotion
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.LocalCampusThemeController
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.tabularNums
@@ -87,11 +76,12 @@ internal fun DisciplineInfoDetailRow(
     icon: ImageVector,
     label: String,
     value: String,
-    accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
     trailingHint: String? = null,
     minTouchTarget: Dp = 48.dp,
     onClick: (() -> Unit)? = null
 ) {
+    val themeAccent = campusAccentTextColor()
     val rowModifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()
@@ -106,20 +96,10 @@ internal fun DisciplineInfoDetailRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = accentColor.copy(alpha = 0.12f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        CampusLeadingIcon(
+            icon = icon,
+            tint = themeAccent
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -136,26 +116,25 @@ internal fun DisciplineInfoDetailRow(
         if (onClick != null) {
             if (!trailingHint.isNullOrBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(CampusPillRadius),
-                    color = accentColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.LocationOn,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = themeAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = trailingHint,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold,
+                            color = themeAccent,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -165,26 +144,30 @@ internal fun DisciplineInfoDetailRow(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = themeAccent,
                     modifier = Modifier.size(18.dp)
                 )
             }
         }
     }
 }
+
 @Composable
 internal fun DisciplineGroupedSectionContainer(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusGroupedRadius),
+        shape = CampusRadius.GroupedShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation()
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             content = content
         )
     }
@@ -194,8 +177,8 @@ internal fun DisciplineGroupedSectionContainer(
 internal fun DisciplineAccordionCard(
     title: String,
     summaryPillText: String,
-    accentColor: Color,
-    accessibleAccent: Color = accentColor,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color = accentColor,
     expanded: Boolean,
     previewSubtitle: String? = null,
     reduceMotion: Boolean = false,
@@ -215,7 +198,7 @@ internal fun DisciplineAccordionCard(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minTouchTarget)
                 .clickable(onClick = onToggle)
-                .padding(horizontal = 16.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -243,22 +226,15 @@ internal fun DisciplineAccordionCard(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(CampusPillRadius),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = campusCardBorder(1.dp)
-            ) {
-                Text(
-                    text = summaryPillText,
-                    style = MaterialTheme.typography.labelSmall.tabularNums(),
-                    fontWeight = FontWeight.SemiBold,
-                    color = accessibleAccent,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = summaryPillText,
+                style = MaterialTheme.typography.labelMedium.tabularNums(),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = if (expanded) "Recolher $title" else "Expandir $title",
@@ -277,7 +253,7 @@ internal fun DisciplineAccordionCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                 content = content
             )
         }
@@ -288,7 +264,7 @@ internal fun DisciplineAccordionCard(
     } else {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(CampusCardRadius),
+            shape = CampusRadius.CardShape,
             color = MaterialTheme.colorScheme.surface,
             border = campusCardBorder(),
             shadowElevation = campusCardElevation()
@@ -297,52 +273,46 @@ internal fun DisciplineAccordionCard(
         }
     }
 }
+
 @Composable
 internal fun ScheduleSlotRowCard(
     slot: CourseScheduleSlotItem,
     accentColor: androidx.compose.ui.graphics.Color,
-    accessibleAccent: androidx.compose.ui.graphics.Color = accentColor,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: androidx.compose.ui.graphics.Color = accentColor,
     isEditing: Boolean,
     minTouchTarget: Dp = 48.dp,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = CampusRadius.ControlShape,
         color = if (isEditing) {
-            accentColor.copy(alpha = 0.08f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
         },
         border = if (isEditing) {
-            BorderStroke(1.5.dp, accentColor.copy(alpha = 0.65f))
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
         } else {
-            br.ufop.campus.ui.theme.campusCardBorder()
+            campusCardBorder()
         }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = accentColor.copy(alpha = 0.12f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = accessibleAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 val timeAndShort = if (slot.shortLocation.isNotBlank()) {
@@ -357,7 +327,7 @@ internal fun ScheduleSlotRowCard(
                 }
                 Text(
                     text = timeAndShort,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabularNums(),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -377,7 +347,8 @@ internal fun ScheduleSlotRowCard(
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = "Editar horário",
-                    tint = if (isEditing) accessibleAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (isEditing) themeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
                 )
             }
 
@@ -388,12 +359,14 @@ internal fun ScheduleSlotRowCard(
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Remover horário",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
     }
 }
+
 @Composable
 internal fun AbsenceHistoryRowCard(
     entry: AbsenceHistoryEntry,
@@ -401,7 +374,7 @@ internal fun AbsenceHistoryRowCard(
 ) {
     val isAbsent = entry.status == AttendanceStatus.ABSENT
     val isSubstitutiveExam = entry.isExamDay && isAbsent
-    val pillColor = accessibleTextColor(
+    val statusColor = accessibleTextColor(
         baseColor = when {
             isSubstitutiveExam -> StatusCancelledAmber
             isAbsent -> StatusAbsentRed
@@ -409,7 +382,7 @@ internal fun AbsenceHistoryRowCard(
         },
         isDarkSurface = isDark
     )
-    val pillLabel = when {
+    val statusLabel = when {
         isSubstitutiveExam -> "Substitutiva (0 faltas)"
         isAbsent -> "Falta (+${entry.classWeight})"
         entry.isExamDay -> "Prova adiada (0 faltas)"
@@ -420,9 +393,9 @@ internal fun AbsenceHistoryRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = br.ufop.campus.ui.theme.campusCardBorder()
+        shape = CampusRadius.ControlShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
+        border = campusCardBorder()
     ) {
         Row(
             modifier = Modifier
@@ -434,35 +407,29 @@ internal fun AbsenceHistoryRowCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = entry.formattedDate,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabularNums(),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "${entry.startTime}–${entry.endTime}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabularNums(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = pillColor.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, pillColor.copy(alpha = 0.35f))
-            ) {
-                Text(
-                    text = pillLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = pillColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = statusColor
+            )
         }
     }
 }
+
 @Composable
 internal fun AssessmentRowCard(
     item: AssessmentItem,
@@ -475,29 +442,24 @@ internal fun AssessmentRowCard(
     onClick: (() -> Unit)? = null
 ) {
     val isCompleted = item.completed
-    val baseBadgeColor = if (isCompleted) StatusAttendingGreen else accentColor
-    val badgeColor = accessibleTextColor(baseBadgeColor, isDark)
+    val completedGreen = accessibleTextColor(StatusAttendingGreen, isDark)
 
     Surface(
         onClick = { onClick?.invoke() },
         enabled = onClick != null,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = CampusRadius.ControlShape,
         color = if (isCompleted) {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
         } else {
             MaterialTheme.colorScheme.surface
         },
-        border = if (isCompleted) {
-            BorderStroke(1.dp, StatusAttendingGreen.copy(alpha = 0.35f))
-        } else {
-            br.ufop.campus.ui.theme.campusCardBorder()
-        }
+        border = campusCardBorder()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onToggleCompleted != null) {
@@ -517,13 +479,13 @@ internal fun AssessmentRowCard(
                             "Marcar como concluída"
                         },
                         tint = if (isCompleted) {
-                            accessibleTextColor(StatusAttendingGreen, isDark)
+                            completedGreen
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
             }
 
             Row(
@@ -532,12 +494,10 @@ internal fun AssessmentRowCard(
                     .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Bloco de data à esquerda em pílula quadrada (ex: 20 NOV, 24 NOV, 27 NOV)
                 Surface(
-                    modifier = Modifier.defaultMinSize(minWidth = 52.dp, minHeight = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = baseBadgeColor.copy(alpha = 0.12f),
-                    border = campusCardBorder(1.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -548,12 +508,12 @@ internal fun AssessmentRowCard(
                             text = item.dayNumber,
                             style = MaterialTheme.typography.titleMedium.tabularNums(),
                             fontWeight = FontWeight.Bold,
-                            color = badgeColor
+                            color = if (isCompleted) completedGreen else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = item.monthShort.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = badgeColor
+                            color = if (isCompleted) completedGreen else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -562,13 +522,24 @@ internal fun AssessmentRowCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     if (!courseBadgeText.isNullOrBlank()) {
-                        Text(
-                            text = courseBadgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accessibleTextColor(accentColor, isDark),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                            Text(
+                                text = courseBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                     }
                     Text(
@@ -595,7 +566,7 @@ internal fun AssessmentRowCard(
                         text = "${item.kind}$timePart$statusSuffix",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isCompleted) {
-                            accessibleTextColor(StatusAttendingGreen, isDark)
+                            completedGreen
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }

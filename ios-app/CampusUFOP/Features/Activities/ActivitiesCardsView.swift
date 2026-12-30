@@ -84,20 +84,17 @@ internal struct ActivitiesListSectionView: View {
                         }
                     } label: {
                         HStack(spacing: CampusSpacing.sm) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(CampusTheme.iconFont(size: 15, weight: .semibold))
+                            Image(systemName: "checkmark.circle")
+                                .font(CampusTheme.iconFont(size: 16, weight: .regular))
                                 .foregroundStyle(CampusSemanticColors.successEmphasis(for: colorScheme))
 
                             Text("Concluídas")
-                                .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
-                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                                .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                                .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
 
                             Text("\(completedItems.count)")
-                                .font(CampusTheme.tabularFont(size: 11, weight: .bold, boldBoost: boldBoost))
+                                .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                                .padding(.horizontal, CampusSpacing.sm)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(activePalette.surface1(for: colorScheme)))
 
                             Spacer()
 
@@ -106,10 +103,10 @@ internal struct ActivitiesListSectionView: View {
                                 reduceMotion: appearance?.accessibility.reduceMotion ?? false
                             )
                         }
-                        .padding(.horizontal, CampusSpacing.md + 2)
+                        .padding(.horizontal, CampusSpacing.lg)
                         .padding(.vertical, CampusSpacing.sm + 2)
                         .frame(maxWidth: .infinity, minHeight: minTouch)
-                        .liquidGlassCard(highContrast: hc, useSurface2: true)
+                        .liquidGlassCard(cornerRadius: CampusRadius.card, highContrast: hc)
                     }
                     .buttonStyle(ChevronCapsuleAccordionButtonStyle())
                     .accessibilityElement(children: .combine)
@@ -148,19 +145,30 @@ internal struct ActivitiesCollectionView: View {
 
     var body: some View {
         if isRegular {
-            LazyVGrid(columns: regularGridColumns, spacing: CampusSpacing.md + 2) {
+            LazyVGrid(columns: regularGridColumns, spacing: CampusSpacing.md) {
                 ForEach(items) { item in
-                    ActivityRowCardView(
-                        item: item,
-                        today: today,
-                        calendar: calendar,
-                        onSelect: { onSelectActivity(item) },
-                        onToggleCompleted: { onToggleCompleted(item.id) }
-                    )
+                    CampusSurfaceCard(
+                        cornerRadius: CampusRadius.card,
+                        interactive: true,
+                        padding: CampusSpacing.xs
+                    ) {
+                        ActivityRowCardView(
+                            item: item,
+                            today: today,
+                            calendar: calendar,
+                            onSelect: { onSelectActivity(item) },
+                            onToggleCompleted: { onToggleCompleted(item.id) }
+                        )
+                    }
                 }
             }
         } else {
-            LazyVStack(spacing: CampusSpacing.md) {
+            CampusGroupedList(
+                spacing: CampusSpacing.xs,
+                cornerRadius: CampusRadius.grouped,
+                padding: CampusSpacing.sm,
+                showDividers: false
+            ) {
                 ForEach(items) { item in
                     ActivityRowCardView(
                         item: item,
@@ -212,24 +220,16 @@ internal struct ActivityHorizonHeaderView: View {
         HStack(spacing: CampusSpacing.sm) {
             Circle()
                 .fill(dotColor)
-                .frame(width: 8, height: 8)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
 
             Text(horizon.rawValue)
-                .font(CampusTheme.font(size: 14, weight: .bold, boldBoost: boldBoost))
-                .foregroundStyle(isOverdue ? overdueTint : CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                .font(CampusTheme.font(size: 14, weight: .semibold, boldBoost: boldBoost))
+                .foregroundStyle(isOverdue ? overdueTint : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
 
             Text("\(count)")
-                .font(CampusTheme.tabularFont(size: 11, weight: .bold, boldBoost: boldBoost))
+                .font(CampusTheme.tabularFont(size: 12, weight: .medium, boldBoost: boldBoost))
                 .foregroundStyle(isOverdue ? overdueTint : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-                .padding(.horizontal, CampusSpacing.sm)
-                .padding(.vertical, 2)
-                .background(
-                    Capsule().fill(
-                        isOverdue
-                            ? overdueTint.opacity(colorScheme == .dark ? 0.22 : 0.14)
-                            : activePalette.surface2(for: colorScheme)
-                    )
-                )
         }
         .padding(.top, CampusSpacing.xs)
         .accessibilityElement(children: .combine)
@@ -246,9 +246,14 @@ internal struct ActivityRowCardView: View {
 
     @Environment(CampusAppearanceController.self) private var appearance: CampusAppearanceController?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var activePalette: CampusAccentColor {
+        appearance?.accentColor ?? .red
+    }
 
     private var accent: Color {
-        (appearance?.accentColor ?? .red).primary(for: colorScheme)
+        activePalette.primary(for: colorScheme)
     }
 
     private var hc: Bool {
@@ -259,98 +264,87 @@ internal struct ActivityRowCardView: View {
         appearance?.accessibility.boldTextBoost ?? false
     }
 
+    private var reduceMotion: Bool {
+        systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false)
+    }
+
     private var minTouch: CGFloat {
         appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget
     }
 
-    private var overdueDaysCount: Int? {
-        guard !item.isCompleted, let due = CampusStore.parseIsoDate(item.dueDate) else { return nil }
+    private var isOverdueItem: Bool {
+        guard !item.isCompleted, let due = CampusStore.parseIsoDate(item.dueDate) else { return false }
         let dueStart = calendar.startOfDay(for: due)
-        guard dueStart < today else { return nil }
-        let diff = calendar.dateComponents([.day], from: dueStart, to: today).day ?? 0
-        return diff > 0 ? diff : nil
+        return dueStart < today
     }
 
     var body: some View {
         let itemColor = CampusTheme.departmentColor(for: item.colorKey)
-        let overdueCount = overdueDaysCount
-        let isOverdue = overdueCount != nil
+        let isOverdue = isOverdueItem
         let overdueRed = CampusSemanticColors.overdue(for: colorScheme)
-        let badgeTint = isOverdue ? overdueRed : itemColor
+        let datePrimaryColor = isOverdue
+            ? overdueRed
+            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette)
+        let dateSecondaryColor = isOverdue
+            ? overdueRed
+            : CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
         let displayTitle = formatAcademicAssessmentTitle(item.title)
 
-        Button(action: onSelect) {
-            AccentBarCardContainer(
-                accentColor: badgeTint,
-                highContrast: hc,
-                useSurface2: false,
-                borderOverrideColor: isOverdue ? overdueRed.opacity(colorScheme == .dark ? 0.45 : 0.30) : nil
-            ) {
+        HStack(spacing: CampusSpacing.md) {
+            Button(action: onSelect) {
                 HStack(spacing: CampusSpacing.md) {
                     VStack(spacing: 1) {
                         Text(item.dueDay)
                             .font(CampusTheme.tabularFont(size: 16, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(badgeTint)
+                            .foregroundStyle(datePrimaryColor)
                         Text(item.dueMonth)
-                            .font(CampusTheme.font(size: 10, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(badgeTint)
+                            .font(CampusTheme.font(size: 10, weight: .semibold, boldBoost: boldBoost))
+                            .foregroundStyle(dateSecondaryColor)
                     }
-                    .frame(width: 46, height: 46)
-                    .background(
-                        RoundedRectangle(cornerRadius: CampusRadius.control - 2, style: .continuous)
-                            .fill(isOverdue ? overdueRed.opacity(0.14) : CampusTheme.departmentSoftTint(for: item.colorKey, scheme: colorScheme))
-                    )
+                    .frame(width: 40)
 
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(item.disciplineName)
-                                .font(CampusTheme.font(size: 12, weight: .semibold, boldBoost: boldBoost))
-                                .foregroundStyle(CampusTheme.accessibleTextColor(itemColor, scheme: colorScheme))
-                                .lineLimit(1)
+                            Circle()
+                                .fill(itemColor)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
 
-                            Text("•")
-                                .foregroundStyle(CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-
-                            Text(item.kind)
-                                .font(CampusTheme.font(size: 11, weight: .bold, boldBoost: boldBoost))
+                            Text("\(item.disciplineName) · \(item.kind)")
+                                .font(CampusTheme.font(size: 12, weight: .medium, boldBoost: boldBoost))
                                 .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
-
-                            if let overdueCount {
-                                Text("Há \(overdueCount)d")
-                                    .font(CampusTheme.tabularFont(size: 10, weight: .bold, boldBoost: boldBoost))
-                                    .foregroundStyle(overdueRed)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(overdueRed.opacity(0.14)))
-                            }
+                                .lineLimit(1)
                         }
 
                         Text(displayTitle)
-                            .font(CampusTheme.font(size: 15, weight: .bold, boldBoost: boldBoost))
-                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc))
+                            .font(CampusTheme.font(size: 15, weight: .semibold, boldBoost: boldBoost))
+                            .foregroundStyle(CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: activePalette))
                             .strikethrough(item.isCompleted)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
-                        Text(item.categoryLabel)
+                        Text(item.dueTime)
                             .font(CampusTheme.tabularFont(size: 12, weight: .regular, boldBoost: boldBoost))
-                            .foregroundStyle(isOverdue ? overdueRed : CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
+                            .foregroundStyle(CampusTheme.secondaryText(for: colorScheme, highContrast: hc))
                     }
-
-                    Spacer()
-
-                    Button(action: onToggleCompleted) {
-                        Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                            .font(CampusTheme.iconFont(size: 22, weight: .semibold))
-                            .foregroundStyle(item.isCompleted ? accent : CampusTheme.mutedText(for: colorScheme, highContrast: hc))
-                    }
-                    .buttonStyle(.plain)
-                    .minimumTouchTarget(minTouch)
-                    .accessibilityLabel(item.isCompleted ? "Marcar como pendente" : "Marcar como concluída")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(CampusPressScaleButtonStyle(reduceMotion: reduceMotion))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(displayTitle), \(item.disciplineName), \(item.kind), entrega \(item.dueDay) \(item.dueMonth) às \(item.dueTime)\(isOverdue ? ", em atraso" : "")")
+
+            Button(action: onToggleCompleted) {
+                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(CampusTheme.iconFont(size: 21, weight: .regular))
+                    .foregroundStyle(item.isCompleted ? accent : CampusTheme.mutedText(for: colorScheme, highContrast: hc))
+            }
+            .buttonStyle(.plain)
+            .minimumTouchTarget(minTouch)
+            .accessibilityLabel(item.isCompleted ? "Marcar como pendente" : "Marcar como concluída")
         }
-        .buttonStyle(.plain)
-        .campusHoverLift()
+        .padding(.horizontal, CampusSpacing.sm)
+        .padding(.vertical, 8)
     }
 }

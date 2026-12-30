@@ -72,6 +72,9 @@ import kotlin.math.roundToInt
 import br.ufop.campus.core.ffi.CampusCoreRepository
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.ui.activities.ActivitiesPlaceholderScreen
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import br.ufop.campus.ui.designsystem.CampusHeaderIconAction
 import br.ufop.campus.ui.designsystem.CampusPageHeader
 import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSpacing
@@ -80,7 +83,10 @@ import br.ufop.campus.ui.disciplines.DisciplinesScreen
 import br.ufop.campus.ui.theme.CampusWindowWidthClass
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.LocalCampusAdaptiveLayout
+import br.ufop.campus.ui.theme.LocalCampusThemeController
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
+import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.timetable.TimetableDisplayedHeaderState
 import br.ufop.campus.ui.timetable.TimetableModalScreen
 
@@ -111,7 +117,7 @@ fun StudiesScreen(
         repository.getStudentProfile().activeSemester.ifBlank { "2026.2" }
     }
     val subjectsCount = remember(mutationVersion, activeSemester, selectedSegment) {
-        if (selectedSegment == StudiesSegment.SUBJECTS) {
+        if (selectedSegment == StudiesSegment.SUBJECTS || selectedSegment == StudiesSegment.TIMETABLE) {
             runCatching { repository.listDisciplines(semester = activeSemester, departmentId = null).size }.getOrDefault(0)
         } else {
             0
@@ -159,14 +165,14 @@ fun StudiesScreen(
 
     val headerSubtitle = when (selectedSegment) {
         StudiesSegment.SUBJECTS -> when (subjectsCount) {
-            0 -> "Semestre $activeSemester · Matérias"
-            1 -> "Semestre $activeSemester · 1 matéria"
-            else -> "Semestre $activeSemester · $subjectsCount matérias"
+            0 -> "$activeSemester · Matérias"
+            1 -> "$activeSemester · 1 matéria"
+            else -> "$activeSemester · $subjectsCount matérias"
         }
         StudiesSegment.ACTIVITIES -> if (pendingAssessmentsCount == 1) {
-            "Semestre $activeSemester · 1 prazo pendente"
+            "$activeSemester · 1 prazo pendente"
         } else {
-            "Semestre $activeSemester · $pendingAssessmentsCount prazos pendentes"
+            "$activeSemester · $pendingAssessmentsCount prazos pendentes"
         }
         StudiesSegment.TIMETABLE -> {
             val header = displayedTimetableHeader
@@ -175,7 +181,11 @@ fun StudiesScreen(
             if (friend != null) {
                 "Grade de $friend · $sem"
             } else {
-                "Semestre $sem"
+                when (subjectsCount) {
+                    0 -> "$sem · Grade semanal"
+                    1 -> "$sem · 1 matéria"
+                    else -> "$sem · $subjectsCount matérias"
+                }
             }
         }
     }
@@ -329,31 +339,11 @@ private fun StudiesHeaderActionButton(
     minTouchTarget: Dp,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .defaultMinSize(minWidth = minTouchTarget, minHeight = minTouchTarget)
-            .clip(CircleShape)
-            .semantics {
-                role = Role.Button
-                this.contentDescription = contentDescription
-            },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        border = campusCardBorder()
-    ) {
-        Box(
-            modifier = Modifier.size(minTouchTarget),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(21.dp)
-            )
-        }
-    }
+    CampusHeaderIconAction(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick
+    )
 }
 
 private val STUDIES_SEGMENT_SPRING_SPEC = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
@@ -371,24 +361,18 @@ private fun StudiesSegmentedSelector(
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val a11y = LocalCampusAccessibility.current.settings
+    val isDark = LocalCampusThemeController.current.isDark
     val reduceMotion = a11y.reduceMotion
     val highContrast = a11y.highContrastMode
 
     val trackBg = if (highContrast) {
-        MaterialTheme.colorScheme.surface
+        MaterialTheme.colorScheme.surfaceVariant
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.82f else 0.72f)
     }
-    val pillBg = if (highContrast) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val selectedContentColor = if (highContrast) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
+    val pillBg = MaterialTheme.colorScheme.surface
+    val selectedContentColor = campusAccentTextColor()
+    val innerRadius = RoundedCornerShape(8.dp)
 
     val selectedIndex = segments.indexOf(selectedSegment).coerceAtLeast(0)
     var isDragging by remember { mutableStateOf(false) }
@@ -433,21 +417,25 @@ private fun StudiesSegmentedSelector(
         val slotWidthDp = with(density) { slotWidthPx.toDp() }
         val rtlSign = if (isRtl) -1f else 1f
 
-        // Fundo visual compacto da pílula segmentada (sem inflar altura visual quando alvos grandes está desligado)
+        // Fundo visual compacto do segmentado elevado (Rodada 3 · Opção A: radius 12 / 8)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(visualTrackHeight),
-            shape = CampusRadius.ChipShape,
+            shape = CampusRadius.ControlShape,
             color = trackBg,
-            border = campusCardBorder(strokeWidth = if (highContrast) 2.dp else 1.dp)
+            border = if (highContrast) {
+                campusCardBorder(strokeWidth = 1.5.dp)
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(trackPadding)
             ) {
-                Box(
+                Surface(
                     modifier = Modifier
                         .width(slotWidthDp)
                         .fillMaxHeight()
@@ -457,10 +445,18 @@ private fun StudiesSegmentedSelector(
                             val s = pillScaleState.value
                             scaleX = s
                             scaleY = s
-                        }
-                        .clip(CampusRadius.ChipShape)
-                        .background(pillBg)
-                )
+                        },
+                    shape = innerRadius,
+                    color = pillBg,
+                    shadowElevation = campusCardElevation(1.dp),
+                    border = if (highContrast) {
+                        campusCardBorder(1.5.dp)
+                    } else if (isDark) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                    } else {
+                        null
+                    }
+                ) {}
             }
         }
 
@@ -532,7 +528,7 @@ private fun StudiesSegmentedSelector(
                             .weight(1f)
                             .fillMaxHeight()
                             .minimumInteractiveComponentSize()
-                            .clip(CampusRadius.ChipShape)
+                            .clip(innerRadius)
                             .semantics {
                                 selected = isSemanticallySelected
                                 contentDescription = "Seção ${segment.label}"
@@ -547,7 +543,7 @@ private fun StudiesSegmentedSelector(
                         Text(
                             text = segment.label,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = itemColor,
                             maxLines = 1,
                             softWrap = false,

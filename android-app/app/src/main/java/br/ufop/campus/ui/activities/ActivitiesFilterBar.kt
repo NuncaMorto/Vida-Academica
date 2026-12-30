@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -28,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -59,7 +57,7 @@ import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.CampusSheetScaffold
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
 import java.text.Normalizer
@@ -197,6 +195,7 @@ internal fun ActivitiesFilterBottomSheet(
     )
     val touchTarget = campusTouchTargetSize()
     val density = LocalDensity.current
+    val themeAccent = campusAccentTextColor()
     var disciplineMenuExpanded by remember { mutableStateOf(false) }
     var disciplineAnchorWidthPx by remember { mutableIntStateOf(0) }
     val selectedDisciplinesSummary = remember(disciplines, selectedFilterCourseIds) {
@@ -275,15 +274,16 @@ internal fun ActivitiesFilterBottomSheet(
                             onClick = { disciplineMenuExpanded = true },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
                                 .defaultMinSize(minHeight = touchTarget)
                                 .onGloballyPositioned { coords ->
                                     disciplineAnchorWidthPx = coords.size.width
                                 },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CampusRadius.ControlShape,
                             color = if (selectedFilterCourseIds.isNotEmpty()) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                             },
                             border = campusCardBorder(
                                 if (selectedFilterCourseIds.isNotEmpty()) 1.2.dp else 1.dp
@@ -304,7 +304,11 @@ internal fun ActivitiesFilterBottomSheet(
                                     } else {
                                         FontWeight.Normal
                                     },
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selectedFilterCourseIds.isNotEmpty()) {
+                                        themeAccent
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -326,7 +330,7 @@ internal fun ActivitiesFilterBottomSheet(
                             } else {
                                 Modifier
                             }).heightIn(max = 320.dp),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = CampusRadius.CardShape,
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
                             DropdownMenuItem(
@@ -334,9 +338,14 @@ internal fun ActivitiesFilterBottomSheet(
                                     Text(
                                         text = "Todas as disciplinas",
                                         fontWeight = if (selectedFilterCourseIds.isEmpty()) {
-                                            FontWeight.Bold
+                                            FontWeight.SemiBold
                                         } else {
                                             FontWeight.Normal
+                                        },
+                                        color = if (selectedFilterCourseIds.isEmpty()) {
+                                            themeAccent
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
                                         }
                                     )
                                 },
@@ -345,7 +354,7 @@ internal fun ActivitiesFilterBottomSheet(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = themeAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -355,10 +364,6 @@ internal fun ActivitiesFilterBottomSheet(
                                 onClick = {
                                     onClearCourseIds()
                                 }
-                            )
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                             )
 
                             disciplines.forEach { discipline ->
@@ -375,13 +380,18 @@ internal fun ActivitiesFilterBottomSheet(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(8.dp)
+                                                    .size(6.dp)
                                                     .clip(CircleShape)
                                                     .background(parseHexColor(discipline.colorHex))
                                             )
                                             Text(
                                                 text = cleanTitle,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isSelected) {
+                                                    themeAccent
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -396,7 +406,7 @@ internal fun ActivitiesFilterBottomSheet(
                                             },
                                             contentDescription = null,
                                             tint = if (isSelected) {
-                                                MaterialTheme.colorScheme.primary
+                                                themeAccent
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
@@ -406,10 +416,6 @@ internal fun ActivitiesFilterBottomSheet(
                                     onClick = { onToggleCourseId(discipline.courseId) }
                                 )
                             }
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            )
 
                             Row(
                                 modifier = Modifier
@@ -421,7 +427,8 @@ internal fun ActivitiesFilterBottomSheet(
                                     Text(
                                         text = "Pronto",
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = themeAccent
                                     )
                                 }
                             }
@@ -434,7 +441,9 @@ internal fun ActivitiesFilterBottomSheet(
         Spacer(modifier = Modifier.padding(top = CampusSpacing.Lg))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = CampusSpacing.Sm),
             horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,8 +452,9 @@ internal fun ActivitiesFilterBottomSheet(
                 enabled = activeFilterCount > 0,
                 modifier = Modifier
                     .weight(1f)
+                    .minimumInteractiveComponentSize()
                     .defaultMinSize(minHeight = touchTarget),
-                shape = CampusRadius.ChipShape
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Limpar",
@@ -456,8 +466,9 @@ internal fun ActivitiesFilterBottomSheet(
                 onClick = onDismiss,
                 modifier = Modifier
                     .weight(1.35f)
+                    .minimumInteractiveComponentSize()
                     .defaultMinSize(minHeight = touchTarget),
-                shape = CampusRadius.ChipShape
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Concluir",
@@ -489,10 +500,10 @@ internal fun ActivitiesFilterBar(
     largeTouchTargets: Boolean,
     minTouchTarget: Dp
 ) {
-    val dropdownVisualHeight = if (largeTouchTargets) minTouchTarget else 35.dp
+    val dropdownVisualHeight = if (largeTouchTargets) minTouchTarget else 36.dp
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ActivityTypeFilterDropdown(
@@ -542,6 +553,7 @@ private fun ActivityTypeFilterDropdown(
     minTouchTarget: Dp,
     dropdownVisualHeight: Dp
 ) {
+    val themeAccent = campusAccentTextColor()
     Box {
         Surface(
             onClick = { onExpandedChange(true) },
@@ -550,13 +562,13 @@ private fun ActivityTypeFilterDropdown(
             } else {
                 Modifier.minimumInteractiveComponentSize()
             },
-            shape = RoundedCornerShape(CampusPillRadius),
+            shape = CampusRadius.ControlShape,
             color = if (hasActiveTypeFilter) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.surface
             },
-            border = campusCardBorder(if (hasActiveTypeFilter) 1.5.dp else 1.dp)
+            border = campusCardBorder(if (hasActiveTypeFilter) 1.2.dp else 1.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -573,7 +585,7 @@ private fun ActivityTypeFilterDropdown(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (hasActiveTypeFilter) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (hasActiveTypeFilter) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        themeAccent
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -586,7 +598,7 @@ private fun ActivityTypeFilterDropdown(
                     contentDescription = "Filtrar por tipo de atividade",
                     modifier = Modifier.size(18.dp),
                     tint = if (hasActiveTypeFilter) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        themeAccent
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -597,13 +609,15 @@ private fun ActivityTypeFilterDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
-            shape = RoundedCornerShape(22.dp)
+            shape = CampusRadius.CardShape,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             DropdownMenuItem(
                 text = {
                     Text(
                         text = "Todos os tipos",
-                        fontWeight = if (!hasActiveTypeFilter) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = if (!hasActiveTypeFilter) FontWeight.Bold else FontWeight.Normal,
+                        color = if (!hasActiveTypeFilter) themeAccent else MaterialTheme.colorScheme.onSurface
                     )
                 },
                 trailingIcon = if (!hasActiveTypeFilter) {
@@ -611,16 +625,12 @@ private fun ActivityTypeFilterDropdown(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = themeAccent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 } else null,
                 onClick = onSelectAllTypes
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
 
             listOf(
@@ -645,7 +655,7 @@ private fun ActivityTypeFilterDropdown(
                             },
                             contentDescription = null,
                             tint = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
+                                themeAccent
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
@@ -655,10 +665,6 @@ private fun ActivityTypeFilterDropdown(
                     onClick = { onToggleTypeFilter(typeKey) }
                 )
             }
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
 
             DropdownMenuItem(
                 text = {
@@ -676,7 +682,7 @@ private fun ActivityTypeFilterDropdown(
                         },
                         contentDescription = null,
                         tint = if (onlyCompleted) {
-                            MaterialTheme.colorScheme.primary
+                            themeAccent
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -684,10 +690,6 @@ private fun ActivityTypeFilterDropdown(
                     )
                 },
                 onClick = onToggleOnlyCompleted
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
 
             Row(
@@ -710,7 +712,8 @@ private fun ActivityTypeFilterDropdown(
                     Text(
                         text = "Aplicar",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = themeAccent
                     )
                 }
             }
@@ -731,6 +734,7 @@ private fun ActivityDisciplineFilterDropdown(
     dropdownVisualHeight: Dp,
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = campusAccentTextColor()
     Box(modifier = modifier) {
         Surface(
             onClick = { onExpandedChange(true) },
@@ -739,13 +743,13 @@ private fun ActivityDisciplineFilterDropdown(
             } else {
                 Modifier.minimumInteractiveComponentSize()
             },
-            shape = RoundedCornerShape(CampusPillRadius),
+            shape = CampusRadius.ControlShape,
             color = if (selectedFilterCourseId != null) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.surface
             },
-            border = campusCardBorder(if (selectedFilterCourseId != null) 1.5.dp else 1.dp)
+            border = campusCardBorder(if (selectedFilterCourseId != null) 1.2.dp else 1.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -763,7 +767,7 @@ private fun ActivityDisciplineFilterDropdown(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selectedFilterCourseId != null) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (selectedFilterCourseId != null) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        themeAccent
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -775,7 +779,11 @@ private fun ActivityDisciplineFilterDropdown(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = "Filtrar por disciplina",
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (selectedFilterCourseId != null) {
+                        themeAccent
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
         }
@@ -783,7 +791,8 @@ private fun ActivityDisciplineFilterDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
-            shape = RoundedCornerShape(22.dp)
+            shape = CampusRadius.CardShape,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             DropdownMenuItem(
                 text = { Text("Todas as disciplinas") },
@@ -793,6 +802,7 @@ private fun ActivityDisciplineFilterDropdown(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
+                            tint = themeAccent,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -811,7 +821,7 @@ private fun ActivityDisciplineFilterDropdown(
                     leadingIcon = {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(parseHexColor(course.colorHex))
                         )
@@ -821,6 +831,7 @@ private fun ActivityDisciplineFilterDropdown(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
+                                tint = themeAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }

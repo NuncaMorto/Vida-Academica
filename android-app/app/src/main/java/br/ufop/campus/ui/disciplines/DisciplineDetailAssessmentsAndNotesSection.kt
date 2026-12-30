@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -38,10 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.AssessmentItem
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.theme.StatusAbsentRed
 import br.ufop.campus.ui.theme.StatusAttendingGreen
 import br.ufop.campus.ui.theme.StatusCancelledAmber
 import br.ufop.campus.ui.theme.accessibleTextColor
+import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 
 internal fun formatDisciplineAssessmentsPreview(
     assessments: List<AssessmentItem>,
@@ -124,6 +126,7 @@ internal fun DisciplineAssessmentsAccordion(
         grouped = true,
         onToggle = onToggleExpanded
     ) {
+        val themeAccent = campusAccentTextColor()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,11 +142,11 @@ internal fun DisciplineAssessmentsAccordion(
             FilledTonalButton(
                 onClick = onToggleAddForm,
                 modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                shape = RoundedCornerShape(22.dp),
+                shape = CampusRadius.ControlShape,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = accentColor.copy(alpha = 0.14f),
-                    contentColor = accessibleAccent
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = themeAccent
                 )
             ) {
                 Icon(
@@ -156,7 +159,7 @@ internal fun DisciplineAssessmentsAccordion(
                     text = if (showAddForm) "Fechar" else "Adicionar prazo",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (showAddForm) MaterialTheme.colorScheme.onSurfaceVariant else accessibleAccent
+                    color = if (showAddForm) MaterialTheme.colorScheme.onSurfaceVariant else themeAccent
                 )
             }
         }
@@ -169,18 +172,18 @@ internal fun DisciplineAssessmentsAccordion(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = secondaryControlHeight),
-            shape = RoundedCornerShape(18.dp),
+            shape = CampusRadius.ControlShape,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+            border = campusCardBorder(),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = accessibleAccent
+                contentColor = themeAccent
             )
         ) {
             if (isImportingSyllabus) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = accessibleAccent
+                    color = themeAccent
                 )
             } else {
                 Icon(
@@ -211,7 +214,7 @@ internal fun DisciplineAssessmentsAccordion(
             val bannerTextColor = accessibleTextColor(bannerColor, isDark)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = CampusRadius.ControlShape,
                 color = bannerColor.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, bannerColor.copy(alpha = 0.45f))
             ) {
@@ -329,6 +332,7 @@ internal fun DisciplineNotesAccordion(
         grouped = true,
         onToggle = onToggleExpanded
     ) {
+        val themeAccent = campusAccentTextColor()
         if (hasUnsavedNotesChanges || savedConfirmation) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -337,11 +341,11 @@ internal fun DisciplineNotesAccordion(
                 FilledTonalButton(
                     onClick = onSaveClick,
                     modifier = Modifier.defaultMinSize(minHeight = secondaryControlHeight),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = CampusRadius.ControlShape,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = accentColor.copy(alpha = 0.14f),
-                        contentColor = accessibleAccent
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = themeAccent
                     )
                 ) {
                     Icon(
@@ -368,9 +372,9 @@ internal fun DisciplineNotesAccordion(
             },
             minLines = 3,
             maxLines = 5,
-            shape = RoundedCornerShape(18.dp),
+            shape = CampusRadius.InputShape,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = accentColor,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface

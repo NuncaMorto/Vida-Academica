@@ -37,9 +37,11 @@ public struct StudiesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     @State private var fallbackSelectedSegment: StudiesSegment = .subjects
     @State private var isAddAssessmentSheetPresented: Bool = false
+    @State private var isShareTimetableSheetPresented: Bool = false
     @State private var isDraggingSegment: Bool = false
     @State private var dragFractionIndex: CGFloat?
     @State private var hoveredSegment: StudiesSegment?
@@ -83,8 +85,9 @@ public struct StudiesView: View {
     private var primaryAccent: Color { resolvedAccent.primary(for: colorScheme) }
     private var onPrimaryAccent: Color { resolvedAccent.onPrimary(for: colorScheme) }
     private var hc: Bool { appearance?.accessibility.highContrastMode ?? false }
-    private var reduceMotion: Bool { appearance?.accessibility.reduceMotion ?? false }
+    private var reduceMotion: Bool { systemReduceMotion || (appearance?.accessibility.reduceMotion ?? false) }
     private var boldBoost: Bool { appearance?.accessibility.boldTextBoost ?? false }
+    private var largeTouchTargets: Bool { appearance?.accessibility.largeTouchTargets ?? false }
     private var minTouch: CGFloat { appearance?.accessibility.minTouchHeight ?? CampusLimits.minTouchTarget }
     private var isRegular: Bool { horizontalSizeClass == .regular }
     private var segments: [StudiesSegment] { StudiesSegment.allCases }
@@ -101,18 +104,38 @@ public struct StudiesView: View {
         return CGFloat(selectedSegmentIndex)
     }
 
+    private var activeSemesterLabel: String {
+        let sem = store.selectedSemesterFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        return sem.isEmpty ? "2026.2" : sem
+    }
+
     private var headerSubtitle: String {
         switch selectedSegment {
         case .subjects:
-            return "Semestre \(disciplinesViewModel.semesterFilter)"
+            let sem = disciplinesViewModel.semesterFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedSem = sem.isEmpty ? "2026.2" : sem
+            let count = disciplinesViewModel.disciplines.count
+            switch count {
+            case 0: return "\(resolvedSem) · Matérias"
+            case 1: return "\(resolvedSem) · 1 matéria"
+            default: return "\(resolvedSem) · \(count) matérias"
+            }
         case .activities:
-            return "\(store.pendingAssessmentsCount) pendentes · \(store.completedAssessmentsCount) concluídas"
+            let pending = store.pendingAssessmentsCount
+            return pending == 1
+                ? "\(activeSemesterLabel) · 1 prazo pendente"
+                : "\(activeSemesterLabel) · \(pending) prazos pendentes"
         case .timetable:
             if let friendId = store.selectedFriendScheduleId,
                let friend = store.friendSchedules.first(where: { $0.id == friendId }) {
                 return "Grade de \(friend.friendName) · \(friend.semester)"
             }
-            return "Semestre \(store.selectedSemesterFilter)"
+            let count = disciplinesViewModel.disciplines.count
+            switch count {
+            case 0: return "\(activeSemesterLabel) · Grade semanal"
+            case 1: return "\(activeSemesterLabel) · 1 matéria"
+            default: return "\(activeSemesterLabel) · \(count) matérias"
+            }
         }
     }
 
@@ -160,44 +183,39 @@ public struct StudiesView: View {
     private var headerTrailingAction: some View {
         switch selectedSegment {
         case .subjects:
-            Button {
+            CampusHeaderIconAction(
+                systemImage: "plus",
+                accessibilityLabel: "Adicionar disciplina"
+            ) {
                 disciplinesViewModel.openAddCourseSheet()
-            } label: {
-                Image(systemName: "plus")
-                    .font(CampusTheme.iconFont(size: 18, weight: .bold))
-                    .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
-                    .overlay(Circle().strokeBorder(hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: 1.5))
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .campusHoverLift()
-            .accessibilityLabel("Adicionar nova disciplina")
 
         case .activities:
-            Button {
+            CampusHeaderIconAction(
+                systemImage: "plus",
+                accessibilityLabel: "Novo prazo"
+            ) {
                 isAddAssessmentSheetPresented = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(CampusTheme.iconFont(size: 18, weight: .bold))
-                    .foregroundStyle(resolvedAccent.textOnHighlightSurface(for: colorScheme))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(resolvedAccent.surface2(for: colorScheme)))
-                    .overlay(Circle().strokeBorder(hc ? CampusTheme.cardBorder(for: colorScheme, highContrast: true) : .clear, lineWidth: 1.5))
             }
-            .buttonStyle(.plain)
-            .minimumTouchTarget(minTouch)
-            .campusHoverLift()
-            .accessibilityLabel("Adicionar avaliação ou prazo")
 
         case .timetable:
-            EmptyView()
+            CampusHeaderIconAction(
+                systemImage: "square.and.arrow.up",
+                accessibilityLabel: "Compartilhar grade"
+            ) {
+                isShareTimetableSheetPresented = true
+            }
         }
     }
 
     private var segmentPickerBar: some View {
-        let itemHeight = max(48, minTouch)
+        let visualPillHeight: CGFloat = largeTouchTargets ? max(48, minTouch) : 38
+        let trackFill = hc
+            ? CampusTheme.secondarySurface(for: colorScheme, highContrast: true, accent: resolvedAccent)
+            : resolvedAccent.surface2(for: colorScheme).opacity(colorScheme == .dark ? 0.82 : 0.72)
+        let activeText = resolvedAccent.highlight(for: colorScheme)
+        let inactiveText = CampusTheme.secondaryText(for: colorScheme, highContrast: hc)
+
         return HStack(spacing: segmentSpacing) {
             ForEach(segments) { segment in
                 let isDisplayed = displayedSegment == segment
@@ -205,49 +223,48 @@ public struct StudiesView: View {
                 Button {
                     selectSegment(segment)
                 } label: {
-                    HStack(spacing: CampusSpacing.xs + 2) {
-                        Image(systemName: segment.systemImage)
-                            .font(CampusTheme.iconFont(size: 12, weight: isDisplayed ? .bold : .semibold))
-                            .scaleEffect(isDisplayed && !reduceMotion ? 1.06 : 1.0)
-                            .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: isDisplayed)
-                        Text(segment.rawValue)
-                            .font(CampusTheme.font(size: 13, weight: isDisplayed ? .bold : .semibold, boldBoost: boldBoost))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(
-                        isDisplayed
-                            ? onPrimaryAccent
-                            : CampusTheme.primaryText(for: colorScheme, highContrast: hc, accent: resolvedAccent)
-                    )
-                    .frame(maxWidth: .infinity, minHeight: itemHeight)
-                    .contentShape(Capsule(style: .continuous))
+                    Text(segment.rawValue)
+                        .font(CampusTheme.font(size: 14, weight: isDisplayed ? .semibold : .medium, boldBoost: boldBoost))
+                        .foregroundStyle(isDisplayed ? activeText : inactiveText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, minHeight: visualPillHeight)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .minimumTouchTarget(minTouch)
                 .campusHoverLift()
                 .accessibilityLabel("Seção \(segment.rawValue)")
-                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }
         .background {
-            segmentSelectionPill
+            segmentSelectionPill(visualHeight: visualPillHeight)
         }
         .simultaneousGesture(segmentScrubGesture)
         .padding(CampusSpacing.xs)
         .background(
-            RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
-                .fill(CampusTheme.secondarySurface(for: colorScheme, highContrast: hc, accent: resolvedAccent))
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .fill(trackFill)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: CampusRadius.chip, style: .continuous)
-                .strokeBorder(CampusTheme.cardBorder(for: colorScheme, highContrast: hc), lineWidth: hc ? 2 : 1)
+            RoundedRectangle(cornerRadius: CampusRadius.control, style: .continuous)
+                .strokeBorder(
+                    hc
+                        ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: resolvedAccent)
+                        : resolvedAccent.outlineVariant(for: colorScheme).opacity(0.45),
+                    lineWidth: hc ? 1.5 : 1
+                )
         )
         .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 
-    private var segmentSelectionPill: some View {
-        GeometryReader { geo in
+    private func segmentSelectionPill(visualHeight: CGFloat) -> some View {
+        let pillFill = CampusTheme.cardBackground(for: colorScheme, highContrast: hc, accent: resolvedAccent)
+        let innerRadius: CGFloat = 8
+
+        return GeometryReader { geo in
             let count = max(segments.count, 1)
             let totalSpacing = segmentSpacing * CGFloat(max(count - 1, 0))
             let slotWidth = max(1, (geo.size.width - totalSpacing) / CGFloat(count))
@@ -257,9 +274,26 @@ public struct StudiesView: View {
                 : activeFractionalIndex
             let centerX = slotWidth / 2 + visualIndex * step
 
-            Capsule(style: .continuous)
-                .fill(primaryAccent)
-                .frame(width: slotWidth, height: geo.size.height)
+            RoundedRectangle(cornerRadius: innerRadius, style: .continuous)
+                .fill(pillFill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: innerRadius, style: .continuous)
+                        .strokeBorder(
+                            hc
+                                ? CampusTheme.cardBorder(for: colorScheme, highContrast: true, accent: resolvedAccent)
+                                : (colorScheme == .dark
+                                    ? resolvedAccent.outlineVariant(for: colorScheme).opacity(0.65)
+                                    : Color.clear),
+                            lineWidth: hc ? 1.5 : 1
+                        )
+                )
+                .shadow(
+                    color: (colorScheme != .dark && !hc) ? CampusTheme.cardShadow(for: colorScheme) : .clear,
+                    radius: 2,
+                    x: 0,
+                    y: 1
+                )
+                .frame(width: slotWidth, height: min(visualHeight, geo.size.height))
                 .scaleEffect(isDraggingSegment && !reduceMotion ? 1.04 : 1.0)
                 .position(x: centerX, y: geo.size.height / 2)
                 .animation(
@@ -347,6 +381,7 @@ public struct StudiesView: View {
         let currentIdx = segments.firstIndex(of: selectedSegment) ?? 0
         let targetIdx = segments.firstIndex(of: segment) ?? 0
         isSegmentTransitionForward = targetIdx >= currentIdx
+        isShareTimetableSheetPresented = false
         applySegmentChange {
             selectedSegmentBinding.wrappedValue = segment
         }
@@ -388,6 +423,7 @@ public struct StudiesView: View {
                     store: store,
                     onOpenLocationInMap: onOpenLocationInMap,
                     isEmbeddedInStudies: true,
+                    externalSharePresented: $isShareTimetableSheetPresented,
                     onClose: {}
                 )
                 .id(StudiesSegment.timetable)

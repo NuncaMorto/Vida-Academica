@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.theme.LocalCampusAccessibility
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -69,8 +69,8 @@ import br.ufop.campus.core.ffi.stripLeadingCourseCodePrefix
 import br.ufop.campus.core.map.MapMeetingFocusRequest
 import br.ufop.campus.core.map.extractCourseSectionFromNotes
 import br.ufop.campus.core.map.isEadMapLocation
-import br.ufop.campus.ui.theme.CampusCardRadius
-import br.ufop.campus.ui.theme.CampusPillRadius
+import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.theme.campusAccentTextColor
 import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.campusCardElevation
 import br.ufop.campus.ui.theme.semanticAbsenceRiskColor
@@ -86,67 +86,47 @@ internal fun DisciplineDetailHeaderSection(
     detail: DisciplineDetail,
     courseCode: String,
     accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     largeTouchTargets: Boolean,
-    minTouchTarget: Dp,
+    @Suppress("UNUSED_PARAMETER") minTouchTarget: Dp,
     onDismiss: () -> Unit
 ) {
     val summary = detail.summary
+    val a11y = LocalCampusAccessibility.current.settings
+    val closeVisualSize = if (largeTouchTargets) 44.dp else 36.dp
+    val metaLine = remember(summary.departmentName, courseCode, summary.workloadHours, detail.semester) {
+        buildList {
+            val acronym = extractDepartmentAcronym(summary.departmentName).trim()
+            if (acronym.isNotBlank()) add(acronym)
+            if (courseCode.isNotBlank()) add(courseCode.trim())
+            if (summary.workloadHours > 0) add("${summary.workloadHours}h")
+            if (detail.semester.isNotBlank()) add(detail.semester.trim())
+        }.joinToString(" · ")
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(accentColor)
-                    )
-                    Text(
-                        text = extractDepartmentAcronym(summary.departmentName),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = accessibleAccent,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (courseCode.isNotBlank()) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                        shape = RoundedCornerShape(999.dp),
-                        color = accentColor.copy(alpha = 0.14f)
-                    ) {
-                        Text(
-                            text = courseCode,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = accessibleAccent,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
                 Text(
-                    text = "${summary.workloadHours}h · ${detail.semester}",
+                    text = metaLine,
                     style = MaterialTheme.typography.labelMedium.tabularNums(),
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -166,23 +146,30 @@ internal fun DisciplineDetailHeaderSection(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        IconButton(
+        Surface(
             onClick = onDismiss,
-            modifier = Modifier.size(minTouchTarget)
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(closeVisualSize)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Fechar detalhes da disciplina"
+                },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            border = if (a11y.highContrastMode) campusCardBorder(1.5.dp) else null
         ) {
-            Surface(
-                modifier = Modifier.size(if (largeTouchTargets) 44.dp else 36.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Fechar detalhes da disciplina",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -193,8 +180,8 @@ internal fun DisciplineDetailInfoCard(
     detail: DisciplineDetail,
     courseCode: String,
     scheduleSlots: List<CourseScheduleSlotItem>,
-    accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     largeTouchTargets: Boolean,
     minTouchTarget: Dp,
     secondaryChipHeight: Dp,
@@ -203,10 +190,10 @@ internal fun DisciplineDetailInfoCard(
     onOpenLocationInMap: ((MapMeetingFocusRequest) -> Unit)?
 ) {
     val summary = detail.summary
-    val totalClasses = ((summary.workloadHours * 60) / 50).coerceAtLeast(1)
+    val themeAccent = campusAccentTextColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation(1.dp)
@@ -215,7 +202,7 @@ internal fun DisciplineDetailInfoCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -236,9 +223,8 @@ internal fun DisciplineDetailInfoCard(
                     } else {
                         Modifier.minimumInteractiveComponentSize()
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    color = accentColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f))
+                    shape = CampusRadius.ControlShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(
                         modifier = Modifier
@@ -253,14 +239,14 @@ internal fun DisciplineDetailInfoCard(
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = "Editar informações da disciplina",
-                            tint = accessibleAccent,
+                            tint = themeAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Editar",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = accessibleAccent,
+                            color = themeAccent,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -272,7 +258,7 @@ internal fun DisciplineDetailInfoCard(
                 icon = Icons.Outlined.Person,
                 label = "Professor(a)",
                 value = detail.professor.ifBlank { "Não informado (toque em Editar para adicionar)" },
-                accentColor = accessibleAccent
+                accentColor = themeAccent
             )
 
             val locationDisplay = detail.buildingAndRoom.ifBlank {
@@ -291,7 +277,7 @@ internal fun DisciplineDetailInfoCard(
                 icon = Icons.Outlined.LocationOn,
                 label = "Prédio / Sala",
                 value = locationDisplay,
-                accentColor = accessibleAccent,
+                accentColor = themeAccent,
                 trailingHint = if (canOpenLocationInMap) "Mapa" else null,
                 minTouchTarget = minTouchTarget,
                 onClick = if (canOpenLocationInMap) {
@@ -325,7 +311,7 @@ internal fun DisciplineDetailInfoCard(
                 icon = Icons.Outlined.School,
                 label = "Carga horária e limite",
                 value = "${summary.workloadHours}h · Limite ${summary.maxAbsences} faltas",
-                accentColor = accessibleAccent
+                accentColor = themeAccent
             )
         }
     }
@@ -338,12 +324,13 @@ internal fun DisciplineDetailAbsenceCard(
     maxAbsences: Int,
     workloadHours: Int,
     isDark: Boolean,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     largeTouchTargets: Boolean,
     minTouchTarget: Dp,
     onOpenEditAbsences: () -> Unit,
     onUpdateAbsences: (Int) -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     val totalClasses = ((workloadHours * 60) / 50).coerceAtLeast(1)
     val frequencyPercent = (((totalClasses - currentAbsences).coerceAtLeast(0).toDouble() / totalClasses.toDouble()) * 100.0)
         .coerceIn(0.0, 100.0)
@@ -368,7 +355,7 @@ internal fun DisciplineDetailAbsenceCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(CampusCardRadius),
+        shape = CampusRadius.CardShape,
         color = MaterialTheme.colorScheme.surface,
         border = campusCardBorder(),
         shadowElevation = campusCardElevation()
@@ -387,7 +374,7 @@ internal fun DisciplineDetailAbsenceCard(
                     modifier = Modifier
                         .align(Alignment.CenterVertically)
                         .defaultMinSize(minHeight = minTouchTarget)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(CampusRadius.ControlShape)
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
                             contentDescription = "$currentAbsences de $maxAbsences faltas. Toque para editar manualmente"
@@ -398,7 +385,7 @@ internal fun DisciplineDetailAbsenceCard(
                         )
                         .padding(vertical = 4.dp, horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = buildAnnotatedString {
@@ -425,20 +412,12 @@ internal fun DisciplineDetailAbsenceCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Surface(
-                        modifier = Modifier.size(28.dp),
-                        shape = CircleShape,
-                        color = accessibleAccent.copy(alpha = 0.12f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = null,
-                                tint = accessibleAccent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        tint = themeAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
 
                 Row(
@@ -493,43 +472,36 @@ internal fun DisciplineDetailAbsenceCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Surface(
+                Row(
                     modifier = Modifier.align(Alignment.CenterVertically),
-                    shape = RoundedCornerShape(CampusPillRadius),
-                    color = indicatorColor.copy(alpha = 0.14f),
-                    border = campusCardBorder(1.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = riskIcon,
-                            contentDescription = null,
-                            tint = indicatorColor,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = riskLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = indicatorColor,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Icon(
+                        imageVector = riskIcon,
+                        contentDescription = null,
+                        tint = indicatorColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = riskLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = indicatorColor,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 Text(
-                    text = "$frequencyLabel · $remainingLabel",
+                    text = "· $frequencyLabel · $remainingLabel",
                     style = MaterialTheme.typography.labelSmall.tabularNums(),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -557,10 +529,12 @@ internal fun DisciplineDetailAbsenceCard(
                 progress = { animatedAbsenceRatio },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(7.dp)
+                    .height(6.dp)
                     .clip(RoundedCornerShape(999.dp)),
                 color = animatedIndicatorColor,
-                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
         }
     }

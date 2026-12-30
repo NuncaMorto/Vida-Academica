@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -47,7 +46,10 @@ import androidx.compose.ui.unit.dp
 import br.ufop.campus.core.ffi.DepartmentColorOption
 import br.ufop.campus.core.ffi.UfopBuildingOption
 import br.ufop.campus.core.ffi.extractDepartmentAcronym
+import br.ufop.campus.ui.designsystem.CampusRadius
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
+import br.ufop.campus.ui.theme.campusAccentTextColor
+import br.ufop.campus.ui.theme.campusCardBorder
 import br.ufop.campus.ui.theme.parseHexColor
 
 internal val LEGACY_DEPARTMENT_ALIASES = mapOf(
@@ -167,10 +169,11 @@ internal fun DepartmentSelectorCard(
     selectedDepartment: DepartmentColorOption,
     @Suppress("UNUSED_PARAMETER") totalDepartments: Int,
     accentColor: Color,
-    accessibleAccent: Color,
+    @Suppress("UNUSED_PARAMETER") accessibleAccent: Color,
     minTouchTarget: Dp,
     onOpenPicker: () -> Unit
 ) {
+    val themeAccent = campusAccentTextColor()
     val departmentAcronym = remember(selectedDepartment.id, selectedDepartment.name) {
         extractDepartmentAcronym(selectedDepartment.name)
             .ifBlank { selectedDepartment.id.trim().uppercase() }
@@ -188,32 +191,32 @@ internal fun DepartmentSelectorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minTouchTarget),
-            shape = RoundedCornerShape(18.dp),
-            color = accentColor.copy(alpha = 0.10f),
-            border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.45f))
+            shape = CampusRadius.ControlShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = campusCardBorder()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(14.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(accentColor)
                     )
                     Text(
                         text = departmentAcronym,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -222,28 +225,22 @@ internal fun DepartmentSelectorCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.16f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Trocar",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = accessibleAccent
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = "Selecionar departamento",
-                            tint = accessibleAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    Text(
+                        text = "Trocar",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = themeAccent
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = "Selecionar departamento",
+                        tint = themeAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
@@ -258,6 +255,7 @@ internal fun UfopDepartmentPickerDialog(
     onDismiss: () -> Unit
 ) {
     val minTouchTarget = campusTouchTargetSize()
+    val themeAccent = campusAccentTextColor()
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredDepartments = remember(departments, searchQuery) {
@@ -274,7 +272,7 @@ internal fun UfopDepartmentPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = CampusRadius.CardShape,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -326,7 +324,7 @@ internal fun UfopDepartmentPickerDialog(
                         null
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 if (filteredDepartments.isEmpty()) {
@@ -352,17 +350,18 @@ internal fun UfopDepartmentPickerDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = minTouchTarget)
                                     .clickable { onSelectDepartment(dept.id) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = CampusRadius.ControlShape,
                                 color = if (isSelected) {
-                                    deptColor.copy(alpha = 0.14f)
+                                    MaterialTheme.colorScheme.primaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                    MaterialTheme.colorScheme.surface
                                 },
                                 border = if (isSelected) {
-                                    BorderStroke(1.5.dp, deptColor.copy(alpha = 0.55f))
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                                 } else {
-                                    br.ufop.campus.ui.theme.campusCardBorder()
+                                    campusCardBorder()
                                 }
                             ) {
                                 Row(
@@ -379,15 +378,15 @@ internal fun UfopDepartmentPickerDialog(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(12.dp)
+                                                .size(7.dp)
                                                 .clip(CircleShape)
                                                 .background(deptColor)
                                         )
                                         Text(
                                             text = dept.name,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) deptColor else MaterialTheme.colorScheme.onSurface
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) themeAccent else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
 
@@ -395,7 +394,7 @@ internal fun UfopDepartmentPickerDialog(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = "Selecionado",
-                                            tint = deptColor,
+                                            tint = themeAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -424,11 +423,12 @@ internal fun UfopDepartmentPickerDialog(
 internal fun UfopBuildingPickerDialog(
     buildings: List<UfopBuildingOption>,
     selectedBuildingShortName: String,
-    accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
     onSelectBuilding: (UfopBuildingOption) -> Unit,
     onDismiss: () -> Unit
 ) {
     val minTouchTarget = campusTouchTargetSize()
+    val themeAccent = campusAccentTextColor()
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(buildings, searchQuery) {
         val q = searchQuery.trim()
@@ -445,7 +445,7 @@ internal fun UfopBuildingPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = CampusRadius.CardShape,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -478,7 +478,7 @@ internal fun UfopBuildingPickerDialog(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.InputShape
                 )
 
                 LazyColumn(
@@ -495,17 +495,18 @@ internal fun UfopBuildingPickerDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = minTouchTarget)
                                 .clickable { onSelectBuilding(b) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CampusRadius.ControlShape,
                             color = if (isSelected) {
-                                accentColor.copy(alpha = 0.14f)
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                MaterialTheme.colorScheme.surface
                             },
                             border = if (isSelected) {
-                                BorderStroke(1.5.dp, accentColor.copy(alpha = 0.55f))
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                             } else {
-                                br.ufop.campus.ui.theme.campusCardBorder()
+                                campusCardBorder()
                             }
                         ) {
                             Row(
@@ -519,8 +520,8 @@ internal fun UfopBuildingPickerDialog(
                                     Text(
                                         text = "${b.shortName} · ${b.campusName}",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) themeAccent else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = b.fullName,
@@ -532,7 +533,7 @@ internal fun UfopBuildingPickerDialog(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = "Selecionado",
-                                        tint = accentColor,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

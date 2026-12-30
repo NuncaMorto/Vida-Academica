@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -200,10 +200,10 @@ internal fun TimetableTopBar(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.Share,
+                            imageVector = Icons.Outlined.Share,
                             contentDescription = "Compartilhar grade",
                             modifier = Modifier.size(if (largeTouchTargets) 22.dp else 18.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = campusAccentTextColor()
                         )
                     }
                 }
@@ -274,7 +274,7 @@ internal fun TimetableEmbeddedControlsRow(
                     .semantics {
                         contentDescription = "Voltar para minha grade"
                     },
-                shape = CampusRadius.ChipShape,
+                shape = CampusRadius.ControlShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 border = campusCardBorder()
             ) {
@@ -289,14 +289,14 @@ internal fun TimetableEmbeddedControlsRow(
                         text = "Minha grade",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = campusAccentTextColor(),
                         maxLines = 1,
                         softWrap = false
                     )
                 }
             }
         } else if (availableSemesters.size > 1) {
-            val formattedSemester = effectiveSemester.replace('.', '/')
+            val formattedSemester = effectiveSemester
             Surface(
                 onClick = { showSemesterSheet = true },
                 modifier = Modifier
@@ -305,8 +305,8 @@ internal fun TimetableEmbeddedControlsRow(
                     .semantics {
                         contentDescription = "Semestre da grade: $formattedSemester. Toque para trocar"
                     },
-                shape = CampusRadius.ChipShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = CampusRadius.ControlShape,
+                color = MaterialTheme.colorScheme.surface,
                 border = campusCardBorder()
             ) {
                 val vPad = if (toolbarVisualHeight >= 48.dp) 10.dp else 7.dp
@@ -381,11 +381,11 @@ private fun TimetableFreeHoursToggleChip(
                     "Mostrar horários livres na grade completa"
                 }
             },
-        shape = CampusRadius.ChipShape,
+        shape = CampusRadius.ControlShape,
         color = if (showFullDayGrid) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surface
         },
         border = if (showFullDayGrid) {
             BorderStroke(
@@ -490,11 +490,11 @@ internal fun ExpressiveSelectorPill(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = visualHeight),
-        shape = CampusRadius.ChipShape,
+        shape = CampusRadius.ControlShape,
         color = if (isHighlighted) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.70f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surface
         },
         border = campusCardBorder()
     ) {

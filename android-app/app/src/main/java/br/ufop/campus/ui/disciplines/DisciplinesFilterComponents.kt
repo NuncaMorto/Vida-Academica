@@ -1,5 +1,6 @@
 package br.ufop.campus.ui.disciplines
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,10 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,10 +49,13 @@ import br.ufop.campus.core.ffi.extractDepartmentAcronym
 import br.ufop.campus.ui.designsystem.CampusFilterBar
 import br.ufop.campus.ui.designsystem.CampusFilterChip
 import br.ufop.campus.ui.designsystem.CampusLimits
+import br.ufop.campus.ui.designsystem.CampusMotion
 import br.ufop.campus.ui.designsystem.CampusRadius
+import br.ufop.campus.ui.designsystem.CampusSegmentedControl
 import br.ufop.campus.ui.designsystem.CampusSheetScaffold
 import br.ufop.campus.ui.designsystem.CampusSpacing
 import br.ufop.campus.ui.designsystem.campusTouchTargetSize
+import br.ufop.campus.ui.theme.LocalCampusAccessibility
 import br.ufop.campus.ui.theme.parseHexColor
 
 /**
@@ -130,7 +132,7 @@ internal fun DisciplinesFilterBottomSheet(
                             leadingIcon = {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(7.dp)
                                         .clip(CircleShape)
                                         .background(parseHexColor(dept.colorHex))
                                 )
@@ -168,34 +170,12 @@ internal fun DisciplinesFilterBottomSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                CampusFilterBar {
-                    CampusFilterChip(
-                        label = "Grade",
-                        selected = layoutMode == "GRID",
-                        onClick = { onSelectLayoutMode("GRID") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.GridView,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        contentDescription = "Visualizar disciplinas em grade"
-                    )
-                    CampusFilterChip(
-                        label = "Barras",
-                        selected = layoutMode == "LIST",
-                        onClick = { onSelectLayoutMode("LIST") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ViewList,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        contentDescription = "Visualizar disciplinas em barras"
-                    )
-                }
+                CampusSegmentedControl(
+                    items = listOf("GRID", "LIST"),
+                    selectedItem = if (layoutMode == "LIST") "LIST" else "GRID",
+                    onSelect = onSelectLayoutMode,
+                    label = { mode -> if (mode == "GRID") "Grade" else "Lista" }
+                )
             }
         }
 
@@ -217,7 +197,7 @@ internal fun DisciplinesFilterBottomSheet(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = touchTarget),
-                shape = CampusRadius.ChipShape
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Limpar",
@@ -230,7 +210,7 @@ internal fun DisciplinesFilterBottomSheet(
                 modifier = Modifier
                     .weight(1.35f)
                     .defaultMinSize(minHeight = touchTarget),
-                shape = CampusRadius.ChipShape
+                shape = CampusRadius.ControlShape
             ) {
                 Text(
                     text = "Concluir",
@@ -250,21 +230,31 @@ internal fun CompactDisciplinesSearchField(
     minTouchTarget: Dp,
     modifier: Modifier = Modifier
 ) {
+    val a11y = LocalCampusAccessibility.current.settings
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val containerColor by animateColorAsState(
+        targetValue = if (isFocused || a11y.highContrastMode) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)
+        },
+        animationSpec = CampusMotion.fastTween(a11y.reduceMotion),
+        label = "CompactDisciplinesSearchBg"
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = height.coerceAtLeast(CampusLimits.MinTouchTarget)),
-        shape = CampusRadius.ChipShape,
-        color = MaterialTheme.colorScheme.surface,
+        shape = CampusRadius.InputShape,
+        color = containerColor,
         border = BorderStroke(
-            width = if (isFocused) 1.5.dp else 1.dp,
-            color = if (isFocused) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
+            width = if (isFocused || a11y.highContrastMode) 1.5.dp else 1.dp,
+            color = when {
+                isFocused -> MaterialTheme.colorScheme.primary
+                a11y.highContrastMode -> MaterialTheme.colorScheme.outline
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
         )
     ) {

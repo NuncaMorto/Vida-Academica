@@ -46,7 +46,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -114,7 +113,7 @@ internal fun ShareGradeDialog(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isExportingGrade by remember { mutableStateOf(false) }
-    val formattedSemester = effectiveSemester.replace('.', '/')
+    val formattedSemester = effectiveSemester
     val resolvedCourse = courseTitle.ifBlank { "UFOP" }
     val resolvedCoursesLabel = when (coursesCount) {
         0 -> "Suas disciplinas"
@@ -166,12 +165,12 @@ internal fun ShareGradeDialog(
                 )
             }
 
-            // Card resumo V2 (square redondo 16.dp + squircle 12.dp para ícone)
+            // Card resumo (Opção A: radius 20.dp + ícone solto sem quadradinho colorido)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = CampusRadius.ControlShape,
+                shape = CampusRadius.CardShape,
                 color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = campusCardBorder()
             ) {
                 Row(
                     modifier = Modifier
@@ -182,8 +181,8 @@ internal fun ShareGradeDialog(
                 ) {
                     CampusSquircleIconTile(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        size = 36.dp,
-                        iconSize = 18.dp
+                        size = 28.dp,
+                        iconSize = 20.dp
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -329,7 +328,7 @@ internal fun ShareGradeDialog(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // Bloco 2: Importar de amigo (3 tiles outline limpos iguais)
             Column(
@@ -523,7 +522,7 @@ internal fun ImportFriendGradeDialog(
                     label = { Text("Nome do amigo (opcional para .ufopgrade)") },
                     placeholder = { Text("Ex.: Lucas Mendes") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.ControlShape
                 )
 
                 Row(
@@ -551,7 +550,7 @@ internal fun ImportFriendGradeDialog(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
@@ -577,7 +576,7 @@ internal fun ImportFriendGradeDialog(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
@@ -611,7 +610,7 @@ internal fun ImportFriendGradeDialog(
                     textStyle = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = FontFamily.Monospace
                     ),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = CampusRadius.ControlShape
                 )
 
                 if (friendJsonInput.isNotBlank()) {
@@ -719,7 +718,7 @@ internal fun ImportFriendGradeDialog(
                             }
                         },
                         modifier = Modifier.defaultMinSize(minHeight = minTouchTarget),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = CampusRadius.ControlShape
                     ) {
                         Text(
                             text = "Importar",
